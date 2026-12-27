@@ -1,6 +1,6 @@
 # HANCOCK Racing Co.
 
-Browser-based arcade racing game — production release v19.021.
+Browser-based arcade racing game — production release v19.022.
 
 **Play:** https://smhancock.github.io/Hancock-racing/
 
@@ -14,4 +14,4 @@ Controls: touch or mouse buttons, keyboard (WASD/arrows, Space for drift, Escape
 
 LAN performance: 25 Hz target pose updates with bounded interpolation/extrapolation, one request in flight, and automatic mobile render scaling only when sustained frame times are slow. Add `&lanStats=1` to the play URL for FPS, round-trip latency and render scale.
 
-Garage: 12 selectable vehicles including the Ford Fiesta Mk7 (2013), default yellow-gold `#c9ad16`, and Ford Focus Mk2 (2009), default deep navy-black `#18242f`, and Peugeot 406 Coupé, default metallic blue `#4d8eaf`.
+Garage: 13 selectable vehicles including the Ford Fiesta Mk7 (2013), default yellow-gold `#c9ad16`, and Ford Focus Mk2 (2009), default deep navy-black `#18242f`, Peugeot 406 Coupé, default metallic blue `#4d8eaf`, and Citroën Synergie, default metallic royal blue `#2858a6`.
