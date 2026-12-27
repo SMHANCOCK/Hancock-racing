@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#a50000"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>HANCOCK Racing Co. — Wi-Fi LAN Test</title>
+<style>html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#080b10}#game{display:block;border:0;width:100%;height:100%;height:100dvh}html:fullscreen,html:fullscreen body{width:100%;height:100%}html:fullscreen #game{height:100%}</style></head>
+<body><iframe id="game" title="HANCOCK Racing Co. — Wi-Fi LAN Test" allow="fullscreen; screen-wake-lock" allowfullscreen src="wifi-lan.html?embedded=1&v=18001"></iframe><script>
+const frame=document.getElementById('game');
+// Persist Sunset scenery downloads across track iframe navigation.
+let sunsetPartsPromise=null;
+function preloadSunsetParts(){
+ if(!sunsetPartsPromise){
+  sunsetPartsPromise=Promise.all([1,2,3].map(async n=>{
+   const response=await fetch('sunset-raceway-part-'+n+'.json');
+   if(!response.ok)throw Error('Sunset scenery '+n+': '+response.status);
+   return response.json();
+  })).catch(error=>{sunsetPartsPromise=null;throw error});
+ }
+ return sunsetPartsPromise;
+}
+window.hancockPreloadSunsetParts=preloadSunsetParts;
+window.addEventListener('message',event=>{
+ if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.hancockPreloadSunset)preloadSunsetParts().catch(console.warn);
+});
+
+const requestedVersion=new URLSearchParams(location.search).get('v') || '18001';
+if(requestedVersion&&/^\d{2,12}$/.test(requestedVersion)){
+ const gameURL=new URL('wifi-lan.html',location.href);
+ gameURL.searchParams.set('embedded','1');
+ gameURL.searchParams.set('v',requestedVersion);
+ const racer=new URLSearchParams(location.search).get('racer');
+ if(racer)gameURL.searchParams.set('racer',racer.slice(0,24));
+ // Forward circuit and preview parameters to the actual game iframe.
+ const shellParams=new URLSearchParams(location.search);
+ for(const key of ['track','sunsetFinal','autostart']){const value=shellParams.get(key);if(value!==null)gameURL.searchParams.set(key,value)}
+ frame.src=gameURL.href;
+}
+frame.addEventListener('load',()=>{try{frame.contentWindow.focus()}catch(e){}});
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){e.preventDefault();frame.contentWindow.postMessage({hancockControl:true,code:e.code,down:true},location.origin)}});
+window.addEventListener('keyup',e=>{frame.contentWindow.postMessage({hancockControl:true,code:e.code,down:false},location.origin)});
+window.addEventListener('blur',()=>frame.contentWindow.postMessage({hancockControl:true,reset:true},location.origin));
+</script></body></html>
