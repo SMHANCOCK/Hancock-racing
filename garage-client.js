@@ -1,7 +1,7 @@
-import {createTransport} from './garage-transport.js?v=3';
+import {createTransport} from './garage-transport.js?v=4';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
- const state={session:null,room:null,round:0,clockOffset:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false};
+ const state={session:null,room:null,round:0,clockOffset:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null};
  const remote=new Map();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'}};
  const trackName=id=>tracks[id]?.name||'SUNSET RACEWAY';
@@ -14,7 +14,7 @@ export function installLAN(game){
  const body=$('lanBody'),message=$('lanMessage');
  const logoSrc=document.querySelector('#menu .hancockLogo')?.getAttribute('src');if(logoSrc)$('lanSelectionLogo').src=logoSrc;
  function say(s=''){message.textContent=s}
- function page(title,html){const selecting=title==='LAN MODE';dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.classList.toggle('lanHostScreen',title==='HOST GAME');dialog.classList.toggle('lanLobbyScreen',title==='RACE LOBBY');dialog.classList.toggle('lanResultsScreen',title==='RACE RESULTS');$('lanBack').hidden=title==='RACE RESULTS';dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':title;body.innerHTML=html;say()}
+ function page(title,html){const selecting=title==='LAN MODE';dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.classList.toggle('lanHostScreen',title==='HOST GAME');dialog.classList.toggle('lanLobbyScreen',title==='RACE LOBBY');dialog.classList.toggle('lanResultsScreen',title==='RACE RESULTS');$('lanBack').hidden=title==='RACE RESULTS';dialog.querySelector('.lanKicker').textContent=title==='RACE RESULTS'?'RACE COMPLETE':'LAN RACE';dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':title;body.innerHTML=html;say()}
  function button(id,fn){$(id).onclick=fn}
  async function request(action,extra={}){
    const start=Date.now(),data=await transport.request(action,extra);
@@ -194,13 +194,13 @@ export function installLAN(game){
  function removeRemote(){for(const v of remote.values())game.remove(v);remote.clear()}
  function syncRemote(r){
    for(const [id,v] of remote)if(!r.players.some(p=>p.id===id&&!p.disconnected)){game.remove(v);remote.delete(id)}
-   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state)v.target=p.state}
+   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state)v.target=p.state;v.finisher=p.finish!==null?p:null}
  }
  function consume(r){
    state.room=r;
    if(r.phase==='lobby'&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
-   if(r.phase==='race'&&r.round!==state.round){state.round=r.round;state.active=true;state.finished=false;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
-   else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;removeRemote();game.home();showLobby(r)}
+   if(r.phase==='race'&&r.round!==state.round){state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
+   else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
    if(r.phase==='race'){syncRemote(r);if(state.finished)renderResults(r)}
  }
@@ -209,35 +209,35 @@ export function installLAN(game){
    if(!state.connected||state.switching)return;const epoch=state.epoch;
    if(state.pending){schedule();return}
    state.pending=true;
-   try{const r=await request('poll',{round:state.round,state:state.active?game.pose(state.finished):null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
+   try{const r=await request('poll',{round:state.round,state:state.active?(state.finalPose||game.pose(false)):null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
    catch(e){if(epoch!==state.epoch)return;if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
    finally{if(epoch===state.epoch){state.pending=false;schedule()}}
  }
  function renderResults(r){
    if(!$('lanResults')){
-    page('RACE RESULTS','<div id="lanResults"><div class="lanResultHero"><div id="lanResultTitle" aria-live="polite">RACE FINISHED</div><div id="lanResultCircuit"></div></div><div class="lanResultHead"><span>POS.</span><span>RACER</span><span>BRAND</span><span>VEHICLE</span><span></span><span>RACE TIME</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div><div class="lanResultFooter"><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div></div>');button('lanExit',leave);
+    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanResultCircuit"></span></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>command('continue'));
    }
    const mine=r.players.find(p=>p.id===r.you),rank=mine?.finishPlace;
-   $('lanResultTitle').textContent=rank===1?'🏆 WINNER!':rank?(['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'):'RACE FINISHED';
+   $('lanResultTitle').textContent=rank===1?'WINNER!':rank?(['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'):'RACE FINISHED';
    $('lanResultTitle').classList.toggle('winner',rank===1);
    $('lanResultCircuit').textContent=trackName(r.track)+' · '+lapName(r.laps);
    const list=$('lanResultRows'),rows=[...r.players].sort((a,b)=>(a.finishPlace??99)-(b.finishPlace??99)||Number(a.disconnected)-Number(b.disconnected)||(b.state?.progress??0)-(a.state?.progress??0)||a.slot-b.slot);
    for(const p of rows){
     let row=Array.from(list.children).find(el=>el.dataset.player===p.id);
-    if(!row){row=document.createElement('div');row.dataset.player=p.id;row.className='lanResultRow';row.innerHTML='<strong class="lanResultRank"></strong><strong class="lanResultName"></strong><img class="lanResultBrand" alt=""><span class="lanResultModel"></span><canvas width="270" height="128" aria-label="Racer vehicle"></canvas><b class="lanResultTime"></b>';const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'));if(card){row.querySelector('img').src=card.logo;row.querySelector('img').alt=card.manufacturer;row.querySelector('.lanResultModel').textContent=card.model}else row.querySelector('.lanResultModel').textContent=game.carName(p.car);list.append(row)}
-    row.classList.toggle('isWinner',p.finishPlace===1);row.classList.toggle('isYou',p.id===r.you);row.classList.toggle('isRacing',p.finish===null&&!p.disconnected);
-    row.querySelector('.lanResultRank').textContent=p.finishPlace??'—';row.querySelector('.lanResultName').textContent=p.name+(p.id===r.you?' (YOU)':'');const time=p.finish!==null?formatRaceTime(p.finish):p.disconnected?'DNF':'STILL RACING';row.querySelector('.lanResultTime').textContent=time;
+    if(!row){row=document.createElement('div');row.dataset.player=p.id;row.className='lanResultRow';row.innerHTML='<div class="lanResultRank"><svg class="lanLaurel" viewBox="0 0 84 60" aria-hidden="true"><g fill="currentColor">'+Array.from({length:7},(_,i)=>{const y=10+i*6,x=5+i*i*.28;return '<ellipse cx="'+x+'" cy="'+y+'" rx="2.1" ry="5" transform="rotate(-35 '+x+' '+y+')"/><ellipse cx="'+(84-x)+'" cy="'+y+'" rx="2.1" ry="5" transform="rotate(35 '+(84-x)+' '+y+')"/>'}).join('')+'</g></svg><strong></strong></div><strong class="lanResultName"></strong><img class="lanResultBrand" alt=""><span class="lanResultModel"></span><canvas width="270" height="128" aria-label="Racer vehicle"></canvas><b class="lanResultTime"></b><b class="lanResultBest"></b>';const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'));if(card){row.querySelector('img').src=card.logo;row.querySelector('img').alt=card.manufacturer;row.querySelector('.lanResultModel').textContent=game.carName(p.car)}else row.querySelector('.lanResultModel').textContent=game.carName(p.car);list.append(row)}
+    row.dataset.rank=p.finishPlace??'pending';row.classList.toggle('isWinner',p.finishPlace===1);row.classList.toggle('isYou',p.id===r.you);row.classList.toggle('isRacing',p.finish===null&&!p.disconnected);
+    row.querySelector('.lanResultRank strong').textContent=p.finishPlace??'—';row.querySelector('.lanResultName').textContent=p.name+(p.id===r.you?' (YOU)':'');row.querySelector('.lanResultTime').textContent=p.finish!==null?formatRaceTime(p.finish):p.disconnected?'DNF':'STILL RACING';row.querySelector('.lanResultBest').textContent=Number.isFinite(p.bestLap)?formatRaceTime(p.bestLap):'—';
    }
    for(const row of Array.from(list.children))if(!rows.some(p=>p.id===row.dataset.player))row.remove();
    rows.forEach((p,i)=>{const row=Array.from(list.children).find(el=>el.dataset.player===p.id);if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null)});
-   const status=r.returnAt?'ALL RACERS FINISHED · RETURNING TO LOBBY IN '+Math.max(0,Math.ceil((r.returnAt-Date.now()-state.clockOffset)/1000))+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED · WAITING FOR REMAINING RACERS';
-   $('lanResultStatus').textContent=status;
+   const status=r.returnAt?'RETURNING TO LOBBY IN '+Math.max(0,Math.ceil((r.returnAt-Date.now()-state.clockOffset)/1000))+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED · WAITING FOR REMAINING RACERS';
+   $('lanResultStatus').textContent=status;$('lanContinue').disabled=!r.returnAt||!!mine?.continued;$('lanContinue').textContent=mine?.continued?'WAITING FOR RACERS':'🏁 CONTINUE →';
  }
- function formatRaceTime(ms){ms=Math.max(0,Math.round(ms));return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')}
- function finish(){if(state.finished)return;state.finished=true;game.stop();renderResults(state.room);schedule()}
+ function formatRaceTime(ms){ms=Math.max(0,Math.floor(ms/10));return String(Math.floor(ms/6000)).padStart(2,'0')+':'+String(Math.floor(ms/100)%60).padStart(2,'0')+'.'+String(ms%100).padStart(2,'0')}
+ function finish(){if(state.finished)return;state.finished=true;state.finalPose=game.pose(true);game.stop();renderResults(state.room);schedule()}
  function endLocal(error=''){
    try{wakeLock?.release()}catch{}wakeLock=null;
-   clearTimeout(state.timer);state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.connected=false;state.active=false;state.finished=false;state.session=null;state.room=null;state.round=0;removeRemote();game.home();open();say(error)
+   clearTimeout(state.timer);state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;removeRemote();game.home();open();say(error)
  }
  async function leave(){
    const hadSession=state.connected;endLocal();if(hadSession)try{await transport.request('leave')}catch{transport.close()}else transport.close()
@@ -253,5 +253,5 @@ export function installLAN(game){
   else showJoin(false);
   if($('lanName'))$('lanName').value=data.name||profile().name;enter(pending.action,data);
  }
- return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;for(const v of remote.values())if(v.target)game.interpolate(v,dt)},position(){if(!state.room)return 'LAN';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
+ return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));if(v.target)game.interpolate(v,dt)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'LAN';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
 }

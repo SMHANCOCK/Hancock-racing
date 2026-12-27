@@ -1,6 +1,6 @@
 // Browser-only LAN transport. PeerServer brokers the handshake; race messages
 // run over WebRTC data channels. No STUN or TURN servers are configured.
-const PREFIX='hancock-wifi-v6-';
+const PREFIX='hancock-wifi-v7-';
 const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');return {track:d.track,laps:d.laps}}
@@ -42,18 +42,18 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=4)throw Error('Match full (4 players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=[0,1,2,3].find(s=>!used.has(s));
-  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
+  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
   if(this.phase!=='race')return;
   if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected))this.returnAt=t+12000;
-  if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.state=null;p.finish=null;p.finishPlace=null}}}
+  if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.state=null;p.finish=null;p.finishPlace=null;p.bestLap=null;p.continued=false}}}
  }
  act(key,action,d={}){
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
@@ -64,15 +64,15 @@ export class Room {
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
-   this.phase='race';this.startAt=t+4500;this.returnAt=0;this.finishCount=0;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null}
+   this.phase='race';this.startAt=t+4500;this.returnAt=0;this.finishCount=0;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
-  }else if(action==='poll'){
+  }else if(action==='continue'){if(this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');p.continued=true;if([...this.players.values()].every(v=>v.continued||v.disconnected)){this.returnAt=t;this.advance(t)}}else if(action==='poll'){
    if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
     const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
      const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
     }
-    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
+    out.boost=s.boost===true;p.state=out;if(Number.isFinite(s.bestLap)&&s.bestLap>=1000&&s.bestLap<=t-this.startAt+1000)p.bestLap=Math.min(p.bestLap??Infinity,Math.round(s.bestLap));if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
    }
   }else if(action==='leave'){this.drop(key);return {ok:true}}
   else throw Error('Unknown action.');
@@ -116,7 +116,7 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
       const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<4,host:host.name,count:room.players.size,track:room.track,laps:room.laps,match:room.code};
      }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code||msg.data.track!==room.track||msg.data.laps!==room.laps)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
     }
-    else{if(!['ready','loadout','poll','leave'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
+    else{if(!['ready','loadout','poll','leave','continue'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
    }catch(e){error=e.message}
    try{if(c.open)c.send({id:msg.id,result,error})}catch{discard()}
    if(msg.action==='discover'||msg.action==='leave'&&joined)setTimeout(()=>{discard();try{c.close()}catch{}},50);
