@@ -1,4 +1,21 @@
-# Hancock Racing Co. — LAN test
+# Hancock Racing Co. — LAN mode
+
+The public game now includes LAN racing. Open https://smhancock.github.io/Hancock-racing/ on each device, connected to the same Wi-Fi. Internet access is required for initial game downloads and WebRTC signalling; race traffic uses direct peer connections (no TURN relay configured).
+
+1. Enter a racer name and select LAN Mode.
+2. One player chooses Host Game, configures the match and keeps their game open.
+3. Other players choose Join Game and select the discovered match. No join code is required.
+4. Choose cars and colours, mark ready, then the host starts. Supports 2–4 human racers and three circuits with 1–10 laps.
+5. Live results show each racer as they finish. After everyone finishes, the same lobby is restored automatically, or sooner if all players select Continue.
+
+Guest/corporate Wi-Fi isolation may prevent direct peer connections. Use the same trusted home network; do not forward router ports. Casual local racing is not a competitive anti-cheat system. LAN race results are separate from the public Time Trial leaderboard.
+
+---
+
+## Historical computer-server prototype
+
+The instructions below describe the older Python-hosted test, not the public game.
+
 
 This is a separate test build of the game; the public solo game is unchanged. It supports two to four human drivers in a local Sunset Raceway match, with the existing car roster, three laps, and no AI. Cars are client-simulated and remote cars are smoothed visual ghosts (no car-to-car collisions). The server coordinates the starting countdown, lobby and result order. It is a casual LAN prototype, not an anti-cheat system.
 

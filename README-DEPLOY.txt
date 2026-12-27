@@ -1,1 +1,1 @@
-Upload index.html and .nojekyll to SMHANCOCK/Hancock-racing on GitHub, then enable Settings > Pages > Deploy from a branch > main > root.
+GitHub Pages: deploy main branch, repository root. Production entry points: index.html and play.html (v19.016).
