@@ -1,4 +1,4 @@
-import {createTransport} from './garage-transport.js?v=6';
+import {createTransport} from './garage-transport.js?v=7';
 import {pushPose,samplePose} from './lan-motion.js?v=1';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
