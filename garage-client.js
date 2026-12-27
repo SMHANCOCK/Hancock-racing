@@ -10,7 +10,7 @@ export function installLAN(game){
  const body=$('lanBody'),message=$('lanMessage');
  const logoSrc=document.querySelector('#menu .hancockLogo')?.getAttribute('src');if(logoSrc)$('lanSelectionLogo').src=logoSrc;
  function say(s=''){message.textContent=s}
- function page(title,html){const selecting=title==='LAN MODE';dialog.classList.toggle('lanSelection',selecting);dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':title;body.innerHTML=html;say()}
+ function page(title,html){const selecting=title==='LAN MODE';dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':title;body.innerHTML=html;say()}
  function button(id,fn){$(id).onclick=fn}
  async function request(action,extra={}){
    const start=Date.now(),data=await transport.request(action,extra);
@@ -19,7 +19,12 @@ export function installLAN(game){
  }
  function profile(){return game.profile()}
  const carRow='<div class="lanCarRow"><div><i class="carPaintDot" id="lanCarPaint"></i><strong id="lanCarName"></strong></div><button id="lanChangeCar" class="lanSecondary" type="button">CHANGE CAR / COLOUR →</button></div>';
- function refreshCarRow(){const p=profile(),name=$('lanCarName'),paint=$('lanCarPaint');if(name)name.textContent=p.carName;if(paint)paint.style.background=p.color}
+ function refreshCarRow(){const p=profile(),name=$('lanCarName'),paint=$('lanCarPaint');if(name)name.textContent=p.carName;if(paint)paint.style.background=p.color;
+  const badge=$('lanJoinCarBadge'),preview=$('lanJoinCarPreview');if(!badge||!preview)return;
+  const card=game.carCard?.(p.car,p.color,preview);if(!card)return;
+  if(badge.getAttribute('src')!==card.logo)badge.src=card.logo;badge.alt=card.manufacturer;badge.dataset.brand=card.brand;
+  $('lanJoinManufacturer').textContent=card.manufacturer;$('lanJoinModel').textContent=card.model;
+ }
  function wireCarRow(){refreshCarRow();button('lanChangeCar',editCar)}
  async function editCar(){
   if(state.editing||state.active)return;const lobby=state.connected,epoch=state.epoch;
@@ -47,23 +52,29 @@ export function installLAN(game){
    button('lanCreate',()=>enter('host',{...profile(),name:$('lanName').value.trim()}));
  }
  function showJoin(){
-   page('JOIN GAME','<div class="lanIntro"><label for="lanName">RACER NAME</label><input id="lanName" maxlength="24" autocomplete="nickname">'+carRow+'<div class="lanListHead"><strong>AVAILABLE MATCHES</strong><button id="lanRefresh" class="lanSecondary">↻ REFRESH</button></div><div id="lanRooms"></div><p class="lanHint">Connect to the same Wi-Fi as the host.</p></div>');
+   page('JOIN GAME',"<div class=\"lanJoinContent\"><div class=\"lanJoinRacer\"><label for=\"lanName\">RACER NAME</label><input id=\"lanName\" maxlength=\"24\" autocomplete=\"nickname\" placeholder=\"Enter your racing name\"></div><div class=\"lanJoinCar\"><div class=\"lanJoinCarLabel\">SELECTED CAR</div><img id=\"lanJoinCarBadge\" class=\"lanJoinCarBadge\" alt=\"\"><div class=\"lanJoinCarIdentity\"><small id=\"lanJoinManufacturer\"></small><strong id=\"lanJoinModel\"></strong></div><canvas id=\"lanJoinCarPreview\" width=\"360\" height=\"170\" aria-label=\"Selected vehicle in your chosen colour\"></canvas><div class=\"lanJoinChange\"><button id=\"lanChangeCar\" class=\"lanSecondary\" type=\"button\">✎ CHANGE CAR / COLOUR →</button></div></div><section class=\"lanJoinMatches\"><div class=\"lanListHead\"><strong>AVAILABLE MATCHES</strong><button id=\"lanRefresh\" class=\"lanSecondary\" type=\"button\">↻ REFRESH</button></div><div id=\"lanRooms\" aria-live=\"polite\"></div></section><p class=\"lanJoinWifi\"><svg aria-hidden=\"true\" viewBox=\"0 0 32 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"><path d=\"M2 6a22 22 0 0 1 28 0M7 12a14 14 0 0 1 18 0M12 18a6 6 0 0 1 8 0\"/><circle cx=\"16\" cy=\"22\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/></svg>CONNECT TO THE SAME WI-FI AS THE HOST.</p></div>");
    $('lanName').value=profile().name;wireCarRow();
    button('lanRefresh',refreshRooms);refreshRooms();
  }
+ function roomNotice(list,title,detail=''){
+  list.replaceChildren();const notice=document.createElement('div');notice.className='lanRoomNotice';
+  const icon=$('lanBadge').querySelector('svg')?.cloneNode(true);if(icon){icon.removeAttribute('class');notice.append(icon)}
+  const titleEl=document.createElement('strong');titleEl.textContent=title;notice.append(titleEl);
+  if(detail){const hint=document.createElement('p');hint.textContent=detail;notice.append(hint)}list.append(notice);
+ }
  async function refreshRooms(){
    const list=$('lanRooms'),refresh=$('lanRefresh');if(!list||state.pending)return;
-   const epoch=++state.epoch;state.pending=true;refresh.disabled=true;list.textContent='Searching for hosted matches…';say();
+   const epoch=++state.epoch;state.pending=true;refresh.disabled=true;roomNotice(list,'SEARCHING FOR MATCHES…');say();
    try{
     const {rooms}=await request('rooms');if(epoch!==state.epoch||!list.isConnected)return;
     list.replaceChildren();
-    if(!rooms.length){list.textContent='No available matches. Ask a friend to host, then refresh.';return}
+    if(!rooms.length){roomNotice(list,'NO AVAILABLE MATCHES','Ask a friend to host a game, then refresh.');return}
     for(const r of rooms){
      const b=document.createElement('button');b.className='lanRoom';const info=document.createElement('span'),label=document.createElement('strong'),desc=document.createElement('small');label.textContent=r.host+'’s match';desc.textContent='SUNSET RACEWAY · 3 LAPS';info.append(label,desc);
      const count=document.createElement('span');count.textContent=r.count+' / 4  JOIN →';b.append(info,count);
      b.onclick=()=>enter('join',{...profile(),name:$('lanName').value.trim(),slot:r.slot,match:r.match});list.append(b);
     }
-   }catch(e){if(epoch===state.epoch&&list.isConnected)list.textContent='Could not find matches: '+e.message}
+   }catch(e){if(epoch===state.epoch&&list.isConnected)roomNotice(list,'COULD NOT FIND MATCHES',e.message)}
    finally{if(epoch===state.epoch){state.pending=false;refresh.disabled=false}}
  }
  async function enter(action,data){
