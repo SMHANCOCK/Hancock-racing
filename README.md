@@ -1,6 +1,6 @@
 # HANCOCK Racing Co.
 
-Browser-based arcade racing game — production release v19.016.
+Browser-based arcade racing game — production release v19.017.
 
 **Play:** https://smhancock.github.io/Hancock-racing/
 
@@ -9,3 +9,5 @@ Grand Prix, Time Trial (existing public leaderboard), and local multiplayer with
 GitHub Pages serves `index.html` and `play.html` from the repository root. The latter keeps the multiplayer connection and fullscreen shell alive when changing circuits.
 
 **Previous solo release:** [v14.9.33](https://smhancock.github.io/Hancock-racing/legacy-v14.9.33-play.html). The separate garage LAN test URL remains available.
+
+Controls: touch or mouse buttons, keyboard (WASD/arrows, Space for drift, Escape for pause/back), or a browser-compatible controller (left stick/D-pad, A/RT accelerate, B/LT brake, RB/LB drift, Start pause; A confirm, B back in menus). The controller uses the browser Gamepad API; unusual mappings may need device-specific calibration.
