@@ -1,4 +1,4 @@
-import {createTransport} from './garage-transport.js?v=4';
+import {createTransport} from './garage-transport.js?v=5';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
  const state={session:null,room:null,round:0,clockOffset:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null};
@@ -103,8 +103,8 @@ export function installLAN(game){
      const b=document.createElement('button');b.className='lanRoom';b.type='button';b.innerHTML="<span class=\"lanRoomHost\"><svg viewBox=\"0 0 36 36\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"9\" r=\"5.5\"/><circle cx=\"6\" cy=\"12\" r=\"4\"/><circle cx=\"30\" cy=\"12\" r=\"4\"/><path d=\"M10 27v-5a8 8 0 0 1 16 0v5zM0 26v-5a6 6 0 0 1 9-5c-2 3-2 7-2 10zm29 0c0-3 0-7-2-10a6 6 0 0 1 9 5v5z\"/></svg><span class=\"lanRoomHostText\"><strong class=\"lanRoomTitle\"></strong><small class=\"lanRoomHostName\"></small></span></span><img class=\"lanRoomArt\" alt=\"\"><span class=\"lanRoomTrack\"></span><span class=\"lanRoomStat lanRoomLaps\"><svg viewBox=\"0 0 36 36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 34 7-29c8-5 15 7 22 1l-5 20c-8 4-15-7-22-2\"/><g fill=\"currentColor\" stroke=\"none\"><path d=\"m12 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z\"/></g></svg><b></b></span><span class=\"lanRoomStat lanRoomCount\"><svg viewBox=\"0 0 36 36\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"9\" r=\"5.5\"/><circle cx=\"6\" cy=\"12\" r=\"4\"/><circle cx=\"30\" cy=\"12\" r=\"4\"/><path d=\"M10 27v-5a8 8 0 0 1 16 0v5zM0 26v-5a6 6 0 0 1 9-5c-2 3-2 7-2 10zm29 0c0-3 0-7-2-10a6 6 0 0 1 9 5v5z\"/></svg><b></b></span><span class=\"lanRoomJoin\">JOIN →</span>";
      b.querySelector('.lanRoomTitle').textContent=r.host+'’s match';b.querySelector('.lanRoomHostName').textContent='HOST: '+r.host;
      const art=b.querySelector('.lanRoomArt');art.src=tracks[r.track]?.art||tracks.sunset.art;art.alt=trackName(r.track);
-     b.querySelector('.lanRoomTrack').textContent=trackName(r.track);b.querySelector('.lanRoomLaps b').textContent=lapName(r.laps);b.querySelector('.lanRoomCount b').textContent=r.count+' / 4';
-     b.setAttribute('aria-label','Join '+r.host+'’s match, '+trackName(r.track)+', '+lapName(r.laps)+', '+r.count+' of 4 racers');
+     b.querySelector('.lanRoomTrack').textContent=trackName(r.track);b.querySelector('.lanRoomLaps b').textContent=lapName(r.laps);b.querySelector('.lanRoomCount b').textContent=r.count+' / '+(r.maxPlayers||4);
+     b.setAttribute('aria-label','Join '+r.host+'’s match, '+trackName(r.track)+', '+lapName(r.laps)+', '+r.count+' of '+(r.maxPlayers||4)+' racers');
      b.onclick=()=>joinRoom(r);list.append(b);
     }
    }catch(e){if(epoch===state.epoch&&list.isConnected)roomNotice(list,'COULD NOT FIND MATCHES',e.message)}
@@ -126,8 +126,8 @@ export function installLAN(game){
   if(!p.ready&&(game.track()!==state.room.track||!game.sceneryReady())){say('Wait for scenery to finish loading.');return}command('ready',{ready:!p.ready,track:game.track(),laps:state.room.laps});
  }
  function renderLobbyPlayers(r){
-  const list=$('lanPlayers'),keep=new Set();if(!list)return;
-  for(let slot=0;slot<4;slot++){
+  const list=$('lanPlayers'),keep=new Set();if(!list)return;list.style.gridTemplateRows='repeat('+(r.maxPlayers||4)+',minmax(0,1fr))';
+  for(let slot=0;slot<(r.maxPlayers||4);slot++){
    const p=r.players.find(p=>p.slot===slot),key=p?p.id:'open-'+slot;keep.add(key);
    let row=Array.from(list.children).find(el=>el.dataset.player===key);
    if(!row){
@@ -156,20 +156,32 @@ export function installLAN(game){
    }
   }
   for(const row of Array.from(list.children))if(!keep.has(row.dataset.player))row.remove();
-  for(let slot=0;slot<4;slot++){const key=r.players.find(p=>p.slot===slot)?.id||'open-'+slot;const row=Array.from(list.children).find(el=>el.dataset.player===key);if(row&&list.children[slot]!==row)list.insertBefore(row,list.children[slot]||null)}
+  for(let slot=0;slot<(r.maxPlayers||4);slot++){const key=r.players.find(p=>p.slot===slot)?.id||'open-'+slot;const row=Array.from(list.children).find(el=>el.dataset.player===key);if(row&&list.children[slot]!==row)list.insertBefore(row,list.children[slot]||null)}
  }
  function openLobbySettings(){
-  if(state.editing||$('lanLobbySettings')||!state.room||state.room.phase!=='lobby')return;const room=state.room,panel=document.createElement('div');panel.id='lanLobbySettings';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Race settings');
-  panel.innerHTML='<div class="lanLobbySettingsPanel"><div class="lanLobbySettingsHead"><strong>RACE SETTINGS</strong><button id="lanCloseLobbySettings" class="lanSecondary" type="button">← BACK</button></div><div id="lanLobbyConfig"></div><button id="lanChangeCar" type="button" class="lanSecondary">✎ CHANGE CAR / COLOUR →</button></div>';
-  body.append(panel);const close=()=>{panel.remove();$('lanRaceSettings')?.focus()};$('lanCloseLobbySettings').onclick=close;$('lanChangeCar').onclick=()=>{close();editCar()};
-  const config=$('lanLobbyConfig');if(room.host){
-   config.innerHTML='<div class="lanRematchTracks"></div><label class="lanRematchLaps">NUMBER OF LAPS <select id="lanRematchLaps">'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'">'+lapName(i+1)+'</option>').join('')+'</select></label><button id="lanApplyConfig" type="button">APPLY RACE SETTINGS →</button>';
-   let selected=room.track;const choices=config.querySelector('.lanRematchTracks');
-   for(const [id,track] of Object.entries(tracks)){const b=document.createElement('button');b.type='button';b.className='lanTrackChoice';b.setAttribute('aria-pressed',String(id===selected));b.disabled=!shared&&id!==room.track;const art=document.createElement('img');art.src=track.art;art.alt='';const label=document.createElement('strong');label.textContent=track.name;b.append(art,label);choices.append(b);b.onclick=()=>{selected=id;for(const choice of choices.children)choice.setAttribute('aria-pressed',String(choice===b))}}
-   $('lanRematchLaps').value=String(room.laps);if(!shared){const note=document.createElement('p');note.textContent='Open the main game link to enable circuit changes between races.';config.append(note)}
-   $('lanApplyConfig').onclick=async()=>{const b=$('lanApplyConfig');b.disabled=true;const ok=await command('config',{track:selected,laps:Number($('lanRematchLaps').value)});if(ok)close();else if(b.isConnected)b.disabled=false};
-  }else{config.textContent=trackName(room.track)+' · '+lapName(room.laps)+' — Race settings are controlled by the host.'}
-  $('lanCloseLobbySettings').focus();
+  if(state.editing||$('lanLobbySettings')||!state.room||state.room.phase!=='lobby')return;
+  const room=state.room,panel=document.createElement('div');panel.id='lanLobbySettings';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Race settings');
+  const flag='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 37 13 5c8-5 15 8 23 1l-6 22c-8 4-15-8-23-2"/><g fill="currentColor" stroke="none"><path d="m13 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z"/></g></svg>';
+  const people='<svg viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><circle cx="20" cy="10" r="6"/><circle cx="6" cy="14" r="4.5"/><circle cx="34" cy="14" r="4.5"/><path d="M10 33v-7a10 10 0 0 1 20 0v7zM0 31v-6a7 7 0 0 1 9-6c-2 3-3 7-3 12zm34 0c0-5-1-9-3-12a7 7 0 0 1 9 6v6z"/></svg>';
+  const chip='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="24" height="24" rx="4"/><rect x="14" y="14" width="12" height="12" rx="2"/><path d="M12 3v5m8-5v5m8-5v5M12 32v5m8-5v5m8-5v5M3 12h5m-5 8h5m-5 8h5m24-16h5m-5 8h5m-5 8h5"/></svg>';
+  panel.innerHTML='<div class="lanLobbySettingsPanel"><div class="lanSettingsLogo"><img alt="Hancock Racing Co."></div><header class="lanLobbySettingsHead"><h2>RACE SETTINGS</h2><button id="lanCloseLobbySettings" class="lanSecondary" type="button">← BACK</button></header><div id="lanLobbyConfig"><section class="lanSettingsCircuit"><h3>SELECT CIRCUIT</h3><div class="lanCircuitCarousel"><button id="lanPrevCircuit" type="button" aria-label="Previous circuit">‹</button><div class="lanSettingsTrackCard"><img id="lanSettingsArt" alt=""><div><svg viewBox="0 0 180 100" aria-hidden="true"><path id="lanSettingsPath" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg><strong id="lanSettingsName"></strong></div></div><button id="lanNextCircuit" type="button" aria-label="Next circuit">›</button></div><div id="lanSettingsDots"></div></section><section class="lanSettingsOptions"><div class="lanSettingsOption">'+flag+'<strong>NUMBER OF LAPS</strong><div class="lanSettingsStepper"><button id="lanLapsDown" aria-label="Fewer laps" type="button">−</button><b id="lanSettingsLaps"></b><button id="lanLapsUp" aria-label="More laps" type="button">+</button></div></div><div class="lanSettingsOption">'+people+'<strong>MAX PLAYERS</strong><div class="lanSettingsStepper"><button id="lanMaxDown" aria-label="Fewer players" type="button">−</button><b id="lanSettingsMax"></b><button id="lanMaxUp" aria-label="More players" type="button">+</button></div></div><div class="lanSettingsOption">'+chip+'<strong>AI DRIVERS</strong><div class="lanSettingsAI" aria-label="AI racers are off in LAN mode"><span>OFF</span><button type="button" disabled title="LAN mode is human-only">ON</button></div></div></section></div><footer class="lanSettingsFooter"><p id="lanSettingsNotice" role="status"></p><button id="lanApplyConfig" type="button">'+flag+' APPLY SETTINGS →</button></footer></div>';
+  body.append(panel);panel.querySelector('.lanSettingsLogo img').src=$('lanSelectionLogo').src;
+  const close=()=>{panel.remove();$('lanRaceSettings')?.focus()};$('lanCloseLobbySettings').onclick=close;
+  const ids=Object.keys(tracks);let index=ids.indexOf(room.track),laps=room.laps,maxPlayers=room.maxPlayers||4;
+  const dots=$('lanSettingsDots');
+  for(const [i,id] of ids.entries()){const dot=document.createElement('button');dot.type='button';dot.setAttribute('aria-label',trackName(id));dot.onclick=()=>{index=i;render()};dots.append(dot)}
+  const canTrack=room.host&&!!shared;
+  function render(){const id=ids[index],track=tracks[id];$('lanSettingsArt').src=track.art;$('lanSettingsArt').alt=track.name;$('lanSettingsName').textContent=track.name;$('lanSettingsPath').setAttribute('d',game.trackOutline?.(id)||'');
+   $('lanSettingsLaps').textContent=lapName(laps);$('lanSettingsMax').textContent=maxPlayers;
+   $('lanPrevCircuit').disabled=$('lanNextCircuit').disabled=!canTrack;for(const [i,dot] of Array.from(dots.children).entries()){dot.disabled=!canTrack;dot.setAttribute('aria-pressed',String(i===index))}
+   $('lanLapsDown').disabled=!room.host||laps<=1;$('lanLapsUp').disabled=!room.host||laps>=10;$('lanMaxDown').disabled=!room.host||maxPlayers<=Math.max(2,state.room?.players.length||2);$('lanMaxUp').disabled=!room.host||maxPlayers>=4;
+  }
+  $('lanPrevCircuit').onclick=()=>{index=(index+ids.length-1)%ids.length;render()};$('lanNextCircuit').onclick=()=>{index=(index+1)%ids.length;render()};
+  $('lanLapsDown').onclick=()=>{laps=Math.max(1,laps-1);render()};$('lanLapsUp').onclick=()=>{laps=Math.min(10,laps+1);render()};
+  $('lanMaxDown').onclick=()=>{maxPlayers=Math.max(Math.max(2,state.room.players.length),maxPlayers-1);render()};$('lanMaxUp').onclick=()=>{maxPlayers=Math.min(4,maxPlayers+1);render()};
+  $('lanSettingsNotice').textContent=!room.host?'Only the host can change race settings.':!shared?'Use the main game link to change circuits.':'LAN races are human-only.';
+  if(!room.host){$('lanApplyConfig').hidden=true}else $('lanApplyConfig').onclick=async()=>{const b=$('lanApplyConfig');b.disabled=true;const ok=await command('config',{track:ids[index],laps,maxPlayers});if(ok)close();else if(b.isConnected){b.disabled=false;$('lanSettingsNotice').textContent=message.textContent||'Unable to apply settings.'}};
+  render();$('lanCloseLobbySettings').focus();
  }
  function showLobby(r){
   page('RACE LOBBY',"<div class=\"lanLobbyContent\"><section class=\"lanLobbyCircuit\"><div class=\"lanLobbyCircuitArt\"><img id=\"lanLobbyTrackArt\" alt=\"\"></div><div class=\"lanLobbyCircuitInfo\"><div><h2 id=\"lanLobbyCircuit\"></h2><div class=\"lanLobbyStats\"><span><svg viewBox=\"0 0 36 36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 34 7-29c8-5 15 7 22 1l-5 20c-8 4-15-7-22-2\"/><g fill=\"currentColor\" stroke=\"none\"><path d=\"m12 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z\"/></g></svg><b id=\"lanLobbyLaps\"></b></span><span><svg viewBox=\"0 0 36 36\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"9\" r=\"5.5\"/><circle cx=\"6\" cy=\"12\" r=\"4\"/><circle cx=\"30\" cy=\"12\" r=\"4\"/><path d=\"M10 27v-5a8 8 0 0 1 16 0v5zM0 26v-5a6 6 0 0 1 9-5c-2 3-2 7-2 10zm29 0c0-3 0-7-2-10a6 6 0 0 1 9 5v5z\"/></svg><b id=\"lanCount\"></b></span></div></div><svg id=\"lanLobbyTrackOutline\" viewBox=\"0 0 180 100\" aria-label=\"Circuit outline\"><path id=\"lanLobbyPathGlow\" fill=\"none\" stroke=\"#ff3344\" stroke-width=\"9\" stroke-linejoin=\"round\" opacity=\".25\"/><path id=\"lanLobbyPath\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.8\" stroke-linejoin=\"round\"/></svg></div></section><div id=\"lanPlayers\" class=\"lanLobbyPlayers\"></div><div class=\"lanLobbyActions\"><button id=\"lanRaceSettings\" class=\"lanSecondary\" type=\"button\">⚙ RACE SETTINGS</button><button id=\"lanLobbyCar\" class=\"lanSecondary\" type=\"button\">✎ CHANGE CAR / COLOUR</button><button id=\"lanStart\" type=\"button\"><svg viewBox=\"0 0 36 36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 34 7-29c8-5 15 7 22 1l-5 20c-8 4-15-7-22-2\"/><g fill=\"currentColor\" stroke=\"none\"><path d=\"m12 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z\"/></g></svg><span id=\"lanStartLabel\">START RACE →</span></button></div></div>");
@@ -179,7 +191,7 @@ export function installLAN(game){
  }
  function updateLobby(r){
   if(!$('lanPlayers')||!$('lanStart'))return;
-  $('lanCount').textContent=r.players.length+' / 4 PLAYERS';$('lanLobbyCircuit').textContent=trackName(r.track);$('lanLobbyLaps').textContent=lapName(r.laps);
+  $('lanCount').textContent=r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS';$('lanLobbyCircuit').textContent=trackName(r.track);$('lanLobbyLaps').textContent=lapName(r.laps);
   const mine=r.players.find(p=>p.id===r.you);if(!mine)return;game.setCar(mine.car,mine.color);renderLobbyPlayers(r);
   $('lanRaceSettings').disabled=state.editing;$('lanLobbyCar').disabled=state.editing;$('lanStartLabel').textContent=r.host?'START RACE →':'WAITING FOR HOST';$('lanStart').disabled=!r.host||state.editing||r.players.length<2||!r.players.every(p=>p.ready);
  }

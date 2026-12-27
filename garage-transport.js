@@ -1,9 +1,9 @@
 // Browser-only LAN transport. PeerServer brokers the handshake; race messages
 // run over WebRTC data channels. No STUN or TURN servers are configured.
-const PREFIX='hancock-wifi-v7-';
+const PREFIX='hancock-wifi-v8-';
 const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
-function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');return {track:d.track,laps:d.laps}}
+function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
 const SLOTS=4;
 const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate']);
 const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
@@ -39,15 +39,15 @@ function profile(d){
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
  register(key,d,host=false){
-  if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=4)throw Error('Match full (4 players).');
+  if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
-  const used=new Set([...this.players.values()].map(p=>p.slot)),slot=[0,1,2,3].find(s=>!used.has(s));
+  const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
   const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
+  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -60,7 +60,7 @@ export class Room {
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
   else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;p.ready=false}
-  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig(d);if(next.track!==this.track||next.laps!==this.laps){Object.assign(this,next);for(const v of this.players.values())v.ready=false}}
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values())v.ready=false}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
@@ -113,7 +113,7 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     if(JSON.stringify(msg).length>4096)throw Error('Request too large.');
     if(!joined){
      if(msg.action==='discover'){
-      const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<4,host:host.name,count:room.players.size,track:room.track,laps:room.laps,match:room.code};
+      const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<room.maxPlayers,host:host.name,count:room.players.size,maxPlayers:room.maxPlayers,track:room.track,laps:room.laps,match:room.code};
      }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code||msg.data.track!==room.track||msg.data.laps!==room.laps)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
     }
     else{if(!['ready','loadout','poll','leave','continue'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
@@ -145,9 +145,9 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     c.on('data',m=>{if(m?.id===1)done(m.error?Error(m.error):null,m.result)});
     c.on('close',()=>done(Error('Host disconnected')));c.on('error',e=>done(e));
    });
-   if(epoch!==generation||!response?.available||typeof response.match!=='string'||!Number.isInteger(response.count)||response.count<1||response.count>=4)return null;
+   if(epoch!==generation||!response?.available||typeof response.match!=='string'||!Number.isInteger(response.count)||response.count<1||!Number.isInteger(response.maxPlayers)||response.maxPlayers<2||response.maxPlayers>4||response.count>=response.maxPlayers)return null;
    if(!TRACKS.has(response.track)||!validLaps(response.laps))return null;
-   return {slot,match:response.match,host:String(response.host).slice(0,24),count:response.count,track:response.track,laps:response.laps};
+   return {slot,match:response.match,host:String(response.host).slice(0,24),count:response.count,maxPlayers:response.maxPlayers,track:response.track,laps:response.laps};
   }catch{return null}finally{try{c.close()}catch{}}
  }
  async function request(action,data={}){
