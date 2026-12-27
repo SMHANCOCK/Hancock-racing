@@ -1,6 +1,6 @@
 // Browser-only LAN transport. PeerServer brokers the handshake; race messages
 // run over WebRTC data channels. No STUN or TURN servers are configured.
-const PREFIX='hancock-wifi-v5-';
+const PREFIX='hancock-wifi-v6-';
 const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');return {track:d.track,laps:d.laps}}
@@ -37,37 +37,42 @@ function profile(d){
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
 }
 export class Room {
- constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.round=0;this.players=new Map();this.host=null}
+ constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=4)throw Error('Match full (4 players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=[0,1,2,3].find(s=>!used.has(s));
-  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,phase:this.phase,startAt:this.startAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
+  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
  }
- drop(key){this.players.delete(key)}
+ drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
+ advance(t){
+  if(this.phase!=='race')return;
+  if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected))this.returnAt=t+12000;
+  if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.state=null;p.finish=null;p.finishPlace=null}}}
+ }
  act(key,action,d={}){
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
-  const t=this.clock();p.seen=t;
-  if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');p.ready=d.ready===true}
+  const t=this.clock();p.seen=t;this.advance(t);
+  if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
   else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;p.ready=false}
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig(d);if(next.track!==this.track||next.laps!==this.laps){Object.assign(this,next);for(const v of this.players.values())v.ready=false}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
-   this.phase='race';this.startAt=t+4500;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null}
+   this.phase='race';this.startAt=t+4500;this.returnAt=0;this.finishCount=0;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null}
   }else if(action==='reset'){
-   if(key!==this.host||this.phase!=='race'||![...this.players.values()].every(v=>v.finish!==null))throw Error('Wait for all racers to finish.');
-   this.phase='lobby';this.startAt=0;for(const v of this.players.values()){v.ready=false;v.state=null;v.finish=null}
+   if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
   }else if(action==='poll'){
    if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
     const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
      const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
     }
-    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=this.laps)p.finish=t-this.startAt;
+    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
    }
   }else if(action==='leave'){this.drop(key);return {ok:true}}
   else throw Error('Unknown action.');
