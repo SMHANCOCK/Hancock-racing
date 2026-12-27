@@ -1,7 +1,8 @@
-import {createTransport} from './garage-transport.js?v=5';
+import {createTransport} from './garage-transport.js?v=6';
+import {pushPose,samplePose} from './lan-motion.js?v=1';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
- const state={session:null,room:null,round:0,clockOffset:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null};
+ const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null};
  const remote=new Map();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'}};
  const trackName=id=>tracks[id]?.name||'SUNSET RACEWAY';
@@ -18,7 +19,7 @@ export function installLAN(game){
  function button(id,fn){$(id).onclick=fn}
  async function request(action,extra={}){
    const start=Date.now(),data=await transport.request(action,extra);
-   if(data.serverTime)state.clockOffset=data.serverTime-(start+Date.now())/2;
+   if(data.serverTime){const end=Date.now(),rtt=end-start,offset=data.serverTime-(start+end)/2;if(rtt+10<state.clockBestRtt||!Number.isFinite(state.clockBestRtt)){state.clockBestRtt=rtt;state.clockOffset=offset}else if(rtt<=state.clockBestRtt+65){state.clockOffset+=Math.max(-4,Math.min(4,(offset-state.clockOffset)*.12));state.clockBestRtt=Math.min(state.clockBestRtt,rtt)}if(action==='poll')state.latency=state.latency?state.latency*.8+rtt*.2:rtt}
    return data;
  }
  function profile(){return game.profile()}
@@ -206,7 +207,7 @@ export function installLAN(game){
  function removeRemote(){for(const v of remote.values())game.remove(v);remote.clear()}
  function syncRemote(r){
    for(const [id,v] of remote)if(!r.players.some(p=>p.id===id&&!p.disconnected)){game.remove(v);remote.delete(id)}
-   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state)v.target=p.state;v.finisher=p.finish!==null?p:null}
+   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state){if(!v.poseHistory)v.poseHistory=[];pushPose(v.poseHistory,p.state,Date.now()+state.clockOffset)}v.finisher=p.finish!==null?p:null}
  }
  function consume(r){
    state.room=r;
@@ -216,11 +217,11 @@ export function installLAN(game){
    else if(r.phase==='lobby')updateLobby(r);
    if(r.phase==='race'){syncRemote(r);if(state.finished)renderResults(r)}
  }
- function schedule(){clearTimeout(state.timer);if(!state.connected||state.switching)return;state.timer=setTimeout(poll,state.active&&!state.finished?100:state.active&&state.finished&&state.room?.players.find(p=>p.id===state.room.you)?.finish==null?25:650)}
+ function schedule(){clearTimeout(state.timer);if(!state.connected||state.switching)return;const racing=state.active&&!state.finished,submittingFinish=state.active&&state.finished&&state.room?.players.find(p=>p.id===state.room.you)?.finish==null;const interval=racing?40:submittingFinish?25:650;const wait=racing?Math.max(10,interval-(performance.now()-state.lastPollAt)):interval;state.timer=setTimeout(poll,state.failures?Math.max(250,wait):wait)}
  async function poll(){
    if(!state.connected||state.switching)return;const epoch=state.epoch;
    if(state.pending){schedule();return}
-   state.pending=true;
+   state.pending=true;state.lastPollAt=performance.now();
    try{const r=await request('poll',{round:state.round,state:state.active?(state.finalPose||game.pose(false)):null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
    catch(e){if(epoch!==state.epoch)return;if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
    finally{if(epoch===state.epoch){state.pending=false;schedule()}}
@@ -249,7 +250,7 @@ export function installLAN(game){
  function finish(){if(state.finished)return;state.finished=true;state.finalPose=game.pose(true);game.stop();renderResults(state.room);schedule()}
  function endLocal(error=''){
    try{wakeLock?.release()}catch{}wakeLock=null;
-   clearTimeout(state.timer);state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;removeRemote();game.home();open();say(error)
+   clearTimeout(state.timer);state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
  }
  async function leave(){
    const hadSession=state.connected;endLocal();if(hadSession)try{await transport.request('leave')}catch{transport.close()}else transport.close()
@@ -265,5 +266,5 @@ export function installLAN(game){
   else showJoin(false);
   if($('lanName'))$('lanName').value=data.name||profile().name;enter(pending.action,data);
  }
- return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));if(v.target)game.interpolate(v,dt)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'LAN';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
+ return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},get latency(){return state.latency},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{});if(v.target)game.interpolate(v,dt)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'LAN';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
 }

@@ -1,6 +1,6 @@
 # HANCOCK Racing Co.
 
-Browser-based arcade racing game — production release v19.017.
+Browser-based arcade racing game — production release v19.018.
 
 **Play:** https://smhancock.github.io/Hancock-racing/
 
@@ -11,3 +11,5 @@ GitHub Pages serves `index.html` and `play.html` from the repository root. The l
 **Previous solo release:** [v14.9.33](https://smhancock.github.io/Hancock-racing/legacy-v14.9.33-play.html). The separate garage LAN test URL remains available.
 
 Controls: touch or mouse buttons, keyboard (WASD/arrows, Space for drift, Escape for pause/back), or a browser-compatible controller (left stick/D-pad, A/RT accelerate, B/LT brake, RB/LB drift, Start pause; A confirm, B back in menus). The controller uses the browser Gamepad API; unusual mappings may need device-specific calibration.
+
+LAN performance: 25 Hz target pose updates with bounded interpolation/extrapolation, one request in flight, and automatic mobile render scaling only when sustained frame times are slow. Add `&lanStats=1` to the play URL for FPS, round-trip latency and render scale.
