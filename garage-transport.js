@@ -1,0 +1,186 @@
+// Browser-only LAN transport. PeerServer brokers the handshake; race messages
+// run over WebRTC data channels. No STUN or TURN servers are configured.
+const PREFIX='hancock-wifi-v4-';
+const SLOTS=4;
+const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate']);
+const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
+let tagPromise=null,tagAt=0;
+export function networkTag(){
+ // Group candidate hosts by their shared public IPv4; no raw IP is stored.
+ // A direct WebRTC handshake is still required before any match is listed.
+ if(!tagPromise||Date.now()-tagAt>60000){tagAt=Date.now();tagPromise=(async()=>{
+  const res=await fetch('https://api.ipify.org?format=json',{cache:'no-store',signal:AbortSignal.timeout(8000),referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error('Could not identify your Wi-Fi connection.');
+  const {ip}=await res.json();if(typeof ip!=='string'||!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip))throw Error('No shared IPv4 connection detected.');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hancock-wifi-v4:'+ip));
+  return Array.from(new Uint8Array(hash).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+ })().catch(e=>{tagPromise=null;throw e});}
+ return tagPromise;
+}
+function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
+let loading;
+export function loadPeer(){
+ if(globalThis.Peer)return Promise.resolve(globalThis.Peer);
+ if(!loading)loading=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';script.async=true;
+  const timeout=setTimeout(()=>{script.remove();reject(Error('Connection service did not load. Check your internet connection.'))},12000);
+  script.onload=()=>{clearTimeout(timeout);globalThis.Peer?resolve(globalThis.Peer):reject(Error('Connection library unavailable.'))};
+  script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error('Unable to load connection service.'))};document.head.append(script);
+ }).catch(e=>{loading=null;throw e});
+ return loading;
+}
+function profile(d){
+ const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
+ return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
+}
+export class Room {
+ constructor(code,clock=Date.now){this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.round=0;this.players=new Map();this.host=null}
+ register(key,d,host=false){
+  if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=4)throw Error('Match full (4 players).');
+  if(this.players.has(key))throw Error('Already joined.');
+  const used=new Set([...this.players.values()].map(p=>p.slot)),slot=[0,1,2,3].find(s=>!used.has(s));
+  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  return this.snapshot(key);
+ }
+ snapshot(key){
+  if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
+  return {code:this.code,phase:this.phase,startAt:this.startAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:'sunset'};
+ }
+ drop(key){this.players.delete(key)}
+ act(key,action,d={}){
+  const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
+  const t=this.clock();p.seen=t;
+  if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');p.ready=d.ready===true}
+  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;p.ready=false}
+  else if(action==='start'){
+   if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
+   if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
+   this.phase='race';this.startAt=t+4500;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null}
+  }else if(action==='reset'){
+   if(key!==this.host||this.phase!=='race'||![...this.players.values()].every(v=>v.finish!==null))throw Error('Wait for all racers to finish.');
+   this.phase='lobby';this.startAt=0;for(const v of this.players.values()){v.ready=false;v.state=null;v.finish=null}
+  }else if(action==='poll'){
+   if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
+    const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,3.999]]){
+     const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
+    }
+    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=3)p.finish=t-this.startAt;
+   }
+  }else if(action==='leave'){this.drop(key);return {ok:true}}
+  else throw Error('Unknown action.');
+  return this.snapshot(key);
+ }
+}
+function waitEvent(obj,event,timeout,description){
+ return new Promise((resolve,reject)=>{let finished=false;const done=(err,value)=>{if(finished)return;finished=true;clearTimeout(timer);obj.off?.(event,onOpen);obj.off?.('error',onError);obj.off?.('close',onClose);err?reject(err):resolve(value)};const onOpen=v=>done(null,v),onError=e=>{const err=Error(e?.message||description);err.type=e?.type;done(err)},onClose=()=>done(Error(description));const timer=setTimeout(()=>done(Error(description)),timeout);obj.on(event,onOpen);obj.on('error',onError);obj.on('close',onClose)});
+}
+export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTag}={}){
+ let peer=null,conn=null,room=null,hostKey=null,kind=null,sequence=0,epoch=0,janitor=0;
+ const waiting=new Map(),clients=new Map();
+ function close(){
+  epoch++;clearInterval(janitor);janitor=0;
+  for(const v of waiting.values()){clearTimeout(v.timer);v.reject(Error('Match disconnected.'))}waiting.clear();
+  const oldPeer=peer,oldConn=conn;peer=null;conn=null;room=null;hostKey=null;kind=null;
+  for(const c of clients.values())try{c.close()}catch{}clients.clear();
+  try{oldConn?.close()}catch{}try{oldPeer?.destroy()}catch{}
+ }
+ async function init(id){
+  const generation=epoch,Peer=await loader();if(epoch!==generation)throw Error('Connection cancelled.');
+  const options={host:'0.peerjs.com',port:443,secure:true,path:'/',debug:0,config:{iceServers:[],iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
+  const p=id?new Peer(id,options):new Peer(options);peer=p;
+  p.on('error',()=>{});p.on('disconnected',()=>{if(peer===p&&!p.destroyed)try{p.reconnect()}catch{}});
+  try{await waitEvent(p,'open',12000,'Connection service unavailable. Please try again.');if(epoch!==generation)throw Error('Connection cancelled.');return p}
+  catch(e){try{p.destroy()}catch{}if(peer===p)peer=null;throw e}
+ }
+ function bindHost(c){
+  if(!room||clients.size>=8){c.close();return}
+  const key=randomId();clients.set(key,c);let joined=false,last=clock(),lastAnswer=0;
+  const discard=()=>{clients.delete(key);room?.drop(key)};
+  c.on('close',discard);c.on('error',discard);
+  c.on('data',msg=>{
+   if(!room||clients.get(key)!==c||!msg||!Number.isSafeInteger(msg.id)||typeof msg.action!=='string'||typeof msg.data!=='object'||!msg.data)return;
+   if(msg.id<=lastAnswer)return;lastAnswer=msg.id;last=clock();
+   let result,error;
+   try{
+    if(JSON.stringify(msg).length>4096)throw Error('Request too large.');
+    if(!joined){
+     if(msg.action==='discover'){
+      const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<4,host:host.name,count:room.players.size,track:'sunset',match:room.code};
+     }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
+    }
+    else{if(!['ready','loadout','poll','leave'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
+   }catch(e){error=e.message}
+   try{if(c.open)c.send({id:msg.id,result,error})}catch{discard()}
+   if(msg.action==='discover'||msg.action==='leave'&&joined)setTimeout(()=>{discard();try{c.close()}catch{}},50);
+  });
+  c._hancockLast=()=>last;
+ }
+ function remoteRequest(action,data){
+  if(!conn?.open)return Promise.reject(Error('Host disconnected. Please rejoin.'));
+  return new Promise((resolve,reject)=>{
+   const id=++sequence,timer=setTimeout(()=>{waiting.delete(id);reject(Error('Host did not respond.'))},3500);
+   waiting.set(id,{resolve,reject,timer});
+   try{conn.send({id,action,data})}catch(e){clearTimeout(timer);waiting.delete(id);reject(e)}
+  });
+ }
+ async function probe(p,tag,slot,generation){
+  const id=slotId(tag,slot),c=p.connect(id,{serialization:'json',reliable:false});
+  c.on('error',()=>{});
+  try{
+   const response=await new Promise((resolve,reject)=>{
+    let finished=false;
+    const done=(err,value)=>{if(finished)return;finished=true;clearTimeout(timer);p.off?.('error',onError);err?reject(err):resolve(value)};
+    const onError=e=>{if(e?.type==='peer-unavailable'&&String(e.message).includes(id))done(Error('No host in this slot'))};
+    const timer=setTimeout(()=>done(Error('No direct response')),6500);
+    p.on('error',onError);
+    c.on('open',()=>{try{c.send({id:1,action:'discover',data:{}})}catch(e){done(e)}});
+    c.on('data',m=>{if(m?.id===1)done(m.error?Error(m.error):null,m.result)});
+    c.on('close',()=>done(Error('Host disconnected')));c.on('error',e=>done(e));
+   });
+   if(epoch!==generation||!response?.available||typeof response.match!=='string'||!Number.isInteger(response.count)||response.count<1||response.count>=4)return null;
+   return {slot,match:response.match,host:String(response.host).slice(0,24),count:response.count,track:'sunset'};
+  }catch{return null}finally{try{c.close()}catch{}}
+ }
+ async function request(action,data={}){
+  if(action==='rooms'){
+   close();const generation=epoch;
+   try{
+    const tag=await tagger();if(epoch!==generation)throw Error('Search cancelled.');
+    const p=await init();const found=await Promise.all(Array.from({length:SLOTS},(_,slot)=>probe(p,tag,slot,generation)));
+    if(epoch!==generation)throw Error('Search cancelled.');return {rooms:found.filter(Boolean)}
+   }finally{if(epoch===generation)close()}
+  }
+  if(action==='host'){
+   close();const generation=epoch;
+   try{
+    const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
+    let p=null;for(let slot=0;slot<SLOTS;slot++){
+     try{p=await init(slotId(tag,slot));break}catch(e){if(e.type!=='unavailable-id')throw e}
+    }
+    if(!p)throw Error('All four local hosting slots are occupied. Join a match instead.');
+    if(epoch!==generation)throw Error('Connection cancelled.');
+    room=new Room(randomId(),clock);hostKey=randomId();kind='host';
+    p.on('connection',bindHost);
+    janitor=setInterval(()=>{for(const [key,c] of clients){if(clock()-c._hancockLast()>20000){clients.delete(key);room?.drop(key);try{c.close()}catch{}}}},3000);
+    return room.register(hostKey,data,true)
+   }catch(e){if(epoch===generation)close();throw e}
+  }
+  if(action==='join'){
+   if(!Number.isInteger(data.slot)||data.slot<0||data.slot>=SLOTS||typeof data.match!=='string')throw Error('Choose a match from the list.');
+   close();const generation=epoch;
+   try{
+    const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
+    const p=await init();if(epoch!==generation)throw Error('Connection cancelled.');
+    const c=p.connect(slotId(tag,data.slot),{serialization:'json',reliable:false});conn=c;kind='guest';
+    c.on('error',()=>{});c.on('data',msg=>{if(conn!==c||!msg||!Number.isSafeInteger(msg.id))return;const w=waiting.get(msg.id);if(!w)return;waiting.delete(msg.id);clearTimeout(w.timer);msg.error?w.reject(Error(msg.error)):w.resolve(msg.result)});
+    c.on('close',()=>{if(conn===c)for(const [id,w] of waiting){clearTimeout(w.timer);w.reject(Error('Host left the match.'));waiting.delete(id)}});
+    await waitEvent(c,'open',12000,'Could not reach host. Refresh the list and check Wi-Fi.');if(epoch!==generation)throw Error('Connection cancelled.');
+    return await remoteRequest('join',data)
+   }catch(e){if(epoch===generation)close();throw e}
+  }
+  if(kind==='host'){if(action==='leave'){close();return {ok:true}}return room.act(hostKey,action,data)}
+  if(kind==='guest'){if(action==='leave'){const generation=epoch;try{return await remoteRequest(action,data)}finally{if(epoch===generation)close()}}return remoteRequest(action,data)}
+  throw Error('Not connected to a match.');
+ }
+ return {request,close}
+}
