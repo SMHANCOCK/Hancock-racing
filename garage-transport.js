@@ -1,6 +1,9 @@
 // Browser-only LAN transport. PeerServer brokers the handshake; race messages
 // run over WebRTC data channels. No STUN or TURN servers are configured.
-const PREFIX='hancock-wifi-v4-';
+const PREFIX='hancock-wifi-v5-';
+const TRACKS=new Set(['sunset','london','cliff']);
+const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
+function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');return {track:d.track,laps:d.laps}}
 const SLOTS=4;
 const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate']);
 const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
@@ -34,7 +37,7 @@ function profile(d){
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
 }
 export class Room {
- constructor(code,clock=Date.now){this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.round=0;this.players=new Map();this.host=null}
+ constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.round=0;this.players=new Map();this.host=null}
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=4)throw Error('Match full (4 players).');
   if(this.players.has(key))throw Error('Already joined.');
@@ -44,7 +47,7 @@ export class Room {
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,phase:this.phase,startAt:this.startAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:'sunset'};
+  return {code:this.code,phase:this.phase,startAt:this.startAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps};
  }
  drop(key){this.players.delete(key)}
  act(key,action,d={}){
@@ -61,10 +64,10 @@ export class Room {
    this.phase='lobby';this.startAt=0;for(const v of this.players.values()){v.ready=false;v.state=null;v.finish=null}
   }else if(action==='poll'){
    if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
-    const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,3.999]]){
+    const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
      const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
     }
-    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=3)p.finish=t-this.startAt;
+    out.boost=s.boost===true;p.state=out;if(s.finished===true&&out.progress>=this.laps)p.finish=t-this.startAt;
    }
   }else if(action==='leave'){this.drop(key);return {ok:true}}
   else throw Error('Unknown action.');
@@ -105,8 +108,8 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     if(JSON.stringify(msg).length>4096)throw Error('Request too large.');
     if(!joined){
      if(msg.action==='discover'){
-      const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<4,host:host.name,count:room.players.size,track:'sunset',match:room.code};
-     }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
+      const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<4,host:host.name,count:room.players.size,track:room.track,laps:room.laps,match:room.code};
+     }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code||msg.data.track!==room.track||msg.data.laps!==room.laps)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
     }
     else{if(!['ready','loadout','poll','leave'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
    }catch(e){error=e.message}
@@ -138,7 +141,8 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     c.on('close',()=>done(Error('Host disconnected')));c.on('error',e=>done(e));
    });
    if(epoch!==generation||!response?.available||typeof response.match!=='string'||!Number.isInteger(response.count)||response.count<1||response.count>=4)return null;
-   return {slot,match:response.match,host:String(response.host).slice(0,24),count:response.count,track:'sunset'};
+   if(!TRACKS.has(response.track)||!validLaps(response.laps))return null;
+   return {slot,match:response.match,host:String(response.host).slice(0,24),count:response.count,track:response.track,laps:response.laps};
   }catch{return null}finally{try{c.close()}catch{}}
  }
  async function request(action,data={}){
@@ -151,7 +155,7 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
    }finally{if(epoch===generation)close()}
   }
   if(action==='host'){
-   close();const generation=epoch;
+   const config=raceConfig(data);close();const generation=epoch;
    try{
     const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
     let p=null;for(let slot=0;slot<SLOTS;slot++){
@@ -159,14 +163,14 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     }
     if(!p)throw Error('All four local hosting slots are occupied. Join a match instead.');
     if(epoch!==generation)throw Error('Connection cancelled.');
-    room=new Room(randomId(),clock);hostKey=randomId();kind='host';
+    room=new Room(randomId(),clock,config);hostKey=randomId();kind='host';
     p.on('connection',bindHost);
     janitor=setInterval(()=>{for(const [key,c] of clients){if(clock()-c._hancockLast()>20000){clients.delete(key);room?.drop(key);try{c.close()}catch{}}}},3000);
     return room.register(hostKey,data,true)
    }catch(e){if(epoch===generation)close();throw e}
   }
   if(action==='join'){
-   if(!Number.isInteger(data.slot)||data.slot<0||data.slot>=SLOTS||typeof data.match!=='string')throw Error('Choose a match from the list.');
+   raceConfig(data);if(!Number.isInteger(data.slot)||data.slot<0||data.slot>=SLOTS||typeof data.match!=='string')throw Error('Choose a match from the list.');
    close();const generation=epoch;
    try{
     const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
