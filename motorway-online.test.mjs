@@ -50,6 +50,6 @@ assert.ok(lobby.includes("sessionStorage.setItem('hancockMotorwayRoom'"));
 assert.ok(lobby.includes("r.track!=='motorway'&&game.track()!==r.track"));
 assert.ok(road.includes("if(online){finishOnline(reason);return}"));
 assert.ok(road.includes("onlineTransport.request('poll',payload)"));
-assert.ok(road.includes("onlineTransport.request('continue')"));
+assert.ok(road.includes("onlineTransport.request(automatic&&onlineRoom.host?'reset':'continue')"));
 assert.ok(road.includes("sessionStorage.setItem('hancockLanPendingRace'"));
 console.log('Online survival: four racers, crash elimination, live scores, score-first/tie-break standings, DNF, return to lobby, regular race restored.');

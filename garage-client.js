@@ -345,7 +345,7 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','12-19034');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','13-19035');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
@@ -401,7 +401,27 @@ export function installLAN(game){
  document.addEventListener('click',e=>{if(e.target.closest?.('#lanMode'))open()});
  addEventListener('pagehide',()=>{if(!state.switching)transport.close()});
  async function resume(pending){
-  if(pending?.action==='rematch'&&shared){try{shared.attach();const room=await request('poll');state.mode=room.mode==='online'?'online':'lan';state.session={code:room.code};state.connected=true;state.room=room;state.round=room.phase==='race'?0:room.round;state.failures=0;showLobby(room);consume(room);keepAwake();schedule()}catch(e){transport.close();endLocal('Could not restore match: '+e.message)}return}
+  if(pending?.action==='rematch'&&shared){
+   // The persistent shell is still in the original room. Retry harmless polls during the
+   // iframe handoff instead of abandoning a match after a single slow response.
+   state.switching=true;let room=null,error=null;
+   const expected=pending.data||{};
+   if(expected.fromMotorway)state.mode='online';
+   for(let attempt=0;attempt<3;attempt++){
+    try{
+     room=await request('poll');
+     if(expected.fromMotorway&&(room.code!==expected.code||room.you!==expected.you))throw Error('The original room is no longer available.');
+     error=null;break;
+    }catch(e){room=null;error=e;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,400))}
+   }
+   state.switching=false;
+   if(!room){transport.close();endLocal('Could not restore match: '+(error?.message||'Connection lost'));return}
+   try{
+    shared.attach();state.mode=room.mode==='online'?'online':'lan';state.session={code:room.code};state.connected=true;state.room=room;state.round=room.phase==='race'?0:room.round;state.failures=0;
+    showLobby(room);consume(room);keepAwake();schedule();
+   }catch(e){transport.close();endLocal('Could not restore match: '+e.message)}
+   return
+  }
   if(!pending||!['host','join'].includes(pending.action)||!pending.data)return;
   const data=pending.data;state.mode=data.mode==='online'?'online':'lan';
   if(pending.action==='host'){hostSettings={track:data.track,laps:data.laps};showHost()}

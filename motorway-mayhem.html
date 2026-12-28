@@ -449,7 +449,7 @@ import {createRaceStream} from './online-motion.js?v=1';
 let motorwayPending=null;try{if(new URLSearchParams(location.search).get('online')==='1'&&window.parent!==window&&window.parent.hancockLANTransport)motorwayPending=JSON.parse(sessionStorage.getItem('hancockMotorwayRoom')||'null')}catch{}
 const online=!!(motorwayPending?.room?.track==='motorway'&&motorwayPending.room.mode==='online');
 const onlineTransport=online?window.parent.hancockLANTransport:null;
-let onlineRoom=online?motorwayPending.room:null,onlineClock=online?Number(motorwayPending.clockOffset)||0:0,onlineTimer=0,onlineBusy=false,onlineFailures=0,onlineLeaving=false,onlineFinished=false,onlineFinalElapsed=0,onlineConnected=online,onlineStarted=false,onlineHiddenAt=0,onlineSignature='';
+let onlineRoom=online?motorwayPending.room:null,onlineClock=online?Number(motorwayPending.clockOffset)||0:0,onlineTimer=0,onlineBusy=false,onlineFailures=0,onlineLeaving=false,onlineFinished=false,onlineFinalElapsed=0,onlineConnected=online,onlineStarted=false,onlineHiddenAt=0,onlineSignature='',onlineReturnAt=0;
 let rngState=1,onlineWorldTime=0,onlineFinalPose=null,onlineClockBest=Infinity,watchId=null,watchTimer=0;
 const sharedPassed=new Set(),remoteRacers=new Map();
 const elapsedOnline=()=>Math.max(0,Date.now()+onlineClock-onlineRoom.startAt);
@@ -483,7 +483,7 @@ function physicalLandscape(win=window){
 }
 let motorwayMobile=false,orientationBlocked=false,portraitLockPending=false,portraitLocked=false,fullscreenAttempted=false;
 function syncPortraitGuard(){
- const blocked=motorwayMobile&&physicalLandscape();
+ const blocked=motorwayMobile&&physicalLandscape()&&!(online&&(onlineLeaving||!!onlineRoom?.returnAt));
  if(blocked===orientationBlocked)return;
  orientationBlocked=blocked;if(online&&blocked)onlineHiddenAt=Date.now();
  clearInput();
@@ -1078,7 +1078,7 @@ function onlineRender(r){
  const ranked=rows.find(p=>p.finishPlace===1);
  $('resultsTitle').textContent=done?(ranked?.id===r.you?'YOU WIN!':'MATCH OVER'):'RUN OVER';
  $('recordNotice').hidden=false;
- $('recordNotice').textContent=done?(ranked?'WINNER: '+ranked.name+' · ':'RESULTS · ')+Math.max(0,Math.ceil((r.returnAt-Date.now()-onlineClock)/1000))+'s TO LOBBY':rows.filter(p=>p.finish===null&&!p.disconnected).length+' RACER(S) STILL IN · WAITING FOR FINAL RESULTS';
+ $('recordNotice').textContent=done?(ranked?'WINNER: '+ranked.name+' · ':'RESULTS · ')+Math.max(0,Math.ceil(((onlineReturnAt||r.returnAt)-Date.now()-onlineClock)/1000))+'s · AUTO RETURN TO LOBBY':rows.filter(p=>p.finish===null&&!p.disconnected).length+' RACER(S) STILL IN · WAITING FOR FINAL RESULTS';
  $('retry').disabled=!done||!!mine?.continued||!onlineConnected;
  $('retry').textContent=mine?.continued?'WAITING FOR RACERS':done?'CONTINUE TO LOBBY':'WAITING FOR RACERS';
 }
@@ -1088,17 +1088,19 @@ function finishOnline(reason){
  showOnlineResults();onlineRender(onlineRoom);clearTimeout(onlineTimer);onlinePoll();clearTimeout(watchTimer);if(onlineConnected)watchTimer=setTimeout(()=>{if(state==='result'&&!onlineRoom.returnAt)watchRace()},900);
 }
 function returnOnlineLobby(r){
- if(onlineLeaving)return;onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');
+ if(onlineLeaving)return;onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);
  const track=['sunset','london','cliff'].includes(r.track)?r.track:motorwayPending.returnTrack;
- sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps}}));
+ // Save the precise room and identity before releasing the motorway view. The parent shell retains the socket.
+ sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
+ onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19034');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19035');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19034');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19035');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
@@ -1113,7 +1115,14 @@ function acceptOnlineSnapshot(response){
  onlineFailures=0;
  if(response.phase==='lobby'){returnOnlineLobby(response);return}
  if(response.round!==onlineRoom.round||response.track!=='motorway')throw Error('Race changed');
- onlineRoom=response;onlineRender(response);
+ onlineRoom=response;
+ if(response.returnAt){
+  // The relay already supports host reset and unanimous continue. Use these to auto-return
+  // after ten seconds, keeping its server-side deadline as a fallback for older clients.
+  onlineReturnAt=onlineReturnAt||Math.min(response.returnAt,(Number(response.serverTime)||Date.now()+onlineClock)+10000);
+  clearTimeout(watchTimer);syncPortraitGuard();
+ }
+ onlineRender(response);
  if(response.returnAt&&onlineRaceStream?.active){onlineRaceStream.stop();clearTimeout(onlineTimer);onlineTimer=setTimeout(onlinePoll,650)}
 }
 function onlineError(e){
@@ -1127,6 +1136,7 @@ async function onlinePoll(){
  if(!online||onlineLeaving||!onlineConnected||onlineBusy)return;
  clearTimeout(onlineTimer);
  if((onlineStarted||onlineFinished)&&!onlineRoom.returnAt){onlineRaceStream.start();return}
+ if(onlineRoom.returnAt&&onlineReturnAt&&Date.now()+onlineClock>=onlineReturnAt&&(onlineRoom.host||!onlineRoom.players.find(p=>p.id===onlineRoom.you)?.continued)){await onlineContinue(true);return}
  onlineBusy=true;
  try{
   const start=Date.now(),payload=onlinePayload(),response=await onlineTransport.request('poll',payload);
@@ -1134,12 +1144,18 @@ async function onlinePoll(){
  }catch(e){onlineError(e)}
  finally{onlineBusy=false;if(!onlineLeaving&&onlineConnected)onlineTimer=setTimeout(onlinePoll,onlineFinished?650:200)}
 }
-async function onlineContinue(){
+async function onlineContinue(automatic=false){
  if(!onlineRoom.returnAt||onlineBusy||onlineLeaving||!onlineConnected)return;onlineRaceStream?.stop();
- onlineBusy=true;clearTimeout(onlineTimer);try{const r=await onlineTransport.request('continue');if(r.phase==='lobby')returnOnlineLobby(r);else{onlineRoom=r;onlineRender(r)}}catch(e){$('recordNotice').textContent='Unable to continue. Try again.'}finally{onlineBusy=false;if(!onlineLeaving&&onlineConnected)onlineTimer=setTimeout(onlinePoll,350)}
+ onlineBusy=true;clearTimeout(onlineTimer);
+ try{const r=await onlineTransport.request(automatic&&onlineRoom.host?'reset':'continue');acceptOnlineSnapshot(r)}
+ catch(e){
+  // Another racer may already have completed the transition. Poll the room rather than leaving it.
+  try{const r=await onlineTransport.request('poll',onlinePayload());acceptOnlineSnapshot(r)}
+  catch(error){onlineError(error);if(onlineConnected)$('recordNotice').textContent='RETURNING TO LOBBY…'}
+ }finally{onlineBusy=false;if(!onlineLeaving&&onlineConnected)onlineTimer=setTimeout(onlinePoll,350)}
 }
 function startOnline(){
- document.body.classList.add('onlineSurvival'); $('watchRace').onclick=()=>{clearTimeout(watchTimer);watchRace()};$('watchPrev').onclick=()=>watchRace(-1);$('watchNext').onclick=()=>watchRace(1);$('watchResults').onclick=()=>{clearTimeout(watchTimer);showOnlineResults()};$('onlineRivals').hidden=false;$('bestStat').querySelector('small').textContent='LEADER';$('resultMenu').textContent='LEAVE MATCH';$('retry').onclick=onlineContinue;$('resultMenu').onclick=leaveOnline;$('portraitReturn').textContent='LEAVE MATCH';$('portraitReturn').onclick=e=>{e.preventDefault();leaveOnline()};
+ document.body.classList.add('onlineSurvival'); $('watchRace').onclick=()=>{clearTimeout(watchTimer);watchRace()};$('watchPrev').onclick=()=>watchRace(-1);$('watchNext').onclick=()=>watchRace(1);$('watchResults').onclick=()=>{clearTimeout(watchTimer);showOnlineResults()};$('onlineRivals').hidden=false;$('bestStat').querySelector('small').textContent='LEADER';$('resultMenu').textContent='LEAVE MATCH';$('retry').onclick=()=>onlineContinue(false);$('resultMenu').onclick=leaveOnline;$('portraitReturn').textContent='LEAVE MATCH';$('portraitReturn').onclick=e=>{e.preventDefault();leaveOnline()};
  const mine=onlineRoom.players.find(p=>p.id===onlineRoom.you);if(!mine){leaveOnline();return}if(mine.finish!==null){onlineFinished=true;onlineFinalElapsed=mine.finish;onlineFinalPose=mine.state;score=mine.state?.score??0}
  onlineTransport.attach();$('vehicle').value=mine.car;$('paint').value=validPaint(mine.color,vehicleInfo(mine.car).color);$('driver').value=mine.name;
  updateVehicle();try{window.screen?.orientation?.unlock?.()}catch{}tryPortraitLock(false);
