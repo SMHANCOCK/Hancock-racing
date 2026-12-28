@@ -1,0 +1,301 @@
+/* Mobile-only responsive layout. Keep the desktop design and rendering untouched.
+   JS supplies the visible viewport + inherited iOS safe areas; CSS fallbacks
+   also work on browsers without VisualViewport or dynamic viewport units. */
+:root {
+  --hrc-vw: 100vw;
+  --hrc-vh: 100vh;
+  --hrc-safe-t: env(safe-area-inset-top, 0px);
+  --hrc-safe-r: env(safe-area-inset-right, 0px);
+  --hrc-safe-b: env(safe-area-inset-bottom, 0px);
+  --hrc-safe-l: env(safe-area-inset-left, 0px);
+  --hrc-width: calc(var(--hrc-vw) - var(--hrc-safe-l) - var(--hrc-safe-r));
+  --hrc-height: calc(var(--hrc-vh) - var(--hrc-safe-t) - var(--hrc-safe-b));
+  --hrc-pad: clamp(6px, 1.5vw, 12px);
+}
+@supports (height:100dvh) { :root { --hrc-vh:100dvh; } }
+html.hrc-mobile, html.hrc-mobile body {
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  /* Root must allow menu swipes. The racing canvases, pedals and steering
+     surfaces keep their existing touch-action:none + selection protection. */
+  touch-action:auto;
+}
+html.hrc-mobile[data-hrc-page="shell"],
+html.hrc-mobile[data-hrc-page="shell"] body,
+html.hrc-mobile[data-hrc-page="shell"] #game { height:var(--hrc-vh); width:100%; }
+html.hrc-mobile[data-hrc-page="circuit"] body,
+html.hrc-mobile[data-hrc-page="motorway"] body { height:var(--hrc-vh); }
+html.hrc-mobile input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html.hrc-mobile textarea { font-size:max(16px, 1em)!important; }
+
+/* One safe-area perimeter for every full-screen overlay; scroll content, not
+   the scene, when the keyboard or a short screen leaves too little room. */
+html.hrc-mobile[data-hrc-page="circuit"] :is(#menu,#lanDialog,#boardModal,#vehiclePicker,#rotateNotice,#circuitLaunch),
+html.hrc-mobile[data-hrc-page="motorway"] :is(#overlay,#vehiclePicker,#rotateNotice) {
+  inset:0 0 auto!important;
+  height:var(--hrc-vh)!important;
+  min-height:0!important;
+  max-height:var(--hrc-vh)!important;
+  box-sizing:border-box;
+  padding:calc(var(--hrc-safe-t) + var(--hrc-pad)) calc(var(--hrc-safe-r) + var(--hrc-pad)) calc(var(--hrc-safe-b) + var(--hrc-pad)) calc(var(--hrc-safe-l) + var(--hrc-pad))!important;
+  overflow-x:hidden; overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #menu #panel,
+html.hrc-mobile[data-hrc-page="circuit"] #lanDialog .lanPanel,
+html.hrc-mobile[data-hrc-page="circuit"] #boardCard,
+html.hrc-mobile #vehiclePicker .garagePanel {
+  max-width:100%!important;
+  max-height:calc(var(--hrc-height) - 2 * var(--hrc-pad))!important;
+  min-width:0; min-height:0;
+  box-sizing:border-box;
+  overflow-x:hidden; overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #menu #panel {
+  flex-shrink:0; justify-content:flex-start;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome .modeCard strong,
+html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome #motorwayMode strong {
+  white-space:normal; overflow-wrap:normal; line-height:1.12;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome .modeCard small { min-height:0; }
+html.hrc-mobile[data-hrc-page="circuit"] #menu .racerProfile input { min-width:0; }
+html.hrc-mobile[data-hrc-page="circuit"] #menu .mapCard { min-width:0; }
+html.hrc-mobile[data-hrc-page="circuit"] #menu .mapCard :is(strong,small) { white-space:normal; overflow-wrap:anywhere; }
+html.hrc-mobile[data-hrc-page="circuit"] #menu .racerProfile span { white-space:normal; }
+html.hrc-mobile[data-hrc-page="circuit"] #garageOpen { min-height:40px; }
+html.hrc-mobile[data-hrc-page="circuit"] #pause {
+  top:calc(var(--hrc-safe-t) + 7px)!important;
+  left:calc(var(--hrc-safe-l) + 7px)!important;
+  min-width:44px; min-height:44px;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #top {
+  top:calc(var(--hrc-safe-t) + 7px)!important;
+  right:calc(var(--hrc-safe-r) + 7px)!important;
+  max-width:calc(var(--hrc-width) - 66px);
+}
+html.hrc-mobile[data-hrc-page="circuit"] #touch {
+  left:calc(var(--hrc-safe-l) + clamp(8px,1.8vw,22px))!important;
+  right:calc(var(--hrc-safe-r) + clamp(8px,1.8vw,22px))!important;
+  bottom:calc(var(--hrc-safe-b) + 9px)!important;
+}
+html.hrc-mobile[data-hrc-page="circuit"] #bottom { margin-bottom:var(--hrc-safe-b); }
+html.hrc-mobile[data-hrc-page="circuit"] #fullscreenRace {
+  right:calc(var(--hrc-safe-r) + 9px); bottom:calc(var(--hrc-safe-b) + 9px);
+}
+
+/* Multiplayer: Ready must always remain a real, reachable touch target.
+   Don't squeeze four racers into unreadably short fixed-height rows. */
+html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyContent {
+  grid-template-rows:minmax(52px,auto) minmax(0,1fr) auto;
+  min-width:0;
+}
+html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayers {
+  grid-template-rows:repeat(4,minmax(48px,1fr));
+  min-height:0; overflow-y:auto; overflow-x:hidden;
+}
+html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayer { min-height:48px; min-width:0; }
+html.hrc-mobile #lanDialog.lanLobbyScreen button#lanReady {
+  min-height:44px; max-height:none; font-size:clamp(10px,2.5vh,15px);
+}
+html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyActions button {
+  min-height:44px; white-space:normal; line-height:1.12;
+}
+html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbyCircuit { white-space:normal; line-height:1.08; }
+html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbySettings {
+  box-sizing:border-box;
+  padding:calc(var(--hrc-safe-t) + 6px) calc(var(--hrc-safe-r) + 6px) calc(var(--hrc-safe-b) + 6px) calc(var(--hrc-safe-l) + 6px);
+}
+html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel {
+  max-height:calc(var(--hrc-height) - 12px); max-width:100%; min-width:0; overflow:auto;
+}
+html.hrc-mobile #lanDialog :is(#onlineJoinSubmit,#lanJoinSubmit,#lanHostSubmit) { min-height:44px; }
+html.hrc-mobile #lanDialog .lanTop > * { min-width:0; }
+html.hrc-mobile #lanDialog .onlineJoinFields input { min-height:44px; }
+
+/* Both garages use the same responsive grid: portrait stacks, landscape
+   keeps the preview alongside the car list. No overlap with model labels. */
+html.hrc-mobile #vehiclePicker .garageLayout,
+html.hrc-mobile #vehiclePicker .garageGrid,
+html.hrc-mobile #vehiclePicker .garagePreviewCol,
+html.hrc-mobile #vehiclePicker .garagePreviewLabel > div { min-width:0; }
+html.hrc-mobile #vehiclePicker .garageHeader h2 { white-space:normal; line-height:1.1; }
+html.hrc-mobile #vehiclePicker :is(#garageCancel,#garageDone) { min-height:44px; min-width:0; white-space:normal; }
+html.hrc-mobile #vehiclePicker .garagePaintRow { min-width:0; flex-wrap:wrap; }
+html.hrc-mobile #vehiclePicker #garageSwatches { min-width:0; flex-wrap:wrap; }
+html.hrc-mobile #vehiclePicker .garageSwatch { min-width:28px; min-height:28px; }
+html.hrc-mobile #vehiclePicker .carTile span { font-size:clamp(10px,2.3vh,14px); line-height:1.16; overflow-wrap:anywhere; white-space:normal; }
+html.hrc-mobile #vehiclePicker .garageGrid { overflow-y:auto; overflow-x:hidden; align-content:start; }
+html.hrc-mobile #vehiclePicker .garagePreviewLabel strong { white-space:normal; overflow-wrap:anywhere; }
+
+@media (orientation:portrait) {
+  html.hrc-mobile[data-hrc-page="circuit"] #menu .menuHome .racerProfile { flex-wrap:wrap; }
+  html.hrc-mobile[data-hrc-page="circuit"] #menu .menuHome .racerProfile input { flex-basis:60%; }
+  html.hrc-mobile[data-hrc-page="circuit"] #menu .menuHome .modeGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanPanel {
+    height:auto; min-height:0; grid-template-rows:auto auto auto;
+  }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyContent { grid-template-rows:auto auto auto; }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayers { grid-template-rows:repeat(4,minmax(58px,auto)); overflow:visible; }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyActions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyActions #lanStart { grid-column:1/-1; }
+  html.hrc-mobile #lanDialog .onlineJoinFields { grid-template-columns:minmax(0,1fr); }
+  html.hrc-mobile #vehiclePicker { align-items:start; }
+  html.hrc-mobile #vehiclePicker .garagePanel {
+    height:auto; display:grid; grid-template-rows:auto auto auto;
+    width:min(100%,630px); gap:8px; padding:8px;
+  }
+  html.hrc-mobile #vehiclePicker .garageHeader {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:"heading heading" "back confirm"; gap:5px 8px; align-items:center; margin:0;
+  }
+  html.hrc-mobile #vehiclePicker .garageHeading {
+    grid-area:heading; display:grid; grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto; text-align:left; column-gap:8px; min-width:0;
+  }
+  html.hrc-mobile #vehiclePicker #garageHancockLogo { grid-row:1/3; grid-column:1; width:42px; height:42px; margin:0; }
+  html.hrc-mobile #vehiclePicker #garageKicker { grid-row:1; grid-column:2; font-size:10px; align-self:end; }
+  html.hrc-mobile #vehiclePicker .garageHeader h2 { grid-row:2; grid-column:2; display:block; font-size:clamp(16px,4.5vw,24px); }
+  html.hrc-mobile #vehiclePicker .garageHeader h2::before,
+  html.hrc-mobile #vehiclePicker .garageHeader h2::after { display:none; }
+  html.hrc-mobile #vehiclePicker #garageCancel { grid-area:back; }
+  html.hrc-mobile #vehiclePicker #garageDone { grid-area:confirm; }
+  html.hrc-mobile #vehiclePicker .garageLayout {
+    display:grid; grid-template-columns:minmax(0,1fr);
+    grid-template-rows:clamp(120px,23vh,210px) minmax(158px,auto); height:auto; gap:8px;
+  }
+  html.hrc-mobile #vehiclePicker .garagePreviewCol { height:100%; display:block; }
+  html.hrc-mobile #vehiclePicker .garagePreview {
+    position:relative; display:grid; grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto; height:100%; padding:5px; gap:2px;
+  }
+  html.hrc-mobile #vehiclePicker .garagePreviewLabel { grid-row:1; grid-column:1; position:static; width:100%; max-width:100%; margin:0; }
+  html.hrc-mobile #vehiclePicker .garagePreviewLabel strong { font-size:clamp(12px,3.3vw,18px); line-height:1.1; }
+  html.hrc-mobile #vehiclePicker #garageBrandLogo { width:34px; height:34px; }
+  html.hrc-mobile #vehiclePicker #garageBrandLogo[data-brand="ford"] { width:49px;height:19px; }
+  html.hrc-mobile #vehiclePicker .garagePreview #garagePreviewCanvas {
+    position:static!important; inset:auto!important; width:100%; height:100%; min-height:0; grid-row:2; grid-column:1; object-fit:contain;
+  }
+  html.hrc-mobile #vehiclePicker .garageRotateHint { position:static; grid-row:3; grid-column:1; justify-self:end; flex-direction:row; font-size:9px; line-height:1; }
+  html.hrc-mobile #vehiclePicker .garageGrid {
+    height:auto; max-height:clamp(164px,34vh,330px);
+    grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:none;
+    grid-auto-rows:minmax(78px,auto); gap:5px; padding:2px;
+  }
+  html.hrc-mobile #vehiclePicker .carTile,
+  html.hrc-mobile #vehiclePicker .carTile:nth-child(11) {
+    grid-column:auto; min-height:78px; display:grid; grid-template-rows:38px auto;
+    align-items:center; gap:2px; padding:4px;
+  }
+  html.hrc-mobile #vehiclePicker .garageThumb { width:100%; height:38px; max-height:38px; object-fit:contain; }
+  html.hrc-mobile #vehiclePicker .carTile span { font-size:clamp(10px,2.7vw,13px); }
+  html.hrc-mobile #vehiclePicker .garagePaintRow {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"label custom" "swatches swatches";
+    gap:5px; padding:6px; margin:0;
+  }
+  html.hrc-mobile #vehiclePicker .garagePaintRow>label:first-child { grid-area:label; border:0; padding:0; white-space:normal; font-size:12px; }
+  html.hrc-mobile #vehiclePicker #garageSwatches { grid-area:swatches; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; justify-items:center; }
+  html.hrc-mobile #vehiclePicker #garagePaint { grid-area:custom; width:36px; height:32px; }
+}
+
+@media (orientation:landscape) and (max-height:480px) {
+  html.hrc-mobile[data-hrc-page="circuit"] #menu #panel { width:100%!important; padding:7px 10px!important; }
+  html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome .modeCard { min-height:88px; }
+  html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome .modeCard strong { font-size:clamp(11px,2vw,17px); }
+  html.hrc-mobile[data-hrc-page="circuit"] #menu:not(.finished) .menuHome #motorwayMode strong { font-size:clamp(10px,1.9vw,16px); }
+  html.hrc-mobile #lanDialog .lanPanel { height:auto!important; grid-template-rows:auto auto auto!important; }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyContent { grid-template-rows:clamp(52px,17vh,80px) auto auto; }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayers { grid-template-rows:repeat(4,minmax(48px,auto)); overflow:visible; }
+  html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayer { min-height:48px; }
+  html.hrc-mobile #vehiclePicker .garagePanel {
+    height:auto; grid-template-rows:auto auto auto; gap:7px; padding:7px 10px;
+  }
+  html.hrc-mobile #vehiclePicker .garageLayout { height:auto; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); grid-template-rows:minmax(152px,auto); }
+  html.hrc-mobile #vehiclePicker .garagePreview { min-height:150px; height:100%; }
+  html.hrc-mobile #vehiclePicker .garageHeader h2 { font-size:clamp(15px,4vh,24px); }
+  html.hrc-mobile #vehiclePicker .garageGrid { height:auto; max-height:clamp(152px,43vh,255px); grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:none; grid-auto-rows:minmax(70px,auto); gap:4px; }
+  html.hrc-mobile #vehiclePicker .carTile, html.hrc-mobile #vehiclePicker .carTile:nth-child(11) { grid-column:auto; min-height:70px; display:grid; grid-template-rows:34px auto; padding:3px; }
+  html.hrc-mobile #vehiclePicker .garageThumb { height:34px; min-height:0; width:100%; object-fit:contain; }
+  html.hrc-mobile #vehiclePicker .garagePaintRow { padding:5px; gap:5px; }
+  html.hrc-mobile #vehiclePicker #garageSwatches { gap:6px; }
+}
+
+/* Motorway HUD keeps its portrait design and reserves space for the notch,
+   warning ribbon and home indicator without squeezing pedal labels. */
+html.hrc-mobile[data-hrc-page="motorway"] .raceHeader {
+  padding-left:calc(var(--hrc-safe-l) + var(--hud-edge));
+  padding-right:calc(var(--hrc-safe-r) + var(--hud-edge));
+  padding-top:calc(var(--hrc-safe-t) + var(--logo-size) + 10px);
+}
+html.hrc-mobile[data-hrc-page="motorway"] .hudLogo { top:calc(var(--hrc-safe-t) + 5px); }
+html.hrc-mobile[data-hrc-page="motorway"] .hudbottom {
+  padding-left:calc(var(--hrc-safe-l) + 7px);
+  padding-right:calc(var(--hrc-safe-r) + 7px);
+  padding-bottom:calc(var(--hrc-safe-b) + 15px);
+}
+html.hrc-mobile[data-hrc-page="motorway"] .hudbottom::after { bottom:var(--hrc-safe-b); height:10px; }
+html.hrc-mobile[data-hrc-page="motorway"] #pause { min-width:44px; min-height:44px; flex-shrink:0; }
+html.hrc-mobile[data-hrc-page="motorway"] #overlay { align-items:safe center; }
+html.hrc-mobile[data-hrc-page="motorway"] .motorwayHome,
+html.hrc-mobile[data-hrc-page="motorway"] .motorwayResults { min-height:0; width:min(100%,610px); max-width:100%; margin:auto; flex-shrink:0; }
+html.hrc-mobile[data-hrc-page="motorway"] .homeHeading h1 { white-space:normal; }
+html.hrc-mobile[data-hrc-page="motorway"] .homeActions button,
+html.hrc-mobile[data-hrc-page="motorway"] .homeActions #leaderboardBtn,
+html.hrc-mobile[data-hrc-page="motorway"] .resultActions button { min-height:44px; }
+html.hrc-mobile[data-hrc-page="motorway"] #garageOpen { min-height:44px; }
+html.hrc-mobile[data-hrc-page="motorway"] #driver { min-height:44px; }
+html.hrc-mobile[data-hrc-page="motorway"] #board { max-height:calc(var(--hrc-height) - 2 * var(--hrc-pad)); max-width:100%; overflow-y:auto; overflow-x:hidden; }
+html.hrc-mobile[data-hrc-page="motorway"] .resultTitleRow { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+html.hrc-mobile[data-hrc-page="motorway"] .resultTitleRow h2 { font-size:clamp(32px,10.6vw,72px); }
+html.hrc-mobile[data-hrc-page="motorway"] .resultStat { min-width:0; }
+html.hrc-mobile[data-hrc-page="motorway"] .warning { margin-left:calc(var(--hrc-safe-l) + 6px); margin-right:calc(var(--hrc-safe-r) + 6px); }
+@media (orientation:portrait) {
+  html.hrc-mobile[data-hrc-page="motorway"] .hudtop { grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.55fr); gap:4px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudstat { padding:4px 5px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudstat small { font-size:clamp(9px,2.7vw,13px); white-space:nowrap; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudstat strong { font-size:clamp(21px,7vw,43px); }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudcenter .runTitle { font-size:clamp(10px,3.1vw,15px); white-space:normal; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudcenter .distance { font-size:clamp(12px,3.4vw,18px); }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudbottom { grid-template-columns:minmax(0,1fr) minmax(58px,.68fr) minmax(0,1fr); gap:5px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudbottom > .touch-area { min-width:0; }
+  html.hrc-mobile[data-hrc-page="motorway"] .hudbottom .touch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; width:100%; }
+  html.hrc-mobile[data-hrc-page="motorway"] .touch button { width:100%; height:clamp(44px,13vw,78px); min-width:0; }
+  html.hrc-mobile[data-hrc-page="motorway"] .touch .pedal { font-size:clamp(9px,2.45vw,14px); letter-spacing:-.025em; }
+  html.hrc-mobile[data-hrc-page="motorway"] .speed { width:100%; height:clamp(46px,14vw,80px); padding:2px 4px; font-size:clamp(27px,9vw,48px); }
+}
+@media (orientation:portrait) and (max-width:390px) {
+  html.hrc-mobile[data-hrc-page="motorway"] .hudstat .raceIcon { display:none; }
+  html.hrc-mobile[data-hrc-page="motorway"] #onlineRivals:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; padding:3px 6px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .onlineRival { max-width:none; }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultStatLabel { font-size:clamp(10px,3vw,13px); }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultTitleRow i { display:none; }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultTitleRow { grid-template-columns:1fr; text-align:center; }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  html.hrc-mobile[data-hrc-page="motorway"] .raceHeader { --logo-size:48px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .homeHero { aspect-ratio:3.1; min-height:0; }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultCard { min-height:0; }
+}
+@media (orientation:landscape) {
+  html.hrc-mobile[data-hrc-page="motorway"] .raceHeader { padding-top:calc(var(--hrc-safe-t) + 4px); }
+}
+/* The motorway is sometimes opened directly, outside the persistent iframe.
+   Anchor the HUD to the actual visible height as well as the safe area. */
+html.hrc-mobile[data-hrc-page="motorway"] .hud {
+  height:var(--hrc-vh); bottom:auto; box-sizing:border-box;
+}
+html.hrc-mobile[data-hrc-page="motorway"] #spectatorControls { grid-column:1/-1; min-width:0; padding:4px; gap:4px; }
+html.hrc-mobile[data-hrc-page="motorway"] #spectatorControls button { min-height:44px; padding:6px 8px; }
+@media (orientation:portrait) and (max-width:390px) {
+  html.hrc-mobile[data-hrc-page="motorway"] #onlineScores .onlineRow { grid-template-columns:20px minmax(0,1fr) 44px 55px; gap:4px; padding:6px; }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultStat b { font-size:clamp(23px,7.5vw,36px); }
+  html.hrc-mobile[data-hrc-page="motorway"] .resultSecondary button { font-size:clamp(11px,3.5vw,16px); }
+}
+html.hrc-mobile[data-hrc-page="motorway"] #portraitGuard {
+  box-sizing:border-box; height:var(--hrc-vh); bottom:auto;
+  padding:calc(var(--hrc-safe-t) + 6px) calc(var(--hrc-safe-r) + 6px) calc(var(--hrc-safe-b) + 6px) calc(var(--hrc-safe-l) + 6px);
+  overflow:auto;
+}
+html.hrc-mobile[data-hrc-page="motorway"] #portraitLockBtn { min-height:44px; }
