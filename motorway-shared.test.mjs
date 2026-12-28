@@ -16,10 +16,26 @@ for(const time of [0,.5,1,10,30,80,200,1200,7199]){
 }
 assert.notDeepEqual(sampleSharedTraffic(seed,10,450),sampleSharedTraffic(seed+1,10,450));
 assert.ok(sampleSharedTraffic(seed,0,0).every(v=>Math.abs(v.s)>15),'clear starting grid');
+for(let i=0;i<1000;i++)assert.ok(sampleSharedTraffic(i,0,0).every(v=>Math.abs(v.s)>15),'all seed starting areas clear');
 const appearances=new Set();let indicating=0,cautious=0;
 for(let i=0;i<500;i++){const rows=sampleSharedTraffic(seed,i*1.5,i*60);for(const v of rows){if(v.modelId)appearances.add(v.modelId);if(v.indicator)indicating++;if(v.profile==='cautious')cautious++}}
 assert.ok(appearances.has('galaxy'));assert.ok(indicating>100);assert.ok(cautious>100);
-assert.deepEqual([0,1,2].map(i=>sharedGrid(i,3)),[-3.55,0,3.55]);
+const roadEdge=3.55*1.5;
+// All 15 possible occupied-slot combinations, incl. holes after a departure.
+for(let mask=1;mask<16;mask++){
+ const roster=[0,1,2,3].filter(i=>mask&(1<<i)).map(slot=>({slot}));
+ const positions=roster.map(p=>sharedGrid(p.slot,roster));
+ assert.ok(positions.every(x=>Number.isFinite(x)&&Math.abs(x)+1.1+.30<roadEdge),'all models clear both barriers');
+ assert.equal(new Set(positions).size,roster.length,'no overlapping spawn centres');
+ assert.ok(positions.slice(1).every((x,i)=>x-positions[i]>=2.2),'space for widest kart');
+ assert.deepEqual(roster.map(p=>sharedGrid(p.slot,[...roster].reverse())),positions,'player list ordering cannot alter grid');
+ assert.deepEqual(roster.map(p=>sharedGrid(p.slot,roster.map(r=>({...r,disconnected:r.slot===1})))),positions,'disconnect during countdown cannot move other racers');
+}
+assert.deepEqual([0,1,2].map(slot=>sharedGrid(slot,[{slot:0},{slot:1},{slot:2}])),[-3.55,0,3.55]);
+assert.deepEqual([0,3].map(slot=>sharedGrid(slot,[{slot:0},{slot:3}])),[-3.55,3.55]);
+assert.equal(sharedGrid(undefined,[{slot:0},{slot:3}]),0,'malformed slot must never spawn off-road');
+assert.equal(sharedGrid(0,[]),0);
+assert.equal(sharedGrid(3,2),3.55,'cached clients remain inside the road');
 const p={distance:80,offset:0,speed:47,steer:2,elapsed:1000};
 assert.ok(validMotorwayPose(p));assert.equal(predictMotorwayPose(p,1200).s,89.4);assert.equal(predictMotorwayPose(p,4000).s,102.56);
 assert.ok(!validMotorwayPose({...p,distance:Infinity}));

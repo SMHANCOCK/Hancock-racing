@@ -51,7 +51,7 @@ assert.ok(guest.actions.includes('continue'));
 assert.equal(guest.ctx.onlineConnected,true);
 for(const [c,key] of [[host,'host'],[guest,'guest']]){
  assert.equal(c.nav.length,1);
- assert.match(c.nav[0],/index\.html\?embedded=1&v=19035&track=sunset/);
+ assert.match(c.nav[0],/index\.html\?embedded=1&v=19036&track=sunset/);
  assert.equal(c.suspended,1);
  const pending=JSON.parse(c.storage.get('hancockLanPendingRace'));
  assert.equal(pending.action,'rematch');

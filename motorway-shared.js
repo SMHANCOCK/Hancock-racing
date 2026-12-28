@@ -74,7 +74,18 @@ export function sampleSharedTraffic(seed,t,around,back=95,ahead=470){
  }
  return rows;
 }
-export function sharedGrid(slot,count){return count<=1?0:mix(-LANE,LANE,slot/(count-1))}
+// Room slot IDs can be sparse after a racer leaves. Place cars by their rank
+// among the original round's occupied slots, not by slot ID / player count.
+// Disconnected racers remain in race snapshots, so the grid does not shift.
+export function sharedGrid(slot,players){
+ // Old cached pages pass a player count. Use the fixed four-slot grid in
+ // that case; never extrapolate a position past the outer lanes.
+ if(Number.isInteger(players)&&players>=1&&players<=4)return Number.isInteger(slot)&&slot>=0&&slot<4?mix(-LANE,LANE,slot/3):0;
+ const slots=Array.isArray(players)?[...new Set(players.map(p=>p?.slot).filter(n=>Number.isInteger(n)&&n>=0&&n<4))].sort((a,b)=>a-b):[];
+ const rank=slots.indexOf(slot);
+ if(rank<0||slots.length<=1)return 0;
+ return clamp(mix(-LANE,LANE,rank/(slots.length-1)),-LANE,LANE);
+}
 export function validMotorwayPose(p){return !!p&&Number.isFinite(p.distance)&&p.distance>=0&&p.distance<=600000&&Number.isFinite(p.offset)&&Math.abs(p.offset)<=300&&Number.isFinite(p.speed)&&p.speed>=0&&p.speed<=85&&Number.isFinite(p.steer)&&Math.abs(p.steer)<=12}
 export function predictMotorwayPose(p,elapsed,maxLead=.48){
  const lead=clamp((elapsed-p.elapsed)/1000,0,maxLead);
