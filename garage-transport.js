@@ -10,7 +10,7 @@ const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
 const SLOTS=4;
-const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy']);
+const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy']);
 const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
 let tagPromise=null,tagAt=0;
 export function networkTag(){

@@ -1,4 +1,4 @@
-import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=2';
+import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=3';
 import {pushPose,samplePose} from './lan-motion.js?v=1';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose} from './online-motion.js?v=1';
 export function installLAN(game){

@@ -5,7 +5,7 @@ export function createOnlineCode(){return Array.from(crypto.getRandomValues(new 
 const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
-const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy']);
+const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 function profile(d){
  const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
