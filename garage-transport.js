@@ -1,6 +1,11 @@
-// Browser-only LAN transport. PeerServer brokers the handshake; race messages
-// run over WebRTC data channels. No STUN or TURN servers are configured.
+// Browser LAN and private internet rooms. The local path stays direct-only; online
+// uses NAT traversal and an optional short-lived TURN credential endpoint.
+import {getOnlineIceServers} from './online-network.js?v=1';
 const PREFIX='hancock-wifi-v8-';
+const ONLINE_PREFIX='hancock-family-v1-',CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
+export function createOnlineCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>CODE_CHARS[b%CODE_CHARS.length]).join('')}
+const onlineId=code=>ONLINE_PREFIX+code;
 const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
@@ -37,7 +42,7 @@ function profile(d){
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
 }
 export class Room {
- constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
+ constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
@@ -47,7 +52,7 @@ export class Room {
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -82,19 +87,19 @@ export class Room {
 function waitEvent(obj,event,timeout,description){
  return new Promise((resolve,reject)=>{let finished=false;const done=(err,value)=>{if(finished)return;finished=true;clearTimeout(timer);obj.off?.(event,onOpen);obj.off?.('error',onError);obj.off?.('close',onClose);err?reject(err):resolve(value)};const onOpen=v=>done(null,v),onError=e=>{const err=Error(e?.message||description);err.type=e?.type;done(err)},onClose=()=>done(Error(description));const timer=setTimeout(()=>done(Error(description)),timeout);obj.on(event,onOpen);obj.on('error',onError);obj.on('close',onClose)});
 }
-export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTag}={}){
- let peer=null,conn=null,room=null,hostKey=null,kind=null,sequence=0,epoch=0,janitor=0;
+export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTag,onlineIce=getOnlineIceServers}={}){
+ let peer=null,conn=null,room=null,hostKey=null,kind=null,activeMode='lan',sequence=0,epoch=0,janitor=0;
  const waiting=new Map(),clients=new Map();
  function close(){
   epoch++;clearInterval(janitor);janitor=0;
   for(const v of waiting.values()){clearTimeout(v.timer);v.reject(Error('Match disconnected.'))}waiting.clear();
-  const oldPeer=peer,oldConn=conn;peer=null;conn=null;room=null;hostKey=null;kind=null;
+  const oldPeer=peer,oldConn=conn;peer=null;conn=null;room=null;hostKey=null;kind=null;activeMode='lan';
   for(const c of clients.values())try{c.close()}catch{}clients.clear();
   try{oldConn?.close()}catch{}try{oldPeer?.destroy()}catch{}
  }
- async function init(id){
-  const generation=epoch,Peer=await loader();if(epoch!==generation)throw Error('Connection cancelled.');
-  const options={host:'0.peerjs.com',port:443,secure:true,path:'/',debug:0,config:{iceServers:[],iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
+ async function init(id,mode='lan'){
+  const generation=epoch,[Peer,iceServers]=await Promise.all([loader(),mode==='online'?onlineIce():Promise.resolve([])]);if(epoch!==generation)throw Error('Connection cancelled.');
+  const options={host:'0.peerjs.com',port:443,secure:true,path:'/',debug:0,config:{iceServers,iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
   const p=id?new Peer(id,options):new Peer(options);peer=p;
   p.on('error',()=>{});p.on('disconnected',()=>{if(peer===p&&!p.destroyed)try{p.reconnect()}catch{}});
   try{await waitEvent(p,'open',12000,'Connection service unavailable. Please try again.');if(epoch!==generation)throw Error('Connection cancelled.');return p}
@@ -113,8 +118,9 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
     if(JSON.stringify(msg).length>4096)throw Error('Request too large.');
     if(!joined){
      if(msg.action==='discover'){
+      if(room.mode==='online')throw Error('Private room. Enter its invitation code.');
       const host=room.players.get(room.host);result={available:room.phase==='lobby'&&room.players.size<room.maxPlayers,host:host.name,count:room.players.size,maxPlayers:room.maxPlayers,track:room.track,laps:room.laps,match:room.code};
-     }else{if(msg.action!=='join')throw Error('Join the match first.');if(msg.data.match!==room.code||msg.data.track!==room.track||msg.data.laps!==room.laps)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
+     }else{if(msg.action!=='join')throw Error('Join the match first.');if(room.mode==='online'){if(normalizeOnlineCode(msg.data.code)!==room.code)throw Error('Invalid room code.')}else if(msg.data.match!==room.code||msg.data.track!==room.track||msg.data.laps!==room.laps)throw Error('Match changed. Refresh the list.');result=room.register(key,msg.data);joined=true}
     }
     else{if(!['ready','loadout','poll','leave','continue'].includes(msg.action))throw Error('Host-only action.');result=room.act(key,msg.action,msg.data)}
    }catch(e){error=e.message}
@@ -126,7 +132,7 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
  function remoteRequest(action,data){
   if(!conn?.open)return Promise.reject(Error('Host disconnected. Please rejoin.'));
   return new Promise((resolve,reject)=>{
-   const id=++sequence,timer=setTimeout(()=>{waiting.delete(id);reject(Error('Host did not respond.'))},3500);
+   const id=++sequence,timer=setTimeout(()=>{waiting.delete(id);reject(Error('Host did not respond.'))},activeMode==='online'?5500:3500);
    waiting.set(id,{resolve,reject,timer});
    try{conn.send({id,action,data})}catch(e){clearTimeout(timer);waiting.delete(id);reject(e)}
   });
@@ -160,31 +166,45 @@ export function createTransport({loader=loadPeer,clock=Date.now,tagger=networkTa
    }finally{if(epoch===generation)close()}
   }
   if(action==='host'){
-   const config=raceConfig(data);close();const generation=epoch;
+   const mode=data.mode==='online'?'online':'lan',config=raceConfig(data);close();const generation=epoch;
    try{
-    const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
-    let p=null;for(let slot=0;slot<SLOTS;slot++){
-     try{p=await init(slotId(tag,slot));break}catch(e){if(e.type!=='unavailable-id')throw e}
+    let p=null,code=null;
+    if(mode==='online'){
+     // The invitation code is random (40 bits), with no IP-based discovery.
+     for(let attempt=0;attempt<4;attempt++){code=createOnlineCode();try{p=await init(onlineId(code),mode);break}catch(e){if(e.type!=='unavailable-id')throw e}}
+     if(!p)throw Error('Could not reserve a private room code. Please try again.');
+    }else{
+     const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
+     for(let slot=0;slot<SLOTS;slot++){try{p=await init(slotId(tag,slot));break}catch(e){if(e.type!=='unavailable-id')throw e}}
+     if(!p)throw Error('All four local hosting slots are occupied. Join a match instead.');
     }
-    if(!p)throw Error('All four local hosting slots are occupied. Join a match instead.');
     if(epoch!==generation)throw Error('Connection cancelled.');
-    room=new Room(randomId(),clock,config);hostKey=randomId();kind='host';
+    activeMode=mode;room=new Room(code||randomId(),clock,{...config,mode});hostKey=randomId();kind='host';
     p.on('connection',bindHost);
     janitor=setInterval(()=>{for(const [key,c] of clients){if(clock()-c._hancockLast()>20000){clients.delete(key);room?.drop(key);try{c.close()}catch{}}}},3000);
     return room.register(hostKey,data,true)
    }catch(e){if(epoch===generation)close();throw e}
   }
   if(action==='join'){
-   raceConfig(data);if(!Number.isInteger(data.slot)||data.slot<0||data.slot>=SLOTS||typeof data.match!=='string')throw Error('Choose a match from the list.');
+   const mode=data.mode==='online'?'online':'lan';let code=null;
+   if(mode==='online'){code=normalizeOnlineCode(data.code);if(!code)throw Error('Enter the 8-character room code.')}
+   else{raceConfig(data);if(!Number.isInteger(data.slot)||data.slot<0||data.slot>=SLOTS||typeof data.match!=='string')throw Error('Choose a match from the list.')}
    close();const generation=epoch;
    try{
-    const tag=await tagger();if(epoch!==generation)throw Error('Connection cancelled.');
-    const p=await init();if(epoch!==generation)throw Error('Connection cancelled.');
-    const c=p.connect(slotId(tag,data.slot),{serialization:'json',reliable:false});conn=c;kind='guest';
+    const target=mode==='online'?onlineId(code):slotId(await tagger(),data.slot);
+    if(epoch!==generation)throw Error('Connection cancelled.');
+    const p=await init(undefined,mode);if(epoch!==generation)throw Error('Connection cancelled.');
+    const c=p.connect(target,{serialization:'json',reliable:mode==='online'});conn=c;kind='guest';activeMode=mode;
     c.on('error',()=>{});c.on('data',msg=>{if(conn!==c||!msg||!Number.isSafeInteger(msg.id))return;const w=waiting.get(msg.id);if(!w)return;waiting.delete(msg.id);clearTimeout(w.timer);msg.error?w.reject(Error(msg.error)):w.resolve(msg.result)});
     c.on('close',()=>{if(conn===c)for(const [id,w] of waiting){clearTimeout(w.timer);w.reject(Error('Host left the match.'));waiting.delete(id)}});
-    await waitEvent(c,'open',12000,'Could not reach host. Refresh the list and check Wi-Fi.');if(epoch!==generation)throw Error('Connection cancelled.');
-    return await remoteRequest('join',data)
+    if(mode==='online'){
+     let missing;
+     try{
+      await Promise.race([waitEvent(c,'open',22000,'Could not connect. Check the code and keep the host game open. Your network may need a relay.'),new Promise((_,reject)=>{missing=e=>{if(e?.type==='peer-unavailable'&&String(e.message).includes(target))reject(Error('Room not found. Check the code and ask the host to keep the game open.'))};p.on('error',missing)})]);
+     }finally{if(missing)p.off?.('error',missing)}
+    }else await waitEvent(c,'open',12000,'Could not reach host. Refresh the list and check Wi-Fi.');
+    if(epoch!==generation)throw Error('Connection cancelled.');
+    return await remoteRequest('join',mode==='online'?{...data,code}:data)
    }catch(e){if(epoch===generation)close();throw e}
   }
   if(kind==='host'){if(action==='leave'){close();return {ok:true}}return room.act(hostKey,action,data)}
