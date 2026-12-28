@@ -2,9 +2,9 @@
 const CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
 export function createOnlineCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>CODE_CHARS[b%CODE_CHARS.length]).join('')}
-const TRACKS=new Set(['sunset','london','cliff']);
+const TRACKS=new Set(['sunset','london','cliff','motorway']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
-function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
+function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'?1:d.laps,maxPlayers}}
 const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 function profile(d){
@@ -12,7 +12,7 @@ function profile(d){
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
 }
 export class Room {
- constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
+ constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null}
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
@@ -22,12 +22,18 @@ export class Room {
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
   if(this.phase!=='race')return;
-  if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected))this.returnAt=t+12000;
+  if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected)){
+   if(this.track==='motorway'){
+    const ranked=[...this.players.values()].sort((a,b)=>Number(a.finish===null)-Number(b.finish===null)||(b.state?.score??0)-(a.state?.score??0)||(b.finish??0)-(a.finish??0)||a.slot-b.slot);
+    let rank=0;for(const p of ranked){p.finishPlace=p.finish!==null?++rank:null}
+    this.returnAt=t+60000;
+   }else this.returnAt=t+12000;
+  }
   if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.state=null;p.finish=null;p.finishPlace=null;p.bestLap=null;p.continued=false}}}
  }
  act(key,action,d={}){
@@ -39,15 +45,23 @@ export class Room {
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
-   this.phase='race';this.startAt=t+4500;this.returnAt=0;this.finishCount=0;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
+   this.phase='race';this.startAt=t+(this.track==='motorway'?12000:4500);this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
   }else if(action==='continue'){if(this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');p.continued=true;if([...this.players.values()].every(v=>v.continued||v.disconnected)){this.returnAt=t;this.advance(t)}}else if(action==='poll'){
    if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
-    const s=d.state,out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
+    const s=d.state;
+    if(this.track==='motorway'){
+     if(!Number.isSafeInteger(s.score)||s.score<0||s.score>100000||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>t-this.startAt+3000)throw Error('Invalid survival state.');
+     const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),score=Math.max(p.state?.score??0,s.score);
+     p.state={score,elapsed,sampleAt:t};
+     if(s.finished===true){p.finish=elapsed;p.bestLap=null;this.advance(t)}
+    }else{
+    const out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
      const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
     }
     out.boost=s.boost===true;out.sampleAt=t;p.state=out;if(Number.isFinite(s.bestLap)&&s.bestLap>=1000&&s.bestLap<=t-this.startAt+1000)p.bestLap=Math.min(p.bestLap??Infinity,Math.round(s.bestLap));if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
+    }
    }
   }else if(action==='leave'){this.drop(key);return {ok:true}}
   else throw Error('Unknown action.');

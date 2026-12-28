@@ -40,3 +40,22 @@ test('four racers, ready, host authority, start, pose, finish, continue, host de
 });
 test('guest disconnect and private room isolation',async()=>{const h=harness();try{const a=h.make(),b=h.make(),c=h.make();const ra=await a.request('host',racer('A',{track:'cliff',laps:2,maxPlayers:2}));const rc=await c.request('host',racer('C',{track:'london',laps:3,maxPlayers:2}));assert.notEqual(ra.code,rc.code);await b.request('join',racer('B',{code:ra.code}));b.close();await pause();assert.equal((await a.request('poll')).players.length,1);assert.equal((await c.request('poll')).players.length,1);assert.equal((await c.request('poll')).track,'london');}finally{h.cleanup()}});
 test('idle and rate limits close abusive connections',async()=>{const h=harness();try{const host=h.make();const r=await host.request('host',racer('A',{track:'sunset',laps:1}));const server=h.rooms.get(r.code);const ws=[...server.sockets.keys()][0];const client=server.sockets.get(ws);client.count=45;client.bucketAt=Date.now();await assert.rejects(host.request('poll'),/Too many game updates/);await pause();assert.equal(server.room,null);}finally{h.cleanup()}});
+
+test('motorway survival works across four relay sockets, even when the host crashes first',async()=>{
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make());
+  const host=await clients[0].request('host',racer('Host',{track:'motorway',laps:1,car:'galaxy',color:'#45494c'}));
+  for(let i=1;i<4;i++)await clients[i].request('join',racer('Guest '+i,{code:host.code}));
+  for(const client of clients)await client.request('ready',{ready:true,track:'motorway',laps:1});
+  const start=await clients[0].request('start');
+  assert.equal(start.track,'motorway');
+  const room=h.rooms.get(host.code).room;let now=start.startAt+20000;room.clock=()=>now;
+  const poll=(i,score,elapsed,finished)=>clients[i].request('poll',{round:start.round,state:{score,elapsed,finished}});
+  let snap=await poll(0,7,10000,true);assert.equal(snap.returnAt,0);assert.equal(snap.players[0].finish,10000);
+  snap=await poll(1,11,15000,false);assert.equal(snap.players[1].state.score,11);assert.equal(snap.players[1].finish,null);
+  await poll(2,7,13000,true);await poll(3,5,18000,true);now+=10000;
+  snap=await poll(1,11,25000,true);assert.deepEqual(snap.players.map(p=>p.finishPlace),[3,1,2,4]);assert.ok(snap.returnAt);
+  for(const client of clients)await client.request('continue');
+  snap=await clients[0].request('poll');assert.equal(snap.phase,'lobby');assert.ok(snap.players.every(p=>!p.ready));
+ }finally{h.cleanup()}
+});
