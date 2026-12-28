@@ -44,13 +44,13 @@ test('idle and rate limits close abusive connections',async()=>{const h=harness(
 test('motorway survival works across four relay sockets, even when the host crashes first',async()=>{
  const h=harness();try{
   const clients=Array.from({length:4},()=>h.make());
-  const host=await clients[0].request('host',racer('Host',{track:'motorway',laps:1,car:'galaxy',color:'#45494c'}));
-  for(let i=1;i<4;i++)await clients[i].request('join',racer('Guest '+i,{code:host.code}));
+  const host=await clients[0].request('host',racer('Host',{track:'motorway',laps:1,motorwayProtocol:2,car:'galaxy',color:'#45494c'}));
+  for(let i=1;i<4;i++)await clients[i].request('join',racer('Guest '+i,{code:host.code,motorwayProtocol:2}));
   for(const client of clients)await client.request('ready',{ready:true,track:'motorway',laps:1});
   const start=await clients[0].request('start');
   assert.equal(start.track,'motorway');
   const room=h.rooms.get(host.code).room;let now=start.startAt+20000;room.clock=()=>now;
-  const poll=(i,score,elapsed,finished)=>clients[i].request('poll',{round:start.round,state:{score,elapsed,finished}});
+  const poll=(i,score,elapsed,finished)=>clients[i].request('poll',{round:start.round,state:{score,elapsed,finished,distance:elapsed*.045,offset:i-1,speed:45,steer:0}});
   let snap=await poll(0,7,10000,true);assert.equal(snap.returnAt,0);assert.equal(snap.players[0].finish,10000);
   snap=await poll(1,11,15000,false);assert.equal(snap.players[1].state.score,11);assert.equal(snap.players[1].finish,null);
   await poll(2,7,13000,true);await poll(3,5,18000,true);now+=10000;

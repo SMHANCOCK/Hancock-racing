@@ -6,7 +6,7 @@ import {Room} from './online-relay/room-state.js';
 let now=1000;
 const room=new Room('ABCD2345',()=>now,{mode:'online',track:'motorway',laps:1,maxPlayers:4});
 for(const [i,name] of ['Host','Guest 1','Guest 2','Guest 3'].entries()){
-  const r=room.register(String(i),{name,car:i===0?'galaxy':'fiesta',color:i===0?'#45494c':'#c9ad16'},i===0);
+  const r=room.register(String(i),{name,motorwayProtocol:2,car:i===0?'galaxy':'fiesta',color:i===0?'#45494c':'#c9ad16'},i===0);
   assert.equal(r.track,'motorway');
   assert.equal(r.laps,1);
 }
@@ -15,7 +15,7 @@ let snapshot=room.act('0','start');
 const round=snapshot.round;
 assert.equal(snapshot.startAt,13000);
 assert.ok(Number.isInteger(snapshot.seed));
-const send=(key,score,elapsed,finished=false)=>room.act(String(key),'poll',{round,state:{score,elapsed,finished}});
+const send=(key,score,elapsed,finished=false)=>room.act(String(key),'poll',{round,state:{score,elapsed,finished,distance:elapsed*.045,offset:key-1,speed:45,steer:0}});
 assert.equal(send(0,100,0,true).players[0].finish,null,'No early finish/count before synchronized start');
 now=snapshot.startAt+12000;
 assert.equal(send(0,12,12000,true).players[0].finish,12000);

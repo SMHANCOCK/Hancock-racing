@@ -1,0 +1,87 @@
+// Online-only shared motorway world. Every car is a pure function of room seed,
+// absolute race time and a stable traffic ID. Querying a different camera window
+// or running a different frame rate cannot influence another vehicle's path.
+const LANE=3.55,CYCLE=1600,FLOW=25.5,SPACING=46;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const smooth=n=>{n=clamp(n,0,1);return n*n*(3-2*n)};
+const mix=(a,b,t)=>a+(b-a)*t;
+const part=s=>((s%CYCLE)+CYCLE)%CYCLE;
+const shoulder=s=>2.85*Math.min(smooth((part(s)-180)/85),smooth((940-part(s))/75));
+export function sharedRampCenter(s){const t=part(s),base=-LANE*1.5-shoulder(s)-LANE*.5+.16;
+ return t<=465?base-175*(1-smooth((t-40)/265))+LANE*smooth((t-390)/75):base+LANE*(1-smooth((t-625)/65))-235*Math.pow(clamp((t-750)/720,0,1),1.4);
+}
+function random(seed,index,salt){let n=(seed^Math.imul(index,0x9e3779b1)^Math.imul(salt,0x85ebca6b))>>>0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return ((n^(n>>>16))>>>0)/4294967296}
+const colors=[0xd5d7d5,0xc1c5c8,0xe6e7e2,0xf2f1eb,0x252b31,0x30353b,0x555e65,0x757e85,0x344557,0x294c74,0x4b7892,0x823b39,0x9b2932,0x49675b,0x8a8073,0xcdb34a,0x45494c];
+const models=['fiesta','focus','estate','sport','zx','clio','synergy','galaxy','galaxy','mini','p406','mx5','mr2','alfa'];
+function spec(seed,n,j,dual){
+ const r=k=>random(seed,n*2+j,k),roll=r(2),type=roll<.18?'lorry':roll<.30?'van':'car',profile=type==='car'&&r(3)<.19?'cautious':r(4)<.32?'erratic':'normal';
+ const modelId=type==='car'&&profile!=='cautious'&&r(5)<.33?models[Math.floor(r(6)*models.length)]:null;
+ const lane=j===1?2:dual?Math.floor(r(8)*2):Math.floor(r(8)*3);
+ return {id:'v'+n+':'+j,type,profile,modelId,color:type==='lorry'&&r(9)<.4?0xe2e4df:colors[Math.floor(r(10)*colors.length)],lane,
+  junction:j===0&&lane===0&&r(11)<.20,change:j===0&&r(12)<(profile==='erratic'?.84:profile==='cautious'?.12:.46),
+  direction:lane===0?1:lane===2?-1:dual?-1:r(13)<.5?-1:1,
+  phase:r(14)*Math.PI*2,period:profile==='erratic'?11+r(15)*4:17+r(15)*8,amp:profile==='cautious'?9:profile==='erratic'?8:5,shift:(r(16)-.5)*8+(j===1?1.8:0),laneShift:r(17)*16};
+}
+function location(o,base,t,dual){
+ let omega=2*Math.PI/o.period,s=base+o.shift+o.amp*Math.sin(t*omega+o.phase),speed=FLOW+o.amp*omega*Math.cos(t*omega+o.phase),p=part(s),cycle=Math.floor(s/CYCLE);
+ let x=(o.lane-1)*LANE,indicator=0,yaw=0,id=o.id;
+ if(o.junction){
+  if(p<40||p>=1460||s<0)return null;
+  id+=':j'+cycle;
+  if(p<465){const a=smooth((p-325)/130);x=mix(sharedRampCenter(s),-LANE,a);indicator=p>=285&&p<455?1:0}
+  else if(p>=625){x=mix(-LANE,sharedRampCenter(s),smooth((p-680)/70));indicator=p<750?-1:0}
+  else x=-LANE;
+  yaw=-Math.atan2(sharedRampCenter(s+1)-sharedRampCenter(s-1),2)*(p<325||p>750?1:.12);
+  return {id,s,x,yaw,indicator,speed,kind:'junction'};
+ }
+ if(o.change){
+  // Signal before the manoeuvre, hold the new lane, then signal and move back.
+  const interval=o.profile==='erratic'?11:17,a=(t+o.laneShift)%interval,move=o.profile==='erratic'?1.05:1.65,signal=o.profile==='erratic'?.65:1.15,back=interval-4;
+  let f=0;
+  if(a>=signal&&a<signal+move)f=smooth((a-signal)/move);
+  else if(a>=signal+move&&a<back+signal)f=1;
+  else if(a>=back+signal&&a<back+signal+move)f=1-smooth((a-back-signal)/move);
+  if(a<signal+move)indicator=o.direction;
+  else if(a>=back&&a<back+signal+move)indicator=-o.direction;
+  x+=o.direction*LANE*f;
+  if(a>signal&&a<signal+move)yaw=-o.direction*.11*Math.sin(Math.PI*(a-signal)/move);
+  if(a>back+signal&&a<back+signal+move)yaw=o.direction*.11*Math.sin(Math.PI*(a-back-signal)/move);
+ }
+ if(o.profile==='erratic')x+=.16*Math.sin(t*2.1+o.phase);
+ // Left-lane traffic always merges around the same closed lane. In paired
+ // waves the right lane is reserved for the second car, leaving room to merge.
+ if(cycle>0&&p>960&&p<1300&&x<0){
+  const f=Math.min(smooth((p-975)/105),smooth((1300-p)/90));
+  if(p<1080&&f<1)indicator=1;
+  else if(p>1210&&f<1)indicator=-1;
+  x=mix(x,0,f);
+ }
+ return {id,s,x,yaw,indicator,speed,kind:'normal'};
+}
+export function sampleSharedTraffic(seed,t,around,back=95,ahead=470){
+ t=Math.max(0,t);const first=Math.floor((around-back-90-FLOW*t)/SPACING)-1,last=Math.ceil((around+ahead-60-FLOW*t)/SPACING)+1,rows=[];
+ const include=row=>{if(row.s>=around-back&&row.s<=around+ahead)rows.push(row)};
+ for(let n=first;n<=last;n++){
+  if(n===-1||n===-2)continue; // safe start grid; never spawn traffic on top of racers
+  const base=77+n*SPACING+FLOW*t,dual=random(seed,n,21)<(n>35?.60:n>10?.43:.28);
+  for(let j=0;j<(dual?2:1);j++){
+   const o=spec(seed,n,j,dual),pos=location(o,base,t,dual);if(!pos||pos.s<-30)continue;
+   include({...o,...pos,stationary:false});
+  }
+ }
+ for(let n=Math.max(0,Math.floor((around-back)/CYCLE));n<=Math.floor((around+ahead)/CYCLE);n++){
+  if(random(seed,n,71)<.63){const s=n*CYCLE+525;include({id:'park'+n,s,x:-LANE*1.5-shoulder(s)*.52,yaw:0,type:'van',profile:'normal',modelId:null,color:0xb4b9bc,kind:'parked',indicator:0,speed:0,stationary:true})}
+ }
+ return rows;
+}
+export function sharedGrid(slot,count){return count<=1?0:mix(-LANE,LANE,slot/(count-1))}
+export function validMotorwayPose(p){return !!p&&Number.isFinite(p.distance)&&p.distance>=0&&p.distance<=600000&&Number.isFinite(p.offset)&&Math.abs(p.offset)<=300&&Number.isFinite(p.speed)&&p.speed>=0&&p.speed<=85&&Number.isFinite(p.steer)&&Math.abs(p.steer)<=12}
+export function predictMotorwayPose(p,elapsed,maxLead=.48){
+ const lead=clamp((elapsed-p.elapsed)/1000,0,maxLead);
+ return {s:p.distance+p.speed*lead,x:clamp(p.offset+p.steer*Math.min(lead,.22),-300,300),speed:p.speed,steer:p.steer};
+}
+export function smoothMotorwayPose(current,next,dt){
+ if(!current||Math.abs(current.s-next.s)>45||Math.abs(current.x-next.x)>10)return {...next};
+ const a=1-Math.exp(-Math.max(0,dt)*12);
+ return {s:mix(current.s,next.s,a),x:mix(current.x,next.x,a),speed:mix(current.speed,next.speed,a),steer:mix(current.steer,next.steer,a)};
+}

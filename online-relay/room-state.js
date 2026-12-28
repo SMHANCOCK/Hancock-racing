@@ -17,12 +17,12 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,motorwayProtocol:p.motorwayProtocol,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -45,6 +45,7 @@ export class Room {
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
+   if(this.track==='motorway'&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Mayhem.');
    this.phase='race';this.startAt=t+(this.track==='motorway'?12000:4500);this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
@@ -54,7 +55,15 @@ export class Room {
     if(this.track==='motorway'){
      if(!Number.isSafeInteger(s.score)||s.score<0||s.score>100000||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>t-this.startAt+3000)throw Error('Invalid survival state.');
      const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),score=Math.max(p.state?.score??0,s.score);
-     p.state={score,elapsed,sampleAt:t};
+     const pose={};
+     for(const [k,lo,hi] of [['distance',0,600000],['offset',-300,300],['speed',0,85],['steer',-12,12]]){
+      if(!Number.isFinite(s[k])||s[k]<lo||s[k]>hi)throw Error('Invalid motorway position.');
+      pose[k]=s[k];
+     }
+     // WebSocket packets are ordered but retain the most recent pose even if
+     // a clock adjustment makes a later packet's elapsed timestamp older.
+     if(p.state&&s.elapsed<p.state.elapsed&&!s.finished)for(const k of Object.keys(pose))pose[k]=p.state[k];
+     p.state={score,elapsed,...pose,sampleAt:t};
      if(s.finished===true){p.finish=elapsed;p.bestLap=null;this.advance(t)}
     }else{
     const out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
