@@ -52,12 +52,23 @@ for(const [name,ua,expected] of [
     }
   }
 }
+// Safari can expose an expanded child iframe despite the shell being smaller.
+const iphoneShell=harness({w:852,h:285,safe:[0,0,21,59],page:'shell'});
+const expanded=harness({w:978,h:340,safe:[0,0,0,0],parent:iphoneShell.win,page:'circuit'});
+assert.equal(expanded.props.get('--hrc-vw'),'852px');
+assert.equal(expanded.props.get('--hrc-vh'),'285px');
+assert.equal(expanded.props.get('--hrc-safe-l'),'59px');
+assert.equal(expanded.props.get('--hrc-safe-r'),'59px');
+iphoneShell.vv.width=844; iphoneShell.vv.height=270; iphoneShell.events['vv:resize'](); iphoneShell.flush();
+expanded.events.message({origin:'https://test.example',source:iphoneShell.win,data:{hancockViewportChanged:true}}); expanded.flush();
+assert.equal(expanded.props.get('--hrc-vw'),'844px');
+assert.equal(expanded.props.get('--hrc-vh'),'270px');
 const desktop=harness({w:1920,h:1080,mobile:false,page:'circuit'});
 assert.equal(desktop.classes.has('hrc-mobile'),false);
 assert.equal(desktop.props.size,0);
 const zoom=harness({w:390,h:844});zoom.vv.scale=1.5;zoom.vv.height=560;zoom.events['vv:resize']();zoom.flush();assert.equal(zoom.props.get('--hrc-vh'),'844px');
 for (const file of ['index.html','motorway-mayhem.html','play.html']) {
  const content=fs.readFileSync(file,'utf8');
- assert.match(content,/mobile-layout\.css\?v=3/); assert.match(content,/mobile-layout\.js\?v=3/);
+ assert.match(content,/mobile-layout\.css\?v=4/); assert.match(content,/mobile-layout\.js\?v=4/);
 }
 console.log('PASS asymmetric Pixel, Galaxy and iPhone cutouts; 8 mobile viewport sizes in portrait/landscape, mobile keyboard and toolbar resizing, iframe safe-area transfer, coalesced events, desktop isolation, zoom protection and page integration.');

@@ -19,9 +19,26 @@ html.hrc-mobile, html.hrc-mobile body {
      surfaces keep their existing touch-action:none + selection protection. */
   touch-action:auto;
 }
+/* Fix the shell to measured pixels: Safari otherwise lets the iframe's
+   intrinsic minimum overflow a percentage-width iframe in landscape. */
 html.hrc-mobile[data-hrc-page="shell"],
-html.hrc-mobile[data-hrc-page="shell"] body,
-html.hrc-mobile[data-hrc-page="shell"] #game { height:var(--hrc-vh); width:100%; }
+html.hrc-mobile[data-hrc-page="shell"] body {
+  width:var(--hrc-vw); max-width:var(--hrc-vw);
+  height:var(--hrc-vh); max-height:var(--hrc-vh);
+  overflow:hidden;
+}
+html.hrc-mobile[data-hrc-page="shell"] #game {
+  position:absolute; inset:0 auto auto 0; display:block;
+  width:1px; min-width:var(--hrc-vw); max-width:var(--hrc-vw);
+  height:var(--hrc-vh); min-height:0; max-height:var(--hrc-vh);
+  border:0; box-sizing:border-box;
+}
+html.hrc-mobile[data-hrc-page="circuit"],
+html.hrc-mobile[data-hrc-page="motorway"],
+html.hrc-mobile[data-hrc-page="circuit"] body,
+html.hrc-mobile[data-hrc-page="motorway"] body {
+  width:var(--hrc-vw); max-width:var(--hrc-vw); overflow:hidden;
+}
 html.hrc-mobile[data-hrc-page="circuit"] body,
 html.hrc-mobile[data-hrc-page="motorway"] body { height:var(--hrc-vh); }
 html.hrc-mobile input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
@@ -29,9 +46,13 @@ html.hrc-mobile textarea { font-size:max(16px, 1em)!important; }
 
 /* One safe-area perimeter for every full-screen overlay; scroll content, not
    the scene, when the keyboard or a short screen leaves too little room. */
-html.hrc-mobile[data-hrc-page="circuit"] :is(#menu,#lanDialog,#boardModal,#vehiclePicker,#rotateNotice,#circuitLaunch),
+html.hrc-mobile[data-hrc-page="circuit"] :is(#menu,#lanDialog,#boardModal,#vehiclePicker,#rotateNotice),
 html.hrc-mobile[data-hrc-page="motorway"] :is(#overlay,#vehiclePicker,#rotateNotice) {
-  inset:0 0 auto!important;
+  inset:0 auto auto 0!important;
+  width:var(--hrc-vw)!important;
+  max-width:var(--hrc-vw)!important;
+  min-width:0!important;
+  grid-template-columns:minmax(0,1fr);
   height:var(--hrc-vh)!important;
   min-height:0!important;
   max-height:var(--hrc-vh)!important;
@@ -45,7 +66,7 @@ html.hrc-mobile[data-hrc-page="circuit"] #menu #panel,
 html.hrc-mobile[data-hrc-page="circuit"] #lanDialog .lanPanel,
 html.hrc-mobile[data-hrc-page="circuit"] #boardCard,
 html.hrc-mobile #vehiclePicker .garagePanel {
-  max-width:100%!important;
+  max-width:min(100%, calc(var(--hrc-width) - 2 * var(--hrc-pad)))!important;
   max-height:calc(var(--hrc-height) - 2 * var(--hrc-pad))!important;
   min-width:0; min-height:0;
   box-sizing:border-box;
@@ -71,6 +92,9 @@ html.hrc-mobile[data-hrc-page="circuit"] #pause {
   left:calc(var(--hrc-safe-l) + 7px)!important;
   min-width:44px; min-height:44px;
 }
+html.hrc-mobile[data-hrc-page="circuit"] #hud {
+  inset:0 auto auto 0; width:var(--hrc-vw); height:var(--hrc-vh);
+}
 html.hrc-mobile[data-hrc-page="circuit"] #top {
   top:calc(var(--hrc-safe-t) + 7px)!important;
   right:calc(var(--hrc-safe-r) + 7px)!important;
@@ -78,7 +102,10 @@ html.hrc-mobile[data-hrc-page="circuit"] #top {
 }
 html.hrc-mobile[data-hrc-page="circuit"] #touch {
   left:calc(var(--hrc-safe-l) + clamp(8px,1.8vw,22px))!important;
-  right:calc(var(--hrc-safe-r) + clamp(8px,1.8vw,22px))!important;
+  right:auto!important;
+  width:calc(var(--hrc-width) - 2 * clamp(8px,1.8vw,22px));
+  max-width:100%;
+  top: auto!important;
   bottom:calc(var(--hrc-safe-b) + 9px)!important;
 }
 html.hrc-mobile[data-hrc-page="circuit"] #bottom { margin-bottom:var(--hrc-safe-b); }
@@ -88,9 +115,13 @@ html.hrc-mobile[data-hrc-page="circuit"] #fullscreenRace {
 
 /* Multiplayer: Ready must always remain a real, reachable touch target.
    Don't squeeze four racers into unreadably short fixed-height rows. */
+html.hrc-mobile #lanDialog.lanLobbyScreen .lanPanel {
+  width:min(1500px, calc(var(--hrc-width) - 2 * var(--hrc-pad)))!important;
+  justify-self:center; min-width:0!important;
+}
 html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyContent {
   grid-template-rows:minmax(52px,auto) minmax(0,1fr) auto;
-  min-width:0;
+  min-width:0; max-width:100%;
 }
 html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyPlayers {
   display:flex; flex-direction:column; align-items:stretch;
@@ -110,6 +141,8 @@ html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyActions button {
 html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbyCircuit { white-space:normal; line-height:1.08; }
 html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbySettings {
   box-sizing:border-box;
+  inset:0 auto auto 0; width:var(--hrc-vw); height:var(--hrc-vh);
+  grid-template-columns:minmax(0,1fr);
   padding:calc(var(--hrc-safe-t) + 6px) calc(var(--hrc-safe-r) + 6px) calc(var(--hrc-safe-b) + 6px) calc(var(--hrc-safe-l) + 6px);
 }
 html.hrc-mobile #lanDialog.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel {
@@ -362,7 +395,7 @@ html.hrc-mobile[data-hrc-page="motorway"] .warning { margin-left:calc(var(--hrc-
 /* The motorway is sometimes opened directly, outside the persistent iframe.
    Anchor the HUD to the actual visible height as well as the safe area. */
 html.hrc-mobile[data-hrc-page="motorway"] .hud {
-  height:var(--hrc-vh); bottom:auto; box-sizing:border-box;
+  inset:0 auto auto 0; width:var(--hrc-vw); height:var(--hrc-vh); box-sizing:border-box;
 }
 html.hrc-mobile[data-hrc-page="motorway"] #spectatorControls { grid-column:1/-1; min-width:0; padding:4px; gap:4px; }
 html.hrc-mobile[data-hrc-page="motorway"] #spectatorControls button { min-height:44px; padding:6px 8px; }
@@ -372,15 +405,15 @@ html.hrc-mobile[data-hrc-page="motorway"] #spectatorControls button { min-height
   html.hrc-mobile[data-hrc-page="motorway"] .resultSecondary button { font-size:clamp(11px,3.5vw,16px); }
 }
 html.hrc-mobile[data-hrc-page="motorway"] #portraitGuard {
-  box-sizing:border-box; height:var(--hrc-vh); bottom:auto;
+  box-sizing:border-box; inset:0 auto auto 0; width:var(--hrc-vw); height:var(--hrc-vh); grid-template-columns:minmax(0,1fr);
   padding:calc(var(--hrc-safe-t) + 6px) calc(var(--hrc-safe-r) + 6px) calc(var(--hrc-safe-b) + 6px) calc(var(--hrc-safe-l) + 6px);
   overflow:auto;
 }
 html.hrc-mobile[data-hrc-page="motorway"] #portraitLockBtn { min-height:44px; }
 
-@media (orientation:landscape) and (max-height:260px) {
+@media (orientation:landscape) and (max-height:300px) {
   html.hrc-mobile #lanDialog.lanLobbyScreen .lanPanel {
-    height:auto!important; overflow-y:auto;
+    height:auto!important; overflow-y:auto; align-self:start;
   }
   html.hrc-mobile #lanDialog.lanLobbyScreen #lanBody,
   html.hrc-mobile #lanDialog.lanLobbyScreen .lanLobbyContent,

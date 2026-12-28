@@ -19,8 +19,13 @@
     if (!isMobile) return;
     const vv = window.visualViewport;
     const zoomed = vv && Math.abs(vv.scale - 1) > .025;
-    const width = Math.max(1, Math.round(!zoomed && vv?.width || window.innerWidth || root.clientWidth));
-    const height = Math.max(1, Math.round(!zoomed && vv?.height || window.innerHeight || root.clientHeight));
+    // iOS Safari can report an iframe viewport wider than its visible parent
+    // when intrinsic content expands the iframe. Use the shell's actual
+    // viewport as a ceiling instead of letting the child grow past the notch.
+    const measuredWidth = Math.max(1, Math.floor(!zoomed && vv?.width || window.innerWidth || root.clientWidth));
+    const measuredHeight = Math.max(1, Math.floor(!zoomed && vv?.height || window.innerHeight || root.clientHeight));
+    const width = Math.min(measuredWidth, parent?.width || measuredWidth);
+    const height = Math.min(measuredHeight, parent?.height || measuredHeight);
     if (!probe) {
       probe = document.createElement('div');
       probe.setAttribute('aria-hidden', 'true');
@@ -56,6 +61,7 @@
   window.addEventListener('orientationchange', schedule, {passive:true});
   window.addEventListener('pageshow', schedule);
   window.visualViewport?.addEventListener('resize', schedule, {passive:true});
+  window.visualViewport?.addEventListener('scroll', schedule, {passive:true});
   document.addEventListener('fullscreenchange', schedule);
   document.addEventListener('webkitfullscreenchange', schedule);
   window.addEventListener('message', event => {
