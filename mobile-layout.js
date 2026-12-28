@@ -32,6 +32,11 @@
     // The shell sizes its iframe to the visual viewport. Its safe-area insets
     // are not reliably exposed inside iOS iframes; inherit them once.
     const safe = ['Top','Right','Bottom','Left'].map((side,i) => Math.max(inset('padding'+side), parent?.safe?.[i] || 0));
+    // Android punch-hole cutouts should not shift or shrink the racing UI.
+    // On iOS (and other touch devices), protect both sides equally so a
+    // landscape notch never moves the layout's centre away from the screen.
+    const lateral = /Android/i.test(navigator.userAgent) ? 0 : Math.max(safe[1], safe[3]);
+    safe[1] = safe[3] = lateral;
     const key = [width,height,...safe].join(',');
     if (key === last) return;
     last = key;

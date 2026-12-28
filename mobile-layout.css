@@ -5,9 +5,9 @@
   --hrc-vw: 100vw;
   --hrc-vh: 100vh;
   --hrc-safe-t: env(safe-area-inset-top, 0px);
-  --hrc-safe-r: env(safe-area-inset-right, 0px);
+  --hrc-safe-r: max(env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
   --hrc-safe-b: env(safe-area-inset-bottom, 0px);
-  --hrc-safe-l: env(safe-area-inset-left, 0px);
+  --hrc-safe-l: var(--hrc-safe-r);
   --hrc-width: calc(var(--hrc-vw) - var(--hrc-safe-l) - var(--hrc-safe-r));
   --hrc-height: calc(var(--hrc-vh) - var(--hrc-safe-t) - var(--hrc-safe-b));
   --hrc-pad: clamp(6px, 1.5vw, 12px);
