@@ -363,6 +363,16 @@ body.onlineSurvival .resultSecondary{grid-template-columns:1fr}
 body.onlineSurvival .resultActions #retry:disabled{opacity:.6;cursor:not-allowed}
 body.onlineSurvival #bestStat small{font-size:clamp(10px,2.8vw,14px)}
 @media(orientation:landscape) and (max-height:500px){#onlineScores .onlineRow{padding:5px 8px;font-size:12px}#onlineRivals{padding:2px 6px}}
+
+/* iOS Safari: match the circuit game's selection and long-press protection. */
+html,body,body *:not(input):not(textarea):not([contenteditable="true"]):not([contenteditable="true"] *){
+ -webkit-user-select:none!important;user-select:none!important;
+ -webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent!important;
+}
+input,textarea,[contenteditable="true"],[contenteditable="true"] *{
+ -webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;
+}
+#view,.touch,.touch *{touch-action:none!important}
 </style>
 </head>
 <body>
@@ -522,6 +532,27 @@ function resume(){if(orientationBlocked||state!=='paused')return;tryPortraitLock
 $('pause').onclick=pause;$('resume').onclick=resume;$('restart').onclick=()=>startRun();$('retry').onclick=()=>startRun();$('start').onclick=()=>startRun();
 const input=createGameInput({keys,isDriving:()=>!orientationBlocked&&(state==='run'||state==='countdown'),getScope:()=>orientationBlocked?$('portraitGuard'):!$('vehiclePicker').hidden?$('vehiclePicker'):panel?$(panel):null,onBack:()=>{if(orientationBlocked)return;if(state==='spectate'){showOnlineResults();return}if(!$('vehiclePicker').hidden){closeGarage(false);return}if(panel==='paused')resume();else if(panel==='result')menu();else if(panel==='board')screen(boardFrom);else if(panel==='help')screen('menu')},onPause:pause,onRestart:()=>startRun()});
 document.addEventListener('keydown',e=>{if(orientationBlocked)return;if(input.keyDown(e.code,{repeat:e.repeat,target:e.target}))e.preventDefault()});document.addEventListener('keyup',e=>input.keyUp(e.code));window.addEventListener('blur',()=>{clearInput();if(state==='run'||state==='countdown')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();pause()}});
+
+// iOS Safari loupe prevention (same approach as circuit races).
+// Keep native taps for menu, pause and spectator buttons and normal text editing.
+function motorwayTextEntry(target){return !!target?.closest?.('input,textarea,[contenteditable="true"]')}
+function motorwayGestureTarget(target){
+ if(motorwayTextEntry(target))return false;
+ if(target?.closest?.('.touch,#view'))return true;
+ if(target?.closest?.('button,a,select'))return false;
+ return !!target?.closest?.('#hud,#count,#toast,#remoteTags');
+}
+for(const event of ['selectstart','contextmenu','dragstart']){
+ document.addEventListener(event,e=>{if(!motorwayTextEntry(e.target))e.preventDefault()},{capture:true,passive:false});
+}
+document.addEventListener('selectionchange',()=>{
+ if(motorwayTextEntry(document.activeElement))return;
+ const selection=window.getSelection?.();
+ if(selection?.rangeCount)selection.removeAllRanges();
+});
+for(const event of ['touchstart','touchmove','touchend','gesturestart','gesturechange']){
+ document.addEventListener(event,e=>{if(motorwayGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
+}
 for(const k in touch){const el=$(k);el.addEventListener('pointerdown',e=>{if(orientationBlocked)return;e.preventDefault();el.setPointerCapture(e.pointerId);touch[k]=true;el.classList.add('active')});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,e=>{touch[k]=false;el.classList.remove('active')})}
 function cyclePart(s){return ((s%CYCLE)+CYCLE)%CYCLE}
 function shoulder(s){let t=cyclePart(s);return SHOULDER*Math.min(smooth((t-180)/85),smooth((940-t)/75))}
@@ -1061,13 +1092,13 @@ function returnOnlineLobby(r){
  const track=['sunset','london','cliff'].includes(r.track)?r.track:motorwayPending.returnTrack;
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps}}));
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19033');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19034');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19033');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19034');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
