@@ -58,6 +58,6 @@ assert.equal(desktop.props.size,0);
 const zoom=harness({w:390,h:844});zoom.vv.scale=1.5;zoom.vv.height=560;zoom.events['vv:resize']();zoom.flush();assert.equal(zoom.props.get('--hrc-vh'),'844px');
 for (const file of ['index.html','motorway-mayhem.html','play.html']) {
  const content=fs.readFileSync(file,'utf8');
- assert.match(content,/mobile-layout\.css\?v=2/); assert.match(content,/mobile-layout\.js\?v=2/);
+ assert.match(content,/mobile-layout\.css\?v=3/); assert.match(content,/mobile-layout\.js\?v=3/);
 }
 console.log('PASS asymmetric Pixel, Galaxy and iPhone cutouts; 8 mobile viewport sizes in portrait/landscape, mobile keyboard and toolbar resizing, iframe safe-area transfer, coalesced events, desktop isolation, zoom protection and page integration.');

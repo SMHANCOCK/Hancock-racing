@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hancock Racing: lobby layout checks</title>
+<style>body{font:15px system-ui;background:#12161b;color:#eee;margin:20px}h1{font-size:20px}.pass{color:#8cfa92}.fail{color:#ff7979}iframe{display:block;border:0;margin:8px 0;max-width:none;pointer-events:none}#frames{position:absolute;left:-20000px;top:0}#sample{overflow:auto}</style>
+<h1>Responsive lobby geometry tests</h1><p id="status">Loading game styles…</p><ul id="report"></ul><div id="sample"></div><div id="frames"></div>
+<script type="module">
+const status=document.getElementById('status'),report=document.getElementById('report'),frames=document.getElementById('frames');
+const checks=[
+ [568,250,1],[667,300,1],[740,320,4],[844,390,4],
+ [915,335,1],[915,380,4],[932,430,4],[390,844,4],
+ [430,932,1],[1200,720,4]
+];
+const rowText=(i,n)=>i<n?'<span class="lanLobbyPlace">'+(i+1)+'</span><strong class="lanLobbyRacer"><span class="lanLobbyName">'+(i===0?'STEVE':'RACER '+(i+1))+'</span><small class="lanLobbyHostTag">'+(i===0?' (HOST)':'')+'</small></strong><span class="lanLobbyBrand" style="background:#45494c;border-radius:50%"></span><span class="lanLobbyModel">GIULIA GTA</span><canvas class="lanLobbyCarPreview" width="270" height="128"></canvas><div class="lanLobbyReadyWrap">'+(i===n-1?'<button type="button" id="lanReady" class="lanLobbyReady"><i></i><span>READY UP</span></button>':'<span class="lanLobbyReady"><i></i><span>READY</span></span>')+'</div>':'<span class="lanLobbyPlace">'+(i+1)+'</span><span class="lanLobbyEmpty">WAITING FOR RACER</span>';
+try {
+ const [index,garage,mobile]=await Promise.all(['index.html','garage-client.js','mobile-layout.css'].map(async f=>{const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw Error(f+' '+r.status);return r.text()}));
+ const doc=new DOMParser().parseFromString(index,'text/html');
+ const css=[...doc.querySelectorAll('style')].map(el=>el.textContent).join('\n');
+ const shell=garage.match(/dialog\.innerHTML='([^']*)';document\.body\.append\(dialog\)/)?.[1];
+ const lobby=JSON.parse(garage.match(/page\('RACE LOBBY',("(?:\\.|[^"\\])*")\);/)?.[1]||'null');
+ if(!shell||!lobby)throw Error('Lobby markup extraction failed');
+ let success=0;
+ for(const [w,h,n] of checks){
+  const iframe=document.createElement('iframe');iframe.width=w;iframe.height=h;
+  const ready=new Promise(resolve=>iframe.addEventListener('load',resolve,{once:true}));
+  iframe.srcdoc='<!doctype html><html class="'+(w<1000?'hrc-mobile':'')+'" data-hrc-page="circuit" style="--hrc-vw:'+w+'px;--hrc-vh:'+h+'px;--hrc-safe-t:0px;--hrc-safe-r:0px;--hrc-safe-b:0px;--hrc-safe-l:0px"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'\n'+mobile+'</style><body><section id="lanDialog" class="lanLobbyScreen onlineMode">'+shell+'</section></body></html>';
+  frames.append(iframe);await ready;
+  const d=iframe.contentDocument,$=id=>d.getElementById(id);
+  $('lanBody').innerHTML=lobby;$('lanTitle').textContent='RACE LOBBY';
+  d.querySelector('.lanKicker').textContent='ONLINE FAMILY';
+  $('lanBadge').innerHTML='<button type="button" class="onlineLobbyInvite"><small>COPY ROOM CODE</small><strong>WT94-FSWE</strong><span>HOST · 68 ms</span></button>';
+  $('lanLobbyCircuit').textContent='SUNSET RACEWAY';$('lanLobbyLaps').textContent='3 LAPS';$('lanCount').textContent=n+' / 4 PLAYERS';
+  $('lanLobbyPath').setAttribute('d','M15 20C25 0 75 0 85 20S85 80 57 83 5 85 15 20Z');
+  $('lanPlayers').style.setProperty('--lan-slot-count','4');
+  for(let i=0;i<4;i++){const row=d.createElement('div');row.className='lanLobbyPlayer '+(i===0?'isHost ': '')+(i>=n?'isEmpty':'');row.innerHTML=rowText(i,n);$('lanPlayers').append(row);}
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const rect=el=>el.getBoundingClientRect(),panel=d.querySelector('.lanPanel'),list=$('lanPlayers'),actions=d.querySelector('.lanLobbyActions'),rows=[...list.children],map=$('lanLobbyTrackOutline'),banner=d.querySelector('.lanLobbyCircuit');
+  const fail=[];
+  for(let i=1;i<rows.length;i++)if(rect(rows[i-1]).bottom>rect(rows[i]).top+1)fail.push('player rows '+i+'/'+(i+1)+' overlap');
+  if(rect(list).bottom>rect(actions).top+1)fail.push('list covers actions');
+  if(rect(map).bottom>rect(banner).bottom+1||rect(map).top<rect(banner).top-1)fail.push('track outline clips');
+  if(w<1000&&rect($('lanReady')).height<43.5)fail.push('Ready too short');
+  if(w<1000&&w>h&&h>260&&rect(actions).bottom>rect(panel).bottom+1)fail.push('actions outside panel');
+  if(w<1000&&w>h&&h>260&&list.scrollHeight>list.clientHeight+1&&iframe.contentWindow.getComputedStyle(list).overflowY!=='auto')fail.push('list cannot scroll');
+  if(Math.abs((rect(panel).left+rect(panel).right)/2-w/2)>2)fail.push('panel off centre');
+  const li=document.createElement('li');li.className=fail.length?'fail':'pass';li.textContent=w+'×'+h+' / '+n+' players: '+(fail.length?fail.join('; '):'PASS')+' (rows '+rows.map(r=>Math.round(rect(r).height)).join('/')+'px)';report.append(li);if(!fail.length)success++;
+  if(w===915&&h===335){iframe.style.position='static';document.getElementById('sample').append(iframe);}
+ }
+ status.className=success===checks.length?'pass':'fail';status.textContent=success+' / '+checks.length+' browser layout checks passed';
+} catch (e){status.className='fail';status.textContent='Test error: '+e.message;}
+</script></html>

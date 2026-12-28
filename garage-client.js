@@ -233,7 +233,7 @@ export function installLAN(game){
   });
  }
  function renderLobbyPlayers(r){
-  const list=$('lanPlayers'),keep=new Set();if(!list)return;list.style.gridTemplateRows='repeat('+(r.maxPlayers||4)+',minmax(0,1fr))';
+  const list=$('lanPlayers'),keep=new Set();if(!list)return;const slotCount=String(r.maxPlayers||4);if(list.style.getPropertyValue('--lan-slot-count')!==slotCount)list.style.setProperty('--lan-slot-count',slotCount);
   for(let slot=0;slot<(r.maxPlayers||4);slot++){
    const p=r.players.find(p=>p.slot===slot),key=p?p.id:'open-'+slot;keep.add(key);
    let row=Array.from(list.children).find(el=>el.dataset.player===key);
@@ -345,7 +345,7 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','16-19038');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','17-19039');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
