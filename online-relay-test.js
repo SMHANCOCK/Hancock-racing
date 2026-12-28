@@ -1,4 +1,5 @@
 import {createSocketTransport,relayOrigin,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?v=2';
+import {createRaceStream} from './online-motion.js?v=1';
 import {normalizeOnlineCode} from './garage-transport.js?v=11';
 
 const $=id=>document.getElementById(id);
@@ -9,12 +10,12 @@ const trackNames={sunset:'SUNSET RACEWAY',london:'METRO GRAND PRIX',cliff:'CLIFF
 const DRIVER_SPEED=25; // Same circuit units as the game; intentional test-only driver.
 const routes=new Map();
 let room=null,epoch=0,timer=0,busy=false,queued=null,stressUntil=0,consecutiveFailures=0,clockOffset=0,bestRtt=Infinity;
-let samples=[],attempts=0,timeouts=0,failed=0,playerSignature='',remotePoseTimes=new Map(),remoteGaps=[],nextMetrics=0,metricRole='guest';
+let samples=[],attempts=0,succeeded=0,timeouts=0,failed=0,playerSignature='',remotePoseTimes=new Map(),remoteGaps=[],nextMetrics=0,metricRole='guest';
 function flag(id,key,value){const el=$(id);if(el[key]!==value)el[key]=value}
 function setText(id,value){const el=$(id),v=String(value);if(el.textContent!==v)el.textContent=v}
 function status(message,type=''){setText('status',message);$('status').className='state'+(type?' '+type:'')}
 function event(message){const line=document.createElement('div');line.className='event';line.textContent=new Date().toLocaleTimeString('en-GB',{hour12:false})+'  '+message;$('events').prepend(line);while($('events').children.length>20)$('events').lastChild.remove()}
-function resetMetrics(){samples=[];attempts=timeouts=failed=0;remoteGaps=[];remotePoseTimes.clear();nextMetrics=0;renderMetrics(true)}
+function resetMetrics(){samples=[];attempts=succeeded=timeouts=failed=0;remoteGaps=[];remotePoseTimes.clear();nextMetrics=0;renderMetrics(true)}
 function codeLabel(code){return code.slice(0,4)+'-'+code.slice(4)}
 function percentile(list,f){if(!list.length)return 0;const sorted=[...list].sort((a,b)=>a-b);return sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*f)-1)]}
 function metricsData(list){return {median:percentile(list,.5),p95:percentile(list,.95),variation:list.length<2?0:list.slice(1).reduce((sum,v,i)=>sum+Math.abs(v-list[i]),0)/(list.length-1)}}
@@ -22,7 +23,7 @@ function renderMetrics(force=false){
  if(!force&&performance.now()<nextMetrics)return;nextMetrics=performance.now()+500;
  const data=metricsData(samples),show=samples.length>0;
  setText('median',show?Math.round(data.median):'—');setText('p95',show?Math.round(data.p95):'—');setText('jitter',show?Math.round(data.variation):'—');setText('timeouts',timeouts);
- setText('sampleCount',(attempts-failed)+' / '+attempts+' successful');
+ setText('sampleCount',succeeded+' / '+(succeeded+failed)+' successful');
  setText('metricMode',(metricRole==='host'?'HOST':'GUEST')+' · live server RTT');setText('quality',!show?'Metrics will appear after you connect.':data.p95<100&&timeouts===0?'Good response times in this sample.':'Some delay or timeouts detected. Test for at least 30 seconds.');
  $('remoteMetric').hidden=!remoteGaps.length;if(remoteGaps.length)setText('remoteMetric','Remote car update interval: median '+Math.round(percentile(remoteGaps,.5))+' ms · 95th '+Math.round(percentile(remoteGaps,.95))+' ms');
 }
@@ -82,14 +83,14 @@ function consume(r,kind='poll'){
  renderRoom();
 }
 async function request(action,data={},measure=false){
- const before=performance.now(),wall=Date.now();
+ const current=epoch,before=performance.now(),wall=Date.now();
  if(measure)attempts++;
  try{
-  const res=await transport.request(action,data);const rtt=performance.now()-before;
+  const res=await transport.request(action,data);const rtt=performance.now()-before;if(current!==epoch)return res;
   if(res?.serverTime){const off=res.serverTime-(wall+rtt/2);if(rtt<bestRtt+10){clockOffset=off;bestRtt=Math.min(bestRtt,rtt)}else if(rtt<bestRtt+100){clockOffset+=Math.max(-4,Math.min(4,(off-clockOffset)*.1))}}
-  if(measure){samples.push(rtt);if(samples.length>800)samples.shift()}
+  if(measure){succeeded++;samples.push(rtt);if(samples.length>800)samples.shift()}
   return res
- }catch(e){if(measure){failed++;if(/did not respond|timeout|timed out/i.test(e?.message||''))timeouts++}throw e}
+ }catch(e){if(measure&&current===epoch){failed++;if(/did not respond|timeout|timed out/i.test(e?.message||''))timeouts++}throw e}
 }
 async function connect(host){
  if(busy||room)return;
@@ -101,7 +102,12 @@ async function connect(host){
  catch(e){if(current===epoch){status(e.message||'Connection failed.','bad');event('Connection failed: '+(e.message||'Unknown error'));transport.close()}}
  finally{if(current===epoch){busy=false;$('join').disabled=$('host').disabled=false;if(room)schedule(0)}}
 }
-function schedule(ms){clearTimeout(timer);if(room)timer=setTimeout(loop,ms)}
+const raceStream=createRaceStream({
+ send:()=>request('poll',{round:room.round,state:room.phase==='race'?driverPose(room):null},true),
+ onSnapshot:r=>{consume(r);consecutiveFailures=0;if(stressUntil&&performance.now()>=stressUntil){stressUntil=0;event('30-second connection test complete.');status('Connection test complete. Review the network metrics.','good')}if(!room||queued||room.phase!=='race'&&!stressUntil)schedule(0)},
+ onError:e=>{consecutiveFailures++;event('Request failed: '+e.message);if(consecutiveFailures>=3)disconnect('Connection lost after three failed requests.')}
+});
+function schedule(ms){clearTimeout(timer);if(room&&!queued&&(room.phase==='race'||stressUntil)){raceStream.start();return}raceStream.stop();if(room)timer=setTimeout(loop,ms)}
 async function loop(){
  if(!room||busy)return;const current=epoch,start=performance.now(),task=queued;busy=true;
  try{
@@ -122,14 +128,15 @@ async function loop(){
  }
 }
 function enqueue(action,data={}){if(!room||queued)return;queued={action,data};renderRoom();status(action==='leave'?'Leaving room…':'Sending '+action+' command…');if(!busy)schedule(0)}
-function disconnect(message){epoch++;clearTimeout(timer);transport.close();room=null;queued=null;busy=false;stressUntil=0;$('setup').hidden=false;$('roomPanel').hidden=true;$('join').disabled=$('host').disabled=false;status(message,/lost/i.test(message)?'bad':'');event(message);renderMetrics(true)}
+function disconnect(message){epoch++;clearTimeout(timer);raceStream.stop();transport.close();room=null;queued=null;busy=false;stressUntil=0;$('setup').hidden=false;$('roomPanel').hidden=true;$('join').disabled=$('host').disabled=false;status(message,/lost/i.test(message)?'bad':'');event(message);renderMetrics(true)}
 $('join').addEventListener('click',()=>connect(false));$('host').addEventListener('click',()=>connect(true));$('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect(false)});
 $('ready').addEventListener('click',()=>{const p=room?.players.find(p=>p.id===room.you);if(p)enqueue('ready',{ready:!p.ready,track:room.track,laps:room.laps})});
 $('start').addEventListener('click',()=>{if(room)enqueue(room.phase==='lobby'?'start':'continue')});
 $('stress').addEventListener('click',()=>{if(!room||room.phase!=='lobby'||stressUntil)return;resetMetrics();stressUntil=performance.now()+30000;status('Running 30-second connection test at racing update rate.','good');event('Stress test started');renderRoom();if(!busy)schedule(0)});
 $('leave').addEventListener('click',()=>enqueue('leave'));
 $('copy').addEventListener('click',async()=>{if(!room)return;try{await navigator.clipboard.writeText(codeLabel(room.code));status('Room code copied.','good')}catch{status('Share this room code: '+codeLabel(room.code),'good')}});
-window.addEventListener('pagehide',()=>{clearTimeout(timer);transport.close()});
+window.addEventListener('pagehide',()=>{clearTimeout(timer);raceStream.stop();transport.close()});
 setText('networkInfo','WebSocket relay · no WebRTC or VPN required. Both players use the same relay address.');
 if(typeof WebSocket==='undefined'){$('join').disabled=$('host').disabled=true;status('This browser does not support WebSockets.','bad')}
 renderMetrics(true);
+
