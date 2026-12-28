@@ -1,4 +1,4 @@
-import {createTransport,normalizeOnlineCode} from './garage-transport.js?v=11';
+import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=2';
 import {pushPose,samplePose} from './lan-motion.js?v=1';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
@@ -310,7 +310,7 @@ export function installLAN(game){
   if(!$('lanPlayers')||!$('lanStart'))return;
   putText($('lanCount'),r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),lapName(r.laps));
   const mine=r.players.find(p=>p.id===r.you);if(!mine)return;game.setCar(mine.car,mine.color);renderLobbyPlayers(r);
-  if($('onlinePing'))putText($('onlinePing'),r.host?'HOST • ONLINE':state.latency?Math.round(state.latency)+' ms':'CONNECTED');
+  if($('onlinePing'))putText($('onlinePing'),r.host?(state.latency?'HOST • '+Math.round(state.latency)+' ms':'HOST • ONLINE'):state.latency?Math.round(state.latency)+' ms':'CONNECTED');
   $('lanRaceSettings').disabled=state.editing||!!state.readyIntent;$('lanLobbyCar').disabled=state.editing||!!state.readyIntent;putText($('lanStartLabel'),r.host?'START RACE →':'WAITING FOR HOST');$('lanStart').disabled=!r.host||state.editing||!!state.readyIntent||r.players.length<2||!r.players.every(p=>p.ready);flushReadyIntent(r);
  }
   async function command(action,data={}){

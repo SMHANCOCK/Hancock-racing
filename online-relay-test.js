@@ -1,9 +1,9 @@
-import {createSocketTransport,relayOrigin} from './online-socket.js?v=1';
+import {createSocketTransport,relayOrigin,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?v=2';
 import {normalizeOnlineCode} from './garage-transport.js?v=11';
 
 const $=id=>document.getElementById(id);
 const transport=createSocketTransport({endpoint:()=>relayOrigin($('relay').value.trim())});
-try{const preset=new URLSearchParams(location.search).get('relay');$('relay').value=preset?relayOrigin(preset):(localStorage.getItem('hancockRelayTest')||'')}catch{}
+try{const preset=new URLSearchParams(location.search).get('relay');$('relay').value=preset?relayOrigin(preset):(localStorage.getItem('hancockRelayTest')||ONLINE_SOCKET_ENDPOINT)}catch{}
 const circuitPoints={london:[[0,-105],[46,-108],[91,-93],[132,-65],[146,-30],[126,2],[93,12],[75,39],[91,70],[129,84],[147,111],[130,145],[90,160],[49,145],[24,112],[-13,108],[-41,135],[-78,153],[-120,136],[-146,102],[-139,68],[-108,50],[-89,17],[-111,-13],[-148,-33],[-156,-70],[-125,-105],[-80,-121],[-39,-108]],cliff:[[0,-89],[27,-100],[57,-99],[91,-82],[115,-56],[132,-25],[126,10],[111,38],[86,63],[58,70],[31,87],[-2,92],[-37,75],[-68,87],[-99,76],[-127,53],[-137,20],[-130,-14],[-109,-39],[-91,-70],[-63,-91],[-32,-101]],sunset:[[0,-65],[44,-70],[91,-46],[105,-7],[96,25],[70,48],[47,65],[7,73],[-35,59],[-72,72],[-102,55],[-112,34],[-105,-10],[-79,-53],[-39,-74]]};
 const trackNames={sunset:'SUNSET RACEWAY',london:'METRO GRAND PRIX',cliff:'CLIFFHANGER'};
 const DRIVER_SPEED=25; // Same circuit units as the game; intentional test-only driver.

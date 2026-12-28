@@ -1,6 +1,6 @@
 // WebSocket transport for the free Cloudflare Workers relay. It uses the same
 // request/snapshot protocol as the LAN Room, so the game UI needs no redesign.
-export const ONLINE_SOCKET_ENDPOINT=''; // Set only after the Worker is deployed.
+export const ONLINE_SOCKET_ENDPOINT='https://hancock-racing-relay.stevemhanco.workers.dev'; // Verified free Workers relay.
 const ALPHABET='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const normal=value=>{const s=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(s)?s:null};
 const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>ALPHABET[b%ALPHABET.length]).join('');
