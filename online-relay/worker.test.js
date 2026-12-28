@@ -1,0 +1,42 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import worker,{FamilyRoom} from './worker.js';import {createSocketTransport,relayOrigin} from '../online-socket.js';
+const pause=()=>new Promise(r=>setTimeout(r,0));
+const codeOf=u=>new URL(u).pathname.split('/').pop();
+class MockSocket {
+ constructor(){this.readyState=0;this.listeners=new Map()}
+ addEventListener(event,f){const a=this.listeners.get(event)||[];a.push(f);this.listeners.set(event,a)}
+ emit(event,data={}){for(const f of this.listeners.get(event)||[])f(data)}
+ send(data){if(this.readyState!==1)throw Error('closed');queueMicrotask(()=>this.peer.emit('message',{data}))}
+ close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;this.peer.readyState=3;queueMicrotask(()=>{this.emit('close',{code,reason});this.peer.emit('close',{code,reason})})}
+}
+function harness(){const rooms=new Map();class Client extends MockSocket {
+ constructor(url){super();const code=codeOf(url);let room=rooms.get(code);if(!room){room=new FamilyRoom({},{});rooms.set(code,room)}const server=new MockSocket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
+ }return {rooms,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:100}),cleanup(){for(const r of rooms.values())r.finish('Test done')}}}
+const racer=(name,extra={})=>({mode:'online',name,car:'mx5',color:'#dd2222',...extra});
+const ready={ready:true,track:'sunset',laps:1};
+test('Worker health, path, origin and upgrade validation',async()=>{
+ const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);assert.equal((await r.json()).service,'hancock-racing-relay');
+ r=await worker.fetch(new Request(base+'/invalid'),{});assert.equal(r.status,404);r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH'),{});assert.equal(r.status,426);
+ r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://other.test'}}),{});assert.equal(r.status,403);
+ let selected;const ns={idFromName:c=>c,get:c=>{selected=c;return {fetch:()=>new Response('stub')}}};r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://smhancock.github.io'}}),{FAMILY_ROOMS:ns});assert.equal(selected,'ABCDEFGH');assert.equal(await r.text(),'stub');
+ assert.equal(relayOrigin(base),base);assert.throws(()=>relayOrigin('https://evil.example'));assert.throws(()=>relayOrigin(base+'/path'));
+});
+test('four racers, ready, host authority, start, pose, finish, continue, host departure',async()=>{
+ const h=harness();try{
+ const a=h.make(),b=h.make(),c=h.make(),d=h.make(),e=h.make();const host=await a.request('host',racer('Steve',{track:'sunset',laps:1,maxPlayers:4}));const code=host.code;assert.equal(host.host,true);
+ await assert.rejects(e.request('join',racer('Not found',{code:'ABCDEFGH'})),/Room not found/);
+ for(const [t,n] of [[b,'Josie'],[c,'Family 3'],[d,'Family 4']]){const r=await t.request('join',racer(n,{code}));assert.equal(r.host,false)}
+ await assert.rejects(e.request('join',racer('Extra',{code})),/Match full/);
+ await assert.rejects(b.request('start',{}),/Only the host/);await assert.rejects(a.request('start',{}),/ready racers/);
+ await assert.rejects(b.request('ready',{ready:true,track:'london',laps:1}),/Race settings changed/);
+ for(const t of [a,b,c,d])await t.request('ready',ready);
+ let snap=await a.request('start');assert.equal(snap.phase,'race');assert.equal(snap.players.length,4);
+ const room=h.rooms.get(code).room;room.clock=()=>snap.startAt+5000;
+ const state={x:1,y:0,z:2,yaw:0,roll:0,progress:1,finished:true,bestLap:2500};
+ for(const t of [a,b,c,d])await t.request('poll',{round:snap.round,state});const result=await b.request('poll');assert.ok(result.returnAt);assert.deepEqual(result.players.map(p=>p.finishPlace),[1,2,3,4]);
+ for(const t of [a,b,c,d])await t.request('continue');snap=await a.request('poll');assert.equal(snap.phase,'lobby');assert.ok(snap.players.every(p=>!p.ready));
+ await a.request('leave');await pause();await assert.rejects(b.request('poll'),/Host left|disconnected/);
+ }finally{h.cleanup()}
+});
+test('guest disconnect and private room isolation',async()=>{const h=harness();try{const a=h.make(),b=h.make(),c=h.make();const ra=await a.request('host',racer('A',{track:'cliff',laps:2,maxPlayers:2}));const rc=await c.request('host',racer('C',{track:'london',laps:3,maxPlayers:2}));assert.notEqual(ra.code,rc.code);await b.request('join',racer('B',{code:ra.code}));b.close();await pause();assert.equal((await a.request('poll')).players.length,1);assert.equal((await c.request('poll')).players.length,1);assert.equal((await c.request('poll')).track,'london');}finally{h.cleanup()}});
+test('idle and rate limits close abusive connections',async()=>{const h=harness();try{const host=h.make();const r=await host.request('host',racer('A',{track:'sunset',laps:1}));const server=h.rooms.get(r.code);const ws=[...server.sockets.keys()][0];const client=server.sockets.get(ws);client.count=45;client.bucketAt=Date.now();await assert.rejects(host.request('poll'),/Too many game updates/);await pause();assert.equal(server.room,null);}finally{h.cleanup()}});
