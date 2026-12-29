@@ -398,3 +398,17 @@ body.integrated-football #resultInfo{font-size:clamp(12px,1.55vw,17px);line-heig
 /* Two camera modes, with current view shown on the button. */
 #camera[aria-pressed=true]{border-color:#ffdb49;box-shadow:0 0 9px #ffda4945,0 3px 8px #001423a0}
 #camera{font-variant-numeric:tabular-nums}
+
+/* iOS Safari gameplay-only selection / long-press protection.
+   Normal buttons retain their tap behavior; menu inputs remain editable. */
+body.football-playing #arena,body.football-playing #arena *,
+body.football-playing #hud,body.football-playing #hud *{
+ -webkit-user-select:none!important;user-select:none!important;
+ -webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent!important;
+}
+body.football-playing #arena,body.football-playing #arena canvas,
+body.football-playing #driveControls,body.football-playing #driveControls *{touch-action:none!important}
+body.football-playing #driveControls [data-drive]{-webkit-appearance:none;appearance:none}
+:is(input,textarea,[contenteditable="true"]),[contenteditable="true"] *{
+ -webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;
+}

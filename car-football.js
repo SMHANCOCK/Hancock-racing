@@ -23,7 +23,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19081';
+const mainVersion='19082';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -266,13 +266,49 @@ window.addEventListener('message',e=>{
  if(e.data.code==='Escape')openExit();
  if(e.data.code==='KeyC')cycleCamera();
 });
-window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
-document.addEventListener('contextmenu',e=>{if(screen==='match')e.preventDefault()});
-document.addEventListener('selectstart',e=>{if(screen==='match')e.preventDefault()});
-for(const b of document.querySelectorAll('[data-drive]')){
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(screen!=='match'||rotationBlocked||exitOpen)return;try{b.setPointerCapture(e.pointerId)}catch{}touch.set(e.pointerId,b.dataset.drive);b.classList.add('active')});
- for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,e=>{touch.delete(e.pointerId);b.classList.toggle('active',[...touch.values()].includes(b.dataset.drive))});
+window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);window.addEventListener('pagehide',clearInput);document.addEventListener('visibilitychange',clearInput);
+// iOS Safari loupe/selection protection follows the circuit and motorway
+// controls. Limit gesture cancellation to the actual pitch/gameplay HUD;
+// camera/exit buttons still receive native taps, and menu inputs edit normally.
+function footballTextEntry(target){return !!target?.closest?.('input,textarea,select,[contenteditable="true"]')}
+function footballGameplayTarget(target){
+ if(screen!=='match'||rotationBlocked||exitOpen||footballTextEntry(target))return false;
+ return !!target?.closest?.('#arena,#hud');
 }
+function footballGestureTarget(target){
+ if(!footballGameplayTarget(target))return false;
+ if(target?.closest?.('[data-drive],#driveControls,#arena'))return true;
+ return !target?.closest?.('button,a,select');
+}
+for(const type of ['selectstart','contextmenu','dragstart']){
+ document.addEventListener(type,e=>{if(footballGameplayTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
+}
+document.addEventListener('selectionchange',()=>{
+ if(screen!=='match'||rotationBlocked||exitOpen||footballTextEntry(document.activeElement))return;
+ const selection=window.getSelection?.();
+ const el=node=>node?.nodeType===1?node:node?.parentElement;
+ if(selection?.rangeCount&&(footballGameplayTarget(el(selection.anchorNode))||footballGameplayTarget(el(selection.focusNode))))selection.removeAllRanges();
+});
+for(const type of ['touchstart','touchmove','touchend','gesturestart','gesturechange']){
+ document.addEventListener(type,e=>{if(footballGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
+}
+// Pointer identity is authoritative: releasing one finger must not release
+// another finger on the same or different pedal, even outside its bounds.
+const driveButtons=[...document.querySelectorAll('[data-drive]')];
+function syncDriveButtons(){const held=new Set(touch.values());for(const b of driveButtons)b.classList.toggle('active',held.has(b.dataset.drive))}
+function releaseDrivePointer(e){if(touch.delete(e.pointerId))syncDriveButtons()}
+for(const b of driveButtons){
+ b.addEventListener('pointerdown',e=>{
+  if(screen!=='match'||rotationBlocked||exitOpen||replaying||e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}
+  touch.set(e.pointerId,b.dataset.drive);syncDriveButtons();
+ },{passive:false});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,releaseDrivePointer);
+}
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,releaseDrivePointer,{capture:true});
+// Safari may cancel the native touch stream on interruption. Clear held
+// touch controls as a safety net, leaving keyboard/controller input intact.
+document.addEventListener('touchcancel',e=>{if(touch.size){touch.clear();syncDriveButtons()}if(footballGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
 function control(){
  if(screen!=='match'||rotationBlocked||exitOpen||document.hidden||replaying)return neutral();
  const t=new Set(touch.values()),left=keys.has('ArrowLeft')||keys.has('KeyA')||t.has('left'),right=keys.has('ArrowRight')||keys.has('KeyD')||t.has('right'),gas=keys.has('ArrowUp')||keys.has('KeyW')||t.has('gas'),reverse=keys.has('ArrowDown')||keys.has('KeyS')||t.has('reverse'),brake=keys.has('Space')||t.has('brake');
