@@ -1,9 +1,9 @@
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=3';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=4';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=1';
 import {readPad} from './game-input.js';
-import {createArena,drawScorerCar} from './car-football-render.js?v=4';
+import {createArena,drawScorerCar} from './car-football-render.js?v=5';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
@@ -16,6 +16,34 @@ const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam=
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
+// Use the actual Hancock logo in every screen, without duplicating the asset.
+for(const logo of document.querySelectorAll('[data-football-logo]'))logo.src=$('footballLogo').src;
+const portraitQuery=window.matchMedia('(orientation: portrait)');
+let rotationBlocked=false;
+function syncOrientation(){
+ const blocked=screen==='match'&&portraitQuery.matches&&!exitOpen;
+ if(blocked!==rotationBlocked){rotationBlocked=blocked;clearInput();acc=0;soloPrevious=null}
+ show('rotateNotice',rotationBlocked);
+ document.body.classList.toggle('football-playing',screen==='match');
+ $('rotateText').textContent=mode==='online'?'Rotate to landscape to play. The online match continues.':'Rotate to landscape to play Car Football. Your match is paused.';
+}
+async function requestLandscape(force=false){
+ if(!force&&!window.matchMedia('(pointer:coarse)').matches&&!(navigator.maxTouchPoints>0))return;
+ try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch{}
+ try{if(window.screen.orientation?.lock)await window.screen.orientation.lock('landscape')}catch{}
+}
+portraitQuery.addEventListener?.('change',syncOrientation);
+window.addEventListener('resize',syncOrientation);
+$('landscapeBtn').onclick=()=>requestLandscape(true);
+$('rotateExit').onclick=()=>openExit();
+const thumbnails=new Map();
+function paintCar(canvas,id){
+ const car=vehicleInfo(id);let thumb=thumbnails.get(id);
+ if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,null,car.color);thumbnails.set(id,thumb)}
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(thumb,0,0,canvas.width,canvas.height);
+}
+paintCar($('homeCarPreview'),$('car').value);
+$('car').addEventListener('change',()=>paintCar($('homeCarPreview'),$('car').value));
 const status=(id,msg)=>{$(id).textContent=msg||''};
 function chooseTeam(team){soloTeam=team;for(const t of ['red','blue']){const el=$(t==='red'?'soloRed':'soloBlue');el.classList.toggle('chosen',t===team);el.setAttribute('aria-pressed',String(t===team))}}
 $('soloRed').onclick=()=>chooseTeam('red');$('soloBlue').onclick=()=>chooseTeam('blue');
@@ -25,6 +53,7 @@ function switchScreen(next){
  show('menu',next==='menu');show('lobby',next==='lobby');show('hud',next==='match'||next==='results');show('result',next==='results');
  if(next!=='match'){show('announcement',false);show('ballArrow',false)}
  if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;smoother.clear();soloPrevious=null;paused=false;exitOpen=false;show('exitDialog',false)}
+ syncOrientation();
 }
 function clearInput(){keys.clear();touch.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
 function newSolo(){
@@ -33,13 +62,13 @@ function newSolo(){
   arena.clear();soloPrevious=null;cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode='chase';syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
  }catch(e){status('homeStatus',e.message)}
 }
-$('solo').onclick=newSolo;
-function syncCamButton(){$('camera').textContent=cameraMode==='chase'?'BALL CAM':cameraMode==='ball'?'OVERHEAD':'CHASE CAM'}
+$('solo').onclick=()=>{requestLandscape();newSolo()};
+function syncCamButton(){$('camera').textContent=cameraMode==='chase'?'▣ BALL CAM':cameraMode==='ball'?'▣ OVERHEAD':'▣ CHASE CAM'}
 function cycleCamera(){if(replaying)return;cameraMode=cameraMode==='chase'?'ball':cameraMode==='ball'?'overhead':'chase';syncCamButton()}
 $('camera').onclick=cycleCamera;
 const controlCodes=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space']);
 window.addEventListener('keydown',e=>{
- if(screen!=='match'||exitOpen||e.target.matches('input,select,textarea'))return;
+ if(screen!=='match'||rotationBlocked||exitOpen||e.target.matches('input,select,textarea'))return;
  if(controlCodes.has(e.code)){e.preventDefault();keys.add(e.code)}
  if(e.code==='KeyC'&&!e.repeat)cycleCamera();if(e.code==='Escape'&&!e.repeat)openExit();
 });
@@ -47,20 +76,20 @@ window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener(
 document.addEventListener('contextmenu',e=>{if(screen==='match')e.preventDefault()});
 document.addEventListener('selectstart',e=>{if(screen==='match')e.preventDefault()});
 for(const b of document.querySelectorAll('[data-drive]')){
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(screen!=='match'||exitOpen)return;try{b.setPointerCapture(e.pointerId)}catch{}touch.set(e.pointerId,b.dataset.drive);b.classList.add('active')});
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(screen!=='match'||rotationBlocked||exitOpen)return;try{b.setPointerCapture(e.pointerId)}catch{}touch.set(e.pointerId,b.dataset.drive);b.classList.add('active')});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,e=>{touch.delete(e.pointerId);b.classList.toggle('active',[...touch.values()].includes(b.dataset.drive))});
 }
 function control(){
- if(screen!=='match'||exitOpen||document.hidden||replaying)return neutral();
+ if(screen!=='match'||rotationBlocked||exitOpen||document.hidden||replaying)return neutral();
  const t=new Set(touch.values()),left=keys.has('ArrowLeft')||keys.has('KeyA')||t.has('left'),right=keys.has('ArrowRight')||keys.has('KeyD')||t.has('right'),gas=keys.has('ArrowUp')||keys.has('KeyW')||t.has('gas'),reverse=keys.has('ArrowDown')||keys.has('KeyS')||t.has('reverse'),brake=keys.has('Space')||t.has('brake');
  let pad;try{pad=readPad([...navigator.getGamepads()].find(x=>x?.connected))}catch{}
  let steer=Number(right)-Number(left);if(!steer&&pad)steer=pad.steer;
  return {steer,throttle:Number(gas||pad?.gas||false)-Number(reverse||pad?.brake||false),brake:brake||pad?.drift===true};
 }
 function openExit(){
- if(screen!=='match'||exitOpen)return;exitOpen=true;clearInput();paused=mode==='solo';$('exitMessage').textContent=mode==='online'?'Leaving an online match gives your car to an AI bot. If you are the host, the room ends.':'Return to the Car Football menu.';show('exitDialog',true);
+ if(screen!=='match'||exitOpen)return;exitOpen=true;clearInput();paused=mode==='solo';$('exitMessage').textContent=mode==='online'?'Leaving an online match gives your car to an AI bot. If you are the host, the room ends.':'Return to the Car Football menu.';show('exitDialog',true);syncOrientation();
 }
-$('exit').onclick=openExit;$('cancelExit').onclick=()=>{exitOpen=false;paused=false;show('exitDialog',false);acc=0;soloPrevious=null};
+$('exit').onclick=openExit;$('cancelExit').onclick=()=>{exitOpen=false;paused=false;show('exitDialog',false);acc=0;soloPrevious=null;syncOrientation()};
 $('confirmExit').onclick=()=>{exitOpen=false;show('exitDialog',false);paused=false;if(mode==='online')leaveRoom();else{game=null;switchScreen('menu')}};
 async function checkRelay(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
@@ -121,19 +150,22 @@ async function request(action,data={},silent=false){
 }
 function memberRow(p,placeholder=false){
  const row=document.createElement('div');row.className='member'+(placeholder?' bot':'');
+ const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car);
  const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement('span');
  name.textContent=placeholder?'AI BOT':p.name+(p.id===you?' (YOU)':'');
- sub.textContent=placeholder?'Fills empty position':vehicleInfo(p.car).name+(p.captain?' · CAPTAIN':'')+(p.host?' · HOST':'');
- tag.textContent=placeholder?'AUTO':p.ready?'✓ READY':'NOT READY';tag.className=p.ready||placeholder?'readyTag':'waitingTag';info.append(name,sub);row.append(info,tag);return row;
+ sub.textContent=vehicleInfo(p.car).name+(p.captain?' · CAPTAIN':'')+(p.host?' · HOST':'');
+ tag.textContent=placeholder?'AUTO':p.ready?'READY':'NOT READY';tag.className=p.ready||placeholder?'readyTag':'waitingTag';
+ const crown=document.createElement('span');crown.className='captainCrown';crown.textContent=p.captain?'👑':'';crown.setAttribute('aria-hidden','true');
+ info.append(name,sub);row.append(crown,icon,info,tag);return row;
 }
 function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
  const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host]);if(k===lobbyKey)return;lobbyKey=k;
- $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;$('lobbyCar').value=me.car;
+ $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;$('lobbyCar').value=me.car;paintCar($('lobbyCarPreview'),me.car);
  $('lobbyDuration').disabled=!s.host;$('lobbySize').disabled=!s.host;$('ready').textContent=me.ready?'✓ READY — CANCEL':'READY UP';$('ready').classList.toggle('chosen',me.ready);
  for(const team of ['red','blue']){
   const members=s.players.filter(p=>p.team===team),node=$(team+'Team');node.replaceChildren(...members.map(p=>memberRow(p)));
-  for(let i=members.length;i<s.teamSize;i++)node.append(memberRow({},true));
+  for(const bot of makeTeams(s.players,s.teamSize).filter(p=>p.bot&&p.team===team))node.append(memberRow(bot,true));
   const btn=document.querySelector('[data-team="'+team+'"]');btn.disabled=me.team===team;btn.textContent=me.team===team?'YOUR TEAM':'JOIN '+team.toUpperCase();
  }
  const balanced=['red','blue'].every(t=>{const n=s.players.filter(p=>p.team===t).length;return n>=1&&n<=s.teamSize});
@@ -144,8 +176,8 @@ function paintLobby(){
  else if($('lobbyStatus').textContent.startsWith('Move players')||$('lobbyStatus').textContent.startsWith('Share the room'))status('lobbyStatus','');
 }
 for(const b of document.querySelectorAll('[data-team]'))b.onclick=()=>request('team',{team:b.dataset.team});
-$('ready').onclick=()=>request('ready',{ready:!room?.players.find(p=>p.id===you)?.ready});
-$('start').onclick=()=>request('start',{});
+$('ready').onclick=()=>{const ready=!room?.players.find(p=>p.id===you)?.ready;if(ready)requestLandscape();request('ready',{ready})};
+$('start').onclick=()=>{requestLandscape();request('start',{})};
 function configChange(){request('config',{duration:+$('lobbyDuration').value,teamSize:+$('lobbySize').value})}
 $('lobbyDuration').onchange=configChange;$('lobbySize').onchange=configChange;$('lobbyCar').onchange=()=>{save(carStore,$('lobbyCar').value);request('loadout',{car:$('lobbyCar').value})};
 function showResults(s){
@@ -159,7 +191,7 @@ function showResults(s){
  status('resultInfo',mode==='online'?'Returning to the lobby automatically…':s.overtime?'Golden goal / extra time':'Full time');
 }
 $('resultBack').onclick=()=>{if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
-$('rematch').onclick=()=>{if(mode==='online')request('continue',{});else newSolo()};
+$('rematch').onclick=()=>{if(mode==='online')request('continue',{});else{requestLandscape();newSolo()}};
 function interpolation(now){return smoother.sample(now)}
 function paintGoalCard(goal){
  if(!goal)return;
@@ -199,16 +231,20 @@ function hud(s,now){
  const second=Math.max(0,Math.ceil(s.remaining)),label=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
  const set=(id,v)=>{v=String(v);if($(id).textContent!==v)$(id).textContent=v};
  set('time',label);set('period',s.overtime?'GOLDEN GOAL':'MATCH TIME');set('redScore',s.score.red);set('blueScore',s.score.blue);
- const me=s.cars.find(c=>c.id===you);if(me){set('youLabel',me.team.toUpperCase()+' TEAM'+(me.captain?' · CAPTAIN':''));$('youLabel').style.borderColor=TEAM_COLOURS[me.team]}
+ const me=s.cars.find(c=>c.id===you);if(me){set('youLabel',(me.captain?'👑 ':'')+me.team.toUpperCase()+' TEAM'+(me.captain?' · CAPTAIN':''));$('youLabel').style.borderColor=TEAM_COLOURS[me.team]}
  if(mode==='online'){show('connection',true);set('connection',errorCount?'RECONNECTING…':'ONLINE · '+Math.round(roundTrip)+' ms')}else show('connection',false);
  show('driftHud',!!me&&s.phase==='play'&&screen==='match'&&!replaying);
- if(me){const c=me.charge||0,boost=me.boost||0,over=me.overheat||0;
-  const ready=me.drifting&&c>=68&&c<=84;
-  const state=boost>0?'boost':over>0||c>84?'hot':ready?'ready':me.drifting?'charge':'idle';
-  set('driftLabel',boost>0?'BLUE BOOST!':over>0?'OVERHEAT':ready?'BLUE — ACCELERATE':c>84?'TOO HOT':me.drifting?'CHARGING DRIFT':'DRIFT BOOST');
+ if(me){
+  const c=me.charge||0,boost=me.boost||0,over=me.overheat||0,d=FOOTBALL_DRIVE,ready=me.drifting&&c>=d.blueMin&&c<=d.blueMax,hot=me.drifting&&c>d.blueMax;
+  const state=boost>0?'boost':over>0||hot?'hot':ready?'ready':me.drifting?'charge':'idle';
+  set('driftLabel',boost>0?'BLUE BOOST!':over>0?'OVERHEAT!':ready?'BLUE — ACCELERATE':hot?'TOO HOT':me.drifting?'SKIDDING — COUNTERSTEER':'');
   const el=$('driftHud');if(el.dataset.state!==state)el.dataset.state=state;
-  const fill=Math.round(boost>0?Math.min(100,boost/.92*100):c);
-  const transform='scaleX('+fill/100+')';if($('driftFill').style.transform!==transform)$('driftFill').style.transform=transform;
+  // Circuit meter shows actual charge, not a separate boost countdown.
+  const fill=Math.round(c*2)/2,edge=$('chargeEdge'),meter=$('driftMeter'),width=fill+'%',left=Math.min(99.5,Math.max(0,fill))+'%';
+  if($('driftFill').style.width!==width)$('driftFill').style.width=width;
+  if(edge.style.left!==left)edge.style.left=left;
+  edge.classList.toggle('visible',me.drifting&&c>1);edge.classList.toggle('blue',c>=d.blueMin&&c<=d.blueMax);edge.classList.toggle('red',c>d.blueMax);
+  meter.classList.toggle('in-blue',ready);meter.classList.toggle('in-red',hot);
  }
  let title='',sub='';
  if(s.phase==='goal'&&!replaying){paintGoalCard(s.goal);title=s.goal.team.toUpperCase()+' GOAL!';sub=s.goal.ownGoal?'OWN GOAL':'GOAL SCORED';$('announceMain').style.color=TEAM_COLOURS[s.goal.team]}
@@ -238,12 +274,12 @@ function loop(now){
  }
  let state=null;
  if(mode==='solo'&&game&&(screen==='match'||screen==='results')){
-  if(screen==='match'&&!paused){setInput(game,you,control());acc+=dt;let n=0;while(acc+1e-8>=STEP&&n++<15){soloPrevious=captureMatchPose(game);stepMatch(game);acc-=STEP}}
+  if(screen==='match'&&!paused&&!rotationBlocked){setInput(game,you,control());acc+=dt;let n=0;while(acc+1e-8>=STEP&&n++<15){soloPrevious=captureMatchPose(game);stepMatch(game);acc-=STEP}}
   state=game;
   if(game.phase==='finished'&&!resultShown)showResults(game);
  }else if(mode==='online'&&(screen==='match'||screen==='results'))state=interpolation(now);
  const replay=replayView(state,now);
- const rendered=mode==='solo'&&state&&!paused?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
+ const rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.returnAt){
@@ -252,4 +288,4 @@ function loop(now){
  requestAnimationFrame(loop);
 }
 window.addEventListener('pagehide',()=>transport?.close());
-syncCamButton();requestAnimationFrame(loop);
+syncCamButton();syncOrientation();requestAnimationFrame(loop);

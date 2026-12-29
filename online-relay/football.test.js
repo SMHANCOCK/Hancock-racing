@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {FIELD,STEP,createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,sampleGoalReplay,GOAL_ANNOUNCE_SECONDS,GOAL_REPLAY_SECONDS,REPLAY_LOOKBACK_SECONDS} from './football-engine.js';
+import {FIELD,STEP,FOOTBALL_DRIVE,createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,sampleGoalReplay,GOAL_ANNOUNCE_SECONDS,GOAL_REPLAY_SECONDS,REPLAY_LOOKBACK_SECONDS} from './football-engine.js';
 import {FootballRoom} from './football-room.js';
 import worker,{FamilyRoom} from './worker.js';
 import {createSocketTransport} from '../online-socket.js';
@@ -111,16 +111,24 @@ test('real Worker and WebSocket RPC: 4 clients, wrong-mode guard, input, shared 
  }finally{Date.now=realNow;for(const c of clients)c.close();for(const r of rooms.values())r.finish('test complete')}
 });
 
+test('circuit boost parameters are scaled to the smaller pitch',()=>{
+ const d=FOOTBALL_DRIVE;
+ assert.equal(d.speed,27);assert.equal(d.boostSeconds,.68);assert.equal(d.blueMin,68);assert.equal(d.blueMax,84);
+ assert.equal(d.chargeRate,158);assert.equal(d.steerCharge,33);assert.equal(d.liftWindow,.65);
+ assert.ok(Math.abs(d.boostSpeed/d.speed-69/59)<1e-9);
+ assert.ok(Math.abs(d.driftSpeed/d.speed-36/59)<1e-9);
+ assert.ok(Math.abs(d.boostAcceleration/d.speed-65/59)<1e-9);
+});
 test('lift-off drift charges in blue, accelerates for a short burst, and punishes late release',()=>{
  function setup(){
   const s=play(),r=s.cars[0];r.x=-8;r.z=-10;r.vz=17;s.ball.x=20;s.cars[1].x=20;
   setInput(s,'r',{throttle:1});stepMatch(s);return s;
  }
  const s=setup(),r=s.cars[0];setInput(s,'r',{steer:1,boost:99,charge:99});
- for(let i=0;i<26;i++)stepMatch(s);
+ for(let i=0;i<24;i++)stepMatch(s);
  assert.ok(r.drifting&&r.charge>=68&&r.charge<=84);
  const before=Math.hypot(r.vx,r.vz);setInput(s,'r',{throttle:1});stepMatch(s);
- assert.ok(r.boost>.8);assert.equal(r.overheat,0);assert.equal(r.drifting,false);
+ assert.equal(r.boost,FOOTBALL_DRIVE.boostSeconds);assert.equal(r.boost,.68);assert.equal(r.overheat,0);assert.equal(r.drifting,false);
  for(let i=0;i<20;i++)stepMatch(s);assert.ok(Math.hypot(r.vx,r.vz)>before+5);assert.ok(matchSnapshot(s).cars[0].boost>0);
  const hot=setup(),h=hot.cars[0];setInput(hot,'r',{steer:1});for(let i=0;i<34;i++)stepMatch(hot);
  assert.ok(h.charge>84);setInput(hot,'r',{throttle:1});stepMatch(hot);assert.equal(h.boost,0);assert.ok(h.overheat>0);

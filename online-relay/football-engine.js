@@ -3,7 +3,9 @@
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
 export const TEAM_COLOURS=Object.freeze({red:'#e82032',blue:'#196de3'});
 export const STEP=1/60;
-export const FOOTBALL_DRIVE=Object.freeze({speed:28.5,boostSpeed:35,acceleration:15,boostAcceleration:34,boostSeconds:.92,blueMin:68,blueMax:84});
+// Circuit v19.061 drift values, scaled to the compact football pitch.
+const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEED;
+export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:15*DRIVE_SCALE,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
 export const NET_FLIGHT_SECONDS=1.1;
 const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
 export const FOOTBALL_PROTOCOL=1;
@@ -82,64 +84,62 @@ export function botInput(s,c){
    const sign=(c.x-b.x)*az-(c.z-b.z)*ax>=0?1:-1;
    tx=bx+az*sign*5.7;tz=bz-ax*sign*5.7;desiredSpeed=11;
   }else if(along<-.4&&(cross<2.8||dist<4.5)){
-   tx=b.x+ax*2.4+b.vx*.15;tz=b.z+az*2.4+b.vz*.15;desiredSpeed=27;
+   tx=b.x+ax*2.4+b.vx*.15;tz=b.z+az*2.4+b.vz*.15;desiredSpeed=FOOTBALL_DRIVE.speed;
   }else{
-   tx=bx+b.vx*.12;tz=bz+b.vz*.12;desiredSpeed=dist>12?25:12;
+   tx=bx+b.vx*.12;tz=bz+b.vz*.12;desiredSpeed=dist>12?24:12;
   }
  }
  tx=clamp(tx,-FIELD.halfWidth+2,FIELD.halfWidth-2);tz=clamp(tz,-FIELD.halfLength+2,FIELD.halfLength-2);
  const err=wrap(Math.atan2(tx-c.x,tz-c.z)-c.yaw),v=dot(...forward(c),c.vx,c.vz);
  const reverse=Math.abs(err)>2.42&&hyp(tx-c.x,tz-c.z)<9;
  const angle=reverse?wrap(err+Math.PI):err;
- const throttle=reverse?(v> -8?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
+ const throttle=reverse?(v> -FOOTBALL_DRIVE.reverseSpeed+.2?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
  return {steer:clamp(-angle*1.65,-1,1),throttle,brake:!reverse&&(Math.abs(angle)>1.18&&v>10||hyp(tx-c.x,tz-c.z)<1.4&&Math.abs(v)>5)};
 }
-// Same lift-off mechanic as circuit racing: lift throttle, steer into a
-// slide, and return to gas in the blue 68–84 range. Brake/steer may also
-// initiate a slide on the smaller pitch. All charge and boost is authoritative.
+// Circuit lift-off timing and charge model; speed and acceleration are
+// proportionally scaled for the arena, with world-space ice momentum retained.
 function drive(c,u,dt){
  const d=FOOTBALL_DRIVE,oldForward=forward(c);
  let v=dot(...oldForward,c.vx,c.vz);
  const steerSign=Math.abs(u.steer)>.45?Math.sign(u.steer):0;
- const handbrakeSlide=u.brake&&steerSign&&v>8;
- const gas=u.throttle>.15&&!handbrakeSlide,reverse=u.throttle<-.15;
+ const gas=u.throttle>.15&&!u.brake,reverse=u.throttle<-.15,brake=reverse||u.brake;
  c.boost=Math.max(0,c.boost-dt);c.overheat=Math.max(0,c.overheat-dt);
- if(c.wasGas&&!gas)c.liftWindow=.65;
- if(handbrakeSlide)c.liftWindow=.65;
- if(gas||reverse)c.liftWindow=0;else c.liftWindow=Math.max(0,c.liftWindow-dt);
- if(!c.drifting&&!gas&&!reverse&&c.liftWindow>0&&steerSign&&v>9&&!c.overheat&&!c.boost){
-  c.drifting=true;c.driftDirection=steerSign;c.driftHold=0;c.driftTwist=0;c.charge=0;c.liftWindow=0;
+ if(c.wasGas&&!gas)c.liftWindow=d.liftWindow;
+ if(gas||brake)c.liftWindow=0;else c.liftWindow=Math.max(0,c.liftWindow-dt);
+ if(!c.drifting&&!gas&&!brake&&c.liftWindow>0&&steerSign&&v>d.minDriftSpeed){
+  c.drifting=true;c.driftDirection=steerSign;c.driftHold=0;c.driftTwist=0;c.charge=0;c.overheat=0;c.liftWindow=0;
  }
  if(c.drifting){
   c.driftHold+=dt;
   const into=u.steer*c.driftDirection;
-  c.driftTwist=clamp(c.driftTwist+(into>.35?1.65*into:into<-.2?2.5*into:-1)*dt,0,1.15);
-  if(!gas&&!reverse&&steerSign)c.charge=Math.min(100,c.charge+dt*(142+Math.abs(u.steer)*32));
-  const exit=reverse||v<7||gas||(!steerSign&&c.driftHold>.22);
+  c.driftTwist=clamp(c.driftTwist+(into>.35?1.65*into:into<-.2?2.5*into:-1)*dt,0,1.25);
+  if(!gas&&!brake&&steerSign)c.charge=Math.min(100,c.charge+dt*(d.chargeRate+Math.abs(u.steer)*d.steerCharge));
+  const exit=brake||v<d.exitDriftSpeed||gas||(!steerSign&&c.driftHold>.22);
   if(exit){
-   if(gas&&c.charge>d.blueMax){c.overheat=.8;c.boost=0;v=Math.min(v,14)}
-   else if(gas&&c.charge>=d.blueMin&&c.charge<=d.blueMax){c.boost=d.boostSeconds}
+   if(!brake&&c.charge>d.blueMax){c.overheat=c.charge/(gas?300:145);c.boost=0;v=Math.min(v,d.overheatSpeed)}
+   else if(!brake&&c.charge>=d.blueMin&&c.charge<=d.blueMax){c.boost=d.boostSeconds}
    c.drifting=false;
   }
  }
- if(!c.drifting){c.charge=Math.max(0,c.charge-dt*(gas?285:145));c.driftTwist=Math.max(0,c.driftTwist-dt*3);c.driftHold=0}
- if(reverse||(u.brake&&!handbrakeSlide)){c.boost=0;c.drifting=false;c.charge=0}
+ if(!c.drifting){c.charge=Math.max(0,c.charge-dt*(gas?300:145));c.driftTwist=Math.max(0,c.driftTwist-dt*3);c.driftHold=0;if(c.charge===0)c.overheat=0}
+ if(brake){c.boost=0;c.drifting=false;c.charge=0}
  c.wasGas=gas;
- const force=c.boost>0?d.boostAcceleration:u.throttle>=0?d.acceleration:11.2;
- const effectiveGas=c.boost>0?1:handbrakeSlide?0:u.throttle;
- const max=c.boost>0?d.boostSpeed:c.overheat>0?20:d.speed;
- if(v<max||effectiveGas<0)v+=effectiveGas*force*dt;
- v*=Math.exp(-((u.brake&&!handbrakeSlide)?4.4:c.drifting?.20:effectiveGas===0?.69:.17)*dt);
- v=Math.max(-11,v>max?Math.max(max,v-10*dt):v);v=Math.min(d.boostSpeed,v);
- const turn=(.96+1.45*Math.min(1,Math.abs(v)/8))*(1-.39*Math.min(1,Math.abs(v)/d.speed))*(c.drifting?.84:1);
+ let target=gas?d.speed:reverse?-d.reverseSpeed:Math.max(0,v-d.coastDrop);
+ let acceleration=gas?d.acceleration:brake?d.brakeAcceleration:d.coastAcceleration;
+ if(c.boost>0&&!brake){target=d.boostSpeed;acceleration=d.boostAcceleration}
+ if(c.drifting&&!brake&&c.boost<=0){target=Math.min(target,d.driftSpeed);acceleration=Math.max(acceleration,d.driftAcceleration)}
+ if(u.brake&&!reverse)target=0;
+ v+=clamp(target-v,-acceleration*dt,acceleration*dt);
+ v=clamp(v,-d.reverseSpeed,d.boostSpeed);
+ const turn=(.96+1.45*Math.min(1,Math.abs(v)/8))*(1-.39*Math.min(1,Math.abs(v)/d.speed))*(c.drifting?.79:1);
  if(Math.abs(v)>.15)c.yaw=wrap(c.yaw-u.steer*turn*Math.sign(v)*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);
  // Retain world-space lateral momentum and smoothly blend toward drift
  // slip. No per-frame orientation snapping or loss of steering control.
  let lateral=dot(sx,sz,c.vx,c.vz);
- const desiredSlip=c.drifting?clamp(c.driftDirection*(.16+c.driftTwist*.58)+u.steer*.035,-.77,.77):0;
+ const desiredSlip=c.drifting?clamp(c.driftDirection*(.18+c.driftTwist*.64)+u.steer*.035,-.9,.9):0;
  const wanted=Math.tan(desiredSlip)*Math.max(0,v)*.78;
- lateral+=(wanted-lateral)*(1-Math.exp(-dt*(c.drifting?5:5.4)));
+ lateral+=(wanted-lateral)*(1-Math.exp(-dt*(c.drifting?5:8)));
  c.skid=Math.atan2(lateral,Math.max(2,Math.abs(v)));
  c.vx=fx*v+sx*lateral;c.vz=fz*v+sz*lateral;limit(c,d.boostSpeed);
  c.x+=c.vx*dt;c.z+=c.vz*dt;carWalls(c);

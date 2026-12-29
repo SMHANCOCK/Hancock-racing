@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?football=1';
-import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=3';
+import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=4';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -262,10 +262,10 @@ function createCanvasArena(container){
 
 
 // Tiny transparent 3/4-view of the actual roster mesh, with team paint.
-export function drawScorerCar(canvas,id,team){
+export function drawScorerCar(canvas,id,team,defaultPaint=null){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
- if(!id||!TEAM_COLOURS[team])return false;
- const paint=TEAM_COLOURS[team],faces=rawVehicleFaces(id,paint,{roofColor:paint,stripeColor:paint});
+ if(!id||!defaultPaint&&!TEAM_COLOURS[team])return false;
+ const paint=defaultPaint||TEAM_COLOURS[team],faces=rawVehicleFaces(id,paint,defaultPaint?undefined:{roofColor:paint,stripeColor:paint});
  if(!faces?.length)return false;
  const yaw=-.99,sy=Math.sin(yaw),cy=Math.cos(yaw),se=.31,ce=Math.sqrt(1-se*se);
  const rows=[];let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
