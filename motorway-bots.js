@@ -1,7 +1,7 @@
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
-import {sampleSharedTraffic,sharedRampCenter,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=8';
-import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=1';
+import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=9';
+import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=2';
 const LANE=3.55, LANES=[-LANE,0,LANE], ROAD=LANE*1.5;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const part=s=>((s%1600)+1600)%1600;
@@ -17,7 +17,7 @@ export const MOTORWAY_BOT_PROFILES=Object.freeze([
  {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:50.1,reaction:.12,look:82,aggression:.43}
 ]);
 export function createMotorwayBots(){
- return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,bump:0,pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
+ return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,bump:0,stun:0,pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
 }
 function dimensions(v){return [v.type==='lorry'?2.45:v.type==='van'?2.06:1.88,v.type==='lorry'?10.8:v.type==='van'?5.1:lengthByModel[v.modelId]||4.3]}
 export function motorwayOfflineLeader(racers){
@@ -64,7 +64,7 @@ function racerTactics(b,rows,active,link,time){
   b.maneuver='pass';return adjacent[0];
  }
  // Seek a wake in an adjacent lane, then stay tucked behind until charged.
- const candidate=active.filter(o=>o.id!==b.id&&!o.out&&o.speed>=20&&o.s-b.s>=10&&o.s-b.s<=42)
+ const candidate=active.filter(o=>o.id!==b.id&&!o.out&&o.speed>=20&&o.s-b.s>=10&&o.s-b.s<=MOTORWAY_ENHANCED_DRAFT_RANGE)
   .sort((a,c)=>Math.abs(a.x-b.x)-Math.abs(c.x-b.x)||(a.s-b.s)-(c.s-b.s))[0];
  if(candidate&&!link&&b.draftHold<.2){
   const dest=clamp(Math.round(candidate.x/LANE)+1,0,2),lane=b.lane+Math.sign(dest-b.lane);
@@ -95,7 +95,7 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
     const chosen=choices[0];if(chosen!==undefined&&laneValue(b,chosen,rows,active)>laneValue(b,b.lane,rows,active)+5){b.lane=chosen;b.maneuver='traffic'}
    }else b.lane=racerTactics(b,rows,active,link,time);
   }
-  const steering=clamp((LANES[b.lane]-b.x)*2.5,-1,1);
+  b.stun=Math.max(0,(b.stun||0)-dt);const steering=clamp((LANES[b.lane]-b.x)*2.5,-1,1)*(b.stun>0?.52:1);
   b.steer=mix(b.steer,steering*(5.7+difficulty*.45),1-Math.exp(-dt*12));
   const baseTarget=b.pace+difficulty*11;let target=baseTarget;
   const laneFront=nearestInLane(b,current,rows),changing=Math.abs(b.x-LANES[b.lane])>.30;

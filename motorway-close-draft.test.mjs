@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDriverWakeLinks,motorwayWakeSegments,motorwayDraftSpeed,motorwayDraftStep} from './motorway-shared.js?v=9';
+const car=(id,s,x=0)=>({id,s,x,speed:52,width:1.8,length:4.2});
+assert.equal(MOTORWAY_ENHANCED_DRAFT_RANGE,34);
+assert.equal(motorwayDraftLinks([car('you',0),car('front',35)],true).length,0);
+assert.equal(motorwayDraftLinks([car('you',0),car('front',34)],true).length,0);
+assert.ok(motorwayDraftLinks([car('you',0),car('front',27)],true)[0].strength>.5);
+assert.ok(motorwayDraftLinks([car('you',0),car('front',18)],true)[0].strength>.95);
+const racers=[car('you',0),car('front',20),car('other',1,3.55),car('other-leader',20,3.55)];
+const all=motorwayDraftLinks(racers,true);assert.equal(all.length,2);const personal=motorwayDriverWakeLinks(all,'you');assert.equal(personal.length,1);assert.equal(personal[0].leader.id,'front');
+assert.equal(motorwayWakeSegments(personal).length,2);assert.equal(motorwayDriverWakeLinks(all,'someone-else').length,0);
+assert.equal(motorwayDraftSpeed(1,false,true),14.5);assert.ok(motorwayDraftStep(.9,2,0,.4,false,true).hold>1,'overtake carry preserved');
+const html=readFileSync('motorway-mayhem.html','utf8');assert.match(html,/wakeLinks=draftEnabled\(\)&&state==='run'\?motorwayDriverWakeLinks\(motorwayDraftLinks\(activeDraftRacers\(\),enhancedDraft\(\)\),botRace\?'you':onlineRoom.you\)/);
+const ai=readFileSync('motorway-bots.js','utf8');assert.match(ai,/o.s-b.s<=MOTORWAY_ENHANCED_DRAFT_RANGE/);
+console.log('PASS closer 34m draft, unchanged boost and carry, all racer physics but only local two wake rails.');

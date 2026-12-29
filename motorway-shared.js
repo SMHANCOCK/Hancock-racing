@@ -99,8 +99,9 @@ export function smoothMotorwayPose(current,next,dt){
 
 // A draft is a narrow wake behind another moving racer, not adjacent traffic.
 // Strength fades at the edges, and an eased boost never snaps the speed.
+export const MOTORWAY_ENHANCED_DRAFT_RANGE=34;
 export function motorwayDraftLinks(racers,enhanced=false){
- const range=enhanced?42:32,width=enhanced?1.8:1.65,ramp=enhanced?16:12;
+ const range=enhanced?MOTORWAY_ENHANCED_DRAFT_RANGE:32,width=enhanced?1.8:1.65,ramp=enhanced?10:12;
  const links=[];
  for(const follower of racers){
   if(follower.out||follower.speed<20)continue;
@@ -141,7 +142,9 @@ export function motorwayDraftStep(strength,hold,target,dt,braking,enhanced=false
 }
 // Two long, continuous slipstream rails per leading car, anchored beside
 // its rear corners. Multiple followers never stack extra rails on one leader.
-// Both the drafter and leader's chase camera see the same clean wake.
+// Draw only the local driver's draft link, while all racers still receive
+// their computed physics. Spectator and unrelated racer wakes stay hidden.
+export function motorwayDriverWakeLinks(links,driverId){return links.filter(link=>link.follower?.id===driverId)}
 export function motorwayWakeSegments(links){
  const leaders=new Map();
  for(const link of links){

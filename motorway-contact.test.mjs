@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js';
-import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=2';
+import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=3';
 const racer=(id,x,s,steer=0,speed=49)=>({id,x,s,steer,speed,width:1.8,length:4.0,bump:0,out:false});
 let a=racer('you',-1.05,50,5.7),b=racer('rival',.25,50,0),contacts=new Map();
 const hit=resolveMotorwayContacts([a,b],1,contacts);
-assert.equal(hit.length,1);assert.equal(hit[0].axis,'side');assert.ok(b.x>.25&&b.bump>2&&a.bump<0);assert.ok(!a.out&&!b.out);assert.ok(Math.abs(a.x-b.x)>1.7);
+assert.equal(hit.length,1);assert.equal(hit[0].axis,'side');assert.ok(b.x>.55&&b.bump>Math.abs(a.bump)*1.6&&a.bump<0);assert.equal(hit[0].attacker,'you');assert.equal(hit[0].victim,'rival');assert.ok(a.speed<b.speed-2&&hit[0].speedLoss>3);assert.ok(b.stun>.2);assert.ok(!a.out&&!b.out);assert.ok(Math.abs(a.x-b.x)>1.7);
 const before=b.bump;a.x=b.x-1.45;assert.equal(resolveMotorwayContacts([a,b],1.1,contacts).length,0,'no repeated impulse on consecutive overlap');assert.equal(b.bump,before);assert.ok(decayMotorwayBump(before,1)<before*.1);
 a=racer('you',0,50,0,63);b=racer('rival',0,53.3,0,46);
 assert.equal(resolveMotorwayContacts([a,b],2,new Map())[0].axis,'rear');assert.ok(a.speed<63&&b.speed>46&&a.s<=50&&b.s>=53.3&&!a.out&&!b.out);
@@ -22,4 +22,7 @@ assert.ok(seek&&charge&&pass,'AI intentionally seeks wake, charges draft and mov
 console.log('PASS lateral push, rear shove, cooldown, decay, traffic-only elimination, and tactical draft-seeking AI.');
 import {readFileSync} from 'node:fs';
 const game=readFileSync('motorway-mayhem.html','utf8');
-assert.match(game,/if\(botRace\)playerBump=decayMotorwayBump/);assert.match(game,/distance=local.s;offset=local.x;speed=local.speed;playerBump=local.bump/);assert.match(game,/onImpact:impact=>/);assert.match(game,/\$\('toast'\)\.textContent='BUMP!'/);assert.match(game,/else if\(botRace\)\{[\s\S]*?stepMotorwayBots/);
+assert.match(game,/playerBump=decayMotorwayBump/);assert.match(game,/distance=local.s;offset=local.x;speed=local.speed;playerBump=local.bump/);assert.match(game,/onImpact:impact=>/);assert.match(game,/impact.attacker==='you'\?'BARGE!':'BUMP!'/);assert.match(game,/else if\(botRace\)\{[\s\S]*?stepMotorwayBots/);
+const defender=racer('you',-.4,100,0,50),aggressor=racer('ai',.9,100,-5.7,50);
+const inverse=resolveMotorwayContacts([defender,aggressor],3,new Map())[0];
+assert.equal(inverse.attacker,'ai');assert.equal(inverse.victim,'you');assert.ok(defender.x<-.7&&defender.bump<0&&defender.stun>.2&&aggressor.speed<defender.speed-2,'AI initiating a shove loses speed too');
