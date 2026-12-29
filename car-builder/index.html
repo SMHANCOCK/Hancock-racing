@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101114"><title>Car Builder • Hancock Racing Co.</title><link rel="stylesheet" href="style.css"></head>
+<body><header class="bar"><a class="brand" href="../play.html"><span class="mark">H</span><span>HANCOCK <b>RACING CO.</b></span></a><span class="tag">GARAGE TOOLS / 01</span><a class="back" href="../play.html">← Back to game</a></header>
+<main>
+<section class="intro"><div><p class="eyebrow">THE HANCOCK GARAGE</p><h1>CAR <em>BUILDER</em></h1><p>Turn your reference photos into an original, game-scale low-poly car. Adjust the details, preview in 3D and export for the garage.</p></div><button id="demo" class="secondary">Try a sample car ↗</button></section>
+<div class="steps"><span><b>01</b> Upload references</span><span><b>02</b> Build &amp; refine</span><span><b>03</b> Export to game</span></div>
+<div class="workspace">
+<section class="panel refs"><div class="section-heading"><div><div class="eyebrow">STEP 01</div><h2>Reference photos</h2></div><span class="pill">LOCAL ONLY</span></div><p>Use a straight side-on photo against a plain background for the best automatic shape. Add front, rear and three-quarter views for comparison and refinement.</p>
+<div class="uploads" id="uploads"></div>
+<div class="note"><strong>Best results</strong> · The whole car should be visible, including all wheels. Side photo faces right by default.</div>
+<label class="check"><input type="checkbox" id="flip"> Side photo faces left</label>
+<button class="primary full" id="fit">✦ Fit photo &amp; build model</button><div id="fitStatus" class="status" role="status">Add a side reference, or start with a body-style preset.</div>
+</section>
+<section class="panel preview"><div class="section-heading"><div><div class="eyebrow">LIVE PREVIEW</div><h2 id="previewName">My new car</h2></div><span id="triangles" class="pill">LOW POLY</span></div>
+<div class="stage" id="stage"><canvas id="previewCanvas" aria-label="Interactive three dimensional car model" tabindex="0"></canvas><span class="stageTag"><i></i> GAME GEOMETRY</span><div class="viewHelp">Drag to rotate • Scroll to zoom</div><div class="corner">HRC<br><small>STUDIO 01</small></div></div>
+<div class="views"><button data-view="three" aria-pressed="true">3/4</button><button data-view="side" aria-pressed="false">Side</button><button data-view="front" aria-pressed="false">Front</button><button data-view="rear" aria-pressed="false">Rear</button><button data-view="top" aria-pressed="false">Top</button><button id="resetView">Reset ↺</button></div>
+<div class="preview-meta"><div><span>LENGTH</span><b id="metaLength">4.05 m</b></div><div><span>WIDTH</span><b id="metaWidth">1.73 m</b></div><div><span>HEIGHT</span><b id="metaHeight">1.45 m</b></div><div><span>PAINT</span><b id="metaPaint">#BFC5C9</b></div></div>
+<div class="compare"><div class="eyebrow">PHOTO COMPARISON</div><canvas id="sideCompare" aria-label="Side reference with fitted outline"></canvas><p id="comparisonCaption">Add a side image to compare the fitted shape.</p></div>
+</section>
+<section class="panel controls"><div class="section-heading"><div><div class="eyebrow">STEP 02</div><h2>Refine the build</h2></div></div>
+<label>Car name<input id="carName" maxlength="64" value="My new car" placeholder="e.g. Ford Focus 2009"></label>
+<label>Body style<select id="preset"></select></label>
+<div class="paintrow"><label>Default paint<input type="color" id="paint" value="#bfc5c9"></label><div id="swatches" class="swatches"></div></div>
+<div class="divider"></div><h3>Dimensions</h3><div class="sliders" id="dimensions"></div>
+<details open><summary>Exterior details</summary><div class="details-grid"><label>Front lamps &amp; grille<select id="front"><option value="swept">Swept sport</option><option value="wide">Wide grille</option><option value="round">Classic round</option></select></label><label>Rear lamps<select id="rear"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label><label>Doors<select id="doors"><option value="4">4 / 5 door</option><option value="2">2 / 3 door</option></select></label><label>Wheel spokes<select id="spokes"></select></label></div><label class="check"><input type="checkbox" id="rails"> Roof rails</label></details>
+<details><summary>Advanced roof profile</summary><p>Fine-tune the nine silhouette stations, rear to front.</p><div id="profile" class="profile"></div><button id="resetProfile" class="secondary full">Reset to preset</button></details>
+</section>
+<section class="panel export"><div class="section-heading"><div><div class="eyebrow">STEP 03</div><h2>Export your car</h2></div><span class="pill">FREE</span></div><p>Download the game-compatible mesh, or save a complete reference project and send it to Dot for custom bodywork and integration into the live game roster.</p>
+<div class="export-grid"><button class="primary" id="exportGame">↓ Game model (.json)</button><button class="secondary" id="exportProject">↓ Project + photos</button><button class="secondary" id="exportObj">↓ 3D model (.obj)</button><button class="secondary" id="exportThumb">↓ Garage preview (.png)</button></div>
+<label class="import">Resume saved project <input type="file" id="importFile" accept=".json,application/json"></label><p class="small" id="exportStatus" role="status">The live game's roster is unchanged until the model has been reviewed and added.</p></section>
+</div>
+<footer><span>HANCOCK RACING CO. / CAR BUILDER V1</span><span>Photo-guided generator, not full photogrammetry. Your images never leave your browser.</span></footer>
+</main><script type="module" src="app.mjs"></script></body></html>
