@@ -11,7 +11,7 @@ const specs={
  clio:{color:'#1e3e63',length:3.71,width:1.64,wb:2.47,height:1.42,details:['#e5dbc0','#d5dddc','#b79b50','#dac16f','#a82732']}
 };
 const reflect=(p,m=false)=>p.map(([x,y,z])=>[x,y,m?-z:z].map(n=>Math.abs(n)<1e-8?'0.00000000':n.toFixed(8)).join(',')).sort().join(';');
-assert.equal(VEHICLE_ROSTER.length,14);
+assert.equal(VEHICLE_ROSTER.length,15);
 for(const [id,d] of Object.entries(specs)){
  const car=vehicleInfo(id),repaint='#879dc2',f=rawVehicleFaces(id),r=rawVehicleFaces(id,repaint);
  assert.equal(car.color,d.color);assert.equal(car.length,d.length);assert.equal(VEHICLE_ROSTER.filter(v=>v.id===id).length,1);
@@ -59,6 +59,14 @@ for(const ax of [-1.235,1.235])for(const side of [-1,1]){
  assert.equal(gold.length,24,'three highlighted surfaces per eight Speedline spokes');
 }
 assert.ok(clio.filter(q=>q.c==='#a82732'&&q.p.every(([x,y,z])=>x< -1.65&&Math.abs(z)>.39)).length>=10);
+// Side windows retain one colour per pane and an even upper seal across
+// the B-pillar; no rounded opposing corners creating a body-colour notch.
+for(const side of [-1,1]){
+ const glassPts=clio.filter(q=>q.c==='#435b65'&&q.p.every(([x,y,z])=>x>=-.357&&x<.87&&z*side>.57)).flatMap(q=>q.p);
+ assert.ok(glassPts.some(([x,y])=>x<-.32&&y>1.28),'front window reaches the B-pillar');
+ const rearPts=clio.filter(q=>q.c==='#344b55'&&q.p.every(([x,y,z])=>x<-.42&&z*side>.55)).flatMap(q=>q.p);
+ assert.ok(rearPts.some(([x,y])=>x>-.46&&y>1.28),'rear quarter glass reaches the B-pillar');
+}
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=21'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=22'));
 console.log('All three revised models share the existing garage and traffic roster.');

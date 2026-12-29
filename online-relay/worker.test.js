@@ -15,7 +15,7 @@ function harness(){const rooms=new Map();class Client extends MockSocket {
 const racer=(name,extra={})=>({mode:'online',name,car:'mx5',color:'#dd2222',...extra});
 const ready={ready:true,track:'sunset',laps:1};
 test('Worker health, path, origin and upgrade validation',async()=>{
- const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);const health=await r.json();assert.equal(health.service,'hancock-racing-relay');assert.equal(health.rosterVersion,7);
+ const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);const health=await r.json();assert.equal(health.service,'hancock-racing-relay');assert.equal(health.rosterVersion,8);
  r=await worker.fetch(new Request(base+'/invalid'),{});assert.equal(r.status,404);r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH'),{});assert.equal(r.status,426);
  r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://other.test'}}),{});assert.equal(r.status,403);
  let selected;const ns={idFromName:c=>c,get:c=>{selected=c;return {fetch:()=>new Response('stub')}}};r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://smhancock.github.io'}}),{FAMILY_ROOMS:ns});assert.equal(selected,'ABCDEFGH');assert.equal(await r.text(),'stub');
@@ -69,5 +69,22 @@ test('Tiguan loadout and shared traffic capability survive the relay',async()=>{
  const load=await b.request('loadout',{car:'tiguan',color:'#123456'});assert.equal(load.players.find(p=>p.id===load.you).car,'tiguan');
  for(const t of [a,b])await t.request('ready',{ready:true,track:'motorway',laps:1});
  const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.car==='tiguan'&&p.rosterVersion===7));
+ }finally{h.cleanup()}
+});
+
+test('MG Midget with roster 8 survives real relay protocol; old clients must refresh for MG',async()=>{
+ const h=harness();try{
+ const a=h.make(),b=h.make(),c=h.make();
+ const host=await a.request('host',racer('Host',{track:'motorway',laps:1,motorwayProtocol:2,rosterVersion:8,car:'midget',color:'#e84b16'}));
+ assert.equal(host.players[0].car,'midget');assert.equal(host.players[0].rosterVersion,8);
+ await b.request('join',racer('Old guest',{code:host.code,motorwayProtocol:2,rosterVersion:7}));
+ for(const t of [a,b])await t.request('ready',{ready:true,track:'motorway',laps:1});
+ await assert.rejects(a.request('start'),/latest game link to race the MG Midget/);
+ await b.request('leave');
+ const joined=await c.request('join',racer('Updated guest',{code:host.code,motorwayProtocol:2,rosterVersion:8}));
+ assert.equal(joined.players[0].car,'midget');assert.equal(joined.players[0].color,'#e84b16');
+ const load=await c.request('loadout',{car:'midget',color:'#123456'});assert.equal(load.players.find(p=>p.id===load.you).car,'midget');
+ for(const t of [a,c])await t.request('ready',{ready:true,track:'motorway',laps:1});
+ const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.car==='midget'&&p.rosterVersion===8));
  }finally{h.cleanup()}
 });
