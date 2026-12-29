@@ -2,9 +2,9 @@
 const CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
 export function createOnlineCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>CODE_CHARS[b%CODE_CHARS.length]).join('')}
-const TRACKS=new Set(['sunset','london','cliff','motorway']);
+const TRACKS=new Set(['sunset','london','cliff','motorway','football']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
-function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'?1:d.laps,maxPlayers}}
+function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'||d.track==='football'?1:d.laps,maxPlayers}}
 const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 const liveryPaint=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#ffffff';
@@ -14,18 +14,36 @@ function profile(d){
  const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222',...miniLivery(d.car,d)};
 }
+// Shared player construction also makes integrated football joins safely
+// returnable to a racing lobby without changing the player's identity.
+export function createRacePlayer(d,slot,now,id=randomId()){
+ return {...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+}
 export class Room {
- constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null}
+ constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null}
+ // Rebuild a fresh lobby using the original keys, IDs, paint and loadouts.
+ // Preserve a prior slot where possible, and compact gaps if required.
+ restorePlayers(entries,host,round){
+  if(this.phase!=='lobby'||this.players.size||this.track==='football')throw Error('Invalid racing lobby restore.');
+  this.host=host;this.round=round;
+  const used=new Set();for(const [key,source] of entries){
+   const slot=Number.isInteger(source.slot)&&source.slot>=0&&source.slot<this.maxPlayers&&!used.has(source.slot)?source.slot:Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>!used.has(i));
+   if(slot===undefined)throw Error('Cannot restore room: too many players.');
+   const racer=createRacePlayer(source,slot,this.clock(),source.id);if(this.track==='motorway')forceRoadCar(racer);used.add(slot);this.players.set(key,racer);
+  }
+  if(!this.players.has(host))throw Error('Cannot restore room without its host.');
+  return this;
+ }
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};if(this.track==='motorway')forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
+  const p=createRacePlayer(d,slot,this.clock());if(this.track==='motorway')forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,rosterVersion:p.rosterVersion,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  motorwayDraftVersion(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayDraftVersion===2)?2:1}
  motorwayBonus(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayBonusVersion===1)}
@@ -55,11 +73,19 @@ export class Room {
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
   else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if(this.track==='motorway'&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.ready=false}
-  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(this.track==='motorway')forceRoadCar(v)}}}
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){
+    if(next.track==='football'&&this.track!=='football')this.raceReturnConfig={track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+    Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(this.track==='motorway')forceRoadCar(v)}}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
    if([...this.players.values()].some(v=>!CARS.has(v.car)))throw Error('A retired vehicle is selected. Choose another car.');
+   if(this.track==='football'){
+    if(this.mode!=='online'||[...this.players.values()].some(v=>v.footballHandoff!==1))throw Error('Everyone must open the latest game link before starting Car Football.');
+    // FamilyRoom owns the atomic transition into FootballRoom; no race
+    // pose or countdown is created until the second lobby has finished.
+    return this.snapshot(key);
+   }
    if([...this.players.values()].some(v=>v.car==='midget')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<8))throw Error('Everyone must open the latest game link to race the MG Midget.');
    if(this.track==='motorway'&&[...this.players.values()].some(v=>v.car==='original'))throw Error('The original kart is for circuit races only. Choose a road car.');
    if(this.track==='motorway'&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Mayhem.');

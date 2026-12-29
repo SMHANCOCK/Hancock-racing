@@ -47,7 +47,7 @@ const lobby=readFileSync(new URL('./garage-client.js',import.meta.url),'utf8');
 const road=readFileSync(new URL('./motorway-mayhem.html',import.meta.url),'utf8');
 assert.ok(lobby.includes("r.track==='motorway'&&shared"));
 assert.ok(lobby.includes("sessionStorage.setItem('hancockMotorwayRoom'"));
-assert.ok(lobby.includes("r.track!=='motorway'&&game.track()!==r.track"));
+assert.ok(lobby.includes("!specialTrack(r.track)&&game.track()!==r.track"));
 assert.ok(road.includes("if(online){finishOnline(reason);return}"));
 assert.ok(road.includes("onlineTransport.request('poll',payload)"));
 assert.ok(road.includes("onlineTransport.request(automatic&&onlineRoom.host?'reset':'continue')"));

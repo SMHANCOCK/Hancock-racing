@@ -16,6 +16,52 @@ const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam=
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
+// Integrated football is another view of the main multiplayer socket, not
+// a second connection. Session ownership stays with play.html's iframe shell.
+const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
+const mainVersion='19062';
+let integrated=false,returnRequested=false,voteRequested=false,transitioning=false;
+function mainURL(track){
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
+ if(typeof track==='string'&&track)target.searchParams.set('track',track);
+ return target.href;
+}
+function pendingFootball(){
+ if(!integratedEntry||window.parent===window)return null;
+ try{
+  const shared=window.parent.hancockLANTransport,pending=JSON.parse(sessionStorage.getItem('hancockFootballPending')||'null');
+  const snapshot=pending?.room;
+  if(!shared||typeof shared.request!=='function'||typeof shared.attach!=='function'||typeof shared.suspend!=='function'||
+   snapshot?.footballProtocol!==FOOTBALL_PROTOCOL||snapshot.integrated!==true||!['lobby','match','results'].includes(snapshot.phase)||
+   !Array.isArray(snapshot.players)||!snapshot.players.some(p=>p.id===snapshot.you))return null;
+  return {shared,snapshot};
+ }catch{return null}
+}
+function resumeFootball(){
+ const pending=pendingFootball();if(!pending)return false;
+ // Consume only this view's handoff after validating the transport and room.
+ try{pending.shared.attach();sessionStorage.removeItem('hancockFootballPending')}catch(e){status('homeStatus',e.message||'Could not resume the football room.');return false}
+ integrated=true;mode='online';transport=pending.shared;connectionGeneration++;requestSeq=lastReceivedSeq=0;pendingReset();
+ document.body.classList.add('integrated-football');accept(pending.snapshot);return true;
+}
+function pendingReset(){pending=0;lastPoll=0;errorCount=0;returnRequested=voteRequested=transitioning=false}
+function returnMainLobby(snapshot){
+ if(!integrated||transitioning)return false;
+ if(snapshot.code!==room?.code||snapshot.you!==you)throw Error('The original multiplayer room could not be verified.');
+ if(typeof snapshot.track!=='string'||!Number.isInteger(snapshot.laps))throw Error('Invalid main lobby response. Try returning again.');
+ const target=mainURL(snapshot.track);
+ // Stash the real room identity for the circuit client; no new socket or code.
+ sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track:snapshot.track,laps:snapshot.laps,fromFootball:true,code:snapshot.code,you:snapshot.you}}));
+ transport.suspend();transitioning=true;connectionGeneration++;pending=0;transport=null;clearInput();
+ location.replace(target);return true;
+}
+function returnPressed(){
+ if(!integrated||!room?.host||!['lobby','results'].includes(room.phase)||returnRequested||transitioning)return;
+ returnRequested=true;voteRequested=false;
+ if(screen==='lobby')paintLobby();else paintResultVotes(room);
+ request('return-lobby');
+}
+
 // Use the actual Hancock logo in every screen, without duplicating the asset.
 for(const logo of document.querySelectorAll('[data-football-logo]'))logo.src=$('footballLogo').src;
 const portraitQuery=window.matchMedia('(orientation: portrait)');
@@ -133,6 +179,15 @@ window.addEventListener('keydown',e=>{
  if(controlCodes.has(e.code)){e.preventDefault();keys.add(e.code)}
  if(e.code==='KeyC'&&!e.repeat)cycleCamera();if(e.code==='Escape'&&!e.repeat)openExit();
 });
+window.addEventListener('message',e=>{
+ if(!integrated||e.source!==window.parent||e.origin!==location.origin||!e.data?.hancockControl)return;
+ if(e.data.reset){clearInput();return}
+ if(!e.data.down){keys.delete(e.data.code);return}
+ if(screen!=='match'||rotationBlocked||exitOpen)return;
+ if(controlCodes.has(e.data.code))keys.add(e.data.code);
+ if(e.data.code==='Escape')openExit();
+ if(e.data.code==='KeyC')cycleCamera();
+});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
 document.addEventListener('contextmenu',e=>{if(screen==='match')e.preventDefault()});
 document.addEventListener('selectstart',e=>{if(screen==='match')e.preventDefault()});
@@ -158,7 +213,7 @@ async function checkRelay(){
 }
 function busy(value){onlineBusy=value;$('host').disabled=value;$('join').disabled=value}
 async function connect(action){
- if(onlineBusy)return;busy(true);const gen=++connectionGeneration;pending=0;requestSeq=0;lastReceivedSeq=0;errorCount=0;lastPoll=0;
+ if(onlineBusy||integrated||integratedEntry)return;busy(true);const gen=++connectionGeneration;pending=0;requestSeq=0;lastReceivedSeq=0;errorCount=0;lastPoll=0;
  try{
   const p=profile();if(action==='join'&&!/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test($('code').value.toUpperCase().replace(/[\s-]/g,'')))throw Error('Enter the eight-character room code.');
   status('homeStatus','Checking online football relay…');await checkRelay();
@@ -175,15 +230,26 @@ $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(formatCo
 function closeConnection(message=''){
  connectionGeneration++;transport?.close();transport=null;room=null;latest=older=null;game=null;pending=0;mode='solo';onlineBusy=false;busy(false);switchScreen('menu');if(message)status('homeStatus',message);
 }
-function leaveRoom(){
- const t=transport; if(t)t.request('leave').catch(()=>{});closeConnection();
+async function leaveRoom(){
+ const t=transport;
+ if(!integrated){if(t)t.request('leave').catch(()=>{});closeConnection();return}
+ // A deliberate leave is different from returning the entire party to the
+ // main lobby. Only this explicit action may close the persistent socket.
+ if(transitioning)return;transitioning=true;connectionGeneration++;pending=0;clearInput();
+ try{if(t)await Promise.race([t.request('leave').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))])}finally{
+  t?.close();transport=null;location.replace(mainURL());
+ }
 }
-$('leave').onclick=leaveRoom;
+$('leave').onclick=()=>{if(integrated&&!window.confirm(room?.host?'Leave the multiplayer room? This will end the room for everyone.':'Leave the multiplayer room?'))return;leaveRoom()};
+$('lobbyMainReturn').onclick=returnPressed;
 function accept(s){
+ if(transitioning)return;
+ if(integrated&&s?.footballProtocol!==FOOTBALL_PROTOCOL&&s?.mode==='online'&&s.phase==='lobby'){returnMainLobby(s);return}
  if(s?.footballProtocol!==FOOTBALL_PROTOCOL)throw Error('Wrong room type. Please create a Car Football room.');
+ if(integrated&&s.integrated!==true)throw Error('The integrated football room could not be verified.');
  const oldRound=room?.round;room=s;you=s.you;errorCount=0;
  if(s.phase==='lobby'){
-  const changed=screen!=='lobby';if(changed){switchScreen('lobby');lobbyKey='';status('lobbyStatus','')}
+  const changed=screen!=='lobby';if(changed){switchScreen('lobby');lobbyKey='';status('lobbyStatus','');voteRequested=false}
   paintLobby();return;
  }
  if(s.phase==='match'||s.phase==='results'){
@@ -195,49 +261,86 @@ function accept(s){
    if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
   }
   if(s.phase==='results'&&!resultShown&&s.match){showResults(s.match)}
+  if(integrated&&s.phase==='results'&&resultShown)paintResultVotes(s);
  }
 }
+function connectionStatus(message){
+ status(screen==='lobby'?'lobbyStatus':screen==='results'?'resultInfo':'homeStatus',message);
+}
 async function request(action,data={},silent=false){
- if(!transport)return;const gen=connectionGeneration,seq=++requestSeq,t=transport;pending++;
+ if(!transport||transitioning||(integrated&&returnRequested&&action!=='return-lobby'))return;const gen=connectionGeneration,seq=++requestSeq,t=transport;pending++;
  try{
-  const sent=performance.now();const result=await t.request(action,data);roundTrip=roundTrip?roundTrip*.8+(performance.now()-sent)*.2:performance.now()-sent;
-  if(gen!==connectionGeneration||seq<=lastReceivedSeq)return;
-  lastReceivedSeq=seq;accept(result);
-  if(!silent&&screen==='lobby')status('lobbyStatus','');
+  const sent=performance.now();
+  // During play use the persistent socket's independent low-latency pose
+  // polls. Lobby/results commands remain serialized by the main shell.
+  const result=await(integrated&&silent&&action==='poll'&&screen==='match'&&typeof t.racePoll==='function'?t.racePoll(data):t.request(action,data));
+  roundTrip=roundTrip?roundTrip*.8+(performance.now()-sent)*.2:performance.now()-sent;
+  if(gen!==connectionGeneration)return;
+  // A valid main-lobby snapshot always wins over an in-flight football poll.
+  if(integrated&&result?.footballProtocol!==FOOTBALL_PROTOCOL&&result?.mode==='online'&&result.phase==='lobby'){
+   accept(result);return;
+  }
+  if(seq<=lastReceivedSeq)return;
+  lastReceivedSeq=seq;
+  const recovering=errorCount>0;
+  accept(result);
+  if(gen!==connectionGeneration)return;
+  if(action==='return-lobby'&&integrated){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room);connectionStatus('Still in football. Returning again is safe.')}
+  if(action==='continue'&&integrated){voteRequested=false;if(screen==='results')paintResultVotes(room)}
+  if((!silent||recovering)&&screen==='lobby'&&!returnRequested)status('lobbyStatus','');
  }catch(e){if(gen!==connectionGeneration)return;
-  if(!silent)status(screen==='lobby'?'lobbyStatus':'homeStatus',e.message);
-  else if(++errorCount>=5)closeConnection('Online room disconnected. Please create or join a new room.');
- }finally{if(gen===connectionGeneration)pending=Math.max(0,pending-1)}
+  if(action==='return-lobby')returnRequested=false;
+  if(action==='continue')voteRequested=false;
+  if(!silent){
+   if(integrated){lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room)}
+   connectionStatus(e.message||'The request failed. Try again.');
+  }
+  else if(++errorCount>=5){
+   if(!integrated)closeConnection('Online room disconnected. Please create or join a new room.');
+   // Do not destroy the party after a transient relay timeout. Poll slowly
+   // and allow the host's return command to be retried.
+   else if(screen!=='match')connectionStatus('Connection interrupted. Retrying…');
+  }
+ }finally{if(gen===connectionGeneration){
+  pending=Math.max(0,pending-1);
+  // Older commands can be superseded by a newer poll; never leave buttons
+  // disabled if the corresponding command promise has already settled.
+  if(integrated&&action==='return-lobby'&&returnRequested){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room)}
+  if(integrated&&action==='continue'&&voteRequested){voteRequested=false;if(screen==='results')paintResultVotes(room)}
+ }}
 }
 function memberRow(p,placeholder=false){
  const row=document.createElement('div');row.className='member'+(placeholder?' bot':'');
  const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car);
- const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement('span');
+ const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement(!placeholder&&p.id===you?'button':'span');
  name.textContent=placeholder?'AI BOT':p.name+(p.id===you?' (YOU)':'');
  sub.textContent=vehicleInfo(p.car).name+(p.captain?' · CAPTAIN':'')+(p.host?' · HOST':'');
- tag.textContent=placeholder?'AUTO':p.ready?'READY':'NOT READY';tag.className=p.ready||placeholder?'readyTag':'waitingTag';
+ tag.textContent=placeholder?'AUTO':p.ready?'✓ READY':'NOT READY';tag.className=p.ready||placeholder?'readyTag':'waitingTag';
+ if(!placeholder&&p.id===you){tag.id='ready';tag.type='button';tag.classList.add('readyToggle');tag.disabled=returnRequested;tag.setAttribute('aria-pressed',String(p.ready));tag.setAttribute('aria-label',p.ready?'Cancel ready':'Mark yourself ready');tag.onclick=()=>{const ready=!room?.players.find(x=>x.id===you)?.ready;if(ready)requestLandscape();request('ready',{ready})}}
  const crown=document.createElement('span');crown.className='captainCrown';crown.textContent=p.captain?'👑':'';crown.setAttribute('aria-hidden','true');
  info.append(name,sub);row.append(crown,icon,info,tag);return row;
 }
 function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
- const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host]);if(k===lobbyKey)return;lobbyKey=k;
+ const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host,integrated,returnRequested]);if(k===lobbyKey)return;lobbyKey=k;
  $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;setCarChoice('lobby',me.car);if($('car').value!==me.car){setCarChoice('home',me.car);save(carStore,me.car)}
- $('lobbyDuration').disabled=!s.host;$('lobbySize').disabled=!s.host;$('ready').textContent=me.ready?'✓ READY — CANCEL':'READY UP';$('ready').classList.toggle('chosen',me.ready);$('ready').setAttribute('aria-pressed',String(me.ready));
+ $('leave').textContent=integrated?'‹ LEAVE ROOM':'‹ LEAVE';
+ show('lobbyMainReturn',integrated&&s.host);$('lobbyMainReturn').disabled=returnRequested;
+ $('lobbyMainReturn').textContent=returnRequested?'RETURNING…':'RETURN TO MAIN LOBBY';
+ $('lobbyDuration').disabled=!s.host||returnRequested;$('lobbySize').disabled=!s.host||returnRequested;
  for(const team of ['red','blue']){
   const members=s.players.filter(p=>p.team===team),node=$(team+'Team');node.replaceChildren(...members.map(p=>memberRow(p)));
   for(const bot of makeTeams(s.players,s.teamSize).filter(p=>p.bot&&p.team===team))node.append(memberRow(bot,true));
   const btn=document.querySelector('[data-team="'+team+'"]');btn.disabled=me.team===team;btn.textContent=me.team===team?'YOUR TEAM':'JOIN '+team.toUpperCase();
  }
  const balanced=['red','blue'].every(t=>{const n=s.players.filter(p=>p.team===t).length;return n>=1&&n<=s.teamSize});
- $('start').disabled=!s.host||s.players.length<2||s.players.some(p=>!p.ready)||!balanced;
+ $('start').disabled=returnRequested||!s.host||s.players.length<2||s.players.some(p=>!p.ready)||!balanced;
  $('start').textContent=s.host?'START MATCH ›':'WAITING FOR HOST';
  if(!balanced&&s.players.length>=2)status('lobbyStatus','Move players so each team has at least one human and no more than '+s.teamSize+'.');
  else if(s.players.length<2)status('lobbyStatus','Share the room code with another player.');
  else if($('lobbyStatus').textContent.startsWith('Move players')||$('lobbyStatus').textContent.startsWith('Share the room'))status('lobbyStatus','');
 }
 for(const b of document.querySelectorAll('[data-team]'))b.onclick=()=>request('team',{team:b.dataset.team});
-$('ready').onclick=()=>{const ready=!room?.players.find(p=>p.id===you)?.ready;if(ready)requestLandscape();request('ready',{ready})};
 $('start').onclick=()=>{requestLandscape();request('start',{})};
 function configChange(){request('config',{duration:+$('lobbyDuration').value,teamSize:+$('lobbySize').value})}
 $('lobbyDuration').onchange=configChange;$('lobbySize').onchange=configChange;
@@ -247,12 +350,28 @@ function showResults(s){
  $('resultTitle').textContent=title;$('resultTitle').style.color=s.winner?TEAM_COLOURS[s.winner]:'#fff';
  $('finalRed').textContent=s.score.red;$('finalBlue').textContent=s.score.blue;
  $('resultPlayers').replaceChildren(...s.cars.map(c=>{const d=document.createElement('div');d.className=c.team;const b=document.createElement('b');b.textContent=c.name+(c.id===you?' (YOU)':'');const sp=document.createElement('span');sp.textContent=c.goals+' GOALS · '+c.touches+' TOUCHES';d.append(b,sp);return d}));
+ voteRequested=false;
+ if(integrated){paintResultVotes(room);return}
+ show('resultBack',true);$('resultBack').disabled=false;$('rematch').disabled=false;
  $('resultBack').textContent=mode==='online'?'RETURN TO LOBBY':'BACK TO MENU';
  $('rematch').textContent=mode==='online'?'READY FOR NEXT MATCH':'PLAY AGAIN ›';
  status('resultInfo',mode==='online'?'Returning to the lobby automatically…':s.overtime?'Golden goal / extra time':'Full time');
 }
-$('resultBack').onclick=()=>{if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
-$('rematch').onclick=()=>{if(mode==='online')request('continue',{});else{requestLandscape();newSolo()}};
+function paintResultVotes(s){
+ if(!integrated||!s||s.phase!=='results')return;
+ const active=s.players.filter(p=>!p.disconnected),votes=active.filter(p=>p.continued).length,me=active.find(p=>p.id===you);
+ const voted=me?.continued===true;
+ show('resultBack',s.host);$('resultBack').disabled=returnRequested;
+ $('resultBack').textContent=returnRequested?'RETURNING…':'RETURN TO MAIN LOBBY';
+ $('rematch').disabled=voted||voteRequested||returnRequested||!me;
+ $('rematch').textContent=voted?'✓ REMATCH VOTED':voteRequested?'VOTING…':'VOTE REMATCH';
+ status('resultInfo',votes+' / '+active.length+' players voted for a rematch. '+(s.host?'All votes reopen the team lobby. You can also return everyone to the main lobby.':'All votes reopen the team lobby. The host can return everyone to the main lobby.'));
+}
+$('resultBack').onclick=()=>{if(integrated){returnPressed();return}if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
+$('rematch').onclick=()=>{
+ if(integrated){if(room?.phase!=='results'||voteRequested||returnRequested||room.players.find(p=>p.id===you)?.continued)return;voteRequested=true;paintResultVotes(room);request('continue',{});return}
+ if(mode==='online')request('continue',{});else{requestLandscape();newSolo()}
+};
 function interpolation(now){return smoother.sample(now)}
 function paintGoalCard(goal){
  if(!goal)return;
@@ -329,9 +448,10 @@ function drawRadar(s,me){
 let lastRadar=0;
 function loop(now){
  const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
- if(mode==='online'&&transport&&room){
-  const interval=screen==='match'?50:screen==='results'?200:330;
-  if(now-lastPoll>=interval&&pending<5){lastPoll=now;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
+ if(mode==='online'&&transport&&room&&!transitioning&&!returnRequested){
+  const baseInterval=screen==='match'?50:screen==='results'?200:330;
+  const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
+  if(now-lastPoll>=interval&&pending<(integrated&&screen!=='match'?1:5)){lastPoll=now;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
  }
  let state=null;
  if(mode==='solo'&&game&&(screen==='match'||screen==='results')){
@@ -344,10 +464,17 @@ function loop(now){
  drawGarage();
  arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
- if(mode==='online'&&screen==='results'&&room?.returnAt){
+ if(mode==='online'&&!integrated&&screen==='results'&&room?.returnAt){
   const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-lastReceiveAt))/1000));status('resultInfo','Returning to the lobby in '+seconds+'s…');
  }
  requestAnimationFrame(loop);
 }
-window.addEventListener('pagehide',()=>transport?.close());
-syncCamButton();syncOrientation();requestAnimationFrame(loop);
+window.addEventListener('pagehide',()=>{if(!integrated)transport?.close()});
+syncCamButton();syncOrientation();
+if(integratedEntry&&!resumeFootball()){
+ // Bad/expired handoff must not silently create another socket.
+ $('solo').disabled=$('host').disabled=$('join').disabled=true;
+ status('homeStatus','Could not resume the shared football room. Return to the main game and reconnect if needed.');
+ const back=document.querySelector('#menu .back');if(back)back.href=mainURL();
+}
+requestAnimationFrame(loop);

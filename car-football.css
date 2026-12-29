@@ -332,7 +332,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 
 
 /* Football's garage uses the classic circuit layout, but team paint is fixed. */
-#ready.chosen{background:linear-gradient(#27b96b,#07863d 58%,#035628);border-color:#a9ffd1;color:#fff;box-shadow:0 0 12px #1efb8170,inset 0 1px 2px #b0ffd788}
+#ready.readyTag{background:linear-gradient(#27b96b,#07863d 58%,#035628);border-color:#a9ffd1;color:#fff;box-shadow:0 0 12px #1efb8170,inset 0 1px 2px #b0ffd788}
 .iceScreen button.carSelect{width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;text-align:left;letter-spacing:0;color:#fff;font-weight:800;font-style:normal}
 .carChoiceName{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;width:100%;border:2px solid #829db7;border-radius:9px;background:#05182a;font-size:clamp(14px,1.7vw,25px);padding:clamp(5px,1vh,10px) clamp(8px,1.2vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
 .carChoiceName::after{content:'›';font-size:1.25em;margin-left:auto}
@@ -364,3 +364,24 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 }
 .carChoiceName{display:block;position:relative;padding-right:clamp(20px,2.2vw,34px)!important}
 .carChoiceName::after{position:absolute;right:8px;top:50%;transform:translateY(-50%)}
+
+/* Integrated party flow keeps the existing blue team lobby and ice arena.
+   Only the host has a separate, clearly labelled main-lobby return action. */
+body.integrated-football #lobbyMainReturn{
+ flex:1.1;min-width:0;font-size:clamp(12px,1.9vw,26px);line-height:1.12;white-space:normal;
+}
+body.integrated-football #resultBack{white-space:normal;line-height:1.15;font-size:clamp(12px,1.85vw,20px)}
+body.integrated-football #rematch:disabled{opacity:.82;cursor:default;box-shadow:none}
+body.integrated-football #resultInfo{font-size:clamp(12px,1.55vw,17px);line-height:1.35}
+@media (orientation:portrait) and (max-width:480px){
+ body.integrated-football .lobbyFooter:has(#lobbyMainReturn:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.integrated-football #lobbyMainReturn{grid-column:1/-1;min-height:38px}
+}
+
+/* Only your own row is an actionable readiness control, as in the main lobby. */
+.lobbyPanel .member button.readyToggle{min-width:84px;min-height:38px;cursor:pointer;border:2px solid currentColor;box-shadow:inset 0 1px 1px #ffffff22;touch-action:manipulation}
+.lobbyPanel .member button.readyToggle.waitingTag{background:#4f370b;color:#ffdf39}
+.lobbyPanel .member button.readyToggle.readyTag{background:linear-gradient(#169748,#07552d);color:#d2ffdf;border-color:#57e991}
+.lobbyPanel .member button.readyToggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.lobbyPanel .member button.readyToggle:disabled{opacity:.6}
+@media(max-width:780px) and (orientation:landscape){.lobbyPanel .member button.readyToggle{min-width:64px;min-height:31px}}

@@ -3,8 +3,8 @@ import {FootballRoom} from './football-room.js';
 
 const ORIGIN='https://smhancock.github.io';
 const IDLE_MS=30000,MAX_ROOM_MS=2*60*60*1000,MAX_SOCKETS=6;
-const ACTIONS=new Set(['ready','loadout','poll','leave','continue','config','start','reset','team']);
-const HOST_ACTIONS=new Set(['config','start','reset']);
+const ACTIONS=new Set(['ready','loadout','poll','leave','continue','config','start','reset','team','return-lobby']);
+const HOST_ACTIONS=new Set(['config','start','reset','return-lobby']);
 const roomCode=path=>{const m=/^\/v1\/rooms\/([A-Z0-9]{8})$/.exec(path);return m&&normalizeOnlineCode(m[1])};
 const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'no-store','access-control-allow-origin':ORIGIN,'x-content-type-options':'nosniff'}});
 const closeSocket=(ws,code=1000,reason='Room closed')=>{try{ws.close(code,reason)}catch{}};
@@ -16,7 +16,7 @@ function err(message,type){const e=Error(message);e.type=type;return e}
 // The Free Workers plan enforces the account-wide usage ceiling at Cloudflare.
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,footballProtocol:1,transport:'websocket',motorway:true,maxPlayers:4});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,footballProtocol:1,footballHandoff:1,transport:'websocket',motorway:true,maxPlayers:4});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -61,14 +61,24 @@ export class FamilyRoom {
     }else if(msg.action==='join'){
      if(!this.room)throw err('Room not found. Check the code and keep the host game open.','room-not-found');
      if(normalizeOnlineCode(msg.data.code)!==c.code)throw err('Invalid room code.','invalid-code');
-     if((this.room.kind==='football')!==(msg.data.footballProtocol===1))throw err('This room is for a different game mode.','wrong-mode');
+     const standaloneFootball=this.room.kind==='football'&&!this.room.integrated;
+     if(this.room.integrated){if(msg.data.footballHandoff!==1||msg.data.footballProtocol===1)throw err('Use the latest main Hancock Racing game to join this Car Football room.','wrong-mode')}
+     else if(standaloneFootball!==(msg.data.footballProtocol===1))throw err('This room is for a different game mode.','wrong-mode');
      result=this.room.register(c.key,msg.data);c.joined=true;
     }else throw err('Join the room first.','not-joined');
    }else{
     if(!this.room)throw err('Room ended. Create or join another room.','room-ended');
     if(!ACTIONS.has(msg.action))throw err('Unknown game action.','invalid-action');
     if(HOST_ACTIONS.has(msg.action)&&this.room.host!==c.key)throw err('Only the host can control race settings.','host-only');
-    result=this.room.act(c.key,msg.action,msg.data);
+    if(msg.action==='return-lobby'){
+     if(this.room.kind!=='football'||!this.room.integrated)throw err('This is not an integrated Car Football room.','wrong-mode');
+     this.room=this.room.toRacing(c.key);result=this.room.snapshot(c.key);
+    }else{
+     result=this.room.act(c.key,msg.action,msg.data);
+     if(msg.action==='start'&&this.room.kind!=='football'&&this.room.track==='football'){
+      this.room=FootballRoom.fromRacing(this.room);result=this.room.snapshot(c.key);
+     }
+    }
    }
    if(!send(ws,{id:msg.id,result})){this.drop(ws);return}
    if(msg.action==='leave'){
