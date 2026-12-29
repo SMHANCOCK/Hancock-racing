@@ -82,7 +82,7 @@ function renderTournamentAwards(t,you){
  const podium=el('div','hrc-tour-awards');podium.setAttribute('aria-label','Sunset Cup podium trophies');podium.style.setProperty('--award-count',String(awards.length));
  for(const p of awards){
   const card=el('figure','hrc-tour-award');card.dataset.rank=String(p.rank);
-  const img=el('img','');img.src='menu-assets/sunset-cup-'+p.metal+'.svg';img.alt=p.metal[0].toUpperCase()+p.metal.slice(1)+' Sunset Cup trophy · '+p.label;
+  const img=el('img','');img.src='menu-assets/sunset-cup-'+p.metal+'.svg?v=2';img.alt=p.metal[0].toUpperCase()+p.metal.slice(1)+' Sunset Cup trophy · '+p.label;
   const cap=el('figcaption','');cap.append(el('small','',p.label),el('strong','',p.name+(p.id===you?' (YOU)':'')));
   card.append(img,cap);podium.append(card);
  }
@@ -97,7 +97,7 @@ export function renderTournamentStandings(container,t,you){
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
  const completed=Number(t.completed)||0,total=t.events.length,finished=!!t.finished,standings=t.standings;
  const box=el('section','hrc-tournament');box.setAttribute('aria-label','Tournament standings');
- const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src='menu-assets/sunset-cup-logo.svg';cupLogo.alt='Sunset Cup';brand.append(cupLogo,el('div','hrc-tour-kicker',finished?'SUNSET CUP · COMPLETE':'SUNSET CUP · TOURNAMENT STANDINGS'));box.append(brand);
+ const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src='menu-assets/sunset-cup-logo.svg?v=2';cupLogo.alt='Sunset Cup';brand.append(cupLogo,el('div','hrc-tour-kicker',finished?'SUNSET CUP · COMPLETE':'SUNSET CUP · TOURNAMENT STANDINGS'));box.append(brand);
  const champIds=new Set(t.winners||[]);const top=finished?standings.filter(p=>champIds.has(p.id)):standings.filter(p=>p.rank===1&&!p.withdrawn);
  const heading=finished?(t.reason?'SUNSET CUP ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'SUNSET CUP COMPLETE'):'OVERALL STANDINGS';
  box.append(el('strong','hrc-tour-heading',heading));
