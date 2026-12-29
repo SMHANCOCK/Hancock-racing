@@ -26,6 +26,19 @@ export function installTournamentStyles(){
  .hrc-tour-row.champ{background:#fff1c7;border-color:#c58b33}
  .hrc-tour-row.you{box-shadow:inset 3px 0 #b6252a}
  .hrc-tour-row b:nth-child(3){font-size:.85em;white-space:nowrap} .hrc-tour-row b:last-child{color:#aa2329;font-size:1.15em}
+ /* A real gold/silver/bronze trophy for every eligible podium finish. */
+ .hrc-tour-awards{display:grid;grid-template-columns:repeat(var(--award-count),minmax(0,1fr));gap:clamp(4px,1.1vw,12px);align-items:stretch;margin:0;min-width:0}
+ .hrc-tour-award{margin:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0;padding:clamp(3px,.7vh,7px) 5px;border:1px solid #d9cdb9;border-radius:6px;background:linear-gradient(155deg,#fffaf0,#e7dfd1);text-align:center}
+ .hrc-tour-award[data-rank="1"]{background:linear-gradient(155deg,#fff2cf,#f4e4bb);border-color:#c99b46}
+ .hrc-tour-award[data-rank="2"]{background:linear-gradient(155deg,#fffdf7,#e1e5e4);border-color:#aab3b7}
+ .hrc-tour-award[data-rank="3"]{background:linear-gradient(155deg,#fff4e5,#ead5c5);border-color:#c3977a}
+ .hrc-tour-award img{display:block;width:min(100%,148px);height:clamp(85px,19vh,152px);object-fit:contain;filter:drop-shadow(0 2px 3px #46311c23)}
+ .hrc-tour-award figcaption{display:grid;gap:1px;min-width:0;width:100%;color:#28231e}
+ .hrc-tour-award figcaption small{font-size:clamp(8px,1.5vh,11px);font-weight:850;letter-spacing:.11em;color:#6f4a28}
+ .hrc-tour-award figcaption strong{font-size:clamp(12px,2.6vh,19px);line-height:1.1;overflow-wrap:anywhere;font-weight:850;color:#29231f}
+ .hrc-tournament:has(.hrc-tour-awards) .hrc-tour-row b:last-child{white-space:nowrap;font-size:clamp(11px,3.2vw,18px)}
+ @media(orientation:landscape) and (max-height:450px){.hrc-tour-award{padding:2px 4px}.hrc-tour-award img{height:clamp(58px,20vh,90px)}.hrc-tour-award figcaption strong{font-size:12px}}
+ @media(orientation:portrait) and (max-width:430px){.hrc-tour-awards{gap:4px}.hrc-tour-award img{height:clamp(76px,12vh,110px)}.hrc-tour-award figcaption strong{font-size:12px}}
  .hrc-tour-note{font-size:clamp(10px,2vh,13px);font-weight:650;color:#67594b}
  .hrc-tour-select{display:grid;gap:8px;color:#27221c}
  .hrc-tour-select p{margin:0;color:#50463b!important;text-shadow:none!important;font-size:clamp(11px,2.4vh,15px);font-weight:640}
@@ -41,15 +54,40 @@ export function installTournamentStyles(){
  .hrc-tour-select-footer button:disabled{opacity:.4}
  .hrc-tour-select-list{display:flex;gap:5px;flex-wrap:wrap;font-size:clamp(10px,2vh,13px);font-weight:700}
  .hrc-tour-select-list span{padding:4px 6px;background:#e3dace;border-radius:4px}
- .hrc-tour-option{background:linear-gradient(135deg,#171716,#3f3025)!important;justify-content:center!important;color:#fff4c5!important;display:flex!important;flex-direction:column!important;min-height:90px!important;gap:4px!important;text-align:center}
- .hrc-tour-option .cup{font-size:clamp(26px,7vh,52px);line-height:1}
- .hrc-tour-option strong{color:#fff4c5!important}
- .hrc-tour-option small{font-weight:650;color:#fff9}
+ .hrc-tour-brand{display:flex;gap:8px;justify-content:flex-start;align-items:center;min-width:0;flex-wrap:wrap}
+ .hrc-tour-brand img{width:clamp(35px,9vh,60px);height:clamp(35px,9vh,60px);object-fit:contain;flex:none}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-column:1/-1!important;display:grid!important;grid-template-columns:clamp(60px,15vh,100px) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 14px!important;padding:8px 12px!important;border:2px solid #b6252a!important;background:#f4eee3!important;color:#28231e!important;min-height:68px;text-align:left!important}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:1/3;width:100%!important;height:clamp(62px,15vh,92px)!important;max-height:92px!important;object-fit:contain!important;object-position:center}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong{color:#28231e!important;padding:0!important;align-self:end}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option small{color:#66564b!important;font:650 clamp(10px,2vh,14px) system-ui!important;align-self:start;text-align:left}
+ #lanDialog .sunsetCupHost{background:#f4eee3!important}#lanDialog .sunsetCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:#f4eee3!important}
+ @media(orientation:landscape) and (max-height:450px){#lanDialog #lanTrackPicker #lanTrackChoices:has(.hrc-tour-option) .lanTrackChoice:not(.hrc-tour-option) img{height:clamp(48px,16vh,80px)!important}}
+ @media (orientation:portrait) and (max-width:600px){#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:4px!important}#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:auto;max-height:86px!important}}
+ 
  @media(max-width:650px) and (orientation:portrait){.hrc-tour-select-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hrc-tour-select-grid img{height:99px}.hrc-tour-heading{font-size:21px}}
  @media(orientation:landscape) and (max-height:450px){.hrc-tournament{padding:6px;gap:4px}.hrc-tour-row{min-height:26px;padding-block:2px}.hrc-tour-heading{font-size:20px}.hrc-tour-select-grid{gap:5px}.hrc-tour-select-grid img{height:clamp(46px,16vh,80px)}.hrc-tour-select-grid strong{min-height:26px}}
  `;document.head.append(style);
 }
 function el(tag,cls,html){const n=document.createElement(tag);if(cls)n.className=cls;if(html!==undefined)n.textContent=html;return n}
+const SUNSET_CUP_TROPHIES={1:{metal:'gold',label:'1ST PLACE'},2:{metal:'silver',label:'2ND PLACE'},3:{metal:'bronze',label:'3RD PLACE'}};
+// Only a genuinely completed championship awards trophies, never an early
+// stop, a withdrawn driver or an intermediate result. Competition ranks
+// already handle ties, so joint places receive identical trophies.
+export function tournamentAwards(t){
+ if(!t?.finished||t.reason||!t.events?.length||Number(t.completed)!==t.events.length||!t.winners?.length)return [];
+ return (t.standings||[]).filter(p=>!p.withdrawn&&SUNSET_CUP_TROPHIES[p.rank]).map(p=>({...p,...SUNSET_CUP_TROPHIES[p.rank]}));
+}
+function renderTournamentAwards(t,you){
+ const awards=tournamentAwards(t);if(!awards.length)return null;
+ const podium=el('div','hrc-tour-awards');podium.setAttribute('aria-label','Sunset Cup podium trophies');podium.style.setProperty('--award-count',String(awards.length));
+ for(const p of awards){
+  const card=el('figure','hrc-tour-award');card.dataset.rank=String(p.rank);
+  const img=el('img','');img.src='menu-assets/sunset-cup-'+p.metal+'.svg';img.alt=p.metal[0].toUpperCase()+p.metal.slice(1)+' Sunset Cup trophy · '+p.label;
+  const cap=el('figcaption','');cap.append(el('small','',p.label),el('strong','',p.name+(p.id===you?' (YOU)':'')));
+  card.append(img,cap);podium.append(card);
+ }
+ return podium;
+}
 export function renderTournamentStandings(container,t,you){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
@@ -59,13 +97,14 @@ export function renderTournamentStandings(container,t,you){
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
  const completed=Number(t.completed)||0,total=t.events.length,finished=!!t.finished,standings=t.standings;
  const box=el('section','hrc-tournament');box.setAttribute('aria-label','Tournament standings');
- box.append(el('div','hrc-tour-kicker',finished?'HANCOCK RACING CO. / CUP COMPLETE':'HANCOCK RACING CO. / TOURNAMENT'));
+ const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src='menu-assets/sunset-cup-logo.svg';cupLogo.alt='Sunset Cup';brand.append(cupLogo,el('div','hrc-tour-kicker',finished?'SUNSET CUP · COMPLETE':'SUNSET CUP · TOURNAMENT STANDINGS'));box.append(brand);
  const champIds=new Set(t.winners||[]);const top=finished?standings.filter(p=>champIds.has(p.id)):standings.filter(p=>p.rank===1&&!p.withdrawn);
- const heading=finished?(t.reason?'TOURNAMENT ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'TOURNAMENT COMPLETE'):'OVERALL STANDINGS';
+ const heading=finished?(t.reason?'SUNSET CUP ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'SUNSET CUP COMPLETE'):'OVERALL STANDINGS';
  box.append(el('strong','hrc-tour-heading',heading));
  const row=el('div','hrc-tour-eventline');const latest=completed>0?t.events[completed-1]:null;
  row.append(el('span','',completed+' / '+total+' EVENTS COMPLETE'+(latest?' · '+tournamentMapName(latest.track||latest):'')));
  const progress=el('div','hrc-tour-progress');for(let i=0;i<total;i++)progress.append(el('span',i<completed?'done':''));progress.setAttribute('aria-label',completed+' of '+total+' events completed');row.append(progress);box.append(row);
+ const trophies=renderTournamentAwards(t,you);if(trophies)box.append(trophies);
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
  for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.append(el('span','',p.rank??'—'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));table.append(r)}
  box.append(table);const next=t.events[completed];
@@ -76,7 +115,7 @@ export function openTournamentPicker(container,{selected,onApply,onBack}){
  installTournamentStyles();
  const chosen=Array.isArray(selected)&&selected.length?selected.map(e=>e.track||e):Object.keys(TOURNAMENT_MAPS);
  const wrapper=el('div','hrc-tour-select');
- const subtitle=el('p','', 'Select events in the order you want to play them. All five are included by default.');
+ const subtitle=el('p','', 'Choose your Sunset Cup events in the order you want to play. All five are included by default.');
  const grid=el('div','hrc-tour-select-grid'),list=el('div','hrc-tour-select-list'),footer=el('div','hrc-tour-select-footer');
  const summary=el('p',''),apply=el('button','','CONFIRM TOURNAMENT →'),all=el('button','','SELECT ALL');apply.type=all.type='button';footer.append(summary,all,apply);
  const rules=el('p','','Circuit & motorway: 10 / 6 / 3 / 1 points. Football: winners 10, losing team 6, draw 8 each.');
