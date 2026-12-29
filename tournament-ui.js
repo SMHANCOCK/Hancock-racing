@@ -56,11 +56,14 @@ export function installTournamentStyles(){
  .hrc-tour-select-list span{padding:4px 6px;background:#e3dace;border-radius:4px}
  .hrc-tour-brand{display:flex;gap:8px;justify-content:flex-start;align-items:center;min-width:0;flex-wrap:wrap}
  .hrc-tour-brand img{width:clamp(35px,9vh,60px);height:clamp(35px,9vh,60px);object-fit:contain;flex:none}
- #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-column:1/-1!important;display:grid!important;grid-template-columns:clamp(60px,15vh,100px) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 14px!important;padding:8px 12px!important;border:2px solid #b6252a!important;background:#f4eee3!important;color:#28231e!important;min-height:68px;text-align:left!important}
- #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:1/3;width:100%!important;height:clamp(62px,15vh,92px)!important;max-height:92px!important;object-fit:contain!important;object-position:center}
- #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong{color:#28231e!important;padding:0!important;align-self:end}
- #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option small{color:#66564b!important;font:650 clamp(10px,2vh,14px) system-ui!important;align-self:start;text-align:left}
- #lanDialog .sunsetCupHost{background:#f4eee3!important}#lanDialog .sunsetCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:#f4eee3!important}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-column:1/-1!important;display:grid!important;grid-template-columns:clamp(60px,15vh,100px) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 14px!important;padding:8px 12px!important;border:2px solid #b6252a!important;background:linear-gradient(90deg,rgba(20,15,22,.88),rgba(20,15,22,.68) 27%,rgba(20,15,22,.12) 75%),url('hancock-track-art/sunset-cup.webp') center 58%/cover no-repeat!important;color:#fffaf0!important;min-height:68px;text-align:left!important}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:1/3;width:100%!important;height:clamp(62px,15vh,92px)!important;max-height:92px!important;object-fit:contain!important;object-position:center;filter:drop-shadow(0 2px 6px #0009)}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong{color:#fffaf0!important;padding:0!important;align-self:end;text-shadow:0 2px 4px #0009!important}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option small{color:#fff3db!important;font:650 clamp(10px,2vh,14px) system-ui!important;align-self:start;text-align:left;text-shadow:0 1px 3px #0009}
+ #lanDialog #lanHostPickTrack.sunsetCupHost{background:radial-gradient(ellipse at center,rgba(18,12,20,.24),transparent 68%),url('hancock-track-art/sunset-cup.webp') center/cover no-repeat!important}
+ #lanDialog #lanHostPickTrack.sunsetCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:transparent!important;filter:drop-shadow(0 3px 9px #0008)}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong::after{color:#fff3db!important}
+ @media(orientation:portrait) and (max-width:600px){#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{background:linear-gradient(0deg,rgba(20,15,22,.9),rgba(20,15,22,.35) 75%),url('hancock-track-art/sunset-cup.webp') center/cover no-repeat!important}}
  @media(orientation:landscape) and (max-height:450px){#lanDialog #lanTrackPicker #lanTrackChoices:has(.hrc-tour-option) .lanTrackChoice:not(.hrc-tour-option) img{height:clamp(48px,16vh,80px)!important}}
  @media (orientation:portrait) and (max-width:600px){#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:4px!important}#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:auto;max-height:86px!important}}
  

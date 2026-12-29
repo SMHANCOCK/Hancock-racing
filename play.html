@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-hrc-page="shell"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#a50000"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>HANCOCK Racing Co.</title>
 <style>html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#080b10}#game{display:block;border:0;width:100%;height:100%;height:100dvh}html:fullscreen,html:fullscreen body{width:100%;height:100%}html:fullscreen #game{height:100%}</style><link rel="stylesheet" href="mobile-layout.css?v=4"><script defer src="mobile-layout.js?v=4"></script></head>
-<body><iframe id="game" title="HANCOCK Racing Co." allow="fullscreen; screen-wake-lock; gamepad" allowfullscreen src="index.html?embedded=1&v=19087"></iframe><script>
+<body><iframe id="game" title="HANCOCK Racing Co." allow="fullscreen; screen-wake-lock; gamepad" allowfullscreen src="index.html?embedded=1&v=19088"></iframe><script>
 const frame=document.getElementById('game');
 // Own peer connections in the persistent shell so changing circuits never drops a match.
 let lanTransportPromise=null,lanHoldTimer=0,lanQueue=Promise.resolve(),lanGeneration=0;
@@ -35,7 +35,7 @@ window.addEventListener('message',event=>{
 });
 
 const versionParam=new URLSearchParams(location.search).get('v');
-const requestedVersion=versionParam&&/^\d{2,12}$/.test(versionParam)&&Number(versionParam)>=19087?versionParam:'19087';
+const requestedVersion=versionParam&&/^\d{2,12}$/.test(versionParam)&&Number(versionParam)>=19088?versionParam:'19088';
 if(requestedVersion&&/^\d{2,12}$/.test(requestedVersion)){
  const gameURL=new URL('index.html',location.href);
  gameURL.searchParams.set('embedded','1');
