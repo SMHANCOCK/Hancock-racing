@@ -1,0 +1,12 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+const html=readFileSync('motorway-mayhem.html','utf8'),css=readFileSync('heritage-motorway.css','utf8');
+const guard=html.slice(html.indexOf('<section id="portraitGuard"'),html.indexOf('</section>',html.indexOf('<section id="portraitGuard"'))+10);
+assert.match(guard,/src="menu-assets\/hancock-logo\.webp"/);assert.match(guard,/Turn your device upright/);assert.match(guard,/GO FULLSCREEN/);assert.equal((guard.match(/<button\b/g)||[]).length,1);assert.doesNotMatch(guard,/<a\b|RETURN TO MAIN GAME/);
+assert.match(css,/#portraitGuard #portraitLockBtn[\s\S]*?min-height:48px/);
+const code=html.slice(html.indexOf('async function tryPortraitLock('),html.indexOf('function setupPortraitGuard()'));
+let status={hidden:true},fullscreen=0,locks=0,doc={},root={ownerDocument:doc,requestFullscreen:async()=>{fullscreen++;doc.fullscreenElement=root}};
+const window={parent:{document:{documentElement:root}},screen:{orientation:{lock:async o=>{assert.equal(o,'portrait');locks++}}}};
+let ctx={window,document:{documentElement:{}},motorwayMobile:true,portraitLockPending:false,portraitLocked:false,fullscreenAttempted:false,$:()=>status,physicalLandscape:()=>true,syncPortraitGuard:()=>{}};
+vm.createContext(ctx);vm.runInContext(code,ctx);await ctx.tryPortraitLock(true,true);assert.equal(fullscreen,1);assert.equal(locks,1);assert.equal(status.hidden,true);
+delete window.screen.orientation.lock;await ctx.tryPortraitLock(true,true);assert.equal(fullscreen,1);assert.equal(status.hidden,false);assert.match(status.textContent,/upright/);
+console.log('PASS Heritage motorway guard, one fullscreen action, persistent parent fullscreen, portrait lock and manual fallback.');

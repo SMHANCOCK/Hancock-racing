@@ -126,15 +126,33 @@ html[data-hrc-page="motorway"] {
 #overlay #boardRows .scores td:last-child {color:var(--heritage-red);font-weight:800;}
 #overlay #paused .actions {display:grid;grid-template-columns:1fr;gap:9px;}
 #overlay #paused .actions button {min-height:48px;}
-/* Keep guard accessibility and logic, only restyle its visual surface. */
-#portraitGuard {background:#101419ed!important;color:var(--heritage-ink)!important;}
-#portraitGuard .portraitGuardCard {border:1px solid var(--heritage-line);border-top:5px solid var(--heritage-red);border-radius:8px;background:var(--heritage-paper);color:var(--heritage-ink);}
-#portraitGuard #portraitTitle {font:italic 700 clamp(26px,7vh,44px)/1 var(--heritage-heading);color:var(--heritage-ink);text-shadow:none;}
-#portraitGuard #portraitTitle em {color:var(--heritage-red);}
-#portraitGuard .portraitGuardCard p {color:var(--heritage-muted);}
-#portraitGuard .portraitDeviceIcon {color:var(--heritage-red);}
-#portraitGuard #portraitReturn {color:var(--heritage-ink);}
-#portraitGuard #portraitLockBtn {background:var(--heritage-red);border-color:var(--heritage-red);color:white;border-radius:4px;}
+/* Same Heritage opening card reflected for the motorway's portrait view. */
+#portraitGuard {
+  background:linear-gradient(0deg,#11161de8,#11161d86 55%,#11161dbe),url('hancock-track-art/motorway-sunset.webp') center/cover no-repeat!important;
+  color:#242323!important;overflow-x:hidden;overflow-y:auto;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right),env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-right),env(safe-area-inset-left));
+}
+#portraitGuard .portraitGuardCard {
+  width:min(100%,570px);min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);
+  align-items:center;gap:clamp(12px,4vw,32px);padding:clamp(10px,4dvh,24px) clamp(16px,4vw,30px);
+  border:1px solid #b7b0a4;border-top:5px solid #b31827;border-radius:10px;
+  background:linear-gradient(120deg,#e7e1d5,#fff9ed 68%,#e9e3d7);box-shadow:0 18px 60px #0009;text-align:center;
+}
+#portraitGuard .portraitBrand,#portraitGuard .portraitRotateContent {display:flex;flex-direction:column;align-items:center;min-width:0;gap:clamp(5px,1.6dvh,12px);}
+#portraitGuard #portraitLogo {width:clamp(65px,26dvh,124px);height:clamp(65px,26dvh,124px);object-fit:contain;border-radius:50%;clip-path:circle(50%);box-shadow:0 4px 12px #0003;}
+#portraitGuard .rotateWordmark {color:#69645d;font:800 clamp(9px,2.7dvh,13px)/1.25 system-ui,Arial,sans-serif;letter-spacing:.12em;}
+#portraitGuard .portraitDeviceIcon {display:block;width:min(100%,230px);height:clamp(64px,27dvh,118px);flex:none;}
+#portraitGuard #portraitTitle {color:#242323!important;font:italic 700 clamp(25px,8.7dvh,43px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif;margin:0;letter-spacing:0;text-shadow:none;text-wrap:balance;}
+#portraitGuard .portraitGuardCard p {max-width:260px;color:#69645d;font:600 clamp(11px,3.4dvh,15px)/1.35 system-ui,Arial,sans-serif;margin:0;text-wrap:balance;}
+#portraitGuard #portraitLockBtn {
+  width:100%;min-width:0;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px;margin-top:3px;
+  background:#b31827!important;color:white!important;border:1px solid #9b1121!important;border-radius:5px!important;box-shadow:0 4px 0 #85121f!important;
+  font:800 clamp(12px,3.7dvh,16px)/1.2 system-ui,Arial,sans-serif!important;letter-spacing:.065em;text-transform:uppercase;
+}
+#portraitGuard #portraitLockBtn:focus-visible {outline:3px solid #242323;outline-offset:4px;}
+#portraitGuard #portraitLockBtn:active {transform:translateY(2px);box-shadow:0 2px 0 #85121f!important;}
+#portraitGuard #portraitFullscreenStatus:not([hidden]) {color:#873523;font-size:11px;}
+@media(max-height:340px) {#portraitGuard .portraitGuardCard{padding:10px 16px;gap:12px}#portraitGuard .portraitRotateContent{gap:5px}#portraitGuard .portraitDeviceIcon{height:70px}#portraitGuard #portraitTitle{font-size:29px}}
 @media (orientation:landscape) {
   #overlay .motorwayHome,#overlay .motorwayResults {width:min(100%,1080px);padding:clamp(9px,2dvh,22px);}
   #overlay .homeHeading h1,#overlay .resultTitleRow h2 {font-size:clamp(30px,6.5dvh,57px);}
