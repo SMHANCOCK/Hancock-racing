@@ -20,7 +20,7 @@ let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=perfo
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19067';
+const mainVersion='19068';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -84,9 +84,9 @@ window.addEventListener('resize',syncOrientation);
 $('landscapeBtn').onclick=()=>requestLandscape(true);
 $('rotateExit').onclick=()=>openExit();
 const thumbnails=new Map();
-function paintCar(canvas,id){
- const car=vehicleInfo(id);let thumb=thumbnails.get(id);
- if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,null,car.color);thumbnails.set(id,thumb)}
+function paintCar(canvas,id,team=null){
+ const car=vehicleInfo(id),key=team?id+':'+team:id;let thumb=thumbnails.get(key);
+ if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,team,team?null:car.color);thumbnails.set(key,thumb)}
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(thumb,0,0,canvas.width,canvas.height);
 }
 function setCarChoice(where,id){
@@ -321,7 +321,7 @@ async function request(action,data={},silent=false){
 }
 function memberRow(p,placeholder=false){
  const row=document.createElement('div');row.className='member'+(placeholder?' bot':'');
- const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car);
+ const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car,p.team);
  const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement(!placeholder&&p.id===you?'button':'span');
  name.textContent=placeholder?'AI BOT':p.name+(p.id===you?' (YOU)':'');
  sub.textContent=vehicleInfo(p.car).name+(p.captain?' · CAPTAIN':'')+(p.host?' · HOST':'');
@@ -333,7 +333,7 @@ function memberRow(p,placeholder=false){
 function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
  const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host,integrated,returnRequested]);if(k===lobbyKey)return;lobbyKey=k;
- $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;setCarChoice('lobby',me.car);if($('car').value!==me.car){setCarChoice('home',me.car);save(carStore,me.car)}
+ $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;setCarChoice('lobby',me.car);paintCar($('lobbyCarPreview'),me.car,me.team);if($('car').value!==me.car){setCarChoice('home',me.car);save(carStore,me.car)}
  $('leave').textContent=integrated?'‹ LEAVE ROOM':'‹ LEAVE';
  show('lobbyMainReturn',integrated&&s.host);$('lobbyMainReturn').disabled=returnRequested;
  $('lobbyMainReturn').textContent=returnRequested?'RETURNING…':'RETURN TO MAIN LOBBY';
@@ -357,9 +357,10 @@ $('lobbyDuration').onchange=configChange;$('lobbySize').onchange=configChange;
 function showResults(s){
  resultShown=true;setReplayUI(false);switchScreen('results');show('exitDialog',false);exitOpen=false;paused=false;
  const title=s.winner?s.winner.toUpperCase()+' TEAM WINS!':'FULL TIME — DRAW';
- $('resultTitle').textContent=title;$('resultTitle').style.color=s.winner?TEAM_COLOURS[s.winner]:'#fff';
+ $('resultTitle').textContent=title;$('resultTitle').style.color='';
  $('finalRed').textContent=s.score.red;$('finalBlue').textContent=s.score.blue;
- $('resultPlayers').replaceChildren(...s.cars.map(c=>{const d=document.createElement('div');d.className=c.team;const b=document.createElement('b');b.textContent=c.name+(c.id===you?' (YOU)':'');const sp=document.createElement('span');sp.textContent=c.goals+' GOALS · '+c.touches+' TOUCHES';d.append(b,sp);return d}));
+ $('resultPlayers').replaceChildren(...['red','blue'].flatMap(team=>s.cars.filter(c=>c.team===team).map(c=>{const d=document.createElement('div');d.className=c.team;const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='resultCar';icon.setAttribute('aria-hidden','true');paintCar(icon,c.car,c.team);const info=document.createElement('div'),b=document.createElement('b');b.textContent=c.name+(c.id===you?' (YOU)':'');const sp=document.createElement('span');sp.textContent=c.goals+' GOALS · '+c.touches+' TOUCHES';info.append(b,sp);d.append(icon,info);return d})));
+ show('resultProgress',mode==='online');$('resultProgress').style.setProperty?.('--progress','0%');
  if(integrated){paintResultReturn(room);return}
  show('resultBack',true);show('rematch',true);$('resultBack').disabled=false;$('rematch').disabled=false;
  $('resultBack').textContent=mode==='online'?'RETURN TO LOBBY':'BACK TO MENU';
@@ -372,6 +373,7 @@ function paintResultReturn(s){
  show('rematch',false);$('rematch').disabled=true;
  const seconds=s.returnAt?Math.max(0,Math.ceil((s.returnAt-s.serverTime)/1000)):10;
  status('resultInfo','Returning everyone to team selection in '+seconds+'s…');
+ $('resultProgress').style.setProperty?.('--progress',(100*Math.max(0,Math.min(1,1-seconds/10)))+'%');
 }
 $('resultBack').onclick=()=>{if(integrated){returnPressed();return}if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
 $('rematch').onclick=()=>{
@@ -471,7 +473,7 @@ function loop(now){
  arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){
-  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-roomReceivedAt))/1000));status('resultInfo',(integrated?'Returning everyone to team selection in ':'Returning to the lobby in ')+seconds+'s…');
+  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-roomReceivedAt))/1000));status('resultInfo',(integrated?'Returning everyone to team selection in ':'Returning to the lobby in ')+seconds+'s…');$('resultProgress').style.setProperty?.('--progress',(100*Math.max(0,Math.min(1,1-seconds/(integrated?10:14))))+'%');
  }
  requestAnimationFrame(loop);
 }

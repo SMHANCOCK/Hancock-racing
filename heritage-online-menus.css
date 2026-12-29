@@ -1,0 +1,643 @@
+/* Heritage: online-only menus. No changes to transport, race state, or inputs.
+   Shared scope excludes race results and other overlays. */
+#lanDialog.heritageOnline.onlineMode {
+  --ho-ink:#272728;--ho-muted:#69645d;--ho-rule:#c4bcae;--ho-paper:#fffdf8;
+  --ho-dark:#192129;--ho-red:#b01926;--ho-green:#1c7e54;--ho-cream:#f2eee4;
+  --ho-gap:clamp(5px,1.65vh,14px);--ho-pad:clamp(12px,2.1vw,34px);
+  --ho-logo:clamp(32px,9.72vh,70px);--ho-label:clamp(9px,1.95vh,14px);
+  background:linear-gradient(#09090cbd,#09090cce),url('hancock-track-art/sunset-circuit.jpg') center/cover no-repeat;
+  color:var(--ho-ink);
+}
+#lanDialog.heritageOnline.onlineMode .lanPanel {
+  position:relative;isolation:isolate;width:min(1516px,96vw)!important;
+  max-width:100%;height:min(90dvh,760px)!important;max-height:96dvh;
+  display:flex!important;flex-direction:column;justify-content:stretch;
+  min-width:0;min-height:0;gap:var(--ho-gap)!important;
+  padding:clamp(10px,2.25vh,18px) var(--ho-pad)!important;
+  border:1px solid var(--ho-rule)!important;border-top:clamp(4px,.78vh,6px) solid var(--ho-red)!important;
+  border-radius:8px!important;background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+  box-shadow:0 14px 60px #0009!important;overflow-x:hidden!important;overflow-y:auto!important;
+  overscroll-behavior:contain;
+}
+#lanDialog.heritageOnline.onlineMode .lanPanel::before,#lanDialog.heritageOnline.onlineMode .lanPanel::after {content:none;}
+#lanDialog.heritageOnline.onlineMode .lanTop {
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-rows:auto;align-items:center;gap:var(--ho-gap)!important;
+  margin:0!important;padding:0!important;min-width:0;flex:none;position:relative;
+}
+#lanDialog.heritageOnline.onlineMode.lanLobbyScreen .lanTop {
+  grid-template-columns:minmax(0,1fr) auto auto!important;
+}
+#lanDialog.heritageOnline.onlineMode .lanHeading {
+  grid-area:1/1;display:grid!important;grid-template-columns:var(--ho-logo) minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;column-gap:clamp(8px,1vw,16px)!important;row-gap:2px!important;
+  align-content:center;justify-content:start!important;align-items:center;min-height:var(--ho-logo);
+  min-width:0;text-align:left!important;
+}
+#lanDialog.heritageOnline.onlineMode .lanSelectionLogo {
+  grid-area:1/1/3/2;display:block!important;width:var(--ho-logo)!important;height:var(--ho-logo)!important;
+  object-fit:contain;clip-path:none!important;filter:none!important;border-radius:50%;margin:0!important;
+}
+#lanDialog.heritageOnline.onlineMode .lanKicker {
+  grid-area:1/2;display:block!important;align-self:end;margin:0;color:var(--ho-muted)!important;
+  font:700 clamp(7px,1.9vh,13px)/1.1 system-ui,sans-serif!important;letter-spacing:.13em!important;
+  white-space:normal;
+}
+#lanDialog.heritageOnline.onlineMode #lanTitle {
+  grid-area:2/2;display:block!important;align-self:start;color:var(--ho-ink)!important;text-shadow:none!important;
+  font:italic 700 clamp(22px,min(4.2vw,7.25vh),54px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  letter-spacing:0!important;white-space:normal;
+}
+#lanDialog.heritageOnline.onlineMode #lanTitle::before,#lanDialog.heritageOnline.onlineMode #lanTitle::after {content:none!important;}
+#lanDialog.heritageOnline.onlineMode #lanBack {
+  grid-area:1/2;justify-self:end;align-self:center;min-width:0;margin:0!important;
+  padding:clamp(6px,1.5vh,12px) clamp(11px,2.1vw,30px)!important;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;
+  color:var(--ho-ink)!important;text-shadow:none!important;box-shadow:none!important;
+  font:800 clamp(10px,2.3vh,17px)/1.1 system-ui,sans-serif!important;white-space:nowrap;
+}
+#lanDialog.heritageOnline.onlineMode #lanBadge {display:none!important;}
+#lanDialog.heritageOnline.onlineMode.lanLobbyScreen #lanBadge {
+  display:block!important;grid-area:1/3;align-self:center;justify-self:end;
+  margin:0!important;padding:0!important;min-width:0;color:var(--ho-ink);font-style:normal;
+}
+#lanDialog.heritageOnline.onlineMode #lanBody {
+  min-height:0;min-width:0;width:100%;display:flex!important;flex:1 0 auto;
+  flex-direction:column;align-items:stretch!important;gap:var(--ho-gap);
+  overflow:visible!important;
+}
+#lanDialog.heritageOnline.onlineMode #lanMessage:not(:empty) {
+  text-align:left!important;color:#8c2330!important;margin:0!important;line-height:1.25;
+  border-top:1px solid var(--ho-rule);padding-top:5px!important;font:700 var(--ho-label)/1.2 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline.onlineMode #lanMessage:empty {display:none!important;}
+#lanDialog.heritageOnline.onlineMode button:focus-visible {
+  outline:2px solid var(--ho-red)!important;outline-offset:2px!important;
+}
+#lanDialog.heritageOnline.onlineMode .heritageOnlineSection {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;
+  color:var(--ho-muted);font:800 var(--ho-label)/1.2 system-ui,sans-serif;letter-spacing:.1em;
+}
+#lanDialog.heritageOnline.onlineMode .heritageOnlineLabel {
+  min-width:0;font:800 var(--ho-label)/1.2 system-ui,sans-serif;color:var(--ho-muted);letter-spacing:.095em;
+}
+#lanDialog.heritageOnline.onlineMode .heritageOnlinePositive{color:var(--ho-green);letter-spacing:0;text-align:right;}
+#lanDialog.heritageOnline.onlineMode .heritageOnlineFooter {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
+  background:var(--ho-cream);border:1px solid var(--ho-rule);border-radius:6px;
+  padding:clamp(6px,1.5vh,12px) clamp(10px,1.3vw,18px);color:var(--ho-muted);
+  font:500 clamp(10px,2.1vh,15px)/1.2 system-ui,sans-serif;
+}
+#lanDialog.heritageOnline.onlineMode .heritageOnlineFooter strong{
+  color:var(--ho-ink);font-weight:800;font-size:var(--ho-label);letter-spacing:.1em;
+}
+#lanDialog.heritageOnline.onlineMode :is(.lanHostHint,.onlineJoinHint) {color:var(--ho-muted)!important;}
+/* 08 — select host or join: art-led, independently clickable cards. */
+#lanDialog.heritageOnline.lanSelection .lanChoices {
+  flex:1 1 auto;width:100%;min-height:0;padding:0!important;gap:var(--ho-gap)!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice {
+  position:relative;display:block!important;text-align:left;transform:none!important;
+  width:100%;height:100%;min-height:clamp(190px,52vh,426px);min-width:0;
+  padding:clamp(13px,4vh,29px)!important;border:1px solid #302e2e!important;border-radius:6px!important;
+  box-shadow:none!important;isolation:isolate;overflow:hidden;color:#fff9ed!important;
+}
+#lanDialog.heritageOnline.lanSelection #lanHost {
+  background:linear-gradient(90deg,#0a1015e8,#0a101570 52%,#0a10150c),url('hancock-track-art/sunset-circuit.jpg') center/cover no-repeat!important;
+}
+#lanDialog.heritageOnline.lanSelection #lanJoin {
+  background:linear-gradient(90deg,#0a1015e8,#0a101570 52%,#0a10150c),url('menu-assets/multiplayer.webp') center/cover no-repeat!important;
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice::before {
+  content:'';position:absolute;left:1px;top:3px;bottom:3px;width:clamp(4px,.42vw,7px);border-radius:3px;background:var(--ho-red);
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice::after {
+  position:absolute;right:clamp(7px,1vw,14px);top:clamp(7px,1.9vh,14px);font:800 var(--ho-label)/1 system-ui,sans-serif;
+  padding:clamp(5px,1vh,8px) 10px;border-radius:5px;background:#25272a;color:white;
+}
+#lanDialog.heritageOnline.lanSelection #lanHost::after{content:'01'}
+#lanDialog.heritageOnline.lanSelection #lanJoin::after{content:'02'}
+#lanDialog.heritageOnline.lanSelection .lanCheckMotif {display:none!important;}
+#lanDialog.heritageOnline.lanSelection .lanChoiceContent {
+  display:flex!important;align-items:flex-start!important;justify-content:flex-start!important;
+  text-align:left!important;transform:none!important;gap:clamp(3px,.95vh,8px)!important;width:100%;height:100%;min-height:0;
+}
+#lanDialog.heritageOnline.lanSelection .lanChoiceIcon {
+  box-sizing:border-box;width:clamp(36px,10vh,74px)!important;height:clamp(36px,10vh,74px)!important;
+  object-fit:contain;padding:clamp(8px,2vh,15px);border:1px solid #777;border-radius:6px;
+  background:var(--ho-dark);color:white;filter:none!important;
+  margin-bottom:clamp(6px,3.2vh,25px);
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice strong {
+  font:italic 700 clamp(27px,min(5vw,7.65vh),55px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  letter-spacing:0!important;text-shadow:0 2px 8px #0007!important;
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice small {
+  font:500 clamp(11px,2.4vh,17px)/1.2 system-ui,sans-serif!important;letter-spacing:0;text-shadow:0 2px 8px #0007!important;
+}
+#lanDialog.heritageOnline.lanSelection .lanChoice b {
+  margin-top:auto!important;min-width:clamp(98px,15vw,217px)!important;
+  text-align:left;box-shadow:none!important;border-radius:5px!important;
+  padding:clamp(8px,2vh,16px) clamp(12px,1.6vw,20px)!important;
+  background:var(--ho-cream)!important;color:var(--ho-ink)!important;
+  font:800 clamp(12px,2.2vh,16px)/1.1 system-ui,sans-serif!important;letter-spacing:.1em;
+}
+/* 11 — host form; the exact track picker and car canvas remain live. */
+#lanDialog.heritageOnline.lanHostScreen .lanHostContent {
+  flex:1 1 auto;display:grid!important;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)!important;
+  grid-template-areas:'lc lp' 'track name' 'track car' 'hint create'!important;
+  grid-template-rows:auto auto minmax(140px,1fr) auto!important;
+  min-height:0;min-width:0;gap:var(--ho-gap)!important;
+}
+#lanDialog.heritageOnline .heritageHostCircuitLabel{grid-area:lc}
+#lanDialog.heritageOnline .heritageHostProfileLabel{grid-area:lp}
+#lanDialog.heritageOnline.lanHostScreen .lanHostCircuit {
+  grid-area:track;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(100px,1.7fr) minmax(64px,1fr)!important;min-width:0;
+  border:1px solid var(--ho-rule)!important;border-radius:6px!important;background:var(--ho-paper)!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanHostCircuitArt {clip-path:none!important;min-height:0;border:0!important;border-radius:5px 5px 0 0!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanHostCircuitArt img {clip-path:none!important;object-position:50% 51%!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanHostCircuitArt span {
+  color:var(--ho-ink)!important;background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:5px!important;
+  padding:clamp(6px,1.6vh,12px) clamp(8px,2vw,25px)!important;font:800 clamp(9px,2vh,14px)/1 system-ui,sans-serif!important;letter-spacing:0!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanHostCircuitInfo {
+  display:flex!important;justify-content:flex-start!important;padding:clamp(9px,2.4vh,22px)!important;gap:clamp(7px,1.5vh,14px)!important;min-width:0;
+}
+#lanDialog.heritageOnline.lanHostScreen #lanHostTrackName {
+  color:var(--ho-ink)!important;text-shadow:none!important;white-space:normal;
+  font:italic 700 clamp(22px,5.15vh,37px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanHostScreen #lanHostTrackName::after {content:none!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanHostStats {justify-content:flex-start!important;flex-wrap:wrap;gap:clamp(5px,2vw,28px)!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanHostStats span,#lanDialog.heritageOnline.lanHostScreen .lanHostLaps{
+  color:var(--ho-ink)!important;font:800 clamp(9px,2.1vh,15px)/1.15 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanHostStats svg {width:clamp(15px,3.5vh,26px)!important;height:clamp(15px,3.5vh,26px)!important;}
+#lanDialog.heritageOnline.lanHostScreen #lanHostLaps {
+  appearance:auto;background:var(--ho-paper)!important;color:var(--ho-ink)!important;
+  border:1px solid var(--ho-rule)!important;border-radius:5px!important;
+  min-height:clamp(30px,5.6vh,42px);max-width:100%;padding:4px 6px!important;font:inherit!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinRacer {
+  grid-area:name;display:flex!important;justify-content:space-between;align-items:center;
+  min-width:0;min-height:clamp(34px,8.4vh,62px);padding:clamp(5px,1vw,16px)!important;
+  color:var(--ho-ink)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;background:var(--ho-paper)!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinRacer label {
+  flex:none;font:800 var(--ho-label)/1.15 system-ui,sans-serif!important;letter-spacing:.09em;color:var(--ho-muted);
+}
+#lanDialog.heritageOnline.lanHostScreen #lanName {
+  flex:1;min-width:0;width:0;text-align:right;color:var(--ho-ink)!important;background:transparent!important;
+  border:1px solid transparent!important;border-radius:4px!important;font:800 clamp(14px,3.25vh,23px)/1.2 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanHostScreen #lanName:focus {border-color:var(--ho-red)!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCar {
+  grid-area:car;display:grid!important;grid-template-columns:minmax(44px,auto) minmax(0,1fr)!important;
+  grid-template-rows:auto auto minmax(55px,1fr) auto!important;
+  grid-template-areas:'lbl lbl' 'badge identity' 'preview preview' 'change change'!important;
+  align-content:stretch;gap:clamp(4px,1.1vh,10px)!important;height:auto!important;min-width:0;min-height:0;overflow:visible!important;
+  padding:clamp(8px,1.5vh,16px)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;background:var(--ho-paper)!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarLabel {
+  grid-area:lbl;color:var(--ho-muted)!important;
+  font:800 var(--ho-label)/1.1 system-ui,sans-serif!important;letter-spacing:.09em;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarLabel::after,#lanDialog.heritageOnline.lanHostScreen .lanJoinCarIdentity::before,#lanDialog.heritageOnline.lanHostScreen .lanJoinChange::before {content:none!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarBadge{
+  grid-area:badge;align-self:center;justify-self:start;width:clamp(40px,10vh,72px)!important;height:clamp(30px,7.7vh,54px)!important;
+  background:var(--ho-dark);border-radius:5px;clip-path:none!important;object-fit:contain!important;filter:none!important;box-sizing:border-box;padding:6px;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarBadge[data-brand=ford]{background:white;border:1px solid var(--ho-rule);object-fit:contain!important;}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarIdentity {
+  grid-area:identity;color:var(--ho-ink)!important;text-shadow:none!important;padding:0!important;min-width:0;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarIdentity small {
+  display:block!important;color:var(--ho-muted);font:700 clamp(8px,1.7vh,12px)/1 system-ui,sans-serif!important;letter-spacing:.1em;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinCarIdentity strong {
+  font:italic 700 clamp(16px,4vh,29px)/1.1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;overflow-wrap:anywhere;
+}
+#lanDialog.heritageOnline.lanHostScreen #lanJoinCarPreview {grid-area:preview;mask-image:none!important;min-height:55px;max-height:100%;height:100%;width:100%;object-fit:contain;}
+#lanDialog.heritageOnline.lanHostScreen .lanJoinChange {grid-area:change;height:auto!important;padding:0!important;border:0!important;}
+#lanDialog.heritageOnline.lanHostScreen #lanChangeCar {
+  width:100%;color:var(--ho-ink)!important;background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:5px!important;
+  box-shadow:none!important;font:800 clamp(10px,2.3vh,17px)/1.1 system-ui,sans-serif!important;white-space:normal;
+}
+#lanDialog.heritageOnline.lanHostScreen .lanHostHint {grid-area:hint;text-align:left!important;align-self:center;font:500 clamp(10px,2.1vh,15px)/1.3 system-ui,sans-serif!important;}
+#lanDialog.heritageOnline.lanHostScreen #lanCreate {
+  grid-area:create;background:var(--ho-red)!important;border:1px solid var(--ho-red)!important;border-radius:6px!important;color:white!important;
+  box-shadow:none!important;font:800 clamp(15px,3.2vh,23px)/1.15 system-ui,sans-serif!important;min-height:clamp(40px,8.2vh,60px)!important;
+}
+#lanDialog.heritageOnline.lanHostScreen #lanCreate svg {display:none!important;}
+/* 12 — join code form: actual inputs, native validation and submission. */
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinForm{
+  display:grid!important;grid-template-columns:minmax(0,.89fr) minmax(0,1.11fr)!important;grid-template-rows:minmax(0,1fr);
+  flex:1 1 auto;width:100%!important;min-width:0;min-height:0;margin:0!important;padding:0!important;gap:0!important;align-self:stretch;justify-self:stretch;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;box-shadow:none!important;text-align:left;
+}
+#lanDialog.heritageOnline .heritageJoinArt {
+  display:flex;flex-direction:column;justify-content:flex-start;gap:clamp(8px,3vh,24px);
+  padding:clamp(16px,6vh,44px) clamp(15px,2vw,30px);border-radius:5px;overflow:hidden;min-width:0;
+  background:linear-gradient(90deg,#0a1015e2,#0a10156a,#0a10150c),url('menu-assets/multiplayer.webp') 50% 50%/cover no-repeat;
+}
+#lanDialog.heritageOnline .heritageJoinArt h2 {
+  color:#fff9ec!important;font:italic 700 clamp(29px,7.7vh,54px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;text-shadow:0 3px 9px #0008;
+  max-width:8.9em;
+}
+#lanDialog.heritageOnline .heritageJoinArt p {
+  font:500 clamp(13px,2.7vh,20px)/1.3 system-ui,sans-serif!important;color:white!important;text-shadow:0 3px 7px #0008;
+}
+#lanDialog.heritageOnline .heritageJoinArt::after {
+  content:'PRIVATE ROOM';margin-top:auto;align-self:flex-start;color:white;background:var(--ho-dark);
+  border-radius:5px;padding:clamp(8px,1.9vh,15px);font:750 var(--ho-label)/1 system-ui,sans-serif;
+}
+#lanDialog.heritageOnline .heritageJoinFormBody {
+  display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:var(--ho-gap);
+  padding:clamp(14px,3.8vh,34px);min-width:0;
+}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:clamp(12px,4vh,28px)!important;width:100%;
+}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields label{
+  font:800 var(--ho-label)/1.2 system-ui,sans-serif!important;letter-spacing:.09em;color:var(--ho-muted)!important;gap:clamp(6px,2vh,15px)!important;
+}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields input {
+  height:clamp(42px,10vh,82px)!important;padding:clamp(9px,1.4vw,20px)!important;
+  border:1px solid var(--ho-rule)!important;border-radius:6px!important;
+  color:var(--ho-ink)!important;background:#f3efe5!important;
+  font:800 clamp(16px,3.65vh,26px)/1.1 system-ui,sans-serif!important;letter-spacing:0!important;
+}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields input:focus {border-color:var(--ho-red)!important;outline:2px solid var(--ho-red);}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields #onlineRoomCode {font-size:clamp(18px,4.6vh,32px)!important;text-transform:uppercase;}
+#lanDialog.heritageOnline.lanJoinScreen #onlineJoinSubmit {
+  background:var(--ho-red)!important;color:white!important;border:1px solid var(--ho-red)!important;border-radius:6px!important;
+  font:800 clamp(15px,3.3vh,23px)/1.15 system-ui,sans-serif!important;min-height:clamp(44px,8.8vh,65px)!important;
+}
+#lanDialog.heritageOnline.lanJoinScreen .onlineJoinHint {display:block!important;font:500 clamp(10px,2.1vh,15px)/1.3 system-ui,sans-serif!important;}
+/* 09 — private race lobby. Left circuit, right race grid, actionable ready and
+   persistent code button. Keep rows large enough to tap on smaller screens. */
+#lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite {
+  display:grid!important;justify-items:start!important;align-content:center;gap:2px;
+  min-width:0;width:clamp(102px,13vw,202px);padding:clamp(5px,1vh,8px) clamp(8px,1vw,15px)!important;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite small {color:var(--ho-muted)!important;font:800 clamp(7px,1.45vh,10px)/1.1 system-ui,sans-serif!important;letter-spacing:.09em;}
+#lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite strong {color:var(--ho-ink)!important;font:800 clamp(12px,3.2vh,23px)/1.05 system-ui,sans-serif!important;letter-spacing:0!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite span {justify-self:end;color:var(--ho-green)!important;font:800 clamp(7px,1.5vh,11px)/1.1 system-ui,sans-serif!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyContent {
+  display:grid!important;grid-template-columns:minmax(0,.68fr) minmax(0,1fr)!important;
+  grid-template-rows:auto minmax(0,1fr) auto auto!important;grid-template-areas:'lc lg' 'track grid' 'actions actions' 'foot foot'!important;
+  flex:1 1 auto;min-width:0;min-height:0;width:100%;gap:var(--ho-gap)!important;
+}
+#lanDialog.heritageOnline .heritageLobbyCircuitLabel{grid-area:lc}
+#lanDialog.heritageOnline .heritageLobbyGridLabel{grid-area:lg}
+#lanDialog.heritageOnline #heritageLobbyCount{color:var(--ho-ink);letter-spacing:0;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuit {
+  grid-area:track;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(90px,1.65fr) minmax(70px,1fr)!important;min-width:0;min-height:0;
+  border:1px solid var(--ho-rule)!important;border-radius:6px!important;background:var(--ho-paper)!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitArt {
+  clip-path:none!important;min-height:0;border-radius:5px 5px 0 0!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitArt img {clip-path:none!important;object-fit:cover;object-position:50% 50%!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo {
+  display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(40px,.8fr)!important;grid-template-rows:auto!important;
+  gap:clamp(5px,1vw,14px)!important;align-items:center;
+  margin:0 clamp(4px,.45vw,8px) clamp(4px,.45vw,8px);padding:clamp(6px,1.8vh,16px)!important;
+  min-height:0;background:var(--ho-dark);color:#fffaf0;border-radius:4px;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo > div{min-width:0;}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbyCircuit {
+  color:#fff9ec!important;text-shadow:none!important;margin:0 0 clamp(6px,1.6vh,12px)!important;
+  white-space:normal!important;font:italic 700 clamp(17px,4.85vh,35px)/1.07 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbyCircuit::after{content:none!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyStats {display:grid!important;gap:clamp(4px,1.4vh,11px)!important;min-width:0;white-space:normal!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyStats span {
+  font:800 clamp(10px,2.2vh,16px)/1.15 system-ui,sans-serif!important;color:#fff9ec;white-space:normal;gap:6px!important;
+  border:0!important;padding:0!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyStats svg{width:clamp(16px,3.6vh,27px)!important;height:clamp(16px,3.6vh,27px)!important;color:#ffd397;}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbyTrackOutline {
+  width:100%!important;height:100%!important;max-height:clamp(45px,15vh,110px)!important;display:block!important;filter:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbyPath {stroke:#ffd397!important;}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbyPathGlow {stroke:#8c4834!important;opacity:.6!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayers {
+  grid-area:grid;display:grid!important;grid-template-rows:repeat(var(--lan-slot-count,4),minmax(54px,1fr))!important;
+  gap:clamp(4px,1.2vh,10px)!important;min-width:0;min-height:0;overflow:visible!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer {
+  display:grid!important;grid-template-columns:clamp(23px,3.5vw,54px) minmax(0,1.2fr) minmax(30px,.4fr) minmax(45px,1.05fr) minmax(0,1.3fr) minmax(68px,.86fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;grid-template-areas:'place racer badge car model ready'!important;
+  gap:clamp(4px,.85vw,15px)!important;min-height:clamp(52px,11.6vh,83px)!important;
+  align-items:center;min-width:0;overflow:hidden;
+  padding:clamp(5px,1.5vh,11px) clamp(5px,.75vw,12px)!important;
+  background:#f0ede4!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;box-shadow:none!important;color:var(--ho-ink);
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer:is(.isHost,.isYou) {
+  border:2px solid var(--ho-red)!important;background:var(--ho-paper)!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer.isEmpty {
+  opacity:1!important;background:#eae5d9!important;border:1px solid var(--ho-rule)!important;
+  grid-template-areas:'place empty empty empty empty empty'!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlace{
+  grid-area:place!important;display:grid!important;place-items:center;align-self:stretch;width:100%;height:auto;
+  border-radius:5px;background:var(--ho-dark)!important;clip-path:none!important;padding:0!important;color:#fff9ec!important;
+  font:italic 700 clamp(18px,4vh,30px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;text-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .isEmpty .lanLobbyPlace{background:#d2cabc!important;color:#746b60!important;border:1px solid #c2b9a9;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyRacer {
+  grid-area:racer!important;align-self:center;display:flex;flex-direction:column;gap:clamp(3px,.75vh,6px);min-width:0;
+  color:var(--ho-ink)!important;font:800 clamp(12px,3vh,21px)/1.1 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyHostTag {color:var(--ho-muted)!important;font:800 clamp(8px,1.5vh,11px)/1.1 system-ui,sans-serif!important;letter-spacing:.1em;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyBrand{
+  grid-area:badge!important;display:block!important;align-self:center;justify-self:center;width:100%!important;
+  max-width:58px;height:clamp(25px,6.8vh,49px)!important;max-height:100%;clip-path:none!important;object-fit:contain!important;filter:none!important;
+  padding:5px;border-radius:5px;background:var(--ho-dark);border:1px solid var(--ho-rule);box-sizing:border-box;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyBrand[data-brand=ford] {background:white;object-fit:contain!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCarPreview {grid-area:car!important;mask-image:none!important;object-fit:contain;height:100%;max-height:100%;min-height:0;min-width:0;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyModel {
+  grid-area:model!important;border:0!important;padding:0!important;align-self:center;min-width:0;
+  color:var(--ho-ink)!important;font:800 clamp(9px,2.06vh,15px)/1.15 system-ui,sans-serif!important;height:auto!important;white-space:normal;overflow-wrap:anywhere;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReadyWrap {grid-area:ready!important;align-self:center;min-width:0;padding:0!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady {
+  width:100%;max-width:none!important;min-height:clamp(36px,6.8vh,49px)!important;height:auto!important;max-height:none!important;
+  padding:5px!important;gap:3px!important;border-radius:5px!important;background:#ddd8cc!important;color:var(--ho-ink)!important;
+  border:1px solid var(--ho-rule)!important;font:800 clamp(9px,2vh,15px)/1.05 system-ui,sans-serif!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen button#lanReady {min-height:44px!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady i {display:none!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready {
+  background:var(--ho-green)!important;border:1px solid var(--ho-green)!important;color:white!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready i {display:grid!important;border:0!important;border-radius:0!important;background:none!important;color:white!important;width:16px;height:16px;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready i::before{font-size:12px;}
+#lanDialog.heritageOnline.lanLobbyScreen #lanReady.readyPending {background:#ebd9a4!important;color:#624c18!important;border-color:#e4ca71!important;}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyEmpty {
+  grid-area:empty!important;color:#8e8578!important;font:800 var(--ho-label)/1.2 system-ui,sans-serif!important;letter-spacing:.09em;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyActions {
+  grid-area:actions;display:grid!important;grid-template-columns:minmax(0,.90fr) minmax(0,.95fr) minmax(0,1.32fr)!important;gap:var(--ho-gap)!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyActions button {
+  min-height:clamp(44px,7.5vh,55px)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;
+  background:var(--ho-paper)!important;color:var(--ho-ink)!important;box-shadow:none!important;
+  font:800 clamp(10px,2.55vh,18px)/1.1 system-ui,sans-serif!important;white-space:normal;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanStart {
+  background:var(--ho-red)!important;border-color:var(--ho-red)!important;color:white!important;
+  font-size:clamp(13px,3.2vh,23px)!important;grid-column:auto!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanStart svg{display:none!important;}
+#lanDialog.heritageOnline .heritageLobbyFooter {grid-area:foot;gap:8px;letter-spacing:0;font:500 clamp(10px,2.1vh,15px)/1.1 system-ui,sans-serif;color:var(--ho-muted);}
+#lanDialog.heritageOnline #heritageLobbyReadyStatus {font:800 var(--ho-label)/1.1 system-ui,sans-serif;color:var(--ho-green);letter-spacing:.08em;}
+/* 10 — host settings; preserve live carousel, steppers, disabled AI, apply. */
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings {
+  background:linear-gradient(#09090cbd,#09090cce),url('hancock-track-art/sunset-circuit.jpg') center/cover no-repeat!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel {
+  width:min(1516px,96vw)!important;height:min(90dvh,760px)!important;max-height:96dvh;max-width:100%;min-width:0;
+  display:flex!important;flex-direction:column;gap:var(--ho-gap)!important;overflow-y:auto!important;overflow-x:hidden!important;
+  padding:clamp(10px,2.25vh,18px) var(--ho-pad)!important;box-sizing:border-box;background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+  border:1px solid var(--ho-rule)!important;border-top:clamp(4px,.78vh,6px) solid var(--ho-red)!important;border-radius:8px!important;box-shadow:0 14px 60px #0009!important;color:var(--ho-ink);
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsPanel::before,#lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsPanel::after{content:none!important;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsLogo {
+  display:block!important;position:absolute;top:clamp(10px,2.25vh,18px);left:var(--ho-pad);width:var(--ho-logo)!important;height:var(--ho-logo)!important;
+  transform:none!important;background:none;box-shadow:none!important;margin:0!important;overflow:hidden;border-radius:50%;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsHead {
+  flex:none;display:flex!important;justify-content:flex-start!important;align-items:center;min-height:var(--ho-logo);
+  padding-left:calc(var(--ho-logo) + clamp(8px,1vw,16px))!important;position:relative;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsHead h2 {
+  color:var(--ho-ink)!important;text-shadow:none!important;
+  font:italic 700 clamp(22px,min(4.2vw,7.25vh),54px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  padding:0!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsHead h2::before {
+  content:'HANCOCK RACING CO. / HOST CONTROLS'!important;display:block!important;width:auto;height:auto;
+  margin:0 0 3px!important;background:none!important;border-radius:0;color:var(--ho-muted);
+  font:700 clamp(7px,1.9vh,13px)/1.1 system-ui,sans-serif!important;letter-spacing:.13em!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsHead h2::after{content:none!important;}
+#lanDialog.heritageOnline #lanCloseLobbySettings {
+  position:static!important;transform:none!important;margin-left:auto;min-width:0;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;
+  color:var(--ho-ink)!important;font:800 clamp(10px,2.3vh,17px)/1.1 system-ui,sans-serif!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings #lanLobbyConfig {
+  flex:1 0 auto;display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;gap:var(--ho-gap)!important;min-height:0;min-width:0;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsCircuit {
+  grid-template-rows:auto minmax(110px,1fr) auto;gap:var(--ho-gap);padding:clamp(8px,1.6vh,15px)!important;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;min-width:0;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsCircuit h3 {background:none!important;padding:0!important;margin:0!important;font:800 var(--ho-label)/1.2 system-ui,sans-serif;letter-spacing:.1em;color:var(--ho-muted);}
+#lanDialog.heritageOnline #lanLobbySettings .lanCircuitCarousel {
+  grid-template-columns:clamp(26px,3.4vw,45px) minmax(0,1fr) clamp(26px,3.4vw,45px);
+  gap:clamp(4px,.7vw,10px);min-height:clamp(120px,39vh,280px);
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanCircuitCarousel>button {
+  border:1px solid var(--ho-dark)!important;background:var(--ho-dark)!important;border-radius:5px!important;color:white!important;
+  height:clamp(35px,8.8vh,63px)!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsTrackCard {
+  position:relative;display:block!important;min-height:0;min-width:0;
+  border:0!important;border-radius:6px!important;overflow:hidden;background:var(--ho-dark)!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsTrackCard>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsTrackCard>div {
+  position:absolute;inset:0;display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important;grid-template-areas:'name outline';
+  align-items:end;text-align:left;gap:8px;min-height:0;padding:clamp(8px,2vw,24px)!important;
+  background:linear-gradient(0deg,#0b1119c9,transparent 85%);border:0!important;color:#fff9ec;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsTrackCard svg {
+  grid-area:outline;width:100%;height:clamp(40px,13vh,94px)!important;border:0!important;padding:0!important;align-self:end;color:#ffd397;
+}
+#lanDialog.heritageOnline #lanLobbySettings #lanSettingsName {
+  grid-area:name;color:#fff9ec;align-self:end;
+  font:italic 700 clamp(19px,5vh,39px)/1.04 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings #lanSettingsDots button {background:#bdb5a8!important;border:1px solid #bdb5a8!important;border-radius:50%!important;box-shadow:none!important;}
+#lanDialog.heritageOnline #lanLobbySettings #lanSettingsDots button[aria-pressed=true] {background:var(--ho-red)!important;border-color:var(--ho-red)!important;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOptions {
+  display:grid;grid-template-rows:auto repeat(3,minmax(0,1fr))!important;gap:var(--ho-gap)!important;
+  background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:6px;padding:clamp(8px,1.6vh,15px)!important;min-width:0;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOptions::before {
+  content:'RACE OPTIONS';color:var(--ho-muted);font:800 var(--ho-label)/1.2 system-ui,sans-serif;letter-spacing:.1em;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption {
+  min-width:0;min-height:clamp(50px,14vh,111px);
+  grid-template-columns:clamp(19px,2.5vw,34px) minmax(0,1fr) minmax(100px,1.1fr)!important;
+  gap:clamp(4px,1vw,14px)!important;padding:clamp(5px,1.1vh,12px)!important;
+  background:#efece3!important;border:1px solid var(--ho-rule)!important;border-radius:6px!important;box-shadow:none!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption>svg{width:100%;max-height:35px;color:var(--ho-ink);}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption>strong{
+  color:var(--ho-ink);font:800 clamp(10px,2.45vh,18px)/1.12 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsStepper {
+  grid-template-columns:clamp(24px,3.3vw,52px) minmax(0,1fr) clamp(24px,3.3vw,52px)!important;gap:5px;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsStepper button {
+  height:clamp(33px,7.2vh,52px)!important;border:1px solid var(--ho-rule)!important;
+  background:var(--ho-paper)!important;border-radius:5px!important;color:var(--ho-ink)!important;
+  font:800 clamp(16px,3.5vh,25px)/1 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsStepper b {
+  display:grid;place-items:center;height:clamp(33px,7.2vh,52px);padding:4px;box-sizing:border-box;
+  background:var(--ho-dark);color:white;border-radius:5px;
+  font:800 clamp(10px,2.4vh,19px)/1.05 system-ui,sans-serif!important;white-space:normal;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsAI {
+  border:0!important;border-radius:5px!important;background:transparent!important;gap:6px;
+  height:clamp(33px,7.2vh,52px);font:800 clamp(10px,2.4vh,17px)/1.05 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsAI span {background:var(--ho-dark)!important;color:white;border-radius:5px!important;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsAI button {background:#ddd8cc!important;border:1px solid var(--ho-rule)!important;color:var(--ho-ink)!important;border-radius:5px!important;opacity:.65!important;height:100%;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsFooter {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:var(--ho-gap);border:0!important;padding:0!important;flex:none;
+}
+#lanDialog.heritageOnline #lanLobbySettings #lanSettingsNotice {color:var(--ho-muted)!important;font:500 clamp(10px,2.1vh,15px)/1.25 system-ui,sans-serif!important;}
+#lanDialog.heritageOnline #lanLobbySettings #lanApplyConfig {
+  background:var(--ho-red)!important;color:white!important;border:1px solid var(--ho-red)!important;border-radius:6px!important;
+  font:800 clamp(13px,3.2vh,23px)/1.1 system-ui,sans-serif!important;min-height:clamp(44px,8.8vh,64px)!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings #lanApplyConfig svg {display:none!important;}
+/* Host circuit picker inherits the same palette without changing its maps.
+   Another Heritage stylesheet can supply the event-specific art grid. */
+#lanDialog.heritageOnline.lanHostScreen #lanTrackPicker .lanTrackPickerPanel {
+  background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+  color:var(--ho-ink)!important;border:1px solid var(--ho-rule)!important;border-top:5px solid var(--ho-red)!important;border-radius:8px!important;
+}
+#lanDialog.heritageOnline #lanTrackPicker .lanTrackPickerHeader strong {
+  color:var(--ho-ink)!important;font:italic 700 clamp(21px,5vh,38px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;text-shadow:none!important;
+}
+#lanDialog.heritageOnline #lanTrackPicker #lanCloseTrackPicker {
+  color:var(--ho-ink)!important;background:var(--ho-paper)!important;border:1px solid var(--ho-rule)!important;border-radius:5px!important;
+}
+/* Accessibility and compact, safe-area-aware layouts. Use the existing mobile
+   perimeter and let the panel scroll vertically instead of clipping actions. */
+@media(orientation:landscape) and (max-height:480px){
+ #lanDialog.heritageOnline.onlineMode {--ho-gap:5px;--ho-logo:clamp(31px,9vh,40px);}
+ #lanDialog.heritageOnline.onlineMode .lanPanel{height:auto!important;max-height:100%!important;align-self:center;overflow-y:auto!important;}
+ #lanDialog.heritageOnline.onlineMode #lanBody{flex:1 0 auto;}
+ #lanDialog.heritageOnline.lanSelection .lanChoice{min-height:190px;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyContent{grid-template-rows:auto auto auto auto!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayers{grid-template-rows:repeat(var(--lan-slot-count,4),minmax(48px,auto))!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer{min-height:48px!important;padding:3px 5px!important;gap:5px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanReady{min-height:44px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready i{display:none!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuit{grid-template-rows:minmax(75px,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo{padding:6px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo svg{max-height:50px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostContent{grid-template-rows:auto auto minmax(115px,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto minmax(45px,1fr) auto!important;gap:4px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCarBadge{height:28px!important;width:42px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCarPreview{min-height:45px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:minmax(66px,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuitInfo{padding:6px!important;gap:4px!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanChangeCar{min-height:38px;}
+ #lanDialog.heritageOnline.lanJoinScreen .heritageJoinFormBody{padding:9px!important;gap:7px;}
+ #lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields{gap:8px!important;}
+ #lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields label{gap:4px!important;}
+ #lanDialog.heritageOnline.lanJoinScreen .heritageJoinArt{padding:14px;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel{height:auto!important;max-height:100%!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings #lanLobbyConfig{grid-template-rows:auto!important;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption{min-height:50px;}
+}
+@media(orientation:portrait), (max-width:620px){
+ #lanDialog.heritageOnline.onlineMode {--ho-gap:8px;--ho-pad:10px;--ho-logo:40px;}
+ #lanDialog.heritageOnline.onlineMode .lanPanel{height:auto!important;max-height:100%!important;align-self:start;overflow-y:auto!important;padding:9px 10px!important;}
+ #lanDialog.heritageOnline.onlineMode .lanHeading{column-gap:7px!important;}
+ #lanDialog.heritageOnline.onlineMode .lanKicker{font-size:7px!important;letter-spacing:.06em!important;}
+ #lanDialog.heritageOnline.onlineMode #lanTitle{font-size:clamp(20px,5.5vw,31px)!important;}
+ #lanDialog.heritageOnline.onlineMode #lanBack{font-size:11px!important;min-height:44px;padding:5px 9px!important;}
+ #lanDialog.heritageOnline.onlineMode .heritageOnlineFooter{flex-wrap:wrap;}
+ #lanDialog.heritageOnline.lanSelection .lanChoices{grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
+ #lanDialog.heritageOnline.lanSelection .lanChoice{min-height:180px!important;height:auto!important;padding:13px!important;}
+ #lanDialog.heritageOnline.lanSelection .lanChoiceContent{min-height:153px;}
+ #lanDialog.heritageOnline.lanSelection .lanChoiceIcon{width:35px!important;height:35px!important;padding:6px!important;margin-bottom:4px;}
+ #lanDialog.heritageOnline.lanSelection .lanChoice strong{font-size:32px!important;}
+ #lanDialog.heritageOnline.lanSelection .lanChoice b{min-height:38px;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostContent{
+   grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto auto auto auto auto!important;
+   grid-template-areas:'lc' 'track' 'lp' 'name' 'car' 'hint' 'create'!important;
+ }
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:minmax(132px,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinRacer{min-height:48px;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto 142px auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanChangeCar{min-height:44px;}
+ #lanDialog.heritageOnline.lanHostScreen #lanCreate{min-height:44px!important;}
+ #lanDialog.heritageOnline.lanJoinScreen .onlineJoinForm{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto;}
+ #lanDialog.heritageOnline .heritageJoinArt{padding:16px!important;gap:8px;}
+ #lanDialog.heritageOnline .heritageJoinArt h2{font-size:36px!important;max-width:none;}
+ #lanDialog.heritageOnline .heritageJoinArt p{font-size:13px!important;}
+ #lanDialog.heritageOnline .heritageJoinArt::after{display:none;}
+ #lanDialog.heritageOnline .heritageJoinFormBody{padding:12px;gap:12px;}
+ #lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields{gap:10px!important;}
+ #lanDialog.heritageOnline.lanJoinScreen .onlineJoinFields input{height:48px!important;min-height:44px!important;}
+ #lanDialog.heritageOnline.onlineMode.lanLobbyScreen .lanTop{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;}
+ #lanDialog.heritageOnline.onlineMode.lanLobbyScreen #lanBadge{grid-area:2/1/3/3;justify-self:stretch;}
+ #lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite{width:100%;grid-template-columns:minmax(0,1fr) auto;align-items:center;}
+ #lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite small{grid-area:1/1;font-size:9px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite strong{grid-area:2/1;font-size:18px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .onlineLobbyInvite span{grid-area:1/2/3/3;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyContent {
+   grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto auto auto auto!important;
+   grid-template-areas:'lc' 'track' 'lg' 'grid' 'actions' 'foot'!important;
+ }
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuit{grid-template-columns:minmax(75px,1fr) minmax(0,1.45fr)!important;grid-template-rows:minmax(94px,auto)!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitArt{height:100%!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo{margin:4px;grid-template-columns:minmax(0,1fr) minmax(30px,.5fr)!important;padding:6px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbyCircuit{font-size:21px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyStats{gap:3px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyStats span{font-size:10px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayers{grid-template-rows:repeat(var(--lan-slot-count,4),minmax(58px,auto))!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer{
+   grid-template-columns:25px minmax(0,1fr) 48px minmax(76px,.67fr)!important;
+   grid-template-rows:auto auto!important;grid-template-areas:'place racer car ready' 'place model car ready'!important;
+   min-height:58px!important;padding:5px!important;gap:2px 5px!important;
+ }
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer.isEmpty{grid-template-areas:'place empty empty empty' 'place empty empty empty'!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyBrand{display:none!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyRacer{align-self:end;display:flex;flex-direction:row;align-items:center;gap:3px;font-size:12px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyHostTag{font-size:8px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyModel{align-self:start;font-size:10px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady{font-size:10px!important;min-height:44px!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready i{display:none!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyActions{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanStart{grid-column:1/-1!important;}
+ #lanDialog.heritageOnline .heritageLobbyFooter{flex-wrap:wrap;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel{height:auto!important;max-height:100%!important;align-self:start;padding:10px!important;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsLogo{top:10px;left:10px;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsHead h2::before{font-size:7px!important;letter-spacing:.06em!important;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanLobbySettingsHead h2{font-size:25px!important;}
+ #lanDialog.heritageOnline #lanCloseLobbySettings{min-height:44px;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings #lanLobbyConfig{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanCircuitCarousel{min-height:160px;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsTrackCard{min-height:160px;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption{min-height:61px;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsStepper button{min-height:44px!important;}
+ #lanDialog.heritageOnline #lanLobbySettings .lanSettingsFooter{grid-template-columns:minmax(0,1fr)!important;}
+}
+/* The managed mobile safe-area calculation is authoritative. */
+html.hrc-mobile[data-hrc-page="circuit"] #lanDialog.heritageOnline.onlineMode .lanPanel {
+ max-height:calc(var(--hrc-height) - 2 * var(--hrc-pad))!important;
+}
+html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel {
+ max-height:calc(var(--hrc-height) - 12px)!important;
+}

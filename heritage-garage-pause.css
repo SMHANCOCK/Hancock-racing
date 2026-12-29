@@ -1,0 +1,90 @@
+/* Approved Heritage treatment of the shared garage and circuit pause screens. */
+@font-face{font-family:'Hancock Heritage';src:url('menu-assets/BarlowCondensed-BoldItalic.woff') format('woff');font-weight:700;font-style:italic;font-display:swap}
+#vehiclePicker:not([hidden]){background:rgba(18,15,15,.85)!important;display:grid;place-items:center}
+#vehiclePicker .garagePanel,#menu.race-pause #panel{
+ --hg-ink:#242424;--hg-muted:#635f58;--hg-red:#b70d26;--hg-line:#b9b1a3;--hg-paper:#fcf9f1;
+ background:linear-gradient(112deg,#e7e1d5,#f7f2e6 82%,#eee8dd)!important;
+ color:var(--hg-ink);border:1px solid var(--hg-line)!important;border-top:clamp(4px,.8vh,7px) solid var(--hg-red)!important;
+ border-radius:9px!important;box-shadow:0 16px 50px #0009!important}
+#vehiclePicker .garagePanel{width:min(1516px,96vw)!important;height:min(90dvh,760px);max-height:95dvh;gap:clamp(7px,2vh,18px);padding:clamp(8px,1.6vh,14px) clamp(12px,2vw,34px) clamp(10px,2.5vh,22px);grid-template-rows:auto minmax(0,1fr) auto}
+#vehiclePicker .garagePanel::before,#vehiclePicker .garagePanel::after{content:none!important}
+#vehiclePicker .garageHeader{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"heading back confirm";align-items:center;gap:clamp(6px,.8vw,12px);padding:0;margin:0}
+#vehiclePicker .garageHeading{grid-area:heading;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:clamp(7px,1vw,15px);text-align:left;align-items:center}
+#vehiclePicker #garageHancockLogo{grid-column:1;grid-row:1/3;width:clamp(38px,9.8vh,72px);height:clamp(38px,9.8vh,72px);filter:none;margin:0}
+#vehiclePicker #garageKicker{grid-column:2;grid-row:1;align-self:end;color:var(--hg-muted);font-style:normal;font-size:clamp(10px,1.9vh,15px);letter-spacing:.08em}
+#vehiclePicker .garageHeader h2{grid-column:2;grid-row:2;display:block;text-align:left;font:italic 700 clamp(19px,6.7vh,50px)/1 'Hancock Heritage','Arial Narrow',sans-serif!important;color:var(--hg-ink);text-shadow:none;white-space:normal;letter-spacing:.005em}
+#vehiclePicker .garageHeader h2::before,#vehiclePicker .garageHeader h2::after{content:none}
+#vehiclePicker :is(#garageCancel,#garageDone){border:1px solid var(--hg-line)!important;border-radius:7px!important;background:var(--hg-paper)!important;color:var(--hg-ink)!important;box-shadow:none!important;font-style:normal;font-size:clamp(10px,2.3vh,17px);padding:clamp(7px,1.7vh,13px) clamp(10px,1.8vw,30px);margin:0;min-height:40px;white-space:nowrap}
+#vehiclePicker #garageCancel{grid-area:back}
+#vehiclePicker #garageDone{grid-area:confirm;background:var(--hg-red)!important;color:white!important;border-color:var(--hg-red)!important}
+#vehiclePicker .garageLayout{grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:clamp(8px,1.3vw,20px)}
+#vehiclePicker .garagePreview{border:1px solid #303334;border-left:clamp(4px,.44vw,7px) solid var(--hg-red);background:linear-gradient(#2c3031,#11151a)!important;border-radius:7px!important;box-shadow:none}
+#vehiclePicker .garagePreviewLabel{color:#fff;top:clamp(12px,5vh,37px);left:clamp(12px,1.25vw,22px);width:calc(100% - 36px);max-width:none;border-bottom:1px solid #fff4;padding-bottom:clamp(5px,1.4vh,12px)}
+#vehiclePicker .garagePreviewLabel::before{content:'CURRENT SELECTION';position:absolute;top:clamp(-24px,-3vh,-12px);font-size:clamp(7px,1.6vh,12px);font-weight:700;letter-spacing:.1em;color:#e5e1d8}
+#vehiclePicker .garagePreviewLabel small{font-style:normal;font-size:clamp(8px,1.4vh,11px);color:#e5e1d8;letter-spacing:.06em;text-transform:uppercase}
+#vehiclePicker .garagePreviewLabel strong{font:italic 700 clamp(18px,4.8vh,35px)/1.02 'Hancock Heritage','Arial Narrow',sans-serif;color:#fff;text-transform:uppercase}
+#vehiclePicker .garagePreviewLabel>div{display:flex;flex-direction:column-reverse}
+#vehiclePicker .garagePreviewLabel>div::after{content:none}
+#vehiclePicker #garagePreviewCanvas{inset:23% 0 7%!important;height:70%;mask-image:none}
+#vehiclePicker .garageRotateHint{right:auto;left:50%;transform:translateX(-50%);bottom:clamp(5px,1.8vh,14px);flex-direction:row;white-space:nowrap;font-style:normal;font-size:clamp(8px,1.8vh,14px)}
+#vehiclePicker .garageRotateHint span,#vehiclePicker .garageRotateHint svg{font-size:clamp(16px,3.6vh,27px);width:1.3em;height:1.3em}
+#vehiclePicker .garageGrid{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(65px,1fr);gap:clamp(4px,.5vw,8px);padding:clamp(15px,3vh,22px) 0 0;position:relative}
+#vehiclePicker .garageGrid::before{content:'VEHICLE COLLECTION';position:absolute;top:0;left:0;color:var(--hg-muted);font-size:clamp(8px,1.6vh,12px);letter-spacing:.12em;font-weight:800}
+#vehiclePicker .carTile,#vehiclePicker .carTile:nth-child(11){grid-column:auto;background:#f8f4eb!important;color:var(--hg-ink)!important;border:1px solid var(--hg-line)!important;border-radius:6px!important;box-shadow:none!important;padding:clamp(3px,.8vh,7px);overflow:hidden}
+#vehiclePicker .carTile[aria-pressed=true]{border:3px solid var(--hg-red)!important;background:#fffaf0!important;box-shadow:none!important}
+#vehiclePicker .carTile[aria-pressed=true]::after{content:'✓';position:absolute;left:0;top:0;background:var(--hg-red);color:white;border-radius:0 0 5px 0;font-size:12px;line-height:1.2;padding:2px 8px}
+#vehiclePicker .carTile span{color:var(--hg-ink)!important;font-style:normal;font-size:clamp(8px,1.9vh,14px);line-height:1.1;text-shadow:none;font-weight:700}
+#vehiclePicker .garagePaintRow{border:1px solid var(--hg-line)!important;background:#f8f4eb!important;border-radius:6px!important;color:var(--hg-ink)!important;padding:clamp(6px,1.5vh,14px) clamp(8px,1.3vw,20px);gap:clamp(5px,1vw,20px);box-shadow:none;justify-content:space-between}
+#vehiclePicker .garagePaintRow>label:first-child{border:0;padding:0;color:var(--hg-muted)!important;font-style:normal;font-size:clamp(9px,1.7vh,12px);letter-spacing:.08em}
+#vehiclePicker .garageCustom,#vehiclePicker .garageMiniLivery label{color:var(--hg-ink)!important;font-style:normal;font-size:clamp(9px,1.6vh,12px);gap:7px}
+#vehiclePicker .garageCustom,#vehiclePicker .garageMiniLivery label{border:1px solid var(--hg-line);border-radius:5px;background:var(--hg-paper);padding:5px 7px}
+#vehiclePicker .garageMiniLivery{border:0;padding:0;gap:8px}
+#vehiclePicker .garageSwatch{border:1px solid #8f8a83!important;box-shadow:none}
+#vehiclePicker .garageSwatch[aria-pressed=true]{outline:2px solid var(--hg-red);outline-offset:3px;box-shadow:0 0 0 2px #fff}
+#vehiclePicker .garageTeamSwatches{flex-shrink:0}
+@media(orientation:landscape) and (min-height:500px){
+ #vehiclePicker .garagePaintRow.miniActive{flex-wrap:nowrap}
+ #vehiclePicker .garageMiniLivery{flex:0 0 auto;border-left:1px solid var(--hg-line);padding-left:clamp(6px,1vw,16px)}
+}
+@media(orientation:landscape) and (max-height:499px){
+ #vehiclePicker .garagePanel{height:96dvh;gap:5px;padding:6px 10px}
+ #vehiclePicker .garageGrid{grid-template-rows:none;grid-auto-rows:minmax(57px,1fr);overflow:auto;padding:0}
+ #vehiclePicker .garageGrid::before{content:none}
+ #vehiclePicker .garagePaintRow{padding:4px 8px}
+ #vehiclePicker .garagePreviewLabel::before{content:none}
+ #vehiclePicker .garagePreviewLabel{top:8px;border-bottom:0;padding-bottom:0}
+ #vehiclePicker .garagePaintRow.miniActive{flex-wrap:wrap}
+}
+@media(orientation:portrait){
+ #vehiclePicker .garagePanel{height:auto;grid-template-rows:auto auto auto;gap:8px}
+ #vehiclePicker .garageHeader{grid-template-columns:1fr 1fr;grid-template-areas:"heading heading" "back confirm"}
+ #vehiclePicker .garageLayout{grid-template-columns:1fr}
+ #vehiclePicker .garageGrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(72px,auto);padding:0;overflow:auto}
+ #vehiclePicker .garageGrid::before,#vehiclePicker .garagePreviewLabel::before{content:none}
+ #vehiclePicker .garagePreviewLabel{border:0;padding:0}
+ #vehiclePicker .garageRotateHint{transform:none}
+ #vehiclePicker .garagePaintRow{flex-wrap:wrap}
+}
+#menu.race-pause{padding:clamp(8px,2vh,18px)!important;background:rgba(15,12,12,.82)!important;backdrop-filter:none!important;overflow:auto!important}
+#menu.race-pause #panel{width:min(1096px,94vw)!important;max-height:95dvh!important;padding:clamp(12px,3vh,28px)!important;overflow:auto!important;display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:clamp(10px,2.6vh,20px);text-align:left}
+#menu.race-pause #panel::before,#menu.race-pause #panel::after{content:none!important}
+#menu.race-pause .heritagePauseHeading{grid-column:1/-1;display:flex;align-items:center;gap:clamp(8px,1vw,16px);padding-right:52px}
+#menu.race-pause .pause-logo{position:static!important;transform:none!important;width:clamp(36px,9.4vh,68px)!important;height:clamp(36px,9.4vh,68px)!important;box-shadow:none;border:0;flex-shrink:0;margin:0!important}
+#menu.race-pause .heritagePauseKicker{color:var(--hg-muted);font-size:clamp(10px,1.9vh,14px);letter-spacing:.08em;font-weight:800}
+#menu.race-pause h1{color:var(--hg-ink)!important;font:italic 700 clamp(24px,6.7vh,50px)/1 'Hancock Heritage','Arial Narrow',sans-serif!important;letter-spacing:0!important;text-shadow:none!important;margin:4px 0 0!important}
+#menu.race-pause #pauseClose{right:clamp(10px,2vw,28px);top:clamp(10px,3vh,24px);background:var(--hg-paper);color:var(--hg-ink);border:1px solid var(--hg-line);border-radius:5px}
+#menu.race-pause .heritagePauseCircuit{position:relative;min-height:clamp(160px,51vh,370px);border:1px solid #444; border-left:7px solid var(--hg-red);border-radius:7px;padding:clamp(12px,2.5vh,24px);display:flex;flex-direction:column;justify-content:space-between;color:white;background-image:linear-gradient(#1d18132f,#080a10b0),var(--pause-track-image);background-position:center;background-size:cover}
+#menu.race-pause .heritagePauseCircuit small{color:#f6eee0;font-size:clamp(9px,1.7vh,12px);letter-spacing:.1em;font-weight:800}
+#menu.race-pause .pause-track{color:white;font:italic 700 clamp(20px,5.3vh,40px)/1.05 'Hancock Heritage','Arial Narrow',sans-serif!important;letter-spacing:0!important;margin-top:8px}
+#menu.race-pause .pause-timer{background:#161d23;border:1px solid #9b9589;border-radius:6px!important;display:block;padding:clamp(8px,2vh,16px)!important;color:white;margin:8px 0 0!important;white-space:normal}
+#menu.race-pause .pause-timer strong{display:block;color:white;font-size:clamp(23px,5vh,36px);line-height:1.2}
+#menu.race-pause .buttons{grid-template-columns:1fr!important;gap:clamp(6px,2.4vh,18px)!important;margin:0!important;align-content:stretch}
+#menu.race-pause .buttons button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(6px,1.25vw,20px);align-items:center;text-align:left;background:var(--hg-paper)!important;color:var(--hg-ink)!important;border:1px solid var(--hg-line)!important;border-radius:6px!important;box-shadow:none!important;padding:clamp(7px,2vh,18px)!important;white-space:normal;font-style:normal}
+#menu.race-pause .buttons #resume{background:var(--hg-red)!important;color:white!important;border-color:var(--hg-red)!important}
+#menu.race-pause .heritagePauseIcon{display:grid;place-items:center;width:clamp(28px,7.5vh,54px);height:clamp(28px,7.5vh,54px);border:1px solid #b9b1a3;border-radius:6px;background:#ded9cf77;font-size:clamp(17px,3.7vh,28px);line-height:1}
+#menu.race-pause #resume .heritagePauseIcon{background:#870b20;border-color:#fff5}
+#menu.race-pause .buttons b{display:block;font:italic 700 clamp(17px,4.1vh,30px)/1.1 'Hancock Heritage','Arial Narrow',sans-serif}
+#menu.race-pause .buttons small{display:block;color:var(--hg-muted);font-weight:400;font-size:clamp(10px,2vh,15px);margin-top:3px}
+#menu.race-pause #resume small{color:white}
+@media(orientation:portrait){#menu.race-pause #panel{grid-template-columns:1fr;grid-template-rows:auto auto auto;max-height:94dvh!important}#menu.race-pause .heritagePauseCircuit{min-height:150px}}
+@media(max-height:420px){#menu.race-pause #panel{gap:7px;padding:9px!important}#menu.race-pause .heritagePauseCircuit{min-height:160px;padding:8px}#menu.race-pause .buttons{gap:5px!important}#menu.race-pause .buttons button{padding:5px 8px!important}}

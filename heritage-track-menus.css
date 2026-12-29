@@ -1,0 +1,268 @@
+/* Hancock Heritage: circuit selection, private-room map picker and results.
+   Everything is scoped to the existing view state; play and input IDs are untouched. */
+#menu:not(.finished) #panel:has(> #mapMenu:not([hidden])),
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackPickerPanel,
+#menu.finished:not(.trialResults) #panel:has(.heritageRaceResults),
+#boardModal.boardVisible #boardCard,
+#lanDialog.lanResultsScreen .lanPanel {
+ --ht-cream:#f6f1e5;--ht-paper:#fffdf8;--ht-line:#c3bbaf;--ht-ink:#272728;--ht-muted:#66625d;--ht-red:#b50d20;
+ --ht-pad:clamp(10px,2.1vw,34px);--ht-gap:clamp(6px,1.35vw,16px);--ht-logo:clamp(32px,9vh,72px);
+ width:min(1516px,96vw)!important; max-width:96vw;
+ max-height:calc(100dvh - 16px);min-height:0;
+ box-sizing:border-box;position:relative;isolation:isolate;
+ border:1px solid #b9b1a2!important;border-top:clamp(4px,.8vh,6px) solid var(--ht-red)!important;
+ border-radius:8px!important;padding:clamp(8px,2vh,20px) var(--ht-pad)!important;
+ background:linear-gradient(112deg,#e7e1d5,#f8f3e8 65%,#e4ded2)!important;
+ color:var(--ht-ink)!important;box-shadow:0 15px 65px #0009!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ scrollbar-width:thin;overscroll-behavior:contain;
+}
+#menu:not(.finished) #panel:has(> #mapMenu:not([hidden]))::before,
+#menu:not(.finished) #panel:has(> #mapMenu:not([hidden]))::after,
+#boardModal.boardVisible #boardCard::before,#boardModal.boardVisible #boardCard::after,
+#lanDialog.lanResultsScreen .lanPanel::before,#lanDialog.lanResultsScreen .lanPanel::after{content:none!important}
+#menu:not(.finished) #panel:has(> #mapMenu:not([hidden])) {
+ display:flex!important;flex-direction:column!important;justify-content:flex-start;gap:0!important;text-align:left!important;
+}
+#menu:not(.finished) #panel:has(> #mapMenu:not([hidden]))>.hancockLogo{
+ position:absolute;top:clamp(8px,2vh,20px);left:var(--ht-pad);width:var(--ht-logo)!important;height:var(--ht-logo)!important;max-width:none!important;
+ object-fit:contain;filter:none!important;margin:0!important;
+}
+#menu:not(.finished) #mapMenu:not([hidden]){width:100%;min-width:0;display:flex;flex-direction:column;gap:var(--ht-gap);}
+#menu:not(.finished) #mapMenu .mapHeading,
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackPickerHeader,
+#boardModal.boardVisible #boardCard .heritageBoardHeader,
+.heritageResultHeader{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;position:relative;
+ gap:clamp(7px,1.1vw,18px);min-height:calc(var(--ht-logo) + 8px);
+ padding:0 0 clamp(6px,1.5vh,14px);margin:0!important;
+ border-bottom:1px solid var(--ht-line);text-align:left;
+}
+#menu:not(.finished) #mapMenu .mapHeading{padding-left:calc(var(--ht-logo) + clamp(7px,1.1vw,18px));padding-right:clamp(75px,12vw,168px);}
+#menu:not(.finished) #mapMenu .mapHeading>div{min-width:0}
+#menu:not(.finished) #mapMenu .mapHeritageBrand,
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackPickerHeader small,
+.heritageResultHeader p,
+#boardModal.boardVisible #boardCard .boardSubtitle{
+ display:block;color:var(--ht-muted)!important;text-shadow:none!important;
+ font:700 clamp(8px,min(1.05vw,1.9vh),14px)/1.3 system-ui,sans-serif!important;
+ letter-spacing:.1em!important;margin:0!important;white-space:normal;text-align:left!important;
+}
+#menu:not(.finished) #mapMenu .mapHeading strong,
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackPickerHeader strong,
+.heritageResultHeader h1,#boardModal.boardVisible #boardCard h2{
+ display:block;color:var(--ht-ink)!important;font:italic 700 clamp(24px,min(4.1vw,7.3vh),58px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;letter-spacing:0!important;
+ white-space:normal;text-shadow:none!important;margin:0!important;text-align:left!important;padding:0!important;
+}
+#menu:not(.finished) #mapMenu .mapHeading strong::before,#menu:not(.finished) #mapMenu .mapHeading strong::after{content:none!important}
+#menu:not(.finished) #mapMenu #mapBack,
+#lanDialog.lanHostScreen #lanTrackPicker #lanCloseTrackPicker,
+#boardModal.boardVisible #boardCard #boardClose{
+ position:absolute!important;left:auto!important;right:0!important;top:0!important;transform:none!important;
+ display:grid;place-items:center;min-height:44px;min-width:44px;padding:5px clamp(8px,1.4vw,22px)!important;
+ color:var(--ht-ink)!important;background:var(--ht-paper)!important;border:1px solid var(--ht-line)!important;border-radius:5px!important;
+ font:800 clamp(11px,min(1.2vw,2.4vh),17px)/1.15 system-ui,sans-serif!important;white-space:nowrap;text-shadow:none!important;box-shadow:none!important;touch-action:manipulation;
+}
+#menu:not(.finished) #mapMenu #mapBack:focus-visible,
+#lanDialog.lanHostScreen #lanTrackPicker #lanCloseTrackPicker:focus-visible,
+#boardModal.boardVisible #boardCard :is(button,select):focus-visible{outline:3px solid var(--ht-red);outline-offset:2px}
+#menu:not(.finished) #mapMenu .mapHeritageSummary,#menu:not(.finished) #mapMenu .mapHeritageFooter{
+ display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--ht-muted);
+ font:800 clamp(9px,min(1vw,2vh),14px)/1.2 system-ui,sans-serif;letter-spacing:.08em;
+}
+#menu:not(.finished) #mapMenu .mapHeritageFooter{padding:clamp(5px,1vh,12px) clamp(8px,1.2vw,18px);background:#f2eee4;border:1px solid var(--ht-line);border-radius:5px;}
+#menu:not(.finished) #mapMenu .mapGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:var(--ht-gap);padding:0!important;align-items:stretch}
+#menu:not(.finished) #mapMenu .mapCard{
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:clamp(3px,1vh,8px);
+ width:100%!important;min-width:0;grid-column:auto!important;justify-self:stretch!important;
+ padding:clamp(4px,.5vw,7px)!important;text-align:left!important;background:var(--ht-paper)!important;color:var(--ht-ink)!important;
+ border:1px solid var(--ht-line)!important;border-radius:6px!important;box-shadow:none!important;transform:none!important;overflow:hidden;touch-action:manipulation;
+}
+#menu:not(.finished) #mapMenu .mapCard:first-child{border:2px solid var(--ht-red)!important}
+#menu:not(.finished) #mapMenu .mapCard:focus-visible,#menu:not(.finished) #mapMenu .mapCard:hover{outline:2px solid var(--ht-red);outline-offset:-2px;box-shadow:none!important;transform:none!important}
+#menu:not(.finished) #mapMenu .mapArt{position:relative;display:block!important;flex:none;width:100%;height:clamp(68px,39vh,282px)!important;border-radius:4px!important;overflow:hidden;margin:0!important;background-size:cover!important;}
+#menu:not(.finished) #mapMenu .mapArt .trackScreenshot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#menu:not(.finished) #mapMenu .mapArt::after{content:'01';position:absolute;top:8px;left:8px;background:#242529e0;border-radius:4px;color:#fff;padding:5px 9px;font:700 clamp(10px,2vh,14px)/1 system-ui,sans-serif;}
+#menu:not(.finished) #mapMenu #chooseLondon .mapArt::after{content:'02'}
+#menu:not(.finished) #mapMenu #chooseCliff .mapArt::after{content:'03'}
+#menu:not(.finished) #mapMenu .mapName{
+ color:var(--ht-ink)!important;font:italic 700 clamp(20px,min(2.6vw,5vh),36px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;letter-spacing:0;text-shadow:none!important;
+ white-space:normal;margin:clamp(3px,.6vh,7px) clamp(5px,.8vw,12px) 0;
+}
+#menu:not(.finished) #mapMenu .mapDetail{
+ color:var(--ht-muted)!important;font:700 clamp(9px,min(.9vw,1.9vh),13px)/1.25 system-ui,sans-serif!important;text-shadow:none!important;
+ margin:0 clamp(5px,.8vw,12px);white-space:normal;min-height:2.5em;
+}
+#menu:not(.finished) #mapMenu .mapPlay{
+ margin:auto clamp(5px,.8vw,10px) clamp(3px,.6vh,7px);padding:5px 9px!important;
+ display:flex;align-items:center;min-height:32px;border-radius:4px;background:#e8e2d6!important;color:var(--ht-ink)!important;
+ font:800 clamp(11px,2vh,15px)/1.2 system-ui,sans-serif!important;box-shadow:none!important;text-shadow:none!important;
+}
+#menu:not(.finished) #mapMenu .mapCard:first-child .mapPlay{background:var(--ht-red)!important;color:#fff!important;}
+
+/* Online host map picker: six-column layout makes three race cards and two mode cards balanced. */
+#lanDialog.lanHostScreen #lanTrackPicker{
+ position:fixed;inset:0;display:grid;place-items:center;
+ padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+ overflow:auto;box-sizing:border-box;
+}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackPickerHeader{
+ padding-right:clamp(82px,12vw,170px);margin-bottom:var(--ht-gap)!important;
+}
+#lanDialog.lanHostScreen #lanTrackPicker .heritageMapLogo,
+.heritageResultHeader img,#boardModal.boardVisible #boardCard #heritageBoardLogo{
+ width:var(--ht-logo);height:var(--ht-logo);border-radius:50%;object-fit:contain;flex:none;
+}
+#lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:var(--ht-gap);}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice{
+ grid-column:span 2;display:flex!important;flex-direction:column;align-items:stretch;gap:clamp(3px,1vh,8px);
+ position:relative;min-width:0;padding:5px!important;text-align:left;background:var(--ht-paper)!important;color:var(--ht-ink)!important;
+ border:1px solid var(--ht-line)!important;border-radius:6px!important;box-shadow:none!important;touch-action:manipulation;
+}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice[data-track=football],#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice[data-track=motorway]{grid-column:span 3}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice[aria-pressed=true]{border:2px solid var(--ht-red)!important}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice img{width:100%;height:clamp(55px,22vh,162px);object-fit:cover;border-radius:4px}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice strong{
+ display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px clamp(5px,1vw,13px);
+ color:var(--ht-ink);text-shadow:none!important;text-align:left;
+ font:italic 700 clamp(17px,min(2.4vw,4.2vh),30px)/1.1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice strong::after{content:'→';font:700 1rem system-ui,sans-serif;color:var(--ht-red);flex:none}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice[aria-pressed=true]::after{content:'SELECTED';position:absolute;top:12px;right:12px;border-radius:4px;background:var(--ht-red);color:white;padding:4px 7px;font:800 clamp(9px,1.7vh,12px)/1 system-ui,sans-serif}
+#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice:focus-visible{outline:3px solid var(--ht-red);outline-offset:-2px}
+
+/* Grand Prix timing receipt. Track art and all numbers are from the active race. */
+#menu.finished:not(.trialResults) #panel:has(.heritageRaceResults){display:block!important;text-align:left!important}
+.heritageRaceResults{width:100%;display:grid;gap:var(--ht-gap);min-width:0}
+.heritageResultHeader h1{margin:0!important}
+.heritageResultGrid{
+ display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1fr 1.28fr;gap:var(--ht-gap);min-height:clamp(180px,56vh,420px);
+}
+.heritageResultArt{
+ grid-row:1/3;position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:15px;padding:clamp(10px,1.65vw,24px);border-radius:6px;overflow:hidden;
+ background:linear-gradient(0deg,#13171ee8 0%,#13171e2c 80%),var(--result-art) center/cover no-repeat;color:#fffaf0;
+}
+.heritageResultArt>span{align-self:flex-start;background:var(--ht-red);border-radius:4px;padding:6px 9px;font:800 clamp(10px,2vh,14px)/1.1 system-ui,sans-serif;}
+.heritageResultArt h2{margin:0;color:#fffaf0;font:italic 700 clamp(23px,min(3vw,6vh),46px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;text-shadow:none;}
+.heritageResultArt p{margin:5px 0 0;color:#fffaf0;font:700 clamp(11px,2.1vh,16px)/1.2 system-ui,sans-serif;}
+.heritageTotal{
+ grid-column:2/4;display:flex;flex-direction:column;justify-content:center;gap:4px;
+ background:var(--ht-ink);color:var(--ht-cream);border-radius:6px;padding:clamp(10px,2vw,26px);min-width:0;
+}
+.heritageTotal>span,.heritageResultStat>span{font:800 clamp(10px,2.3vh,16px)/1.25 system-ui,sans-serif;letter-spacing:.085em}
+.heritageTotal .resultTime{
+ display:block;color:#fffaf0!important;text-shadow:none!important;white-space:nowrap;
+ font:italic 700 clamp(34px,min(5.4vw,11vh),84px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+ margin:0!important;padding-bottom:6px;border-bottom:3px solid var(--ht-red);
+}
+.heritageResultStat{
+ display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,3vh,25px);padding:clamp(9px,1.5vw,22px);border:1px solid var(--ht-line);border-radius:6px;background:var(--ht-paper);color:var(--ht-muted);min-width:0;
+}
+.heritageResultStat strong{font:italic 700 clamp(24px,min(4.3vw,8.9vh),66px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:var(--ht-ink);white-space:nowrap;letter-spacing:0}
+#menu.finished:not(.trialResults) .heritageResultActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ht-gap);margin:0!important;padding:0!important}
+#menu.finished:not(.trialResults) .heritageResultActions button{display:grid;place-items:center;width:100%;min-height:44px;border:1px solid var(--ht-line)!important;border-radius:5px!important;background:var(--ht-paper)!important;color:var(--ht-ink)!important;font:800 clamp(14px,3vh,23px)/1.2 system-ui,sans-serif!important;box-shadow:none!important;text-shadow:none!important;padding:8px!important;margin:0!important;touch-action:manipulation}
+#menu.finished:not(.trialResults) .heritageResultActions #again{background:var(--ht-red)!important;color:white!important;border-color:var(--ht-red)!important}
+#menu.finished:not(.trialResults) .heritageResultActions button:focus-visible{outline:3px solid var(--ht-red);outline-offset:2px}
+
+/* Live leaderboard: restore the original date field, and keep all rank/date
+   values sourced from the leaderboard response rather than mockup examples. */
+#boardModal.boardVisible #boardCard .heritageBoardHeader{padding-right:clamp(75px,12vw,168px);}
+#boardModal.boardVisible #boardCard #boardClose{top:clamp(8px,2vh,20px)!important;right:var(--ht-pad)!important;}
+#boardModal.boardVisible #boardCard .boardFilters{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:var(--ht-gap);margin:var(--ht-gap) 0!important}
+#boardModal.boardVisible #boardCard .boardFilters select{
+ min-width:0;min-height:44px;padding:6px 12px!important;color:var(--ht-ink)!important;border:1px solid var(--ht-line)!important;border-radius:5px!important;
+ background:var(--ht-paper)!important;box-shadow:none!important;text-shadow:none!important;
+ font:italic 700 clamp(15px,min(2vw,3.5vh),27px)/1.2 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+}
+#boardModal.boardVisible #boardCard .boardFilters button{min-height:44px;min-width:54px;background:var(--ht-paper)!important;border:1px solid var(--ht-line)!important;border-radius:5px!important;color:var(--ht-ink)!important;font-size:24px!important;box-shadow:none!important}
+#boardModal.boardVisible #boardCard #boardRows{width:100%;table-layout:fixed!important;border:1px solid var(--ht-line);border-radius:5px;border-collapse:separate!important;border-spacing:0!important;overflow:hidden}
+#boardModal.boardVisible #boardCard #boardRows thead{display:table-header-group!important;}
+#boardModal.boardVisible #boardCard #boardRows th{background:var(--ht-ink)!important;color:var(--ht-cream)!important;font:800 clamp(10px,min(1.1vw,2.2vh),15px)/1.25 system-ui,sans-serif!important;letter-spacing:.06em;text-align:left;padding:clamp(7px,1.5vh,14px) 10px!important;}
+#boardModal.boardVisible #boardCard #boardRows th:nth-child(1){width:12%;text-align:center}
+#boardModal.boardVisible #boardCard #boardRows th:nth-child(2){width:49%}
+#boardModal.boardVisible #boardCard #boardRows th:nth-child(3){width:20%}
+#boardModal.boardVisible #boardCard #boardRows th:nth-child(4){width:19%;display:table-cell!important;}
+#boardModal.boardVisible #boardCard #boardRows tbody tr{transform:none!important;box-shadow:none!important;background:var(--ht-paper)!important;}
+#boardModal.boardVisible #boardCard #boardRows tbody tr:nth-child(even){background:#f1ede5!important}
+#boardModal.boardVisible #boardCard #boardRows tbody tr:first-child{background:#f1e6d8!important}
+#boardModal.boardVisible #boardCard #boardRows td{
+ padding:clamp(8px,1.5vh,17px) 10px!important;vertical-align:middle;border-bottom:1px solid var(--ht-line)!important;font:700 clamp(12px,min(1.5vw,3.1vh),22px)/1.25 system-ui,sans-serif!important;
+ color:var(--ht-ink)!important;letter-spacing:0!important;text-shadow:none!important;text-transform:none!important;text-align:left!important;overflow-wrap:anywhere;
+}
+#boardModal.boardVisible #boardCard #boardRows td:first-child{width:auto!important;text-align:center!important;font:italic 700 clamp(18px,min(2vw,4vh),28px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;}
+#boardModal.boardVisible #boardCard #boardRows td:nth-child(2){width:auto!important;}
+#boardModal.boardVisible #boardCard #boardRows td:nth-child(3){width:auto!important;font:italic 700 clamp(16px,min(2vw,4vh),30px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;white-space:nowrap;}
+#boardModal.boardVisible #boardCard #boardRows td:nth-child(4){width:auto!important;display:table-cell!important;font-size:clamp(10px,min(1.1vw,2.4vh),16px)!important;color:var(--ht-muted)!important;}
+#boardModal.boardVisible #boardCard #boardRows tr:first-child td:nth-child(1),#boardModal.boardVisible #boardCard #boardRows tr:first-child td:nth-child(3){color:var(--ht-red)!important}
+#boardModal.boardVisible #boardCard #boardMsg{color:var(--ht-muted)!important;text-shadow:none!important;font:700 clamp(10px,2vh,14px)/1.25 system-ui,sans-serif!important;}
+/* Keep time-trial celebration, gap and leaderboard actions intact. */
+#menu.finished.trialResults{background:linear-gradient(112deg,#e7e1d5,#f8f3e8 65%,#e4ded2)!important;color:#272728}
+#menu.finished.trialResults .trialTaunt{font-family:'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;color:#272728!important;text-shadow:none!important}
+#menu.finished.trialResults .trialGap,#menu.finished.trialResults .trialStat{background:#fffdf8!important;border:1px solid #c3bbaf!important;border-radius:8px!important;color:#272728!important}
+#menu.finished.trialResults .trialStat strong{color:#b50d20!important;font-family:'Hancock Heritage','Arial Narrow',Arial,sans-serif!important}
+#menu.finished.trialResults .trialActions button{border:1px solid #b50d20!important;border-radius:5px!important;background:#b50d20!important;color:white!important;min-height:44px}
+#menu.finished.trialResults .trialActions button.secondary{background:#fffdf8!important;color:#272728!important;border-color:#c3bbaf!important}
+
+/* Online circuit results: original live standings, vehicle art and continue. */
+#lanDialog.lanResultsScreen .lanTop{justify-content:flex-start!important;border-bottom:1px solid var(--ht-line);padding-bottom:6px;min-height:calc(var(--ht-logo) + 6px)}
+#lanDialog.lanResultsScreen .lanHeading{display:grid!important;grid-template-columns:var(--ht-logo) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 12px!important;text-align:left}
+#lanDialog.lanResultsScreen #lanSelectionLogo{grid-row:1/3;width:var(--ht-logo)!important;height:var(--ht-logo)!important;margin:0!important;box-shadow:none!important;border-radius:50%}
+#lanDialog.lanResultsScreen .lanKicker{font:800 clamp(9px,2vh,14px)/1 system-ui,sans-serif;color:var(--ht-muted);letter-spacing:.1em;}
+#lanDialog.lanResultsScreen #lanTitle{color:var(--ht-ink)!important;text-shadow:none!important;font:italic 700 clamp(25px,min(4vw,7vh),55px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important}
+#lanDialog.lanResultsScreen :is(#lanResultTitle,#lanResultCircuit,#lanResultStatus){color:var(--ht-ink)!important;text-shadow:none!important}
+#lanDialog.lanResultsScreen #lanResultTitle.winner{color:var(--ht-red)!important}
+#lanDialog.lanResultsScreen .lanResultHead{background:var(--ht-ink)!important;color:#fffaf0!important;border-radius:5px;font:800 clamp(10px,2vh,15px)/1.1 system-ui,sans-serif!important}
+#lanDialog.lanResultsScreen .lanResultRow{background:var(--ht-paper)!important;color:var(--ht-ink)!important;border:1px solid var(--ht-line)!important;border-radius:5px!important;box-shadow:none!important}
+#lanDialog.lanResultsScreen .lanResultRow.isWinner{background:#f1e6d8!important;border-left:4px solid var(--ht-red)!important}
+#lanDialog.lanResultsScreen .lanResultRow :is(.lanResultName,.lanResultModel,.lanResultTime,.lanResultBest){color:var(--ht-ink)!important;text-shadow:none!important}
+#lanDialog.lanResultsScreen .lanResultRow.isWinner :is(.lanResultTime,.lanResultBest){color:var(--ht-red)!important}
+#lanDialog.lanResultsScreen .lanResultRank{background:#e8e2d6!important;color:var(--ht-ink)!important;clip-path:none!important;border-radius:4px;text-shadow:none!important}
+#lanDialog.lanResultsScreen .lanResultRank strong{color:inherit!important;text-shadow:none!important;}
+#lanDialog.lanResultsScreen .lanResultRow.isWinner .lanResultRank{background:var(--ht-red)!important;color:white!important}
+#lanDialog.lanResultsScreen #lanContinue{background:var(--ht-red)!important;color:#fff!important;border:1px solid var(--ht-red)!important;border-radius:5px!important;min-height:44px;box-shadow:none!important}
+#lanDialog.lanResultsScreen #lanContinue:disabled{opacity:.55}
+
+/* Portrait: all cards are still complete, large touch targets; panel scrolls.
+   Landscape mobile: use compact imagery, not miniature labels or controls. */
+@media (orientation:portrait){
+ #menu:not(.finished) #mapMenu .mapGrid{grid-template-columns:1fr!important}
+ #menu:not(.finished) #mapMenu .mapArt{height:clamp(100px,20vh,190px)!important}
+ #menu:not(.finished) #mapMenu .mapDetail{min-height:0}
+ #menu:not(.finished) #mapMenu .mapPlay{min-height:38px}
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices{grid-template-columns:1fr!important}
+ #lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice{grid-column:auto!important}
+ #lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice img{height:clamp(95px,18vh,175px);}
+ .heritageResultGrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;min-height:0}
+ .heritageResultArt{grid-row:auto;grid-column:1/-1;min-height:140px}
+ .heritageTotal{grid-column:1/-1;min-height:100px}
+ .heritageResultStat{min-height:95px;}
+ #boardModal.boardVisible #boardCard .boardFilters{gap:5px}
+ #boardModal.boardVisible #boardCard .boardFilters select{padding:3px!important;font-size:15px!important}
+ #boardModal.boardVisible #boardCard #boardRows :is(th,td){padding:8px 4px!important}
+ #boardModal.boardVisible #boardCard #boardRows th:nth-child(2){width:34%}
+ #boardModal.boardVisible #boardCard #boardRows th:nth-child(3){width:24%}
+ #boardModal.boardVisible #boardCard #boardRows th:nth-child(4){width:30%}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #menu:not(.finished) #mapMenu .mapArt{height:clamp(65px,34vh,145px)!important}
+ #menu:not(.finished) #mapMenu .mapDetail{min-height:0}
+ #lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice img{height:clamp(52px,19vh,100px)}
+ #lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice strong{padding:1px 6px;font-size:clamp(16px,4.3vh,24px)!important}
+ .heritageResultGrid{min-height:clamp(135px,52vh,240px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #menu:not(.finished) #mapMenu .mapCard,#lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice{transition:none!important}
+}
+/* Original screenshot is z-index 10; place the number tab above it. */
+#menu:not(.finished) #mapMenu .mapArt::after{z-index:11}
+#boardModal.boardVisible #boardCard .heritageBoardFilter{
+ display:flex;align-items:center;gap:6px;min-width:0;padding:0 clamp(5px,1.2vw,16px);
+ border:1px solid var(--ht-line);border-radius:5px;background:var(--ht-paper);
+}
+#boardModal.boardVisible #boardCard .heritageBoardFilter>span{
+ font:800 clamp(8px,min(.9vw,1.8vh),13px)/1.2 system-ui,sans-serif;color:var(--ht-muted);letter-spacing:.08em;flex:none;
+}
+#boardModal.boardVisible #boardCard .heritageBoardFilter>select{flex:1;width:0;text-align:right;border:0!important;background:transparent!important;padding-inline:0!important}
+@media(orientation:portrait) and (max-width:420px){
+ #boardModal.boardVisible #boardCard .heritageBoardFilter>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}

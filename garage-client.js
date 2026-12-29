@@ -29,7 +29,36 @@ export function installLAN(game){
   dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.classList.toggle('lanHostScreen',title==='HOST GAME');dialog.classList.toggle('lanLobbyScreen',title==='RACE LOBBY');dialog.classList.toggle('lanResultsScreen',title==='RACE RESULTS');
   $('lanBack').hidden=title==='RACE RESULTS';dialog.querySelector('.lanKicker').textContent=title==='RACE RESULTS'?'RACE COMPLETE':'ONLINE FAMILY';
   dialog.querySelector('.lanBadgeText').textContent='PRIVATE ROOM';
-  dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':online&&title==='HOST GAME'?'HOST ONLINE ROOM':online&&title==='JOIN GAME'?'JOIN ONLINE ROOM':title;body.innerHTML=html;say()
+  dialog.hidden=false;$('lanTitle').textContent=selecting?'SELECT HOST OR JOIN':online&&title==='HOST GAME'?'HOST ONLINE ROOM':online&&title==='JOIN GAME'?'JOIN ONLINE ROOM':title;body.innerHTML=html;decorateOnlineHeritage(title);say()
+ }
+ // Heritage-only layout wrappers and headings. Existing nodes/IDs, event
+ // bindings, form submission, room copy, readiness and transport are unchanged.
+ function decorateOnlineHeritage(title){
+  const active=['MULTIPLAYER','HOST GAME','JOIN GAME','RACE LOBBY'].includes(title);
+  dialog.classList.toggle('heritageOnline',active);
+  if(!active)return;
+  dialog.querySelector('.lanKicker').textContent='HANCOCK RACING CO. / ONLINE';
+  if(title==='MULTIPLAYER'){
+   body.insertAdjacentHTML('afterbegin','<div class="heritageOnlineSection"><span>PRIVATE FAMILY ROOMS</span><span class="heritageOnlinePositive">PLAY TOGETHER ONLINE</span></div>');
+   body.insertAdjacentHTML('beforeend','<div class="heritageOnlineFooter"><strong>ONLINE MULTIPLAYER</strong><span>Host and guests can be on different internet connections.</span></div>');
+  }else if(title==='HOST GAME'){
+   const content=body.querySelector('.lanHostContent');
+   content?.insertAdjacentHTML('afterbegin','<span class="heritageOnlineLabel heritageHostCircuitLabel">RACE CIRCUIT</span><span class="heritageOnlineLabel heritageHostProfileLabel">YOUR RACE PROFILE</span>');
+  }else if(title==='JOIN GAME'){
+   const form=$('onlineJoinForm');
+   if(!form)return;
+   const art=document.createElement('div');art.className='heritageJoinArt';
+   const h=form.querySelector('h2'),p=form.querySelector('p:not(.onlineJoinHint)');
+   if(h)art.append(h);if(p)art.append(p);
+   const fields=document.createElement('div');fields.className='heritageJoinFormBody';
+   for(const child of Array.from(form.children))fields.append(child);
+   form.append(art,fields);
+   body.insertAdjacentHTML('beforeend','<div class="heritageOnlineFooter"><strong>ONLINE MULTIPLAYER</strong><span>Enter the code shared by your host.</span></div>');
+  }else if(title==='RACE LOBBY'){
+   const content=body.querySelector('.lanLobbyContent');
+   content?.insertAdjacentHTML('afterbegin','<span class="heritageOnlineLabel heritageLobbyCircuitLabel">CURRENT CIRCUIT</span><div class="heritageOnlineSection heritageLobbyGridLabel"><span>RACE GRID</span><span id="heritageLobbyCount"></span></div>');
+   content?.insertAdjacentHTML('beforeend','<div class="heritageOnlineSection heritageLobbyFooter"><strong id="heritageLobbyReadyStatus"></strong><span>Share the private room code to invite more players.</span></div>');
+  }
  }
  function button(id,fn){$(id).onclick=fn}
  async function request(action,extra={},streaming=false){
@@ -89,12 +118,13 @@ export function installLAN(game){
  function openTrackPicker(){
   if(state.pending||$('lanTrackPicker'))return;
   const picker=document.createElement('div');picker.id='lanTrackPicker';picker.setAttribute('role','dialog');picker.setAttribute('aria-modal','true');picker.setAttribute('aria-label','Choose multiplayer map');
-  picker.innerHTML='<div class="lanTrackPickerPanel"><div class="lanTrackPickerHeader"><strong>SELECT MAP</strong><button id="lanCloseTrackPicker" class="lanSecondary" type="button">← BACK</button></div><div id="lanTrackChoices"></div></div>';
+  picker.innerHTML='<div class="lanTrackPickerPanel"><div class="lanTrackPickerHeader"><img class="heritageMapLogo" alt="HANCOCK Racing Co."><div><small>HANCOCK RACING CO. / MULTIPLAYER</small><strong>SELECT MAP</strong></div><button id="lanCloseTrackPicker" class="lanSecondary" type="button">← BACK</button></div><div id="lanTrackChoices"></div></div>';
+  if(logoSrc)picker.querySelector('.heritageMapLogo').src=logoSrc;
   body.append(picker);
   const close=()=>{picker.remove();$('lanHostPickTrack')?.focus()};
   $('lanCloseTrackPicker').onclick=close;
   for(const id of availableTracks()){
-   const track=tracks[id];const btn=document.createElement('button');btn.type='button';btn.className='lanTrackChoice';btn.setAttribute('aria-pressed',String(id===hostSettings.track));
+   const track=tracks[id];const btn=document.createElement('button');btn.type='button';btn.className='lanTrackChoice';btn.dataset.track=id;btn.setAttribute('aria-pressed',String(id===hostSettings.track));
    const art=document.createElement('img');art.src=track.art;art.alt='';
    const label=document.createElement('strong');label.textContent=track.name;btn.append(art,label);$('lanTrackChoices').append(btn);
    btn.onclick=()=>{hostSettings.track=id;refreshHostSettings();close()};
@@ -285,7 +315,7 @@ export function installLAN(game){
  }
  function updateLobby(r){
   if(!$('lanPlayers')||!$('lanStart'))return;
-  putText($('lanCount'),r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),raceLength(r.track,r.laps));
+  putText($('lanCount'),r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS');putText($('heritageLobbyCount'),r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS');putText($('heritageLobbyReadyStatus'),r.players.length>=2&&r.players.every(p=>p.ready)?'ALL RACERS READY':'WAITING FOR RACERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),raceLength(r.track,r.laps));
   const art=$('lanLobbyTrackArt'),asset=tracks[r.track]?.art;if(asset&&art.getAttribute('src')!==asset){art.src=asset;art.alt=trackName(r.track)}
   const outline=outlineFor(r.track);putAttr($('lanLobbyPath'),'d',outline);putAttr($('lanLobbyPathGlow'),'d',outline);
   const mine=r.players.find(p=>p.id===r.you);if(!mine)return;game.setCar(mine.car,mine.color,mine);renderLobbyPlayers(r);
@@ -311,13 +341,13 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','13');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','14');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19067');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19068');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}

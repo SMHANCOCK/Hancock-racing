@@ -234,3 +234,30 @@
 }
 #menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus {color:#836119;}
 #menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus::before {content:'!';}
+
+/* Matching orientation and online leave prompts without changing visibility,
+   controls, keyboard navigation, or the portrait motorway shortcut. */
+#rotateNotice {
+  background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+  color:#242323!important;border-top:7px solid #b31827;
+}
+#rotateNotice strong {font:italic 700 clamp(30px,8vw,52px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:#242323!important;}
+#rotateNotice p {color:#69645d;font-weight:600;line-height:1.45;}
+#rotateNotice :is(#portraitMotorwayBtn,#portraitBoardBtn,#landscapeBtn) {
+  display:inline-flex;align-items:center;justify-content:center;
+  max-width:100%;min-width:min(290px,85vw);min-height:48px;
+  background:#fffdf8!important;color:#242323!important;border:1px solid #beb6a8!important;border-radius:5px!important;box-shadow:none!important;
+  font:800 14px/1.2 system-ui,Arial,sans-serif!important;letter-spacing:.065em;text-transform:uppercase;
+}
+#rotateNotice #portraitMotorwayBtn {background:#b31827!important;color:white!important;border-color:#b31827!important;}
+#rotateNotice :is(a,button):focus-visible {outline:3px solid #b31827;outline-offset:3px;}
+#controllerLanExit .controllerEditorCard {
+  color:#242323;background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf);
+  border:1px solid #beb6a8;border-top:5px solid #b31827;border-radius:9px;box-shadow:0 15px 55px #0009;
+}
+#controllerLanExit .controllerEditorCard h2 {font:italic 700 clamp(28px,6vh,48px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:#242323;}
+#controllerLanExit .controllerEditorCard p {color:#69645d;}
+#controllerLanExit .controllerEditorCard button {
+  background:#fffdf8;color:#242323;border:1px solid #beb6a8;border-radius:5px;box-shadow:none;min-height:44px;
+}
+#controllerLanExit #controllerExitConfirm {background:#b31827;color:white;border-color:#b31827;}

@@ -481,7 +481,8 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 #garageBrandLogo[data-brand=mg],#lanDialog img[data-brand=mg],#lanDialog .lanResultBrand[alt=MG]{object-fit:cover;clip-path:none;background:none;border:0;border-radius:0;padding:0}
 #garageBrandLogo[data-brand=volkswagen]{padding:0;background:none;object-fit:cover;clip-path:circle(47.6% at 50% 50%)}
 </style>
-<link rel="stylesheet" href="mobile-layout.css?v=4"><script defer src="mobile-layout.js?v=4"></script></head>
+<link rel="stylesheet" href="mobile-layout.css?v=4"><link rel="stylesheet" href="heritage-motorway.css?v=1"><script defer src="mobile-layout.js?v=4"></script><link rel="stylesheet" href="heritage-garage-pause.css?v=1">
+</head>
 <body>
 <canvas id="view"></canvas><div id="remoteTags" aria-hidden="true"></div>
 <div id="hud" class="hud" hidden>
@@ -1259,13 +1260,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19067');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19068');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19067');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19068');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};

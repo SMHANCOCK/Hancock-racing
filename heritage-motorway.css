@@ -1,0 +1,167 @@
+/* Motorway menus share the season-independent Heritage palette. Gameplay
+   HUD, traffic, physics, orientation handling, input and relay unchanged. */
+@font-face {
+  font-family:'Hancock Heritage';
+  src:url('menu-assets/BarlowCondensed-BoldItalic.woff') format('woff');
+  font-weight:700;font-style:italic;font-display:swap;
+}
+html[data-hrc-page="motorway"] {
+  --heritage-paper:#f6f0e5;
+  --heritage-card:#fffdf8;
+  --heritage-ink:#252526;
+  --heritage-muted:#6f685f;
+  --heritage-red:#b31827;
+  --heritage-line:#c1b9aa;
+  --heritage-heading:'Hancock Heritage','Arial Narrow',Arial,sans-serif;
+}
+#overlay:is(.homeOverlay,.resultsOverlay) {
+  background:linear-gradient(#11171bd9,#101419e8),url('hancock-track-art/motorway-sunset.webp') center/cover!important;
+}
+#overlay .motorwayHome,#overlay .motorwayResults {
+  color:var(--heritage-ink);font-family:system-ui,Arial,sans-serif;
+  width:min(100%,730px);max-width:100%;min-height:0;
+  background:linear-gradient(120deg,#e9e3d7,#f8f3e8 65%,#e8e0d3);
+  border:1px solid var(--heritage-line);border-top:5px solid var(--heritage-red);
+  border-radius:9px;padding:clamp(10px,2.2dvh,22px);
+  gap:clamp(5px,1.6dvh,14px);
+  box-shadow:0 15px 55px #0009;
+  align-self:center;
+}
+#overlay .motorwayHome::before,#overlay .motorwayHome::after,
+#overlay .motorwayResults::before,#overlay .motorwayResults::after {content:none;}
+#overlay :is(.homeCard,.resultCard) {
+  border:0;background:transparent;box-shadow:none;border-radius:0;
+  padding:0;min-height:0;color:var(--heritage-ink);
+}
+#overlay :is(.homeLogoBar,.resultLogoBar) {padding:0;}
+#overlay :is(.homeLogoBar,.resultLogoBar) img {
+  width:clamp(42px,10dvh,90px);height:clamp(42px,10dvh,90px);filter:none;
+}
+#overlay :is(.homeKicker,.resultKicker) {
+  color:var(--heritage-muted);font:800 clamp(10px,1.7dvh,14px)/1.2 system-ui,sans-serif;letter-spacing:.17em;text-transform:uppercase;
+}
+#overlay :is(.homeKicker,.resultKicker)::before,#overlay :is(.homeKicker,.resultKicker)::after {background:var(--heritage-red);box-shadow:none;height:2px;flex-basis:14%;}
+#overlay .homeHeading h1,#overlay .resultTitleRow h2 {
+  font:italic 700 clamp(34px,8vw,64px)/.98 var(--heritage-heading);
+  letter-spacing:0;color:var(--heritage-ink);text-shadow:none;
+  max-width:100%;white-space:normal;text-align:center;
+}
+#overlay :is(.homeHeading h1,.resultTitleRow h2) em {color:var(--heritage-red);font-style:inherit;}
+#overlay :is(.homeHeading p,.resultReason) {
+  color:var(--heritage-muted);font:600 clamp(12px,2.6vw,16px)/1.4 system-ui,sans-serif;text-shadow:none;
+}
+#overlay .homeHero {border:1px solid #272d32;border-left:5px solid var(--heritage-red);border-radius:5px;box-shadow:none;}
+#overlay .homeField {
+  background:var(--heritage-card);border:1px solid var(--heritage-line);border-radius:5px;box-shadow:none;
+}
+#overlay .homeFieldHead {
+  color:var(--heritage-muted);background:transparent;border:0;border-radius:0;
+  font:800 clamp(10px,2.2vw,14px)/1.2 system-ui,sans-serif;letter-spacing:.1em;padding:8px 10px 3px;
+}
+#overlay .homeFieldHead label {color:inherit!important;}
+#overlay .homeFieldBody input#driver,#overlay .homeCarBody #garageOpen {
+  color:var(--heritage-ink);background:#f0ebe2;border:1px solid var(--heritage-line);border-radius:4px;
+  min-height:40px;font:700 clamp(14px,2.5vw,19px)/1.15 system-ui,sans-serif;
+}
+#overlay .driverWrap :is(.driverEditIcon)::after,#overlay .driverWrap .driverEditIcon {color:var(--heritage-muted);}
+#overlay .homeFieldBody input#driver::placeholder {color:#777168;}
+#overlay #preview {background:transparent;}
+#overlay .homeActions button,#overlay .resultActions button,#overlay :is(#board,#help,#paused) button {
+  border:1px solid var(--heritage-line)!important;border-radius:5px!important;
+  box-shadow:none!important;background:var(--heritage-card)!important;color:var(--heritage-ink)!important;
+  font:800 clamp(13px,2.5vw,17px)/1.16 system-ui,sans-serif!important;
+  font-style:normal!important;letter-spacing:.05em;min-height:44px;text-transform:uppercase;
+}
+#overlay .homeActions #start,#overlay .resultActions #retry,#overlay #paused #resume,#overlay .panel button.primary {
+  background:var(--heritage-red)!important;color:#fff!important;border-color:#901721!important;
+}
+#overlay .homeActions #start:hover,#overlay .resultActions #retry:hover,#overlay #paused #resume:hover,#overlay .panel button.primary:hover {background:#921624!important;}
+#overlay :is(.homeActions,.resultActions,.panel) button:focus-visible,
+#overlay :is(.homeFieldBody input,#garageOpen,.homeFooter a):focus-visible {outline:3px solid #af721e;outline-offset:2px;}
+#overlay .homeActions #leaderboardBtn .raceIcon,#overlay .resultActions .raceIcon {color:inherit;}
+#overlay .homeFooter {border-color:var(--heritage-line);}
+#overlay .homeFooter a {color:var(--heritage-ink);font:800 clamp(12px,2.1vw,15px)/1.3 system-ui,sans-serif;}
+#overlay .homeFooter a:hover {color:var(--heritage-red);}
+#overlay #loadStatus {color:var(--heritage-muted);}
+#overlay .resultTitleRow i {background:var(--heritage-red);mask-image:none;height:2px;transform:none;}
+#overlay .resultStats {gap:clamp(8px,1.7vw,20px);}
+#overlay .resultStat {
+  border:1px solid #303338;border-left:5px solid var(--heritage-red);border-radius:5px;
+  background:#1e252b;box-shadow:none;min-height:clamp(70px,13dvh,128px);
+  padding:clamp(9px,1.8vw,19px);
+}
+#overlay .resultStat::before,#overlay .resultStat::after,#overlay .resultSecondary button::before {content:none;}
+#overlay .resultStatLabel {color:#f1e7db;font:800 clamp(11px,2.4vw,17px)/1.25 system-ui,sans-serif;letter-spacing:.035em;}
+#overlay .resultStat b {font:italic 700 clamp(30px,7.5vw,67px)/1 var(--heritage-heading);color:#fffcf4;text-shadow:none;letter-spacing:0;}
+#overlay .resultStat b[data-digits="3"] {font-size:clamp(26px,6vw,57px);}
+#overlay .resultStat b[data-digits="4"] {font-size:clamp(23px,5vw,43px);}
+#overlay .resultStat .raceIcon {color:#e5c691;}
+#overlay .recordNotice {color:#267347;}
+#overlay .resultActions {margin:0;gap:clamp(6px,1.5dvh,14px);}
+#overlay .resultActions #watchRace:not([hidden]) {background:#25303b!important;color:#fff!important;}
+#overlay .resultActions #watchRace[hidden],#overlay .resultActions button[hidden] {display:none!important;}
+#overlay .resultSecondary .raceIcon {color:inherit;}
+#overlay #onlineScores .onlineRow {background:var(--heritage-card);border:1px solid var(--heritage-line);border-radius:4px;color:var(--heritage-ink);font-variant-numeric:tabular-nums;}
+#overlay #onlineScores .onlineRow b {color:var(--heritage-red);}
+#overlay #onlineScores .onlineRow.head {background:#262a2e;color:#fff;border:0;}
+#overlay #onlineScores .onlineRow.head b {color:#fff;}
+#overlay #onlineScores .onlineRow.winner {border:2px solid var(--heritage-red);background:#f4e5d0;}
+#overlay :is(#board,#help,#paused).panel {
+  width:min(100%,820px);margin:auto;
+  color:var(--heritage-ink);background:linear-gradient(120deg,#e9e3d7,#f8f3e8 65%,#e8e0d3);
+  border:1px solid var(--heritage-line);border-top:5px solid var(--heritage-red);border-radius:9px;box-shadow:0 15px 55px #0009;
+  padding:clamp(12px,3dvh,32px);
+  font-family:system-ui,Arial,sans-serif;
+}
+#overlay :is(#board,#help,#paused) .brand {color:var(--heritage-muted);font:800 clamp(11px,2.3vh,15px) system-ui,sans-serif;letter-spacing:.16em;}
+#overlay :is(#board,#help,#paused) .brand span {color:var(--heritage-muted);}
+#overlay :is(#board,#help,#paused) h2 {font:italic 700 clamp(30px,7vw,48px)/1 var(--heritage-heading);color:var(--heritage-ink);text-transform:uppercase;margin:8px 0 14px;}
+#overlay :is(#board,#help,#paused) p,#overlay :is(#board,#help) .micro {color:var(--heritage-muted);font:600 clamp(12px,2.5vw,16px)/1.4 system-ui,sans-serif;}
+#overlay :is(#board,#help,#paused) .rule {background:var(--heritage-line);height:1px;}
+#overlay #boardRows {overflow-x:auto;}
+#overlay #boardRows .scores {border-collapse:collapse;width:100%;text-align:left;color:var(--heritage-ink);font:700 clamp(11px,2.2vw,16px) system-ui,sans-serif;}
+#overlay #boardRows .scores thead {background:#262a2e;color:#fff;}
+#overlay #boardRows .scores th,#overlay #boardRows .scores td {padding:clamp(7px,1.4vw,13px) 8px;border-bottom:1px solid #cfc7b8;}
+#overlay #boardRows .scores tbody tr:nth-child(odd) {background:var(--heritage-card);}
+#overlay #boardRows .scores td:last-child {color:var(--heritage-red);font-weight:800;}
+#overlay #paused .actions {display:grid;grid-template-columns:1fr;gap:9px;}
+#overlay #paused .actions button {min-height:48px;}
+/* Keep guard accessibility and logic, only restyle its visual surface. */
+#portraitGuard {background:#101419ed!important;color:var(--heritage-ink)!important;}
+#portraitGuard .portraitGuardCard {border:1px solid var(--heritage-line);border-top:5px solid var(--heritage-red);border-radius:8px;background:var(--heritage-paper);color:var(--heritage-ink);}
+#portraitGuard #portraitTitle {font:italic 700 clamp(26px,7vh,44px)/1 var(--heritage-heading);color:var(--heritage-ink);text-shadow:none;}
+#portraitGuard #portraitTitle em {color:var(--heritage-red);}
+#portraitGuard .portraitGuardCard p {color:var(--heritage-muted);}
+#portraitGuard .portraitDeviceIcon {color:var(--heritage-red);}
+#portraitGuard #portraitReturn {color:var(--heritage-ink);}
+#portraitGuard #portraitLockBtn {background:var(--heritage-red);border-color:var(--heritage-red);color:white;border-radius:4px;}
+@media (orientation:landscape) {
+  #overlay .motorwayHome,#overlay .motorwayResults {width:min(100%,1080px);padding:clamp(9px,2dvh,22px);}
+  #overlay .homeHeading h1,#overlay .resultTitleRow h2 {font-size:clamp(30px,6.5dvh,57px);}
+  #overlay .homeHeading p,#overlay .resultReason {font-size:clamp(11px,2.5dvh,16px);}
+  #overlay .homeFieldHead {padding:5px 10px 3px;}
+  #overlay .homeFieldBody input#driver,#overlay .homeCarBody #garageOpen {font-size:clamp(13px,3.2dvh,18px);}
+  #overlay .homeActions button,#overlay .resultActions button {font-size:clamp(12px,3.1dvh,17px)!important;}
+  #overlay .resultCard {display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2vh,18px);align-items:center;}
+  #overlay .resultHeading,#overlay .resultStats,#overlay #onlineScores,#overlay .recordNotice,#overlay .resultActions {grid-column:1/-1;}
+  #overlay .resultActions {grid-template-columns:1fr 1fr;}
+  #overlay .resultActions #watchRace:not([hidden]) {grid-column:1/-1;}
+  #overlay .resultStat b {font-size:clamp(36px,9dvh,67px);}
+  #overlay #paused .actions {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #overlay .motorwayHome,#overlay .motorwayResults {gap:4px;align-self:flex-start;}
+  #overlay .homeLogoBar img,#overlay .resultLogoBar img {width:42px;height:42px;}
+  #overlay .homeCard,#overlay .resultCard {gap:6px;}
+  #overlay .homeHeading h1,#overlay .resultTitleRow h2 {font-size:clamp(28px,7.5dvh,40px);}
+  #overlay .resultStat {min-height:60px;}
+  #overlay :is(.homeActions,.resultActions) button {min-height:40px;}
+  #overlay .homeFieldBody input#driver,#overlay .homeCarBody #garageOpen {min-height:36px;}
+}
+@media (max-width:365px) {
+  #overlay .motorwayHome,#overlay .motorwayResults {padding:9px;}
+  #overlay .resultActions button {font-size:12px!important;}
+  #overlay .resultStat {padding:7px;}
+  #overlay .resultStatLabel {font-size:10px;}
+  #overlay #onlineScores .onlineRow {grid-template-columns:22px minmax(0,1fr) 45px 63px;gap:4px;padding:6px;}
+}

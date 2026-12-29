@@ -1,0 +1,28 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+const html=readFileSync('index.html','utf8'),garage=readFileSync('garage-client.js','utf8'),css=readFileSync('heritage-track-menus.css','utf8');
+const shell=readFileSync('play.html','utf8');
+assert.match(shell,/index\.html/,'Play shell still enters circuit client');
+assert.match(html,/href="heritage-track-menus\.css(?:\?v=1)?"/);
+for(const id of ['mapMenu','menuHome','mapBack','modeHeading','chooseSunset','chooseLondon','chooseCliff','shotSunset','shotMetro','shotCliff','boardModal','boardCard','boardTrack','boardCategory','boardRefresh','boardClose','boardRows','boardMsg','again','goHome','trialBoard']){
+ assert.ok(html.includes('id="'+id+'"'),'missing '+id);
+}
+for(const id of ['lanCloseTrackPicker','lanTrackChoices','lanResultRows','lanContinue'])assert.ok(garage.includes('id="'+id+'"'));
+assert.match(garage,/btn\.dataset\.track=id/);
+assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
+assert.match(css,/data-track=football.*data-track=motorway.*grid-column:span 3/);
+assert.match(css,/td:nth-child\(4\).*display:table-cell!important/);
+assert.match(css,/orientation:portrait/);assert.match(css,/min-height:44px/);
+const slice=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+assert.match(slice(html,'async function boardRefresh(){','function boardStartRun(){'),/fetch\(/,'Leaderboard still fetches rankings');
+assert.match(slice(garage,' function renderResults(r){',' function formatRaceTime('),/lanContinue/,'Online result continue retained');
+let posted=[],refreshes=0,started=[],returned=0;
+const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,classList:{add(){},toggle(){}},style:{},textContent:id==='position'?'1 / 4':''});return nodes.get(id)};
+const ctx={document:{getElementById:el,body:{classList:{add(){}}}},$ :el,window:{parent:{postMessage:m=>posted.push(m)}},location:{origin:'https://example.invalid'},selectedMenuMode:null,refreshGarageButton:()=>refreshes++,pauseLogoSrc:'data:image/webp;base64,test',ACTIVE_TRACK:'cliff',boardRefresh:()=>refreshes++,mode:'race',raceTime:167.38,player:{best:54.26},running:true,localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{removeItem(){}},format:n=>String(n),start:m=>started.push(m),clearTouchControls(){},returnToHome(){returned++},paused:false,starting:false,lan:{finish(){throw Error('wrong path')}}};
+vm.createContext(ctx);
+vm.runInContext(slice(html,'function showMapMenu(m)','document.getElementById(\'mapBack\').onclick')+'\n'+slice(html,'function openBoard()','\n')+'\n'+slice(html,'function finish(){','function input(){'),ctx);
+ctx.showMapMenu('race');assert.equal(el('modeHeading').textContent,'GRAND PRIX');assert.equal(el('mapMenu').hidden,false);assert.equal(el('menuHome').hidden,true);
+ctx.showMapMenu('trial');assert.equal(el('modeHeading').textContent,'TIME TRIAL');ctx.showHomeMenu();assert.equal(el('mapMenu').hidden,true);assert.equal(el('menuHome').hidden,false);
+ctx.openBoard();assert.equal(el('heritageBoardLogo').src,ctx.pauseLogoSrc);assert.equal(el('boardTrack').value,'cliff');
+ctx.finish();assert.match(el('panel').innerHTML,/CLIFFHANGER/);assert.match(el('panel').innerHTML,/167.38/);assert.match(el('panel').innerHTML,/54.26/);assert.match(el('panel').innerHTML,/1 \/ 4/);el('again').onclick();el('goHome').onclick();assert.deepEqual(started,['race']);assert.equal(returned,1);
+assert.match(css,/\.heritageTotal/);
+console.log('PASS actual client map navigation, active-race values and return/replay, lap times open + ranking fetch, multiplayer result logic untouched, IDs, CSS scopes/responsive touch controls, parent shell entry.');
