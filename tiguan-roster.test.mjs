@@ -15,27 +15,22 @@ const f=rawVehicleFaces(t.id),p=rawVehicleFaces(t.id,'#a51b25');
 assert.ok(f.length>1500);assert.equal(f.length,p.length);
 assert.ok(f.some((q,i)=>q.c!==p[i].c));
 for(let i=0;i<f.length;i++){assert.deepEqual(f[i].p,p[i].p);assert.ok(f[i].p.flat().every(Number.isFinite))}
-// Inspect every interval of the actual shell, not just overall paint changes.
- // The first nine-vertex cap follows all nine-quad shell rings.
+// Confirm the dedicated body shell is symmetrical and recolours both sides.
 for(const [faces,colour] of [[f,t.color],[p,'#a51b25']]){
- const shellEnd=faces.findIndex(face=>face.p.length===9);
- assert.ok(shellEnd>0&&shellEnd%9===0);
- const reflect=face=>face.p.map(([x,y,z])=>[x,y,-z].map(v=>v.toFixed(8)).join(',')).sort();
- const points=face=>face.p.map(q=>q.map(v=>v.toFixed(8)).join(',')).sort();
- for(let i=0;i<shellEnd;i+=9){
-  for(const [a,b] of [[1,8],[2,7],[3,6]]){
-   assert.deepEqual(reflect(faces[i+a]),points(faces[i+b]));
-   assert.equal(faces[i+a].c,faces[i+b].c);
-  }
-  assert.equal(faces[i+2].c,colour);
-  assert.equal(faces[i+7].c,colour);
-  assert.equal(faces[i+1].c,'#353a3d');
-  assert.equal(faces[i+8].c,'#353a3d');
- }
+ const points=(face,reflect=false)=>face.p.map(([x,y,z])=>[x,y,reflect?-z:z].map(v=>Math.abs(v)<1e-8?'0.00000000':v.toFixed(8)).join(',')).sort().join(';');
+ const sideShell=faces.filter(face=>face.p.length===4&&face.p.every(([x,y,z])=>x>-.85&&x<.85&&y>.23&&y<1.10&&Math.abs(z)>.70)&&[colour,'#303438'].includes(face.c));
+ const all=new Set(faces.map(face=>face.c+'|'+points(face)));
+ assert.ok(sideShell.filter(face=>face.c===colour).length>10);
+ assert.ok(sideShell.filter(face=>face.c==='#303438').length>10);
+ for(const face of sideShell)assert.ok(all.has(face.c+'|'+points(face,true)), 'unmatched side shell '+face.c);
 }
+assert.ok(f.some(face=>face.c==='#22292d'));
+assert.ok(f.some(face=>face.c==='#c62c3b'));
+assert.ok(f.some(face=>face.c==='#1c2429'));
 const model=createVehicleVisual(THREE,t.id,t.color),box=model.geometry.boundingBox;
 const size=box.getSize(new THREE.Vector3());assert.ok(size.x>1.5&&size.x<2.2&&size.y>1.4&&size.y<1.7&&size.z>3.8&&size.z<4.1);
 assert.equal(model.geometry.attributes.position.count,model.geometry.attributes.color.count);
+assert.ok(model.userData.triangleCount<7000);
 for(const R of [LAN,Online]){
  const room=new R('ABCD2345',()=>1000,{track:'sunset',laps:1,mode:R===Online?'online':'lan',maxPlayers:4});
  room.register('h',{name:'Host',car:'tiguan',color:t.color,motorwayProtocol:2,rosterVersion:7},true);
@@ -51,7 +46,7 @@ let tig=0,old=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++){
  tig+=b.filter(v=>v.modelId==='tiguan').length;old+=a.filter(v=>v.modelId==='tiguan').length;
 }
 assert.ok(tig>10);assert.equal(old,0);
-for(const page of ['index.html','motorway-mayhem.html']){const s=readFileSync(page,'utf8');assert.ok(s.includes("tiguan:['VOLKSWAGEN','TIGUAN MK1','volkswagen']"));assert.ok(s.includes('garage-volkswagen-badge.webp'));assert.ok(s.includes('vehicle-roster.js?v=8'));assert.match(s,/#garageBrandLogo\[data-brand=volkswagen\]\{[^}]*clip-path:circle\(47\.6%/)}
+for(const page of ['index.html','motorway-mayhem.html']){const s=readFileSync(page,'utf8');assert.ok(s.includes("tiguan:['VOLKSWAGEN','TIGUAN MK1','volkswagen']"));assert.ok(s.includes('garage-volkswagen-badge.webp'));assert.ok(s.includes('vehicle-roster.js?v=9'));assert.match(s,/#garageBrandLogo\[data-brand=volkswagen\]\{[^}]*clip-path:circle\(47\.6%/)}
 assert.ok(readFileSync('motorway-mayhem.html','utf8').match(/const garageRoadModels=\[[^\]]*'tiguan'/));
 assert.match(readFileSync('index.html','utf8'),/\.lanResultBrand\[alt=VOLKSWAGEN\]\{[^}]*clip-path:circle/);
 assert.ok(readFileSync('garage-client.js','utf8').includes('rosterVersion:7'));
