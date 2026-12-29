@@ -19,7 +19,7 @@ let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=perfo
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19063';
+const mainVersion='19064';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -56,9 +56,9 @@ function returnMainLobby(snapshot){
  location.replace(target);return true;
 }
 function returnPressed(){
- if(!integrated||!room?.host||!['lobby','results'].includes(room.phase)||returnRequested||transitioning)return;
+ if(!integrated||!room?.host||room.phase!=='lobby'||returnRequested||transitioning)return;
  returnRequested=true;
- if(screen==='lobby')paintLobby();else paintResultReturn(room);
+ if(screen==='lobby')paintLobby();
  request('return-lobby');
 }
 
@@ -355,10 +355,10 @@ function showResults(s){
 }
 function paintResultReturn(s){
  if(!integrated||!s||s.phase!=='results')return;
- show('resultBack',s.host);$('resultBack').disabled=returnRequested;
- $('resultBack').textContent=returnRequested?'RETURNING…':'RETURN TO MAIN LOBBY';
+ show('resultBack',false);$('resultBack').disabled=true;
  show('rematch',false);$('rematch').disabled=true;
- status('resultInfo',s.host?'Return everyone to the main lobby to choose the next game.':'Waiting for the host to return everyone to the main lobby…');
+ const seconds=s.returnAt?Math.max(0,Math.ceil((s.returnAt-s.serverTime)/1000)):10;
+ status('resultInfo','Returning everyone to team selection in '+seconds+'s…');
 }
 $('resultBack').onclick=()=>{if(integrated){returnPressed();return}if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
 $('rematch').onclick=()=>{
@@ -457,8 +457,8 @@ function loop(now){
  drawGarage();
  arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
- if(mode==='online'&&!integrated&&screen==='results'&&room?.returnAt){
-  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-lastReceiveAt))/1000));status('resultInfo','Returning to the lobby in '+seconds+'s…');
+ if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){
+  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-lastReceiveAt))/1000));status('resultInfo',(integrated?'Returning everyone to team selection in ':'Returning to the lobby in ')+seconds+'s…');
  }
  requestAnimationFrame(loop);
 }

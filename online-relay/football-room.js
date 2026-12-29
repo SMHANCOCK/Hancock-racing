@@ -24,7 +24,7 @@ export class FootballRoom {
  // Return only active connections; earlier race settings and livery are
  // restored, but the roster is allowed to have grown during football.
  toRacing(key){
-  if(!this.integrated||key!==this.host||!['lobby','results'].includes(this.phase))throw Error('Only the host can return an integrated football lobby or results to the main lobby.');
+  if(!this.integrated||key!==this.host||this.phase!=='lobby')throw Error('Only the host can return from the football team lobby to the main lobby.');
   const entries=[...this.players].filter(([,p])=>!p.disconnected).map(([k,p])=>{
    const old=this.racePlayers.get(k);if(!old)throw Error('Cannot recover original racing profile.');
    return [k,{...old,id:p.id,name:p.name}];
@@ -68,13 +68,13 @@ export class FootballRoom {
   this.captains(true);
  }
  advance(t){
-  if(this.phase==='results'){if(!this.integrated&&t>=this.returnAt)this.toLobby();return}
+  if(this.phase==='results'){if(this.returnAt&&t>=this.returnAt)this.toLobby();return}
   if(this.phase!=='match')return;
   // Monotonic fixed steps, bounded catchup in an inactive tab/network outage.
   const elapsed=Math.max(0,Math.min(.25,(t-this.lastTick)/1000));this.lastTick=Math.max(t,this.lastTick);this.acc+=elapsed;
   for(const p of this.players.values())if(!p.disconnected&&t-p.lastInput>500)setInput(this.match,p.id,neutral());
   let n=0;while(this.acc+1e-8>=STEP&&n++<16){stepMatch(this.match);this.acc-=STEP}
-  if(this.match.phase==='finished'){this.phase='results';this.returnAt=this.integrated?0:t+14000;this.acc=0}
+  if(this.match.phase==='finished'){this.phase='results';this.returnAt=t+(this.integrated?10000:14000);this.acc=0}
  }
  drop(key){
   const p=this.players.get(key);if(!p)return;
@@ -90,12 +90,12 @@ export class FootballRoom {
    return this.snapshot(key,d.replayTick);
   }
   if(action==='continue'){
-   if(this.integrated)throw Error('Rematch is disabled. The host can return everyone to the main lobby.');
+   if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');
    if(this.phase==='results'){p.continued=true;if([...this.players.values()].every(q=>q.continued||q.disconnected))this.toLobby()}
    return this.snapshot(key);
   }
   if(action==='reset'){
-   if(this.integrated)throw Error('Rematch is disabled. The host can return everyone to the main lobby.');
+   if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');
    if(key!==this.host||this.phase!=='results')throw Error('Match must finish first.');
    this.toLobby();return this.snapshot(key);
   }

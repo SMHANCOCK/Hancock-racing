@@ -50,14 +50,16 @@ test('integrated Football: same code and sockets, first and second lobby, late j
  await a.request('config',{duration:60,teamSize:2});
  const clients=[a,b,c,d];for(const t of clients)await ready(t);
  let snap=await a.request('start');assert.equal(snap.phase,'match');assert.ok(snap.match.cars.every(q=>!q.bot));assert.equal(snap.match.cars.length,4);
- await assert.rejects(a.request('return-lobby'),/lobby or results/);
- const timer=finishFootball(server.room);snap=await a.request('poll');assert.equal(snap.phase,'results');assert.equal(snap.returnAt,0);
- timer.jump(30000);assert.equal((await b.request('poll')).phase,'results'); // integrated mode is never forced out of results
+ await assert.rejects(a.request('return-lobby'),/football team lobby/);
+ const timer=finishFootball(server.room);snap=await a.request('poll');assert.equal(snap.phase,'results');assert.ok(snap.returnAt>snap.serverTime);assert.equal(snap.returnAt-snap.serverTime,10000);
+ timer.jump(5000);assert.equal((await b.request('poll')).phase,'results');
  for(const t of clients){await assert.rejects(t.request('continue'),/Rematch is disabled/);assert.equal((await t.request('poll')).phase,'results')}
  await assert.rejects(a.request('reset'),/Rematch is disabled/);
  await assert.rejects(b.request('return-lobby'),/Only the host/);
  assert.ok((await a.request('poll')).players.every(p=>!Object.hasOwn(p,'continued')));
- await assert.rejects(a.request('start'),/locked/);
+ await assert.rejects(a.request('start'),/locked/);await assert.rejects(a.request('return-lobby'),/football team lobby/);
+ timer.jump(5500);const teamLobby=await b.request('poll');assert.equal(teamLobby.phase,'lobby');assert.equal(teamLobby.integrated,true);assert.equal(teamLobby.code,code);assert.ok(teamLobby.players.every(p=>!p.ready));assert.equal(teamLobby.match,null);assert.equal(teamLobby.you,ids[1]);
+ for(const client of clients)assert.equal((await client.request('poll')).phase,'lobby');
  snap=await a.request('return-lobby');assert.equal(snap.mode,'online');assert.equal(snap.code,code);assert.equal(snap.track,'london');assert.equal(snap.laps,5);assert.equal(snap.maxPlayers,4);assert.equal(snap.phase,'lobby');assert.equal(snap.you,ids[0]);assert.equal(snap.host,true);assert.ok(snap.players.every(p=>!p.ready&&p.footballHandoff===1));
  const byName=Object.fromEntries(snap.players.map(p=>[p.name,p]));
  assert.equal(byName.Steve.car,'original');assert.equal(byName.Steve.color,'#12ab34');assert.equal(byName.Josie.car,'mini');assert.equal(byName.Josie.color,'#126598');assert.equal(byName.Josie.roofColor,'#e84b16');assert.equal(byName.Josie.stripeColor,'#000000');assert.equal(byName['Late 3'].car,'midget');assert.equal(byName['Late 3'].color,'#d44122');
@@ -78,7 +80,7 @@ test('football starts only for upgraded main clients, old clients can still race
  assert.equal((await a.request('start')).phase,'race');
  }finally{h.cleanup()}
 });
-test('2-player football lobby, host results return, safe fallback track and continued room identity',async()=>{
+test('2-player football lobby, automatic team return, safe fallback track and continued room identity',async()=>{
  const h=harness();try{
  const a=h.make(),b=h.make(),extra=h.make();
  const first=await a.request('host',upgraded('Host',{track:'football',laps:1,maxPlayers:2,car:'focus',color:'#537899'}));
@@ -88,7 +90,7 @@ test('2-player football lobby, host results return, safe fallback track and cont
  await assert.rejects(extra.request('join',upgraded('Full',{code:first.code})),/full/);
  for(const t of [a,b])await ready(t);
  const m=await a.request('start');assert.equal(m.match.cars.length,2);
- const room=h.rooms.get(first.code).room;finishFootball(room);assert.equal((await a.request('poll')).phase,'results');
+ const room=h.rooms.get(first.code).room;const timer=finishFootball(room);assert.equal((await a.request('poll')).phase,'results');timer.jump(11000);assert.equal((await a.request('poll')).phase,'lobby');
  const back=await a.request('return-lobby');assert.equal(back.track,'sunset');assert.equal(back.laps,3);assert.equal(back.code,first.code);assert.equal(back.you,first.you);assert.equal(back.maxPlayers,2);
  assert.equal((await b.request('poll')).you,b0.you);assert.ok(back.players.every(p=>!p.ready));
  }finally{h.cleanup()}
@@ -101,8 +103,8 @@ test('3-player integrated lobby retains host and other active players after disc
  await a.request('config',{track:'football',laps:1});for(const t of [a,b,c])await t.request('ready',racingReady());
  const f=await a.request('start');assert.equal(f.teamSize,2);for(const t of [a,b,c])await ready(t);
  assert.equal((await a.request('start')).match.cars.filter(p=>p.bot).length,1);
- c.close();await pause();const room=h.rooms.get(first.code).room;finishFootball(room);
- const results=await a.request('poll');assert.equal(results.phase,'results');assert.equal(results.players.filter(p=>p.disconnected).length,1);
+ c.close();await pause();const room=h.rooms.get(first.code).room;const timer=finishFootball(room);
+ const results=await a.request('poll');assert.equal(results.phase,'results');assert.equal(results.players.filter(p=>p.disconnected).length,1);timer.jump(11000);assert.equal((await a.request('poll')).phase,'lobby');
  const back=await a.request('return-lobby');assert.equal(back.code,first.code);assert.equal(back.track,'motorway');assert.equal(back.maxPlayers,3);assert.equal(back.laps,1);assert.equal(back.players.length,2);assert.equal(back.you,first.you);assert.equal((await b.request('poll')).you,b0.you);
  assert.ok(back.players.every(p=>!p.ready&&!p.disconnected&&p.motorwayProtocol===2));
  }finally{h.cleanup()}
@@ -120,7 +122,7 @@ test('standalone football retains original behavior and cannot migrate to racing
  }finally{h.cleanup()}
 });
 
-test('integrated result remains on results if all guests disconnect, until host returns',async()=>{
+test('integrated result automatically returns remaining host to team lobby after guests disconnect',async()=>{
  const h=harness();try{
  const a=h.make(),b=h.make();const first=await a.request('host',upgraded('Host',{track:'football',laps:1,maxPlayers:2}));
  await b.request('join',upgraded('Guest',{code:first.code}));
@@ -128,7 +130,7 @@ test('integrated result remains on results if all guests disconnect, until host 
  await a.request('start');for(const t of [a,b])await ready(t);await a.request('start');
  const room=h.rooms.get(first.code).room,timer=finishFootball(room);assert.equal((await a.request('poll')).phase,'results');
  b.close();await pause();timer.jump(30000);
- assert.equal((await a.request('poll')).phase,'results');assert.equal((await a.request('poll')).players.filter(p=>p.disconnected).length,1);
+ assert.equal((await a.request('poll')).phase,'lobby');assert.equal((await a.request('poll')).players.length,1);
  await assert.rejects(a.request('continue'),/Rematch is disabled/);
  const back=await a.request('return-lobby');assert.equal(back.phase,'lobby');assert.equal(back.mode,'online');assert.equal(back.players.length,1);assert.equal(back.code,first.code);
  }finally{h.cleanup()}
