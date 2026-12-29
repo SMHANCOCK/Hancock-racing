@@ -641,3 +641,59 @@ html.hrc-mobile[data-hrc-page="circuit"] #lanDialog.heritageOnline.onlineMode .l
 html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanLobbySettingsPanel {
  max-height:calc(var(--hrc-height) - 12px)!important;
 }
+/* Match approved desktop proportions without forcing the canvas intrinsic
+   dimensions to enlarge the grid past the footer. Short/mobile screens retain
+   their natural height/scroll treatment. */
+@media(orientation:landscape) and (min-width:621px) and (min-height:481px){
+ #lanDialog.heritageOnline.onlineMode #lanBody{flex:1 1 0!important;min-height:0;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostContent{flex:1 1 0!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinRacer{box-sizing:border-box;min-height:clamp(32px,8.4vh,62px)!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto minmax(0,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanJoinCarPreview{min-height:0!important;max-height:100%!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:minmax(0,1.65fr) minmax(92px,1fr)!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyContent{flex:1 1 0!important;}
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayer{box-sizing:border-box;}
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings #lanLobbyConfig{flex:1 1 0!important;}
+}
+#lanDialog.heritageOnline.onlineMode .heritageLobbyFooter{
+ letter-spacing:0!important;font:500 clamp(10px,2.1vh,15px)/1.2 system-ui,sans-serif!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyReady.ready i::before{content:'\2713'!important;}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption>strong::after{
+ display:block;font:500 clamp(8px,1.65vh,12px)/1.2 system-ui,sans-serif;color:var(--ho-muted);margin-top:4px;letter-spacing:0;
+}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption:nth-child(1)>strong::after{content:'Choose 1–10 laps';}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption:nth-child(2)>strong::after{content:'Up to 4 racers';}
+#lanDialog.heritageOnline #lanLobbySettings .lanSettingsOption:nth-child(3)>strong::after{content:'Circuit races are human-only';}
+@media(orientation:landscape) and (min-width:680px) and (min-height:350px) and (max-height:480px){
+ #lanDialog.heritageOnline.lanHostScreen .lanPanel{height:94dvh!important;max-height:100%!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanBody{flex:1 1 0!important;min-height:0;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostContent{flex:1 1 0!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinRacer{box-sizing:border-box;min-height:32px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto minmax(0,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanJoinCarPreview{min-height:0!important;max-height:100%!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:minmax(0,1fr) auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanCreate{min-height:44px!important;}
+}
+@media(orientation:landscape) and (max-height:480px){
+ /* At very low height, keep footer actions visible and let only the
+    player grid scroll, exactly as the compact mobile lobby did before. */
+ #lanDialog.heritageOnline.lanLobbyScreen .lanLobbyPlayers {
+   overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;
+   -webkit-overflow-scrolling:touch;
+ }
+}
+@media(orientation:portrait), (max-width:620px){
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:132px auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuitArt{height:100%!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuitInfo{padding:12px!important;gap:8px!important;}
+}
+@media(orientation:portrait), (max-width:620px){
+ #lanDialog.heritageOnline.lanHostScreen .lanHostCircuit{grid-template-rows:116px auto!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanHostTrackName{font-size:clamp(25px,7vw,30px)!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostStats{gap:8px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostStats span,#lanDialog.heritageOnline.lanHostScreen .lanHostLaps{font-size:12px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanHostStats svg{width:20px!important;height:20px!important;}
+ #lanDialog.heritageOnline.lanHostScreen #lanHostLaps{min-height:38px!important;}
+ #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto 125px auto!important;}
+}

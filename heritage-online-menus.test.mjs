@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import vm from 'node:vm';
+const js=readFileSync('garage-client.js','utf8'),html=readFileSync('index.html','utf8'),css=readFileSync('heritage-online-menus.css','utf8');
+assert.match(html,/href="heritage-online-menus\.css(?:\?v=\d+)?"/);
+assert.match(css,/#lanDialog\.heritageOnline\.onlineMode/);
+assert.match(css,/@media\(orientation:portrait\)/);
+assert.match(css,/max-height:calc\(var\(--hrc-height\) - 2 \* var\(--hrc-pad\)\)!important/);
+assert.match(css,/button#lanReady \{min-height:44px!important/);
+for(const key of ['lanSelection','lanHostScreen','lanJoinScreen','lanLobbyScreen','lanLobbySettings'])assert.ok(css.includes(key));
+for(const file of ['hancock-track-art/sunset-circuit.jpg','menu-assets/multiplayer.webp','menu-assets/BarlowCondensed-BoldItalic.woff'])assert.ok(existsSync(file),file);
+assert.match(js,/button\('lanCreate',\(\)=>enter\('host'/);
+assert.match(js,/onlineJoinForm'\)\.addEventListener\('submit'/);
+assert.match(js,/invite\.addEventListener\('click'/);
+assert.match(js,/navigator\.clipboard\.writeText\(displayRoomCode\(r\)\)/);
+assert.match(js,/button\('lanRaceSettings',openLobbySettings\)/);
+assert.match(js,/wireReadyButton\(status\)/);
+assert.match(js,/command\('config',\{track:ids\[index\]/);
+assert.match(js,/function displayRoomCode\(r\)\{return r.code.slice\(0,4\)\+'-'\+r.code.slice\(4\)\}/);
+assert.match(js,/command\('loadout',\{car:pick.id,color:pick.color/);
+assert.match(js,/putText\(\$\('heritageLobbyCount'\),r.players.length/);
+function element(name,children=[]){
+ return {name,children,parent:null,className:'',inserted:[],append(...nodes){for(let node of nodes){if(node.parent)node.parent.children.splice(node.parent.children.indexOf(node),1);node.parent=this;this.children.push(node)}},insertAdjacentHTML(where,markup){this.inserted.push([where,markup])},querySelector(q){return this.children.find(n=>n.name===q)}};
+}
+const form=element('form'),h=element('h2'),desc=element('p:not(.onlineJoinHint)'),fields=element('fields'),submit=element('submit'),hint=element('hint');
+form.append(h,desc,fields,submit,hint);
+const kicker={textContent:''},classList=new Set(),dialog={classList:{toggle:(k,v)=>v?classList.add(k):classList.delete(k)},querySelector:()=>kicker};
+const body=element('body',[element('.lanHostContent'),element('.lanLobbyContent')]);
+const ctx=vm.createContext({dialog,body,$:(id)=>id==='onlineJoinForm'?form:null,document:{createElement:element}});
+vm.runInContext(js.slice(js.indexOf(' function decorateOnlineHeritage(title)'),js.indexOf(' function button(id,fn)'))+';this.decorate=decorateOnlineHeritage;',ctx);
+ctx.decorate('MULTIPLAYER');assert.ok(classList.has('heritageOnline'));assert.ok(body.inserted.some(v=>v[1].includes('PRIVATE FAMILY ROOMS')));
+ctx.decorate('HOST GAME');assert.ok(body.querySelector('.lanHostContent').inserted[0][1].includes('YOUR RACE PROFILE'));
+ctx.decorate('JOIN GAME');assert.equal(form.children.length,2);assert.deepEqual(form.children[0].children,[h,desc]);assert.deepEqual(form.children[1].children,[fields,submit,hint]);assert.equal(form.children[0].className,'heritageJoinArt');
+ctx.decorate('RACE LOBBY');assert.ok(body.querySelector('.lanLobbyContent').inserted.some(v=>v[1].includes('heritageLobbyCount')));
+const count=body.inserted.length;ctx.decorate('RACE RESULTS');assert.ok(!classList.has('heritageOnline'));assert.equal(body.inserted.length,count);
+console.log('PASS Heritage online scoped presentation, original join nodes and IDs retained, all 5 menu workflows and dynamic code/ready/loadout/settings bindings intact.');

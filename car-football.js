@@ -20,7 +20,7 @@ let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=perfo
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19068';
+const mainVersion='19069';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

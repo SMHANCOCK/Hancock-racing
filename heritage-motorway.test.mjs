@@ -1,6 +1,6 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';
 const html=fs.readFileSync('motorway-mayhem.html','utf8'),css=fs.readFileSync('heritage-motorway.css','utf8');
-assert.match(html,/heritage-motorway\.css\?v=1/);
+assert.match(html,/heritage-motorway\.css\?v=2/);
 for(const id of ['start','driver','garageOpen','leaderboardBtn','boardBack','helpBack','resume','restart','quit','result','watchRace','retry','resultBoard','resultMenu','portraitGuard','portraitReturn','onlineScores'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
 for(const selector of ['#overlay .motorwayHome','#overlay .resultCard','#overlay #onlineScores .onlineRow','#overlay #paused .actions','#portraitGuard .portraitGuardCard'])assert.ok(css.includes(selector),selector);
 assert.doesNotMatch(css,/^\s*\.(hud|hudtop|hudbottom|raceHeader|touch|speed)\b/m);

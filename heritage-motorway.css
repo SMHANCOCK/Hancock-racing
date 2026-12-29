@@ -165,3 +165,7 @@ html[data-hrc-page="motorway"] {
   #overlay .resultStatLabel {font-size:10px;}
   #overlay #onlineScores .onlineRow {grid-template-columns:22px minmax(0,1fr) 45px 63px;gap:4px;padding:6px;}
 }
+/* Existing motorway theme applies a separate pale text color to the car name;
+   boost contrast against the Heritage selector's light background. */
+#overlay .homeCarBody #garageOpen #vehicleName{color:var(--heritage-ink)!important;font:700 clamp(14px,2.5vw,19px)/1.15 system-ui,sans-serif!important;}
+@media(orientation:landscape){#overlay .homeCarBody #garageOpen #vehicleName{font-size:clamp(13px,3.2dvh,18px)!important;}}

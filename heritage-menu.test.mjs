@@ -8,7 +8,7 @@ for(const id of ['menuHome','menuRacerName','menuRacerStatus','garageOpen','gara
 }
 assert.match(home,/<label for="menuRacerName">/);
 assert.match(home,/<span id="menuRacerStatus" role="status">/);
-assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=18-19068" target="_top">/);
+assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=18-19069" target="_top">/);
 assert.match(html,/heritage-menu\.css\?v=2/);
 assert.match(css,/#menu:not\(\.finished\) #panel:has\(> #menuHome:not\(\[hidden\]\)\)/);
 assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);

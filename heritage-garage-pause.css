@@ -88,3 +88,6 @@
 #menu.race-pause #resume small{color:white}
 @media(orientation:portrait){#menu.race-pause #panel{grid-template-columns:1fr;grid-template-rows:auto auto auto;max-height:94dvh!important}#menu.race-pause .heritagePauseCircuit{min-height:150px}}
 @media(max-height:420px){#menu.race-pause #panel{gap:7px;padding:9px!important}#menu.race-pause .heritagePauseCircuit{min-height:160px;padding:8px}#menu.race-pause .buttons{gap:5px!important}#menu.race-pause .buttons button{padding:5px 8px!important}}
+/* Keep the actual circular Hancock emblem, including on the standalone
+   football picker where the original logo image has a square red canvas. */
+#vehiclePicker #garageHancockLogo{border-radius:50%;clip-path:circle(50%);object-fit:contain}
