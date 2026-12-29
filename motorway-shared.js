@@ -96,3 +96,42 @@ export function smoothMotorwayPose(current,next,dt){
  const a=1-Math.exp(-Math.max(0,dt)*12);
  return {s:mix(current.s,next.s,a),x:mix(current.x,next.x,a),speed:mix(current.speed,next.speed,a),steer:mix(current.steer,next.steer,a)};
 }
+
+// A draft is a narrow wake behind another moving racer, not adjacent traffic.
+// Strength fades at the edges, and an eased boost never snaps the speed.
+export function motorwayDraftLinks(racers){
+ const links=[];
+ for(const follower of racers){
+  if(follower.out||follower.speed<20)continue;
+  let best=null;
+  for(const leader of racers){
+   if(leader.id===follower.id||leader.out||leader.speed<20)continue;
+   const gap=leader.s-follower.s,lateral=Math.abs(leader.x-follower.x);
+   if(gap<5||gap>=32||lateral>=1.65)continue;
+   const strength=smooth((32-gap)/12)*smooth((1.65-lateral)/.85);
+   if(strength>0&&(!best||strength>best.strength))best={follower,leader,gap,strength};
+  }
+  if(best)links.push(best);
+ }
+ return links;
+}
+export function motorwayDraftEase(current,target,dt){return mix(current,clamp(target,0,1),1-Math.exp(-Math.max(0,dt)*(target>current?3.2:1.15)))}
+export function motorwayDraftSpeed(strength,braking){return braking?0:3.1*clamp(strength,0,1)}
+// A single small batch of animated line segments in road coordinates. Render
+// the same wake for both cars (including the leader's chase camera).
+export function motorwayWakeSegments(links,time){
+ const segments=[];
+ for(const {leader,follower,gap,strength} of links){
+  const span=Math.min(24,Math.max(4,gap-2.5));
+  for(let i=0;i<12;i++){
+   const phase=((time*(1.7+i%3*.17)+i*.371)%1+1)%1;
+   const tail=2.6+phase*span,fade=Math.sin(Math.PI*phase)*Math.sqrt(strength);
+   const length=Math.min((2.6+2.8*(i%3)/2)*fade,span+2.6-tail);
+   if(length<.13)continue;
+   const side=i%2===0?-1:1,spread=1.04+(i%4)*.12+phase*.36;
+   const s=leader.s-tail,x=mix(leader.x,follower.x,clamp(tail/gap,0,1))+side*spread;
+   segments.push({s,x,y:.65+(i%3)*.24,endS:s-length,endX:x+side*.12,endY:.62+(i%3)*.24});
+  }
+ }
+ return segments;
+}

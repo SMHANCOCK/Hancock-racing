@@ -17,12 +17,22 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,rosterVersion:d.rosterVersion===7?7:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,rosterVersion:d.rosterVersion===7?7:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,motorwayProtocol:p.motorwayProtocol,rosterVersion:p.rosterVersion,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,motorwayBonus:this.motorwayBonus(),motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,rosterVersion:p.rosterVersion,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+ }
+ motorwayBonus(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayBonusVersion===1)}
+ // Compare active racers at a common race time, not at different packet arrival
+ // times. No bonus on a tie, stale/missing pose, or after the last rival is out.
+ motorwayLeader(elapsed,t){
+  if(this.phase!=='race'||t<this.startAt)return null;
+  const active=[...this.players.values()].filter(p=>p.finish===null&&!p.disconnected);
+  if(active.length<2||active.some(p=>!p.state||t-p.state.sampleAt>1250||Math.abs(elapsed-p.state.elapsed)>1250))return null;
+  const ranked=active.map(p=>({id:p.id,s:p.state.distance+p.state.speed*Math.max(-.48,Math.min(.48,(elapsed-p.state.elapsed)/1000))})).sort((a,b)=>b.s-a.s);
+  return ranked[0].s-ranked[1].s>.5?ranked[0].id:null;
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -55,7 +65,8 @@ export class Room {
     const s=d.state;
     if(this.track==='motorway'){
      if(!Number.isSafeInteger(s.score)||s.score<0||s.score>100000||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>t-this.startAt+3000)throw Error('Invalid survival state.');
-     const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),score=Math.max(p.state?.score??0,s.score);
+     const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),bonus=this.motorwayBonus();
+     const old=p.state,passedCars=Math.max(old?.passedCars??old?.score??0,s.score);
      const pose={};
      for(const [k,lo,hi] of [['distance',0,600000],['offset',-300,300],['speed',0,85],['steer',-12,12]]){
       if(!Number.isFinite(s[k])||s[k]<lo||s[k]>hi)throw Error('Invalid motorway position.');
@@ -64,7 +75,12 @@ export class Room {
      // WebSocket packets are ordered but retain the most recent pose even if
      // a clock adjustment makes a later packet's elapsed timestamp older.
      if(p.state&&s.elapsed<p.state.elapsed&&!s.finished)for(const k of Object.keys(pose))pose[k]=p.state[k];
-     p.state={score,elapsed,...pose,sampleAt:t};
+     // Clients continue sending the raw integer count. Only the relay awards
+     // weighted points once per new pass, including the final crash packet.
+     const delta=passedCars-(old?.passedCars??old?.score??0);
+     p.state={score:old?.score??0,passedCars,elapsed,...pose,sampleAt:t};
+     const multiplier=bonus&&this.motorwayLeader(elapsed,t)===p.id?1.5:1;
+     p.state.score+=delta*multiplier;
      if(s.finished===true){p.finish=elapsed;p.bestLap=null;this.advance(t)}
     }else{
     const out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
