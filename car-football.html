@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=4">
+<link rel="stylesheet" href="car-football.css?v=5">
 </head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
 <div id="hud" hidden>
@@ -32,7 +32,7 @@
     <div class="previewScores"><div class="red"><span>RED</span><b>0</b></div><div class="blue"><span>BLUE</span><b>0</b></div></div>
     <div class="fields">
      <label>Racer name<input id="name" maxlength="24" value="RACER" autocomplete="nickname" autocapitalize="characters"></label>
-     <label>Your car<div class="carSelect"><select id="car"></select><canvas id="homeCarPreview" width="240" height="128" aria-hidden="true"></canvas></div></label>
+     <label>Your car<input type="hidden" id="car"><button type="button" id="homeCarButton" class="carSelect" aria-haspopup="dialog"><span id="homeCarButtonName" class="carChoiceName"></span><canvas id="homeCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label>
     </div>
     <div class="settingsGrid">
      <label>Match length<select id="duration"><option value="60">1 MIN</option><option value="120">2 MINS</option><option value="180" selected>3 MINS</option><option value="300">5 MINS</option></select></label>
@@ -52,7 +52,7 @@
  <div class="iceCrest crest"><img data-football-logo alt="Hancock Racing Co."></div>
  <div class="panel lobbyPanel">
   <header class="brand"><button id="leave" class="small dark back">‹ LEAVE</button><div class="lobbyTitle"><div class="subbrand">ONLINE FAMILY</div><h1><span class="footballIcon">⚽</span> FOOTBALL <em>LOBBY</em> <span class="footballIcon">⚽</span></h1></div><button id="copyCode" class="roomCode" aria-label="Copy room code"><span>ROOM CODE</span><b id="roomCode">––––</b><span class="copyIcon" aria-hidden="true">▢</span></button></header>
-  <div class="lobbySettings"><label><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><div class="carSelect"><select id="lobbyCar"></select><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></div></label></div>
+  <div class="lobbySettings"><label><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><input type="hidden" id="lobbyCar"><button type="button" id="lobbyCarButton" class="carSelect" aria-haspopup="dialog"><span id="lobbyCarButtonName" class="carChoiceName"></span><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label></div>
   <div class="teamGrid">
    <section class="teamPanel red"><header><h2>RED TEAM</h2><button data-team="red" class="dark">JOIN RED</button></header><div id="redTeam" class="teamRows"></div></section>
    <section class="teamPanel blue"><header><h2>BLUE TEAM</h2><button data-team="blue" class="dark">JOIN BLUE</button></header><div id="blueTeam" class="teamRows"></div></section>
@@ -70,5 +70,12 @@
 </section>
 <section id="rotateNotice" class="rotateNotice" role="alert" hidden><div class="rotateCard"><div class="rotateIcon" aria-hidden="true">↻</div><h1>ROTATE YOUR PHONE</h1><p id="rotateText">Rotate to landscape to play Car Football.</p><button id="landscapeBtn" class="primary">GO FULLSCREEN</button><button id="rotateExit" class="dark">‹ EXIT MATCH</button></div></section>
 <section id="exitDialog" class="overlay" hidden><div class="panel exitPanel"><h1>LEAVE MATCH?</h1><p id="exitMessage">Return to the Car Football menu.</p><div class="lobbyFooter"><button id="cancelExit" class="dark">KEEP PLAYING</button><button id="confirmExit" class="primary">LEAVE MATCH</button></div></div></section>
-<script type="module" src="car-football.js?v=5"></script>
+<section id="vehiclePicker" class="overlay" role="dialog" aria-modal="true" aria-labelledby="vehiclePickerTitle" hidden>
+ <div class="garagePanel">
+  <header class="garageHeader"><button id="garageCancel" type="button">← BACK</button><div class="garageHeading"><img id="garageHancockLogo" data-football-logo alt="Hancock Racing Co."><small id="garageKicker">GARAGE</small><h2 id="vehiclePickerTitle">CHOOSE YOUR CAR</h2></div><button id="garageDone" type="button">CONFIRM →</button></header>
+  <div class="garageLayout"><div class="garagePreviewCol"><div class="garagePreview"><canvas id="garagePreviewCanvas" aria-label="Rotatable preview of selected vehicle" tabindex="0"></canvas><div class="garagePreviewLabel"><img id="garageBrandLogo" alt=""><div><small id="garageManufacturer"></small><strong id="garageModelName"></strong></div></div><div class="garageRotateHint"><span aria-hidden="true">⟳</span>DRAG TO ROTATE</div></div></div><div id="garageGrid" class="garageGrid" aria-label="Available cars"></div></div>
+  <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Automatically matches your red or blue team during the match.</span></div>
+ </div>
+</section>
+<script type="module" src="car-football.js?v=6"></script>
 </body></html>

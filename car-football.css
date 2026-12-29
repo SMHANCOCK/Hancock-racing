@@ -289,3 +289,78 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 /* Keep title centred on the full screen, not offset by the room code. */
 @media(orientation:landscape){.lobbyPanel .brand{grid-template-columns:minmax(0,1.25fr) minmax(0,2.8fr) minmax(0,1.25fr)}}
 #hud:has(#driftHud:not([data-state=idle])) #keyHint{visibility:hidden}
+
+/* Vehicle selector — Hancock LAN race garage, with native model thumbnails. */
+#vehiclePicker{display:grid;place-items:center;padding:clamp(5px,1.4vh,14px);background:#111820;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box}
+#vehiclePicker .garagePanel{position:relative;isolation:isolate;width:min(97vw,1500px);height:min(95dvh,760px);max-height:none;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,2.6vh,22px);padding:clamp(5px,1.2vh,10px) clamp(10px,1.7vw,27px) clamp(10px,2.4vh,22px);border:clamp(3px,.8vh,6px) solid #f82030;border-radius:clamp(20px,6.5vh,48px);background:radial-gradient(ellipse at 50% 29%,#dc0008,#b70004 49%,#640004 85%,#330508);box-shadow:inset 0 0 24px #250000,0 8px 25px #0009;overflow:auto}
+#vehiclePicker .garagePanel::before,#vehiclePicker .garagePanel::after{content:"";position:absolute;width:22%;height:23%;top:0;z-index:-1;pointer-events:none;background:repeating-conic-gradient(#ffb7b514 0% 25%,transparent 0% 50%) 0 0/66px 42px;transform:skewX(-36deg);mask-image:linear-gradient(#000,transparent)}
+#vehiclePicker .garagePanel::before{left:8%}#vehiclePicker .garagePanel::after{right:8%}
+#vehiclePicker .garageHeader{display:grid;grid-template-columns:1fr minmax(0,4fr) 1fr;align-items:end;gap:8px;margin:0;padding:0 clamp(0px,1vw,15px)}
+#vehiclePicker .garageHeading{display:flex;flex-direction:column;align-items:center;gap:clamp(1px,.4vh,4px);min-width:0;text-align:center}
+#garageHancockLogo{width:clamp(38px,12vh,85px);height:clamp(38px,12vh,85px);object-fit:contain;filter:drop-shadow(0 3px 4px #310000)}
+#vehiclePicker #garageKicker{display:block;margin:0;color:#f8e8e8;font-size:clamp(9px,2.6vh,19px);font-weight:900;font-style:italic;letter-spacing:.24em;line-height:1.05}
+#vehiclePicker .garageHeader h2{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.5vw,20px);margin:0;color:white;font-size:clamp(16px,5.1vh,37px);font-style:italic;font-weight:950;line-height:1.1;letter-spacing:.025em;white-space:nowrap;text-shadow:0 4px 5px #510000}
+#vehiclePicker .garageHeader h2::before,#vehiclePicker .garageHeader h2::after{content:"";display:block;width:clamp(12px,7vw,110px);height:clamp(3px,.9vh,8px);background:linear-gradient(90deg,transparent,#ff575e);transform:skewX(-22deg)}#vehiclePicker .garageHeader h2::after{transform:rotate(180deg) skewX(-22deg)}
+#vehiclePicker #garageCancel,#vehiclePicker #garageDone{font-size:clamp(10px,2.7vh,19px);font-style:italic;white-space:nowrap;padding:clamp(5px,1.5vh,12px) clamp(10px,2vw,30px);border:2px solid #ff6d72;border-radius:clamp(9px,2.7vh,17px);background:linear-gradient(#303030,#0b0b0b);box-shadow:0 4px 8px #28000080;margin-bottom:clamp(1px,.7vh,6px)}
+#vehiclePicker #garageCancel{justify-self:start}#vehiclePicker #garageDone{justify-self:end;background:linear-gradient(#ff303b,#ce0710);border-color:white}
+#vehiclePicker .garageLayout{display:grid;grid-template-columns:1.05fr 1fr;align-items:stretch;gap:clamp(7px,1.6vw,24px);min-height:0}
+#vehiclePicker .garagePreviewCol{min-height:0;min-width:0;display:flex}
+#vehiclePicker .garagePreview{width:100%;height:100%;min-height:0;box-sizing:border-box;border:2px solid #fff;border-radius:clamp(12px,3.8vh,27px);background:radial-gradient(ellipse at bottom,#3a3940,#151416 75%);box-shadow:0 4px 10px #2400008c}
+#vehiclePicker #garagePreviewCanvas{position:absolute!important;inset:11% 0 0;width:100%;height:89%;display:block;touch-action:none;cursor:grab;mask-image:linear-gradient(transparent,#000 12%)}#vehiclePicker #garagePreviewCanvas:active{cursor:grabbing}
+#vehiclePicker .garagePreviewLabel{position:absolute;inset:clamp(8px,2.7vh,20px) auto auto clamp(9px,1.4vw,22px);display:flex;align-items:center;gap:clamp(6px,1vw,14px);max-width:90%;justify-content:start;text-align:left}
+#garageBrandLogo{display:block;width:clamp(27px,10vh,76px);height:clamp(27px,10vh,76px);object-fit:contain;flex-shrink:0;filter:drop-shadow(0 2px 3px #000);padding:2px;box-sizing:border-box}
+#garageBrandLogo[data-brand=ford]{background:none;border:0;border-radius:0;width:clamp(50px,13vh,102px);height:clamp(18.87px,4.906vh,38.49px);padding:0;object-fit:cover;object-position:50% 50%;clip-path:ellipse(48.5% 48.5% at 49.9% 50%)}
+#vehiclePicker .garagePreviewLabel small{display:block;font-size:clamp(9px,2.25vh,15px);font-style:italic;font-weight:650;white-space:normal}
+#vehiclePicker .garagePreviewLabel strong{display:block;font-size:clamp(12px,4.2vh,29px);font-style:italic;font-weight:950;line-height:1.08}
+#vehiclePicker .garagePreviewLabel>div::after{content:"";display:block;margin-top:clamp(3px,.7vh,6px);height:clamp(3px,.8vh,6px);width:clamp(22px,3vw,45px);background:#f12638;transform:skewX(-15deg)}
+#vehiclePicker .garageRotateHint{position:absolute;right:clamp(8px,1.2vw,17px);bottom:clamp(6px,1.6vh,15px);display:flex;align-items:center;flex-direction:column;gap:2px;color:white;font-size:clamp(7px,1.8vh,12px);font-weight:900;font-style:italic;pointer-events:none;text-shadow:0 2px 4px #000}
+#vehiclePicker .garageRotateHint span{font-size:clamp(20px,5vh,36px);line-height:1}
+#vehiclePicker .garageGrid{height:100%;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));align-content:stretch;gap:clamp(4px,1vh,10px)}
+#vehiclePicker .carTile{min-height:0;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;padding:clamp(2px,.6vh,6px) 4px;border:clamp(1px,.4vh,3px) solid #626264;border-radius:clamp(8px,2.5vh,18px);background:#1b1b1e;box-shadow:0 3px 7px #290000a0;overflow:hidden}
+#vehiclePicker .carTile[aria-pressed=true]{background:radial-gradient(ellipse,#8c1115,#3b1017);border-color:#fff;box-shadow:inset 0 0 15px #ff2938aa,0 0 13px #ff3842}
+#vehiclePicker .garageThumb{position:static!important;display:block;width:100%;height:0;min-height:0;flex:1 1 0;max-height:100%;object-fit:contain;pointer-events:none;mix-blend-mode:normal;mask-image:radial-gradient(ellipse 65% 70% at center,#000 62%,transparent 100%)}
+#vehiclePicker .carTile span{position:relative;width:100%;flex:0 0 auto;font-size:clamp(8px,2.25vh,15px);font-weight:850;font-style:italic;line-height:1.1;white-space:normal;text-align:center;text-shadow:0 1px 2px #000}
+#vehiclePicker .garagePaintRow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-evenly;gap:clamp(7px,1.6vw,25px);margin:0;padding:clamp(6px,1.9vh,14px) clamp(6px,2.4vw,34px);background:linear-gradient(110deg,#1e1517,#100d0f);border:2px solid #fff;border-radius:clamp(10px,3vh,20px);box-sizing:border-box}
+#vehiclePicker .garagePaintRow>label:first-child{flex-basis:auto;padding:0 clamp(6px,2vw,28px) 0 0;border-right:1px solid #ffffff55;font-size:clamp(9px,2.9vh,20px);letter-spacing:0;color:#fff;white-space:nowrap;font-style:italic}
+#vehiclePicker #garageSwatches{display:flex;flex-wrap:nowrap;justify-content:center;gap:clamp(6px,1.2vw,18px);flex:0 1 auto}
+#vehiclePicker .garageSwatch{width:clamp(17px,6.2vh,44px);height:clamp(17px,6.2vh,44px);flex-shrink:0;box-shadow:inset 0 0 4px #ffffff66;border:1px solid #ffffff80}
+#vehiclePicker .garageSwatch[aria-pressed=true]{outline:2px solid white;outline-offset:1px;box-shadow:0 0 12px #ff454d}
+#vehiclePicker .garageCustom{border-left:1px solid #ffffff55;padding-left:clamp(7px,2vw,29px);gap:clamp(4px,1vw,15px);color:white;font-size:clamp(9px,2.9vh,19px);font-style:italic;white-space:nowrap}
+#vehiclePicker input[type=color]{width:clamp(25px,4vw,57px);height:clamp(18px,5.6vh,38px)}
+@media(orientation:portrait){#vehiclePicker .garagePanel{height:auto;max-height:95dvh;grid-template-rows:auto auto auto;gap:10px;padding:9px 9px 13px}#vehiclePicker .garageLayout{grid-template-columns:1fr;gap:9px}#vehiclePicker .garagePreview{height:clamp(180px,33dvh,340px)}#vehiclePicker .garageGrid{height:auto;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(64px,12dvh))}#vehiclePicker .carTile span{font-size:clamp(9px,2.8vw,14px)}#vehiclePicker .garageHeader{gap:3px;padding:0;align-items:center;grid-template-columns:auto 1fr auto}#vehiclePicker .garageHeader h2{font-size:clamp(14px,4vw,25px);gap:3px}#vehiclePicker .garageHeader h2::before,#vehiclePicker .garageHeader h2::after{display:none}#vehiclePicker #garageHancockLogo{width:55px;height:55px}#vehiclePicker #garageCancel,#vehiclePicker #garageDone{font-size:10px;padding:6px 8px}#vehiclePicker .garagePaintRow{flex-wrap:wrap;justify-content:center;gap:8px;padding:8px}#vehiclePicker .garagePaintRow>label:first-child{font-size:12px}#vehiclePicker .garageSwatch{width:25px;height:25px}#vehiclePicker .garageCustom{font-size:12px}}
+
+
+
+/* Football's garage uses the classic circuit layout, but team paint is fixed. */
+#ready.chosen{background:linear-gradient(#27b96b,#07863d 58%,#035628);border-color:#a9ffd1;color:#fff;box-shadow:0 0 12px #1efb8170,inset 0 1px 2px #b0ffd788}
+.iceScreen button.carSelect{width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;text-align:left;letter-spacing:0;color:#fff;font-weight:800;font-style:normal}
+.carChoiceName{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;width:100%;border:2px solid #829db7;border-radius:9px;background:#05182a;font-size:clamp(14px,1.7vw,25px);padding:clamp(5px,1vh,10px) clamp(8px,1.2vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.carChoiceName::after{content:'›';font-size:1.25em;margin-left:auto}
+#vehiclePicker{position:fixed;z-index:20;inset:0;background:#111820b8;padding:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
+#vehiclePicker .garagePanel{width:min(97%,1500px);height:min(94dvh,760px);overflow:hidden}
+#vehiclePicker .garagePreview{position:relative;overflow:hidden}
+#vehiclePicker #garagePreviewCanvas{inset:0;width:100%;height:100%;mask-image:none}
+#vehiclePicker .garagePreviewLabel{pointer-events:none}
+#vehiclePicker .garageGrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(66px,1fr);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px;align-content:start}
+#vehiclePicker .garageThumb{mask-image:none}
+#vehiclePicker .garagePaintRow{justify-content:center;gap:clamp(5px,1.5vw,20px);font-size:clamp(9px,2.4vh,18px);font-style:italic;text-align:center}
+#vehiclePicker .garagePaintRow strong{flex-shrink:0}
+.garageTeamSwatches{display:flex;gap:6px;flex-shrink:0}.garageTeamSwatches i{display:block;width:clamp(16px,4vh,30px);height:clamp(16px,4vh,30px);border-radius:50%;border:1px solid white;background:#e82032}.garageTeamSwatches i+i{background:#196de3}
+#garageBrandLogo[data-brand=mg]{object-fit:contain;padding:0}#garageBrandLogo[data-brand=volkswagen]{padding:0;object-fit:contain;clip-path:circle(47.6% at 50% 50%)}#garageBrandLogo[data-brand=peugeot]{mix-blend-mode:screen;filter:grayscale(1) brightness(1.22)}
+@media(orientation:landscape) and (max-height:480px){
+ .carChoiceName{font-size:clamp(10px,2.9vh,16px);padding:clamp(3px,.8vh,5px) 7px}
+ #vehiclePicker .garagePanel{height:95dvh;gap:5px;padding:5px 10px 7px}
+ #vehiclePicker .garageGrid{grid-auto-rows:minmax(53px,1fr);gap:4px}
+ #vehiclePicker #garagePreviewCanvas{inset:0;height:100%}
+ #vehiclePicker .garagePaintRow{padding:4px 10px}
+}
+@media(orientation:portrait){
+ #vehiclePicker .garagePanel{height:auto;max-height:94dvh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+ #vehiclePicker .garageLayout{display:grid;min-height:0;grid-template-columns:1fr;gap:8px}
+ #vehiclePicker .garagePreview{height:clamp(155px,28dvh,300px)}
+ #vehiclePicker .garageGrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:clamp(60px,10dvh,90px);max-height:35dvh}
+ #vehiclePicker .garagePaintRow{flex-wrap:wrap;padding:7px}
+ .carChoiceName{font-size:clamp(12px,3.4vw,17px)}
+}
+.carChoiceName{display:block;position:relative;padding-right:clamp(20px,2.2vw,34px)!important}
+.carChoiceName::after{position:absolute;right:8px;top:50%;transform:translateY(-50%)}

@@ -146,3 +146,17 @@ test('each goal net catches a hard shot, stretches, rebounds and matches authori
   assert.ok(Math.abs(sampleGoalReplay(s,clip,1).ball.z-s.ball.z)<.001);
  }
 });
+
+test('faster reverse by shared simulation, with forward boost unchanged',()=>{
+ const s=play(),c=s.cars[0];
+ c.x=0;c.z=-9;c.yaw=0;c.vx=c.vz=0;s.ball.x=20;s.cars[1].x=20;
+ setInput(s,'r',{throttle:-1});
+ for(let i=0;i<60;i++)stepMatch(s);
+ assert.equal(FOOTBALL_DRIVE.reverseSpeed,11.5);
+ assert.ok(c.vz<-11.4&&c.vz>=-11.51);
+ assert.ok(c.z<-17);
+ setInput(s,'r',{throttle:1});
+ for(let i=0;i<90;i++)stepMatch(s);
+ assert.ok(c.vz>0&&c.vz<=FOOTBALL_DRIVE.speed);
+ assert.equal(c.boost,0);
+});

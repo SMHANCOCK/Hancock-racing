@@ -5,7 +5,9 @@ export const TEAM_COLOURS=Object.freeze({red:'#e82032',blue:'#196de3'});
 export const STEP=1/60;
 // Circuit v19.061 drift values, scaled to the compact football pitch.
 const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEED;
-export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:15*DRIVE_SCALE,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
+// Bots deliberately reverse more cautiously in tight ball-planning manoeuvres.
+const AI_REVERSE_SPEED=15*DRIVE_SCALE;
+export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:11.5,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
 export const NET_FLIGHT_SECONDS=1.1;
 const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
 export const FOOTBALL_PROTOCOL=1;
@@ -93,13 +95,13 @@ export function botInput(s,c){
  const err=wrap(Math.atan2(tx-c.x,tz-c.z)-c.yaw),v=dot(...forward(c),c.vx,c.vz);
  const reverse=Math.abs(err)>2.42&&hyp(tx-c.x,tz-c.z)<9;
  const angle=reverse?wrap(err+Math.PI):err;
- const throttle=reverse?(v> -FOOTBALL_DRIVE.reverseSpeed+.2?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
+ const throttle=reverse?(v> -AI_REVERSE_SPEED+.2?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
  return {steer:clamp(-angle*1.65,-1,1),throttle,brake:!reverse&&(Math.abs(angle)>1.18&&v>10||hyp(tx-c.x,tz-c.z)<1.4&&Math.abs(v)>5)};
 }
 // Circuit lift-off timing and charge model; speed and acceleration are
 // proportionally scaled for the arena, with world-space ice momentum retained.
 function drive(c,u,dt){
- const d=FOOTBALL_DRIVE,oldForward=forward(c);
+ const d=FOOTBALL_DRIVE,oldForward=forward(c),reverseLimit=c.bot?AI_REVERSE_SPEED:d.reverseSpeed;
  let v=dot(...oldForward,c.vx,c.vz);
  const steerSign=Math.abs(u.steer)>.45?Math.sign(u.steer):0;
  const gas=u.throttle>.15&&!u.brake,reverse=u.throttle<-.15,brake=reverse||u.brake;
@@ -124,13 +126,13 @@ function drive(c,u,dt){
  if(!c.drifting){c.charge=Math.max(0,c.charge-dt*(gas?300:145));c.driftTwist=Math.max(0,c.driftTwist-dt*3);c.driftHold=0;if(c.charge===0)c.overheat=0}
  if(brake){c.boost=0;c.drifting=false;c.charge=0}
  c.wasGas=gas;
- let target=gas?d.speed:reverse?-d.reverseSpeed:Math.max(0,v-d.coastDrop);
+ let target=gas?d.speed:reverse?-reverseLimit:Math.max(0,v-d.coastDrop);
  let acceleration=gas?d.acceleration:brake?d.brakeAcceleration:d.coastAcceleration;
  if(c.boost>0&&!brake){target=d.boostSpeed;acceleration=d.boostAcceleration}
  if(c.drifting&&!brake&&c.boost<=0){target=Math.min(target,d.driftSpeed);acceleration=Math.max(acceleration,d.driftAcceleration)}
  if(u.brake&&!reverse)target=0;
  v+=clamp(target-v,-acceleration*dt,acceleration*dt);
- v=clamp(v,-d.reverseSpeed,d.boostSpeed);
+ v=clamp(v,-reverseLimit,d.boostSpeed);
  const turn=(.96+1.45*Math.min(1,Math.abs(v)/8))*(1-.39*Math.min(1,Math.abs(v)/d.speed))*(c.drifting?.79:1);
  if(Math.abs(v)>.15)c.yaw=wrap(c.yaw-u.steer*turn*Math.sign(v)*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);
