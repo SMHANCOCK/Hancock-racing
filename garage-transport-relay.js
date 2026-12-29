@@ -1,7 +1,7 @@
 // Online-only adapter. LAN retains the existing PeerJS implementation.
-import {createTransport as createLANTransport} from './garage-transport.js?v=16';
+import {createTransport as createLANTransport} from './garage-transport.js?v=17';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?v=2';
-export {Room,normalizeOnlineCode,createOnlineCode,networkTag,loadPeer} from './garage-transport.js?v=16';
+export {Room,normalizeOnlineCode,createOnlineCode,networkTag,loadPeer} from './garage-transport.js?v=17';
 export function createTransport(options={}){
  const local=options.local||createLANTransport(options);
  const online=options.online||createSocketTransport({endpoint:options.endpoint||ONLINE_SOCKET_ENDPOINT});

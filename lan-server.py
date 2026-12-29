@@ -76,7 +76,7 @@ def api(action,d):
                         v=s.get(k)
                         if not isinstance(v,(int,float)) or not math.isfinite(v) or not lo<=v<=hi: raise ValueError('Invalid race state.')
                         vals[k]=v
-                    vals['boost']=bool(s.get('boost'));p['state']=vals
+                    vals['boost']=s.get('boost') is True;vals['drifting']=s.get('drifting') is True;vals['braking']=s.get('braking') is True;p['state']=vals
                     if s.get('finished') and vals['progress']>=3: p['finish']=now()-r['startAt']
         else: raise ValueError('Unknown action.')
         return snapshot(r,token)

@@ -1,0 +1,126 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import worker,{FamilyRoom} from './worker.js';import {createSocketTransport,relayOrigin} from '../online-socket.js';
+const pause=()=>new Promise(r=>setTimeout(r,0));
+const codeOf=u=>new URL(u).pathname.split('/').pop();
+class MockSocket {
+ constructor(){this.readyState=0;this.listeners=new Map()}
+ addEventListener(event,f){const a=this.listeners.get(event)||[];a.push(f);this.listeners.set(event,a)}
+ emit(event,data={}){for(const f of this.listeners.get(event)||[])f(data)}
+ send(data){if(this.readyState!==1)throw Error('closed');queueMicrotask(()=>this.peer.emit('message',{data}))}
+ close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;this.peer.readyState=3;queueMicrotask(()=>{this.emit('close',{code,reason});this.peer.emit('close',{code,reason})})}
+}
+function harness(){const rooms=new Map();class Client extends MockSocket {
+ constructor(url){super();const code=codeOf(url);let room=rooms.get(code);if(!room){room=new FamilyRoom({},{});rooms.set(code,room)}const server=new MockSocket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
+ }return {rooms,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:100}),cleanup(){for(const r of rooms.values())r.finish('Test done')}}}
+const racer=(name,extra={})=>({mode:'online',name,car:'mx5',color:'#dd2222',...extra});
+const ready={ready:true,track:'sunset',laps:1};
+
+const profile=(name,extra={})=>racer(name,{tournamentProtocol:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,footballHandoff:1,rosterVersion:8,...extra});
+const standings=s=>Object.fromEntries(s.tournament.standings.map(x=>[x.name,x.points]));
+async function readyStart(clients,track,laps){
+ for(const c of clients)await c.request('ready',{ready:true,track,laps});
+ return clients[0].request('start');
+}
+async function finishCircuit(h,code,clients,order,start){
+ const room=h.rooms.get(code).room;let now=start.startAt+1000;room.clock=()=>now;
+ let s;
+ for(const i of order){now+=1000;s=await clients[i].request('poll',{round:start.round,state:{x:0,y:0,z:0,yaw:0,roll:0,progress:start.laps,finished:true,bestLap:1000}})}
+ return {s,jump:ms=>now+=ms};
+}
+test('actual Worker RPC mixed circuit, motorway and football tournament: same room, ranks, frozen results, no duplicates and winner',async()=>{
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make()),[host,b,c,d]=clients;
+  const initial=await host.request('host',profile('Steve',{track:'sunset',laps:1,tournamentEvents:[{track:'sunset',laps:1},'motorway','football','london']}));
+  const code=initial.code;assert.equal(initial.tournament.phase,'setup');assert.equal(initial.tournament.events.length,4);
+  for(const [i,name] of ['Josie','Edith','Evie'].entries())await clients[i+1].request('join',profile(name,{code}));
+  const server=h.rooms.get(code),keys=[...server.sockets.values()].map(x=>x.key);
+  let start=await readyStart(clients,'sunset',1);assert.equal(start.tournament.phase,'event');const ids=start.players.map(x=>x.id);
+  let {s,jump}=await finishCircuit(h,code,clients,[1,0,2,3],start);
+  assert.equal(s.tournament.phase,'results');assert.equal(s.tournament.completed,1);assert.deepEqual(standings(s),{Josie:10,Steve:6,Edith:3,Evie:1});
+  assert.equal(s.tournament.lastResult.placements[0].id,ids[1]);
+  await assert.rejects(b.request('tournament-next'),/Only the host/);await assert.rejects(host.request('tournament-next'),/moment/);
+  // Beyond normal 12-second circuit result timer still frozen, no duplicate points.
+  jump(70000);for(const client of clients){s=await client.request('poll');assert.equal(s.phase,'race');assert.equal(s.tournament.completed,1)}
+  s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.track,'motorway');assert.equal(s.tournament.index,1);assert.equal(s.tournament.phase,'ready');assert.deepEqual(s.players.map(p=>p.id),ids);assert.ok(s.players.every(p=>!p.ready));
+  start=await readyStart(clients,'motorway',1);
+  let now=start.startAt+1000;server.room.clock=()=>now;
+  for(const [i,score] of [8,2,12,5].entries()){
+   now+=100;s=await clients[i].request('poll',{round:start.round,state:{score,elapsed:now-start.startAt,distance:30*i,offset:i*2,speed:45,steer:0,finished:true}})
+  }
+  assert.equal(s.tournament.completed,2);assert.deepEqual(standings(s),{Edith:13,Steve:12,Josie:11,Evie:4});
+  now+=70000;assert.equal((await b.request('poll')).tournament.completed,2);
+  s=await host.request('tournament-next');assert.equal(s.track,'football');assert.equal(s.phase,'lobby');assert.deepEqual(s.players.map(x=>x.id),ids);
+  start=await readyStart(clients,'football',1);assert.equal(start.integrated,true);assert.equal(start.phase,'lobby');assert.equal(start.tournament.index,2);assert.deepEqual(start.players.map(x=>x.id),ids);
+  await assert.rejects(host.request('return-lobby'),/Finish the tournament/);
+  for(const client of clients)await client.request('ready',{ready:true});
+  s=await host.request('start');assert.equal(s.phase,'match');const football=server.room;let ft=now+50;football.clock=()=>ft;football.lastTick=ft-50;football.match.phase='play';football.match.score.red=2;football.match.score.blue=1;football.match.remaining=.001;
+  s=await b.request('poll');assert.equal(s.phase,'results');assert.equal(s.tournament.completed,3);assert.deepEqual(standings(s),{Edith:23,Steve:22,Josie:17,Evie:10});assert.equal(s.tournament.lastResult.winnerTeam,'red');
+  ft+=70000;assert.equal((await c.request('poll')).phase,'results');
+  s=await host.request('tournament-next');assert.equal(s.track,'london');assert.equal(s.phase,'lobby');assert.deepEqual(s.players.map(x=>x.id),ids);assert.equal(s.tournament.index,3);
+  assert.deepEqual([...server.sockets.values()].map(x=>x.key),keys);
+  start=await readyStart(clients,'london',3);
+  ({s,jump}=await finishCircuit(h,code,clients,[0,1,2,3],start));
+  assert.equal(s.tournament.phase,'complete');assert.equal(s.tournament.finished,true);assert.deepEqual(standings(s),{Steve:32,Edith:26,Josie:23,Evie:11});assert.deepEqual(s.tournament.winners,[ids[0]]);
+  jump(6000);s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.tournament,undefined);assert.equal(s.code,code);assert.deepEqual(s.players.map(x=>x.id),ids);
+ }finally{h.cleanup()}
+});
+test('setup configure/cancel, older joins safely rejected, started roster locked and disconnected racer withdraws',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),c=h.make(),old=h.make();
+  const initial=await a.request('host',profile('Steve',{track:'sunset',laps:1})),code=initial.code;
+  await old.request('join',racer('Legacy',{code}));
+  await assert.rejects(a.request('tournament-config',{events:['sunset','football']}),/latest game link/);
+  await old.request('leave');await b.request('join',profile('Josie',{code}));
+  await assert.rejects(b.request('tournament-config',{events:['sunset','football']}),/Only the host/);
+  await assert.rejects(a.request('tournament-config',{events:['sunset','sunset']}),/different/);
+  let s=await a.request('tournament-config',{events:['football','cliff']});assert.equal(s.track,'football');assert.equal(s.tournament.phase,'setup');
+  s=await a.request('tournament-config',{events:[]});assert.equal(s.tournament,undefined);
+  s=await a.request('tournament-config',{events:[{track:'sunset',laps:1},'football']});assert.equal(s.track,'sunset');
+  await assert.rejects(old.request('join',racer('Legacy',{code})),/latest game link/);
+  await c.request('join',profile('Edith',{code}));
+  const start=await readyStart([a,b,c],'sunset',1);
+  await assert.rejects(old.request('join',profile('Late',{code})),/Tournament already underway/);
+  await assert.rejects(a.request('config',{track:'london',laps:3}),/during|locked/i);
+  await c.request('leave');const result=await finishCircuit(h,code,[a,b],[0,1],start);s=result.s;
+  assert.equal(s.tournament.standings.find(x=>x.name==='Edith').withdrawn,true);assert.equal(s.tournament.standings.find(x=>x.name==='Edith').lastPoints,0);
+  result.jump(6000);s=await a.request('tournament-next');assert.equal(s.track,'football');
+  await readyStart([a,b],'football',1);
+  await b.request('leave');s=await a.request('poll');assert.equal(s.tournament.phase,'complete');assert.equal(s.tournament.reason,'not-enough-racers');
+  s=await a.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.tournament,undefined);
+ }finally{h.cleanup()}
+});
+test('football draw gives 8 each, scores cannot change after final disconnect',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const first=await a.request('host',profile('Steve',{track:'football',laps:1,tournamentEvents:['football','sunset']}));
+  await b.request('join',profile('Josie',{code:first.code}));
+  await readyStart([a,b],'football',1);for(const c of [a,b])await c.request('ready',{ready:true});await a.request('start');
+  const f=h.rooms.get(first.code).room;let now=Date.now()+50;f.clock=()=>now;f.lastTick=now-50;f.match.phase='play';f.match.overtime=true;f.match.score.red=1;f.match.score.blue=1;f.match.remaining=.001;
+  let s=await a.request('poll');assert.deepEqual(standings(s),{Josie:8,Steve:8});assert.equal(s.tournament.lastResult.winnerTeam,null);
+  now+=6000;s=await a.request('tournament-next');assert.equal(s.track,'sunset');
+  // A true two-way tie across the series is covered by the server model;
+  // this race awards unequal actual finishing-place points.
+  const start=await readyStart([a,b],'sunset',3);const r=await finishCircuit(h,first.code,[a,b],[0,1],start);s=r.s;assert.equal(s.tournament.finished,true);assert.deepEqual(standings(s),{Steve:18,Josie:14});
+  const wins=s.tournament.winners;await b.request('leave');assert.deepEqual((await a.request('poll')).tournament.winners,wins);
+ }finally{h.cleanup()}
+});
+test('equal cumulative point totals produce shared first rank and both champion IDs',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),clients=[a,b];
+  const first=await a.request('host',profile('Steve',{track:'sunset',laps:1,tournamentEvents:[{track:'sunset',laps:1},{track:'london',laps:1}]})),code=first.code;
+  await b.request('join',profile('Josie',{code}));
+  let r=await finishCircuit(h,code,clients,[0,1],await readyStart(clients,'sunset',1));r.jump(6000);
+  await a.request('tournament-next');r=await finishCircuit(h,code,clients,[1,0],await readyStart(clients,'london',1));
+  assert.equal(r.s.tournament.finished,true);assert.deepEqual(standings(r.s),{Josie:16,Steve:16});
+  assert.ok(r.s.tournament.standings.every(p=>p.rank===1));assert.equal(r.s.tournament.winners.length,2);
+ }finally{h.cleanup()}
+});
+
+test('football first event pre-match withdrawal ends a zero-event tournament without a champion',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const first=await a.request('host',profile('Steve',{track:'football',laps:1,tournamentEvents:['football','sunset']}));
+  await b.request('join',profile('Josie',{code:first.code}));
+  await readyStart([a,b],'football',1);await b.request('leave');
+  const s=await a.request('poll');assert.equal(s.phase,'lobby');assert.equal(s.tournament.finished,true);assert.equal(s.tournament.completed,0);assert.deepEqual(s.tournament.winners,[]);assert.equal(s.tournament.nextAt,0);
+  const back=await a.request('tournament-next');assert.equal(back.phase,'lobby');assert.equal(back.tournament,undefined);assert.equal(back.code,first.code);
+ }finally{h.cleanup()}
+});

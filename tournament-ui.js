@@ -1,0 +1,86 @@
+// Shared tournament standings view. The room owns all scores and ordering.
+export const TOURNAMENT_MAPS={
+ sunset:{name:'Sunset Raceway',art:'hancock-track-art/sunset-circuit.jpg'},
+ london:{name:'Metro Grand Prix',art:'hancock-track-art/metro-grand-prix.jpg'},
+ cliff:{name:'Cliffhanger',art:'hancock-track-art/cliffhanger.jpg'},
+ motorway:{name:'Motorway Mayhem',art:'hancock-track-art/motorway-sunset.webp'},
+ football:{name:'Car Football',art:'hancock-track-art/car-football.webp'}
+};
+export function tournamentMapName(id){return TOURNAMENT_MAPS[id]?.name||String(id||'Event')}
+export function installTournamentStyles(){
+ if(document.getElementById('hrcTournamentStyle'))return;
+ const style=document.createElement('style');style.id='hrcTournamentStyle';style.textContent=`
+ .hrc-tournament{width:100%;min-width:0;box-sizing:border-box;display:grid;gap:clamp(4px,1.2vh,10px);padding:clamp(8px,2vh,16px);background:#f4eee3;color:#28231e;border:1px solid #b6aa96;border-top:4px solid #b6252a;border-radius:8px;text-align:left;font-family:system-ui,sans-serif;box-shadow:0 3px 12px #0002}
+ .hrc-tournament[hidden]{display:none!important}
+ .hrc-tour-kicker{font-size:clamp(10px,2vh,13px);font-weight:850;letter-spacing:.12em;color:#a52729;text-transform:uppercase}
+ .hrc-tour-heading{font-size:clamp(19px,4.8vh,36px);line-height:1.02;font-weight:950;font-style:italic;letter-spacing:-.035em;text-transform:uppercase;overflow-wrap:anywhere}
+ .hrc-tour-eventline{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;color:#564c42;font-size:clamp(10px,2.25vh,14px);font-weight:650}
+ .hrc-tour-progress{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+ .hrc-tour-progress span{width:clamp(20px,4vw,70px);height:5px;border-radius:4px;background:#d8cfc0}
+ .hrc-tour-progress span.done{background:#b6252a}
+ .hrc-tour-grid{display:grid;gap:4px;min-width:0}
+ .hrc-tour-row{display:grid;grid-template-columns:clamp(28px,6vw,55px) minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr);gap:clamp(4px,1vw,10px);align-items:center;min-height:clamp(32px,8vh,58px);background:#fffaf1;border:1px solid #d8cfc0;border-radius:5px;padding:4px clamp(4px,1vw,10px);font-size:clamp(11px,2.8vh,20px);font-weight:700;color:#29231f}
+ .hrc-tour-row.head{min-height:20px;background:transparent;border:0;padding-block:0;font-size:clamp(9px,1.8vh,12px);text-transform:uppercase;color:#67594b}
+ .hrc-tour-row span:first-child,.hrc-tour-row b{text-align:center;font-variant-numeric:tabular-nums}
+ .hrc-tour-row span:nth-child(2){overflow-wrap:anywhere}
+ .hrc-tour-row.champ{background:#fff1c7;border-color:#c58b33}
+ .hrc-tour-row.you{box-shadow:inset 3px 0 #b6252a}
+ .hrc-tour-row b:nth-child(3){font-size:.85em;white-space:nowrap} .hrc-tour-row b:last-child{color:#aa2329;font-size:1.15em}
+ .hrc-tour-note{font-size:clamp(10px,2vh,13px);font-weight:650;color:#67594b}
+ .hrc-tour-select{display:grid;gap:8px;color:#27221c}
+ .hrc-tour-select p{margin:0;color:#50463b!important;text-shadow:none!important;font-size:clamp(11px,2.4vh,15px);font-weight:640}
+ .hrc-tour-select-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+ .hrc-tour-select-grid button{min-width:0;position:relative;border:2px solid #a99b88!important;background:#f6f0e4!important;color:#322a20!important;border-radius:6px!important;padding:0!important;overflow:hidden;display:grid;grid-template-rows:minmax(65px,1fr) auto;box-shadow:none!important;text-transform:none!important;touch-action:manipulation}
+ .hrc-tour-select-grid button[aria-pressed=true]{border-color:#b6252a!important;box-shadow:0 0 0 1px #b6252a!important}
+ .hrc-tour-select-grid img{width:100%;height:clamp(64px,20vh,150px);object-fit:cover;display:block}
+ .hrc-tour-select-grid strong{font-size:clamp(10px,2.6vh,15px);min-height:35px;line-height:1.1;padding:5px;display:grid;place-items:center}
+ .hrc-tour-select-grid i{position:absolute;left:5px;top:5px;display:grid;place-items:center;background:#2e2b27d9;color:white;border-radius:50%;width:26px;height:26px;font:bold 15px system-ui}
+ .hrc-tour-select-grid [aria-pressed=true] i{background:#b6252a}
+ .hrc-tour-select-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+ .hrc-tour-select-footer button{padding:9px 14px!important;border-radius:5px!important;min-height:42px;background:#b6252a!important;color:#fff!important;border:0!important;font:850 13px system-ui!important}
+ .hrc-tour-select-footer button:disabled{opacity:.4}
+ .hrc-tour-select-list{display:flex;gap:5px;flex-wrap:wrap;font-size:clamp(10px,2vh,13px);font-weight:700}
+ .hrc-tour-select-list span{padding:4px 6px;background:#e3dace;border-radius:4px}
+ .hrc-tour-option{background:linear-gradient(135deg,#171716,#3f3025)!important;justify-content:center!important;color:#fff4c5!important;display:flex!important;flex-direction:column!important;min-height:90px!important;gap:4px!important;text-align:center}
+ .hrc-tour-option .cup{font-size:clamp(26px,7vh,52px);line-height:1}
+ .hrc-tour-option strong{color:#fff4c5!important}
+ .hrc-tour-option small{font-weight:650;color:#fff9}
+ @media(max-width:650px) and (orientation:portrait){.hrc-tour-select-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hrc-tour-select-grid img{height:99px}.hrc-tour-heading{font-size:21px}}
+ @media(orientation:landscape) and (max-height:450px){.hrc-tournament{padding:6px;gap:4px}.hrc-tour-row{min-height:26px;padding-block:2px}.hrc-tour-heading{font-size:20px}.hrc-tour-select-grid{gap:5px}.hrc-tour-select-grid img{height:clamp(46px,16vh,80px)}.hrc-tour-select-grid strong{min-height:26px}}
+ `;document.head.append(style);
+}
+function el(tag,cls,html){const n=document.createElement(tag);if(cls)n.className=cls;if(html!==undefined)n.textContent=html;return n}
+export function renderTournamentStandings(container,t,you){
+ if(!container)return false;
+ const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
+ container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;return false}
+ installTournamentStyles();
+ // Repainting only on a changed standings snapshot avoids flicker and extra DOM work.
+ const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
+ const completed=Number(t.completed)||0,total=t.events.length,finished=!!t.finished,standings=t.standings;
+ const box=el('section','hrc-tournament');box.setAttribute('aria-label','Tournament standings');
+ box.append(el('div','hrc-tour-kicker',finished?'HANCOCK RACING CO. / CUP COMPLETE':'HANCOCK RACING CO. / TOURNAMENT'));
+ const champIds=new Set(t.winners||[]);const top=finished?standings.filter(p=>champIds.has(p.id)):standings.filter(p=>p.rank===1&&!p.withdrawn);
+ const heading=finished?(t.reason?'TOURNAMENT ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'TOURNAMENT COMPLETE'):'OVERALL STANDINGS';
+ box.append(el('strong','hrc-tour-heading',heading));
+ const row=el('div','hrc-tour-eventline');const latest=completed>0?t.events[completed-1]:null;
+ row.append(el('span','',completed+' / '+total+' EVENTS COMPLETE'+(latest?' · '+tournamentMapName(latest.track||latest):'')));
+ const progress=el('div','hrc-tour-progress');for(let i=0;i<total;i++)progress.append(el('span',i<completed?'done':''));progress.setAttribute('aria-label',completed+' of '+total+' events completed');row.append(progress);box.append(row);
+ const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
+ for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.append(el('span','',p.rank??'—'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));table.append(r)}
+ box.append(table);const next=t.events[completed];
+ box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
+ container.replaceChildren(box);return true;
+}
+export function openTournamentPicker(container,{selected,onApply,onBack}){
+ installTournamentStyles();
+ const chosen=Array.isArray(selected)&&selected.length?selected.map(e=>e.track||e):Object.keys(TOURNAMENT_MAPS);
+ const wrapper=el('div','hrc-tour-select');
+ const subtitle=el('p','', 'Select events in the order you want to play them. All five are included by default.');
+ const grid=el('div','hrc-tour-select-grid'),list=el('div','hrc-tour-select-list'),footer=el('div','hrc-tour-select-footer');
+ const summary=el('p',''),apply=el('button','','CONFIRM TOURNAMENT →'),all=el('button','','SELECT ALL');apply.type=all.type='button';footer.append(summary,all,apply);
+ const rules=el('p','','Circuit & motorway: 10 / 6 / 3 / 1 points. Football: winners 10, losing team 6, draw 8 each.');
+ function render(){grid.replaceChildren();list.replaceChildren();for(const [id,map] of Object.entries(TOURNAMENT_MAPS)){const i=chosen.indexOf(id),btn=el('button','','');btn.type='button';btn.dataset.event=id;btn.setAttribute('aria-pressed',String(i!==-1));const image=el('img');image.src=map.art;image.alt='';btn.append(image,el('strong','',map.name),el('i','',i===-1?'+':i+1));btn.onclick=()=>{if(i===-1)chosen.push(id);else chosen.splice(i,1);render();grid.querySelector('[data-event="'+id+'"]').focus()};grid.append(btn)}chosen.forEach((id,i)=>list.append(el('span','',(i+1)+'. '+tournamentMapName(id))));summary.textContent=chosen.length+' EVENTS SELECTED · MINIMUM 2';apply.disabled=chosen.length<2}
+ all.onclick=()=>{chosen.splice(0,chosen.length,...Object.keys(TOURNAMENT_MAPS));render()};apply.onclick=()=>{if(chosen.length>=2)onApply([...chosen])};
+ wrapper.append(subtitle,grid,list,rules,footer);container.replaceChildren(wrapper);render();return wrapper;
+}

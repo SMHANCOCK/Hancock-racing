@@ -18,14 +18,14 @@ function profile(d){
 // Shared player construction also makes integrated football joins safely
 // returnable to a racing lobby without changing the player's identity.
 export function createRacePlayer(d,slot,now,id=randomId()){
- return {...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:d.motorwayContactVersion===1?1:0,contactPose:null,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+ return {...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:d.motorwayContactVersion===1?1:0,contactPose:null,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null;this.motorwayContactState=new MotorwayRoomContacts()}
  // Rebuild a fresh lobby using the original keys, IDs, paint and loadouts.
  // Preserve a prior slot where possible, and compact gaps if required.
  restorePlayers(entries,host,round){
-  if(this.phase!=='lobby'||this.players.size||this.track==='football')throw Error('Invalid racing lobby restore.');
+  if(this.phase!=='lobby'||this.players.size)throw Error('Invalid racing lobby restore.');
   this.host=host;this.round=round;
   const used=new Set();for(const [key,source] of entries){
    const slot=Number.isInteger(source.slot)&&source.slot>=0&&source.slot<this.maxPlayers&&!used.has(source.slot)?source.slot:Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>!used.has(i));
@@ -44,7 +44,7 @@ export class Room {
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayContacts:this.motorwayContacts(),motorwayContactEvents:this.motorwayContacts()?this.motorwayContactState.read(this.clock()):[],motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,motorwayContactVersion:p.motorwayContactVersion??0,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayContacts:this.motorwayContacts(),motorwayContactEvents:this.motorwayContacts()?this.motorwayContactState.read(this.clock()):[],motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,motorwayContactVersion:p.motorwayContactVersion??0,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,tournamentProtocol:p.tournamentProtocol??0,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  motorwayContacts(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayContactVersion===1)}
  motorwayDraftVersion(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayDraftVersion===2)?2:1}
@@ -130,7 +130,7 @@ export class Room {
     const out={};for(const [k,lo,hi] of [['x',-1000,1000],['y',-100,100],['z',-1000,1000],['yaw',-100000,100000],['roll',-2,2],['progress',0,this.laps+.999]]){
      const v=s[k];if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid race state.');out[k]=v;
     }
-    out.boost=s.boost===true;out.sampleAt=t;p.state=out;if(Number.isFinite(s.bestLap)&&s.bestLap>=1000&&s.bestLap<=t-this.startAt+1000)p.bestLap=Math.min(p.bestLap??Infinity,Math.round(s.bestLap));if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
+    out.boost=s.boost===true;out.drifting=s.drifting===true;out.braking=s.braking===true;out.sampleAt=t;p.state=out;if(Number.isFinite(s.bestLap)&&s.bestLap>=1000&&s.bestLap<=t-this.startAt+1000)p.bestLap=Math.min(p.bestLap??Infinity,Math.round(s.bestLap));if(s.finished===true&&out.progress>=this.laps){p.finish=t-this.startAt;p.finishPlace=++this.finishCount;this.advance(t)}
     }
    }
   }else if(action==='leave'){this.drop(key);return {ok:true}}

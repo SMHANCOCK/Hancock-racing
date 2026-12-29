@@ -1,3 +1,4 @@
+import {sampleRaceVfx} from './circuit-vfx.js?v=1';
 // Online Family only: paced position updates, independent of request RTT.
 // Limit outstanding requests so a slow socket cannot accumulate stale poses.
 export function createRaceStream({send,onSnapshot,onError,interval=60,maxInFlight=6}){
@@ -53,10 +54,10 @@ export function sampleOnlinePose(m,now,out={}){
  m.lastNow=now;const t=m.cursor;
  while(h.length>2&&h[1].time<=t)h.shift();
  const a=h[0],b=h[1]||a;
- if(t<=a.time||a===b){Object.assign(out,a);return out}
+ if(t<=a.time||a===b){Object.assign(out,a);return sampleRaceVfx(out,a,h.at(-1).time,now)}
  const span=b.time-a.time;
  const d=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
- if(span<=0||span>500||d>12+span*.11){Object.assign(out,t<b.time?a:b);return out}
+ if(span<=0||span>500||d>12+span*.11){const pose=t<b.time?a:b;Object.assign(out,pose);return sampleRaceVfx(out,pose,h.at(-1).time,now)}
  let k=(t-a.time)/span;
  if(k>1){
   const prediction=clamp(m.gap*1.2+m.jitter,90,160);
@@ -64,5 +65,5 @@ export function sampleOnlinePose(m,now,out={}){
  }
  out.x=mix(a.x,b.x,k);out.y=mix(a.y,b.y,k);out.z=mix(a.z,b.z,k);
  out.yaw=a.yaw+angle(a.yaw,b.yaw)*Math.min(k,1.5);
- out.roll=mix(a.roll,b.roll,Math.min(k,1));out.boost=(k<.5?a:b).boost;return out;
+ out.roll=mix(a.roll,b.roll,Math.min(k,1));return sampleRaceVfx(out,k<.5?a:b,h.at(-1).time,now);
 }

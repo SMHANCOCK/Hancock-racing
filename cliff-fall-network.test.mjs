@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Room} from './online-relay/room-state.js';
+import {raceVfxFlags} from './circuit-vfx.js';
 
 // Exercise the exact pose serializer used by the game, against the online relay validator.
 const source=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const line=source.split('\n').find(line=>line.trim().startsWith('pose:finished=>'));
 assert.ok(line,'Game pose serializer not found');
 const player={group:{position:{x:15,y:0,z:25},rotation:{y:1,z:0}},t:.37,exhaust:{visible:false},runBestLap:Infinity};
-const pose=new Function('player','lanRaceLaps','completedLaps','clamp','return ('+line.trim().replace(/^pose:/,'').replace(/,$/,'')+')');
-const sample=(finished=false,laps=1)=>pose(player,3,laps,(v,a,b)=>Math.max(a,Math.min(b,v)))(finished);
+const pose=new Function('player','lanRaceLaps','completedLaps','clamp','raceVfxFlags','return ('+line.trim().replace(/^pose:/,'').replace(/,$/,'')+')');
+const sample=(finished=false,laps=1)=>pose(player,3,laps,(v,a,b)=>Math.max(a,Math.min(b,v)),raceVfxFlags)(finished);
 let now=1000;
 const room=new Room('ABCD2345',()=>now,{track:'cliff',laps:3,mode:'online',maxPlayers:4});
 room.register('host',{name:'Host',car:'mx5',color:'#dd2222'},true);

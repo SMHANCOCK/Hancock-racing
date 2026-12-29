@@ -1,0 +1,88 @@
+// Server-owned mixed-event standings. This state lives with the relay room
+// and survives racing/football view changes; clients never submit points.
+const TRACKS=new Set(['sunset','london','cliff','motorway','football']);
+const PLACES=[10,6,3,1];
+export const TOURNAMENT_PROTOCOL=1,TOURNAMENT_RESULT_HOLD_MS=5000;
+export function tournamentEvents(value){
+ if(!Array.isArray(value)||value.length<2||value.length>5)throw Error('Choose 2–5 different tournament events.');
+ const list=value.map(entry=>{
+  const track=typeof entry==='string'?entry:entry?.track;
+  if(!TRACKS.has(track))throw Error('Choose a valid tournament event.');
+  const laps=track==='motorway'||track==='football'?1:typeof entry==='string'?3:entry.laps??3;
+  if(!Number.isInteger(laps)||laps<1||laps>10)throw Error('Choose 1–10 laps for circuit events.');
+  return {track,laps};
+ });
+ if(new Set(list.map(e=>e.track)).size!==list.length)throw Error('Tournament events must be different.');
+ return list;
+}
+export function requireTournamentPlayers(players,events){
+ if(players.some(p=>p.tournamentProtocol!==TOURNAMENT_PROTOCOL))throw Error('Everyone must open the latest game link for tournaments.');
+ if(events.some(e=>e.track==='football')&&players.some(p=>p.footballHandoff!==1))throw Error('Everyone must update for Car Football.');
+ if(events.some(e=>e.track==='motorway')&&players.some(p=>p.motorwayProtocol!==2))throw Error('Everyone must update for Motorway Mayhem.');
+}
+const active=room=>[...room.players.values()].filter(p=>!p.disconnected);
+const placementPoints=rank=>PLACES[rank-1]??0;
+export class TournamentSeries{
+ constructor(events){this.events=tournamentEvents(events);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.nextAt=0;this.reason=null}
+ get locked(){return this.phase!=='setup'}
+ get result(){return this.phase==='results'||this.phase==='complete'}
+ get current(){return this.events[this.index]}
+ begin(room){
+  if(this.phase==='setup'){
+   const players=active(room);requireTournamentPlayers(players,this.events);
+   for(const p of players)this.members.set(p.id,{id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null});
+  }
+  if(this.phase==='setup'||this.phase==='ready')this.phase='event';
+ }
+ withdraw(id){if(this.phase==='complete')return;const p=this.members.get(id);if(p)p.withdrawn=true}
+ ensureEnough(room){
+  if(this.locked&&active(room).length<2&&(this.phase==='ready'||this.phase==='results'||this.phase==='event'&&room.phase==='lobby')){
+   this.phase='complete';this.reason='not-enough-racers';
+  }
+ }
+ record(room){
+  if(this.phase!=='event'||this.results.some(r=>r.index===this.index))return false;
+  const football=room.kind==='football';
+  if(football?room.phase!=='results'||!room.match:room.phase!=='race'||!room.returnAt)return false;
+  const participants=[...room.players.values()],placements=[];
+  let winnerTeam=null;
+  if(football){
+   winnerTeam=room.match.winner??null;
+   for(const p of participants){
+    const rank=p.disconnected?null:!winnerTeam||p.team===winnerTeam?1:2;
+    placements.push({id:p.id,rank,points:rank===null?0:!winnerTeam?8:rank===1?10:6,team:p.team});
+   }
+  }else{
+   for(const p of participants){
+    const rank=p.finish!==null&&Number.isInteger(p.finishPlace)?p.finishPlace:null;
+    placements.push({id:p.id,rank,points:rank===null?0:placementPoints(rank),finish:p.finish,...(room.track==='motorway'?{score:p.state?.score??0}:{})});
+   }
+  }
+  for(const p of this.members.values()){
+   const place=placements.find(x=>x.id===p.id)||{id:p.id,rank:null,points:0};
+   if(!placements.some(x=>x.id===p.id))placements.push(place);
+   p.lastPoints=place.points;p.lastRank=place.rank;p.points+=place.points;
+  }
+  placements.sort((a,b)=>(a.rank??999)-(b.rank??999)||a.id.localeCompare(b.id));
+  this.results.push({index:this.index,track:this.current.track,placements,...(football?{winnerTeam,score:{...room.match.score}}:{})});
+  this.phase=this.index===this.events.length-1?'complete':'results';this.nextAt=room.clock()+TOURNAMENT_RESULT_HOLD_MS;
+  this.ensureEnough(room);return true;
+ }
+ standings(room){
+  const rows=this.locked?[...this.members.values()]:active(room).map(p=>({id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null}));
+  const sorted=rows.map(p=>({...p})).sort((a,b)=>Number(a.withdrawn)-Number(b.withdrawn)||b.points-a.points||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  let place=0,prev=null,rank=0;
+  for(const p of sorted){if(p.withdrawn){p.rank=null;continue}place++;if(p.points!==prev){rank=place;prev=p.points}p.rank=rank}
+  return sorted;
+ }
+ snapshot(room){
+  const standings=this.standings(room),finished=this.phase==='complete';
+  return {protocol:TOURNAMENT_PROTOCOL,phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
+ }
+ next(room){
+  if(!this.result)throw Error('Wait for this tournament event to finish.');
+  if(room.clock()<this.nextAt)throw Error('Give everyone a moment to see the tournament standings.');
+  if(this.phase==='complete')return null;
+  this.index++;this.phase='ready';this.nextAt=0;return this.current;
+ }
+}
