@@ -1,0 +1,155 @@
+/* Heritage motorway driving HUD. Deliberately scoped to the race overlay. */
+@font-face{font-family:'Hancock Heritage';src:url('menu-assets/BarlowCondensed-BoldItalic.woff') format('woff');font-weight:700;font-style:italic;font-display:swap}
+html[data-hrc-page="motorway"] body #hud{
+  --hm-cream:#fff8e9;--hm-muted:#cfc9bc;--hm-ink:#192129;--hm-red:#b01926;--hm-line:#ffffff40;
+  --hm-edge:clamp(7px,1.4vw,22px);--hm-gutter:clamp(4px,.8vw,12px);
+  --hm-safe-t:var(--hrc-safe-t,env(safe-area-inset-top,0px));
+  --hm-safe-r:var(--hrc-safe-r,env(safe-area-inset-right,0px));
+  --hm-safe-b:var(--hrc-safe-b,env(safe-area-inset-bottom,0px));
+  --hm-safe-l:var(--hrc-safe-l,env(safe-area-inset-left,0px));
+  --hm-crest:clamp(32px,6.2vh,50px);--hm-control:clamp(52px,10vh,84px);
+  padding:0!important;color:var(--hm-cream);
+}
+html[data-hrc-page="motorway"] body #hud .raceHeader{
+  padding:calc(var(--hm-safe-t) + 5px) calc(var(--hm-safe-r) + var(--hm-edge)) 6px calc(var(--hm-safe-l) + var(--hm-edge))!important;
+  background:rgba(25,33,41,.95)!important;border-bottom:2px solid var(--hm-red)!important;box-shadow:none!important;
+}
+html[data-hrc-page="motorway"] body #hud .headerRibbon{display:none!important}
+html[data-hrc-page="motorway"] body #hud .hudtop{
+  grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)!important;align-items:stretch!important;gap:var(--hm-gutter)!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudstat{
+  display:flex!important;flex-direction:column;justify-content:center;width:auto!important;max-width:180px!important;
+  min-width:0;min-height:0!important;height:100%!important;align-self:stretch;justify-self:start;
+  padding:4px 12px!important;background:rgba(255,255,255,.055)!important;border:1px solid var(--hm-line)!important;
+  border-left:3px solid var(--hm-red)!important;border-radius:5px!important;box-shadow:none!important;
+}
+html[data-hrc-page="motorway"] body #hud #overStat{min-width:min(100%,155px)}
+html[data-hrc-page="motorway"] body #hud .hudstat small{
+  color:var(--hm-muted)!important;font:800 clamp(9px,1.6vh,13px)/1.15 system-ui,sans-serif!important;
+  letter-spacing:.08em;white-space:nowrap;
+}
+html[data-hrc-page="motorway"] body #hud .statNumber{margin-top:1px!important;gap:5px!important;min-width:0}
+html[data-hrc-page="motorway"] body #hud .hudstat strong{
+  color:var(--hm-cream)!important;font:italic 700 clamp(24px,5.2vh,44px)/.95 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  font-variant-numeric:tabular-nums;letter-spacing:0;text-shadow:none!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudstat[data-wide="yes"] strong{font-size:clamp(21px,4.4vh,35px)!important;}
+html[data-hrc-page="motorway"] body #hud .hudstat .raceIcon{
+  color:var(--hm-muted)!important;max-width:28px;max-height:26px;
+}
+html[data-hrc-page="motorway"] body #hud .hudcenter{
+  display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:8px!important;text-align:left;text-shadow:none!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudLogo{
+  position:static!important;transform:none!important;width:var(--hm-crest)!important;height:var(--hm-crest)!important;
+  margin:0!important;flex:0 0 var(--hm-crest)!important;object-fit:contain;border:none!important;filter:none!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudcenter .runTitle{
+  color:var(--hm-cream)!important;font:italic 700 clamp(16px,3.2vh,27px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  white-space:normal!important;letter-spacing:0;
+}
+html[data-hrc-page="motorway"] body #hud .hudcenter .distance{
+  color:var(--hm-muted)!important;font:700 clamp(10px,1.8vh,15px)/1.15 system-ui,sans-serif!important;
+  margin-top:3px!important;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+html[data-hrc-page="motorway"] body #hud .hudright{display:flex!important;justify-content:flex-end;align-items:stretch;gap:var(--hm-gutter)!important}
+html[data-hrc-page="motorway"] body #hud #bestStat{flex:1;max-width:144px!important}
+html[data-hrc-page="motorway"] body #hud button{
+  color:var(--hm-cream)!important;background:rgba(25,33,41,.94)!important;border:1px solid #bdb7aa!important;
+  border-radius:7px!important;box-shadow:none!important;touch-action:none;
+}
+html[data-hrc-page="motorway"] body #hud button:is(:hover,:focus-visible){background:#36434c!important}
+html[data-hrc-page="motorway"] body #hud button:focus-visible{outline:2px solid var(--hm-cream);outline-offset:2px}
+html[data-hrc-page="motorway"] body #hud button:is(.active,:active){background:var(--hm-red)!important;border-color:#f0d7ce!important}
+html[data-hrc-page="motorway"] body #hud #pause{
+  width:clamp(44px,7.5vh,58px)!important;height:clamp(44px,7.5vh,58px)!important;min-width:44px!important;min-height:44px!important;align-self:center;
+}
+html[data-hrc-page="motorway"] body.onlineSurvival #hud #pause{display:none!important}
+html[data-hrc-page="motorway"] body #hud .hudbottom{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,auto) minmax(0,1fr)!important;
+  align-items:center;gap:var(--hm-gutter)!important;min-height:0!important;
+  padding:6px calc(var(--hm-safe-r) + var(--hm-edge)) calc(var(--hm-safe-b) + 8px) calc(var(--hm-safe-l) + var(--hm-edge))!important;
+  background:linear-gradient(0deg,rgba(25,33,41,.80),rgba(25,33,41,.23) 64%,transparent)!important;
+  border:0!important;box-shadow:none!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom::before,
+html[data-hrc-page="motorway"] body #hud .hudbottom::after,
+html[data-hrc-page="motorway"] body #hud .speed::before,
+html[data-hrc-page="motorway"] body #hud .speed::after{content:none!important;display:none!important}
+html[data-hrc-page="motorway"] body #hud .hudbottom>.touch-area{justify-self:start;min-width:0}
+html[data-hrc-page="motorway"] body #hud .hudbottom>.touch{justify-self:end}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch{
+  display:grid!important;grid-template-columns:repeat(2,minmax(44px,var(--hm-control)))!important;
+  gap:var(--hm-gutter)!important;min-width:0;width:auto!important;
+}
+html[data-hrc-page="motorway"] body #hud .touch button{
+  width:var(--hm-control)!important;height:var(--hm-control)!important;min-width:44px!important;min-height:44px!important;
+  padding:0!important;font:800 clamp(10px,1.65vh,14px)/1.1 system-ui,sans-serif!important;letter-spacing:.02em!important;
+}
+html[data-hrc-page="motorway"] body #hud .touch #gas{background:#8e1924ed!important;border-color:#eee0d0a8!important}
+html[data-hrc-page="motorway"] body #hud .touch #gas:is(.active,:active){background:#d22d39!important}
+html[data-hrc-page="motorway"] body #hud .touch .steerIcon{height:clamp(24px,5vh,42px)!important;width:clamp(24px,5vh,42px)!important}
+html[data-hrc-page="motorway"] body #hud .speed{
+  width:clamp(76px,12vh,120px)!important;height:var(--hm-control)!important;min-height:44px;
+  background:rgba(25,33,41,.96)!important;border:1px solid #beb6a8;border-top:3px solid var(--hm-red);
+  border-radius:7px;color:var(--hm-cream)!important;font:italic 700 clamp(29px,6.6vh,50px)/.92 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  box-shadow:none;text-shadow:none!important;padding:3px 7px!important;
+}
+html[data-hrc-page="motorway"] body #hud .speed small{color:var(--hm-muted)!important;font:800 clamp(9px,1.5vh,13px)/1 system-ui,sans-serif!important;letter-spacing:.1em!important;margin-top:2px!important;}
+html[data-hrc-page="motorway"] body #hud #onlineRivals:not([hidden]){
+  display:flex!important;justify-content:center;gap:4px!important;background:transparent!important;border:none!important;
+  padding:4px calc(var(--hm-safe-r) + var(--hm-edge)) 0 calc(var(--hm-safe-l) + var(--hm-edge))!important;
+}
+html[data-hrc-page="motorway"] body #hud #onlineRivals .onlineRival{
+  display:flex!important;align-items:center;gap:5px!important;min-height:25px!important;max-width:180px!important;
+  background:rgba(25,33,41,.92)!important;border:1px solid #bdb7aa8f;border-radius:5px!important;
+  padding:4px 7px!important;font:700 clamp(10px,1.7vh,13px)/1.15 system-ui,sans-serif!important;color:var(--hm-cream);
+}
+html[data-hrc-page="motorway"] body #hud #onlineRivals .onlineRival b{color:#ffd1ac!important}
+html[data-hrc-page="motorway"] body #hud #onlineRivals .onlineRival.you{border:2px solid var(--hm-red)!important}
+html[data-hrc-page="motorway"] body #hud #onlineRivals .onlineRival.out{opacity:.65}
+html[data-hrc-page="motorway"] body #hud #warning:not([hidden]){
+  width:auto!important;max-width:calc(100% - var(--hm-safe-l) - var(--hm-safe-r) - 14px)!important;
+  background:rgba(25,33,41,.95)!important;color:#ffe2a6!important;border:1px solid #edbd6e!important;
+  margin:4px auto 0!important;padding:4px 9px!important;border-radius:5px!important;min-height:29px!important;
+  transform:none!important;box-shadow:none!important;gap:7px!important;font:800 clamp(10px,1.7vh,14px)/1.2 system-ui,sans-serif!important;
+}
+html[data-hrc-page="motorway"] body #hud #warning>*{transform:none!important}
+html[data-hrc-page="motorway"] body #hud .warningStripes{display:none!important}
+html[data-hrc-page="motorway"] body #hud .warning .warningSign{width:19px!important;height:19px!important;flex-basis:19px!important;color:#edbd6e!important}
+html[data-hrc-page="motorway"] body.spectating #hud .hudbottom{display:flex!important}
+html[data-hrc-page="motorway"] body #hud #spectatorControls button{min-height:44px}
+html[data-hrc-page="motorway"] body #hud #spectatorControls .watchName{color:var(--hm-cream)!important}
+@media(orientation:portrait){
+ html[data-hrc-page="motorway"] body #hud{--hm-control:clamp(49px,15vw,88px);--hm-crest:clamp(25px,7.4vw,42px);--hm-edge:7px;--hm-gutter:5px}
+ html[data-hrc-page="motorway"] body #hud .hudtop{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr) minmax(0,1.35fr)!important}
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudtop{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr)!important}
+ html[data-hrc-page="motorway"] body #hud .hudstat{padding:4px 5px!important;max-width:none!important;min-width:0!important}
+ html[data-hrc-page="motorway"] body #hud #bestStat{max-width:none!important}
+ html[data-hrc-page="motorway"] body #hud .hudstat small{font-size:clamp(9px,2.8vw,13px)!important;letter-spacing:0}
+ html[data-hrc-page="motorway"] body #hud .hudstat strong{font-size:clamp(24px,8vw,42px)!important}
+ html[data-hrc-page="motorway"] body #hud .hudstat[data-wide="yes"] strong{font-size:clamp(21px,6vw,33px)!important}
+ html[data-hrc-page="motorway"] body #hud .hudstat .raceIcon{display:none!important}
+ html[data-hrc-page="motorway"] body #hud .hudcenter{gap:4px!important}
+ html[data-hrc-page="motorway"] body #hud .hudcenter .runTitle{font-size:clamp(12px,3.6vw,20px)!important}
+ html[data-hrc-page="motorway"] body #hud .hudcenter .distance{font-size:clamp(10px,2.9vw,14px)!important}
+ html[data-hrc-page="motorway"] body #hud #pause{width:44px!important;height:44px!important}
+ html[data-hrc-page="motorway"] body #hud .hudbottom{grid-template-columns:minmax(0,1fr) minmax(56px,.63fr) minmax(0,1fr)!important}
+ html[data-hrc-page="motorway"] body #hud .hudbottom>.touch-area,
+ html[data-hrc-page="motorway"] body #hud .hudbottom>.touch{width:100%!important}
+ html[data-hrc-page="motorway"] body #hud .hudbottom .touch{width:100%!important;grid-template-columns:repeat(2,minmax(44px,1fr))!important}
+ html[data-hrc-page="motorway"] body #hud .touch button{width:100%!important;height:var(--hm-control)!important}
+ html[data-hrc-page="motorway"] body #hud .touch .pedal{font-size:clamp(9px,2.7vw,14px)!important;letter-spacing:0!important}
+ html[data-hrc-page="motorway"] body #hud .speed{width:100%!important;height:var(--hm-control)!important;font-size:clamp(28px,8.9vw,45px)!important}
+ html[data-hrc-page="motorway"] body #hud #onlineRivals:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-hrc-page="motorway"] body #hud #onlineRivals .onlineRival{max-width:none!important;width:100%}
+}
+@media(orientation:portrait) and (max-width:350px){
+ html[data-hrc-page="motorway"] body #hud{--hm-edge:5px;--hm-gutter:4px}
+ html[data-hrc-page="motorway"] body #hud .hudtop{grid-template-columns:minmax(0,.9fr) minmax(0,1.03fr) minmax(0,1.5fr)!important}
+ html[data-hrc-page="motorway"] body #hud .hudcenter .runTitle{font-size:12px!important}
+ html[data-hrc-page="motorway"] body #hud .hudLogo{width:24px!important;height:24px!important;flex-basis:24px!important}
+}
+/* Preserve original hidden-state semantics despite responsive layout declarations. */
+html[data-hrc-page="motorway"] body #hud[hidden],html[data-hrc-page="motorway"] body #hud [hidden]{display:none!important}

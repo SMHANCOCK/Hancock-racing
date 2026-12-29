@@ -1,0 +1,10 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
+const home=readFileSync('index.html','utf8'),motorway=readFileSync('motorway-mayhem.html','utf8'),shell=readFileSync('play.html','utf8');
+const version=home.match(/<title>HANCOCK Racing Co\. v(\d+)\.(\d+)<\/title>/).slice(1).join('');
+const mainLink=motorway.match(/<footer class="homeFooter">\s*<a href="([^"]+)" target="_top">/);
+assert.ok(mainLink,'Standalone motorway home links explicitly to the versioned top-level shell');assert.equal(mainLink[1],`play.html?v=${version}`);
+assert.ok(shell.includes(`index.html?embedded=1&v=${version}`));
+assert.match(home,new RegExp('id="motorwayMode" href="motorway-mayhem\\.html\\?v=\\d+-'+version+'" target="_top"'));
+assert.doesNotMatch(motorway,/<footer class="homeFooter">\s*<a href="\.\/"/);
+assert.match(motorway,/\$\('resultMenu'\)\.onclick=menu/);
+console.log('PASS result to motorway menu, versioned top-level shell, and versioned motorway re-entry (never cached root).');

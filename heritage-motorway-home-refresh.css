@@ -1,0 +1,178 @@
+/* Solo Motorway Mayhem launch only. Actual cinematic art, not a render of
+   temporary road scenery. Other overlays, HUD, controls and vehicle picker retain
+   all existing states and their Heritage styles. */
+#overlay.homeOverlay #menu.motorwayHome {
+ --mh-gap:clamp(9px,1.55dvh,16px);
+ --mh-pad:clamp(12px,3.2vw,26px);
+ --mh-logo:clamp(48px,8dvh,76px);
+ width:min(100%,540px)!important;
+ max-width:100%;
+ min-height:0;
+ padding:var(--mh-pad)!important;
+ border:1px solid var(--heritage-line);
+ border-top:5px solid var(--heritage-red);
+ border-radius:8px;
+ background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e5dfd3);
+ box-shadow:0 16px 60px #0009;
+ align-self:safe center;
+ justify-content:flex-start;
+ margin:auto;
+}
+#overlay.homeOverlay #menu .homeCard{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-areas:"heading" "hero" "fields" "actions" "footer";
+ gap:var(--mh-gap);
+ min-width:0;
+}
+#overlay.homeOverlay #menu .homeHeading{
+ display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+ gap:clamp(9px,2.6vw,17px);
+ min-width:0;padding-bottom:clamp(6px,1.3dvh,12px);
+ border-bottom:1px solid var(--heritage-line);text-align:left;
+}
+#overlay.homeOverlay #menu .homeHeading .homeLogoBar{
+ width:auto;flex:0 0 var(--mh-logo);padding:0;
+}
+#overlay.homeOverlay #menu .homeHeading #homeLogo{
+ width:var(--mh-logo);height:var(--mh-logo);filter:none;object-fit:contain;
+}
+#overlay.homeOverlay #menu .homeTitleBlock{flex:1;min-width:0}
+#overlay.homeOverlay #menu .homeKicker{
+ display:block;text-align:left;color:var(--heritage-muted);
+ font:800 clamp(8px,2vw,12px)/1.25 system-ui,sans-serif;
+ letter-spacing:.105em;
+}
+#overlay.homeOverlay #menu .homeKicker::before,
+#overlay.homeOverlay #menu .homeKicker::after{content:none}
+#overlay.homeOverlay #menu .homeHeading h1{
+ margin:4px 0;
+ font:italic 700 clamp(28px,7.3vw,49px)/.98 var(--heritage-heading);
+ letter-spacing:0;color:var(--heritage-ink);text-align:left;text-shadow:none;
+ white-space:normal;
+}
+#overlay.homeOverlay #menu .homeHeading p{
+ font:600 clamp(11px,2.8vw,15px)/1.3 system-ui,sans-serif;
+ text-align:left;color:var(--heritage-muted);
+}
+#overlay.homeOverlay #menu .homeHero{
+ position:relative;isolation:isolate;
+ width:100%;min-width:0;min-height:0;max-height:none;
+ aspect-ratio:1.88;
+ border:1px solid #292b2e;border-left:4px solid var(--heritage-red);
+ border-radius:5px;overflow:hidden;line-height:normal;box-shadow:none;
+ background:#272728 url('hancock-track-art/motorway-sunset.webp') center/cover;
+}
+#overlay.homeOverlay #menu #homeHeroArt{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 54%;display:block;
+}
+#overlay.homeOverlay #menu #homeHeroCanvas{display:none!important;}
+#overlay.homeOverlay #menu .homeHero::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(0deg,#11161edb 0%,#11161e72 25%,transparent 64%);
+}
+#overlay.homeOverlay #menu .homeHeroCaption{
+ position:absolute;z-index:1;left:clamp(10px,3vw,22px);right:10px;bottom:clamp(8px,2.4vw,18px);
+ display:flex;flex-direction:column;gap:3px;pointer-events:none;
+ color:#fffaf0;text-shadow:0 2px 3px #0009;
+}
+#overlay.homeOverlay #menu .homeHeroCaption span{font:800 clamp(8px,2vw,12px)/1.2 system-ui,sans-serif;letter-spacing:.11em;color:#ffd79b}
+#overlay.homeOverlay #menu .homeHeroCaption strong{font:italic 700 clamp(23px,6vw,40px)/1 var(--heritage-heading)}
+#overlay.homeOverlay #menu .homeFields{gap:clamp(7px,1.4dvh,14px);align-content:stretch}
+#overlay.homeOverlay #menu .homeField{
+ background:var(--heritage-card);
+ border:1px solid var(--heritage-line);border-radius:5px;
+ padding:clamp(6px,1.1dvh,10px) clamp(8px,2.2vw,14px);
+}
+#overlay.homeOverlay #menu .homeFieldHead{
+ padding:0 0 5px!important;font:800 clamp(10px,2.5vw,13px)/1.15 system-ui,sans-serif;
+ color:var(--heritage-muted);
+}
+#overlay.homeOverlay #menu .homeFieldHead .raceIcon{color:var(--heritage-muted);filter:none;min-width:13px;width:15px;height:15px}
+#overlay.homeOverlay #menu .homeFieldBody{padding:0!important;min-width:0}
+#overlay.homeOverlay #menu .homeFieldBody #driver,
+#overlay.homeOverlay #menu .homeCarBody #garageOpen{
+ min-height:44px;padding:7px 10px;
+ font:700 clamp(14px,3.4vw,18px)/1.2 system-ui,sans-serif!important;
+}
+#overlay.homeOverlay #menu .homeFieldBody #driver{padding-right:32px}
+#overlay.homeOverlay #menu .driverWrap::after{content:none}
+#overlay.homeOverlay #menu .driverEditIcon{color:var(--heritage-muted)!important}
+#overlay.homeOverlay #menu .homeCarBody{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px;align-items:center}
+#overlay.homeOverlay #menu .homeCarBody #vehicleName{
+ white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+ font:700 clamp(13px,3.1vw,18px)/1.2 system-ui,sans-serif!important;
+}
+#overlay.homeOverlay #menu .homeCarBody #preview{height:clamp(54px,9dvh,76px);min-width:0;width:100%}
+#overlay.homeOverlay #menu .homeActions{display:grid;gap:clamp(7px,1.35dvh,13px)}
+#overlay.homeOverlay #menu .homeActions button{
+ min-height:48px!important;padding:9px 12px!important;
+ font-size:clamp(13px,3.5vw,17px)!important;letter-spacing:.055em;
+}
+#overlay.homeOverlay #menu #start{position:relative;justify-content:center;}
+#overlay.homeOverlay #menu #start .startArrow{position:absolute;right:14px}
+#overlay.homeOverlay #menu #leaderboardBtn{justify-content:center;}
+#overlay.homeOverlay #menu #loadStatus:empty{display:none}
+#overlay.homeOverlay #menu .homeFooter{border-top:1px solid var(--heritage-line);padding-top:0}
+#overlay.homeOverlay #menu .homeFooter a{
+ display:flex;align-items:center;justify-content:center;gap:6px;
+ min-height:44px;color:var(--heritage-ink);font:800 clamp(11px,2.7vw,15px)/1.25 system-ui,sans-serif;
+}
+#overlay.homeOverlay #menu :is(button,a,input):focus-visible{outline:2px solid var(--heritage-red);outline-offset:2px}
+@media(orientation:landscape){
+ #overlay.homeOverlay #menu.motorwayHome{
+  --mh-pad:clamp(12px,2.6dvh,28px);
+  --mh-gap:clamp(7px,1.7dvh,18px);
+  --mh-logo:clamp(42px,10dvh,76px);
+  width:min(100%,1120px)!important;
+ }
+ #overlay.homeOverlay #menu .homeCard{
+  grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+  grid-template-areas:"heading heading" "hero fields" "hero actions" "footer footer";
+  grid-template-rows:auto auto auto auto;align-items:stretch;
+ }
+ #overlay.homeOverlay #menu .homeHeading{padding-bottom:8px}
+ #overlay.homeOverlay #menu .homeKicker{font-size:clamp(9px,1.8dvh,13px)}
+ #overlay.homeOverlay #menu .homeHeading h1{font-size:clamp(32px,7dvh,55px)}
+ #overlay.homeOverlay #menu .homeHeading p{font-size:clamp(11px,2.3dvh,16px)}
+ #overlay.homeOverlay #menu .homeHero{align-self:stretch;aspect-ratio:auto;min-height:clamp(165px,49dvh,420px)}
+ #overlay.homeOverlay #menu .homeHeroCaption strong{font-size:clamp(26px,6dvh,44px)}
+ #overlay.homeOverlay #menu .homeFields{align-content:stretch}
+ #overlay.homeOverlay #menu .homeFieldBody #driver,
+ #overlay.homeOverlay #menu .homeCarBody #garageOpen{font-size:clamp(14px,3.1dvh,20px)!important}
+ #overlay.homeOverlay #menu .homeCarBody #vehicleName{font-size:clamp(13px,2.9dvh,18px)!important}
+ #overlay.homeOverlay #menu .homeCarBody #preview{height:clamp(44px,8dvh,82px)}
+ #overlay.homeOverlay #menu .homeActions button{font-size:clamp(13px,3dvh,17px)!important}
+}
+@media(orientation:landscape) and (max-height:460px){
+ #overlay.homeOverlay #menu.motorwayHome{--mh-pad:9px;--mh-gap:6px;--mh-logo:42px}
+ #overlay.homeOverlay #menu .homeHeading{padding-bottom:4px}
+ #overlay.homeOverlay #menu .homeHeading h1{font-size:clamp(25px,7dvh,34px);margin:1px 0}
+ #overlay.homeOverlay #menu .homeHeading p{font-size:11px}
+ #overlay.homeOverlay #menu .homeField{padding:5px 8px}
+ #overlay.homeOverlay #menu .homeFieldHead{padding-bottom:2px!important}
+ #overlay.homeOverlay #menu .homeActions{gap:5px}
+ #overlay.homeOverlay #menu .homeActions button{min-height:44px!important;padding:5px 9px!important}
+ #overlay.homeOverlay #menu .homeFooter a{min-height:44px}
+}
+@media(max-width:360px){
+ #overlay.homeOverlay #menu.motorwayHome{--mh-logo:42px;--mh-pad:10px;--mh-gap:7px}
+ #overlay.homeOverlay #menu .homeHeading h1{font-size:clamp(25px,7.5vw,29px)}
+ #overlay.homeOverlay #menu .homeHero{aspect-ratio:1.95}
+}
+/* Short handset viewport: fit the complete menu including Return without
+   shrinking any actionable control below 44 CSS pixels. */
+@media (orientation:portrait) and (max-height:660px){
+ #overlay.homeOverlay #menu.motorwayHome{--mh-logo:39px;--mh-pad:7px;--mh-gap:5px}
+ #overlay.homeOverlay #menu .homeHeading{gap:7px;padding-bottom:4px}
+ #overlay.homeOverlay #menu .homeHeading h1{margin:2px 0;font-size:clamp(24px,7.2vw,33px)}
+ #overlay.homeOverlay #menu .homeHeading p{font-size:11px;line-height:1.2}
+ #overlay.homeOverlay #menu .homeHero{aspect-ratio:2.35}
+ #overlay.homeOverlay #menu .homeHeroCaption{bottom:7px;left:8px}
+ #overlay.homeOverlay #menu .homeHeroCaption strong{font-size:22px}
+ #overlay.homeOverlay #menu .homeFields,#overlay.homeOverlay #menu .homeActions{gap:5px}
+ #overlay.homeOverlay #menu .homeField{padding:4px 7px}
+ #overlay.homeOverlay #menu .homeFieldHead{padding-bottom:3px!important}
+ #overlay.homeOverlay #menu .homeCarBody #preview{height:44px}
+ #overlay.homeOverlay #menu .homeActions button{min-height:44px!important;padding:5px 10px!important}
+}

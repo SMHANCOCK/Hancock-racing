@@ -123,6 +123,7 @@ html[data-hrc-page="motorway"] {
 #overlay #boardRows .scores thead {background:#262a2e;color:#fff;}
 #overlay #boardRows .scores th,#overlay #boardRows .scores td {padding:clamp(7px,1.4vw,13px) 8px;border-bottom:1px solid #cfc7b8;}
 #overlay #boardRows .scores tbody tr:nth-child(odd) {background:var(--heritage-card);}
+#overlay #boardRows .scores tbody td:not(:last-child) {color:var(--heritage-ink);}
 #overlay #boardRows .scores td:last-child {color:var(--heritage-red);font-weight:800;}
 #overlay #paused .actions {display:grid;grid-template-columns:1fr;gap:9px;}
 #overlay #paused .actions button {min-height:48px;}

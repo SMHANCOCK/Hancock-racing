@@ -479,7 +479,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 #garageBrandLogo[data-brand=mg],#lanDialog img[data-brand=mg],#lanDialog .lanResultBrand[alt=MG]{object-fit:cover;clip-path:none;background:none;border:0;border-radius:0;padding:0}
 #garageBrandLogo[data-brand=volkswagen]{padding:0;background:none;object-fit:cover;clip-path:circle(47.6% at 50% 50%)}
 </style>
-<link rel="stylesheet" href="mobile-layout.css?v=4"><link rel="stylesheet" href="heritage-motorway.css?v=3"><script defer src="mobile-layout.js?v=4"></script><link rel="stylesheet" href="heritage-garage-pause.css?v=3">
+<link rel="stylesheet" href="mobile-layout.css?v=4"><link rel="stylesheet" href="heritage-motorway.css?v=4"><script defer src="mobile-layout.js?v=4"></script><link rel="stylesheet" href="heritage-garage-pause.css?v=3"><link rel="stylesheet" href="heritage-motorway-home-refresh.css?v=1"><link rel="stylesheet" href="heritage-motorway-hud-refresh.css?v=1">
 </head>
 <body>
 <canvas id="view"></canvas><div id="remoteTags" aria-hidden="true"></div>
@@ -501,20 +501,26 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 <div id="count" class="count" hidden></div><div id="toast" class="toast">+1</div><div id="flash" class="flash"></div>
 <div id="overlay" class="homeOverlay">
 <section id="menu" class="motorwayHome">
- <div class="homeLogoBar"><img id="homeLogo" alt="Hancock Racing Co."></div>
  <div class="homeCard">
-  <header class="homeHeading"><div class="homeKicker">ENDLESS SURVIVAL</div><h1>MOTORWAY <em>MAYHEM</em></h1><p>One crash ends the run. Every overtake counts.</p></header>
-  <div class="homeHero"><canvas id="homeHeroCanvas" width="800" height="305" aria-label="Motorway gameplay preview"></canvas></div>
+  <header class="homeHeading">
+   <div class="homeLogoBar"><img id="homeLogo" alt="Hancock Racing Co."></div>
+   <div class="homeTitleBlock"><div class="homeKicker">HANCOCK RACING CO. / ENDLESS SURVIVAL</div><h1>MOTORWAY <em>MAYHEM</em></h1><p>One crash ends the run. Every overtake counts.</p></div>
+  </header>
+  <div class="homeHero">
+   <img id="homeHeroArt" src="hancock-track-art/motorway-sunset.webp" alt="Cinematic sunset motorway with cars and lorries" decoding="async" fetchpriority="high">
+   <div class="homeHeroCaption" aria-hidden="true"><span>ENDLESS SURVIVAL</span><strong>OVERTAKE &amp; SURVIVE</strong></div>
+   <canvas id="homeHeroCanvas" width="800" height="305" hidden aria-hidden="true"></canvas>
+  </div>
   <div class="homeFields">
    <div class="homeField"><div class="homeFieldHead"><svg class="raceIcon homeFieldIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="3.5"/><path d="M4.5 20v-2.2a7.5 7.5 0 0 1 15 0V20z" /></svg><label for="driver" style="color:white;display:inline;font:inherit;letter-spacing:inherit">DRIVER</label></div><div class="homeFieldBody"><div class="driverWrap"><input id="driver" maxlength="24" placeholder="Enter your name" autocomplete="off"><svg class="raceIcon driverEditIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10.5-10.5 4 4M4 16l4 4"/></svg></div></div></div>
    <div class="homeField"><div class="homeFieldHead"><svg class="raceIcon homeFieldIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4.8 10 1.6-4.3A2.5 2.5 0 0 1 8.8 4h6.4a2.5 2.5 0 0 1 2.4 1.7l1.6 4.3M4.7 10h14.6a2 2 0 0 1 2 2v5H2.7v-5a2 2 0 0 1 2-2ZM5 17v2.5m14-2.5v2.5M6.5 13.3h2m7 0h2" /></svg>YOUR CAR</div><div class="homeFieldBody homeCarBody"><button id="garageOpen" type="button" aria-label="Choose your car"><span id="vehicleName">Ford Fiesta Mk7 (2013)</span><svg class="raceIcon carArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" stroke-width="2.8"/></svg></button><canvas id="preview" width="280" height="130" aria-label="Selected car preview"></canvas><select id="vehicle" hidden tabindex="-1" aria-hidden="true"></select></div></div>
    <input id="paint" type="color" hidden tabindex="-1" aria-hidden="true">
   </div>
   <div class="homeActions"><button id="start" type="button" disabled><svg class="raceIcon homeFlag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V3m0 1c3-2 6-2 9 0s5 2 7 0v10c-2 2-4 2-7 0s-6-2-9 0"/><path d="M5 4.1c1.1-.6 2.3-.9 3.5-.8v4.1a9 9 0 0 0-3.5.8zm3.5 3.3c1.6 0 3 .5 4.5 1.4v4.1c-1.5-.9-2.9-1.4-4.5-1.4zm4.5-2.8c1.5.9 2.8 1.4 4.5 1.4v4.2c-1.7-.1-3-.5-4.5-1.4zM17.5 10V14c.8 0 1.5-.2 2.1-.5V9.4c-.6.4-1.4.6-2.1.6Z" fill="currentColor" stroke="none"/></svg><span id="startLabel">LOADING…</span><svg class="raceIcon startArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button id="leaderboardBtn" type="button"><svg class="raceIcon trophyGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.3 3.5h9.4v6.3c0 3.6-2.1 5.7-4.7 5.7s-4.7-2.1-4.7-5.7z" fill="currentColor" stroke="none"/><path d="M7.2 5.3H3.4v2.6c0 3.2 2 5 5 5.2M16.8 5.3h3.8v2.6c0 3.2-2 5-5 5.2M12 14.6v5.3M8.2 21h7.6" stroke-width="2.1"/></svg>LEADERBOARD</button><p id="loadStatus">Preparing the motorway and vehicles…</p></div>
-  <footer class="homeFooter"><a href="./"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
+  <footer class="homeFooter"><a href="play.html?v=19074" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
  </div>
 </section>
-<section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2>Motorway leaderboard</h2><p class="micro">This development build saves best runs on this device. Online records will be connected after playtesting.</p><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
+<section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2>Motorway leaderboard</h2><p class="micro">Your best runs saved on this device.</p><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
 <section id="help" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2>How to play</h2><p>Overtake traffic without contact. You automatically cruise; use throttle or brake to adjust your speed.</p><p class="micro"><b>Keyboard:</b> A/D or ←/→ steer · W/↑ throttle · S/↓ brake · Esc pause.<br><b>Controller:</b> left stick or D-pad steer · RT/A throttle · LT/B brake · Start pause.<br><b>Touch:</b> hold the steering arrows and pedals.</p><p>Watch for amber indicators, cautious drivers, unpredictable lane changes, slower lorries, lane closures, merging traffic and temporary hard shoulders. Merge back before the shoulder ends.</p><button id="helpBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
 <section id="paused" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2>Run paused</h2><div class="actions"><button id="resume" class="primary"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5 20 12 7 19.5z" fill="currentColor" stroke="none"/></svg> Resume</button><button id="restart"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.2 10a8.4 8.4 0 1 1-2.5-4.8L20.8 8.3M20.8 3.5v4.8h-4.9" stroke-width="2.3"/></svg> Restart run</button><button id="quit"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10.2 9-7.5 9 7.5M5.7 9.8V21h4.2v-6.1h4.2V21h4.2V9.8"/></svg> Return to menu</button></div></section>
 <section id="result" class="motorwayResults" hidden aria-labelledby="resultsTitle">
@@ -1075,15 +1081,7 @@ function queueHomePreview(){if(!menuReady||homePreviewQueued||state!=='menu')ret
 function captureHomePreview(){
  if(!renderer||!scene||!player)return;
  garageThumbnail(selected.id,$('paint').value,$('preview'),-1.02,playerLivery);
- const target=$('homeHeroCanvas'),ctx=target.getContext('2d');if(!ctx)return;
- const previous=renderer.isCanvas?{x:renderer.w,y:renderer.h}:renderer.getSize(new THREE.Vector2());
- const oldTraffic=traffic.map(v=>({v,s:v.s}));let i=0;
- try{
-  for(const v of traffic){v.s=distance+[24,35,49,62,77][i++%5]+Math.floor((i-1)/5)*14;positionTraffic(v)}
-  const heroCamera=camera.clone();heroCamera.aspect=target.width/target.height;heroCamera.fov=51;heroCamera.position.set(worldX(distance,offset*.72),4.7,-10.6);heroCamera.lookAt(worldX(distance+30)*.25,.9,23);heroCamera.updateProjectionMatrix();
-  renderer.setSize(target.width,target.height,false);renderer.render(scene,heroCamera);ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(renderer.isCanvas?renderer.canvas:renderer.domElement,0,0,target.width,target.height);
- }catch(e){console.warn('Motorway preview unavailable',e)}
- finally{for(const {v,s} of oldTraffic){v.s=s;positionTraffic(v)}renderer.setSize(previous.x||innerWidth,previous.y||innerHeight,false);renderer.render(scene,camera)}
+
 }
 function queueGaragePreview(){if(garagePreviewQueued)return;garagePreviewQueued=true;requestAnimationFrame(()=>{
  garagePreviewQueued=false;if($('vehiclePicker').hidden||!draft)return;
@@ -1272,13 +1270,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19073');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19074');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19073');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19074');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
