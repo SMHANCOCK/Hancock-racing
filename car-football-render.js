@@ -1,4 +1,4 @@
-import * as THREE from './three.module.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {createVehicleVisual} from './vehicle-roster.js?football=1';
 import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
