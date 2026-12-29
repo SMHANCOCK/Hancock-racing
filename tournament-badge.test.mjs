@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {SUNSET_CUP_BADGE,cupEventLabel,setCupBadge} from './tournament-ui.js';
+const attrs=new Map([['src','menu-assets/hancock-logo.webp'],['alt','Hancock Racing Co.']]),img={getAttribute:key=>attrs.get(key),setAttribute:(k,v)=>attrs.set(k,v)};
+const t={events:[{track:'sunset'},{track:'football'},{track:'motorway'}],index:1,phase:'ready'};
+assert.equal(cupEventLabel(t),'SUNSET CUP · EVENT 2 / 3');
+setCupBadge(img,t,'menu-assets/hancock-logo.webp');assert.equal(attrs.get('src'),SUNSET_CUP_BADGE);assert.equal(attrs.get('alt'),'Sunset Cup');
+setCupBadge(img,{...t,phase:'event'},'menu-assets/hancock-logo.webp');assert.equal(attrs.get('src'),SUNSET_CUP_BADGE);
+setCupBadge(img,{...t,phase:'complete'},'menu-assets/hancock-logo.webp');assert.equal(attrs.get('src'),SUNSET_CUP_BADGE);
+setCupBadge(img,null,'menu-assets/hancock-logo.webp');assert.equal(attrs.get('src'),'menu-assets/hancock-logo.webp');assert.equal(attrs.get('alt'),'Hancock Racing Co.');assert.equal(cupEventLabel(null),null);
+assert.match(readFileSync('garage-client.js','utf8'),/setCupBadge\(\$\('lanSelectionLogo'\),t,logoSrc\)/);
+assert.match(readFileSync('car-football.js','utf8'),/querySelectorAll\('#lobby \[data-football-logo\]'\)/);
+assert.match(readFileSync('car-football.js','utf8'),/querySelectorAll\('#result \[data-football-logo\]'\)/);
+assert.match(readFileSync('motorway-mayhem.html','utf8'),/setCupBadge\(\$\('resultLogo'\),r.tournament,/);
+console.log('PASS cup badge persists across setup/ready/event/results, restores standard logo after cup, and all event pages use snapshot identity.');

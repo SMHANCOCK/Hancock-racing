@@ -1,4 +1,4 @@
-import {renderTournamentStandings} from './tournament-ui.js?v=4';
+import {renderTournamentStandings,setCupBadge,cupEventLabel} from './tournament-ui.js?v=5';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=6';
@@ -24,7 +24,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19088';
+const mainVersion='19089';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -447,6 +447,8 @@ function memberRow(p,placeholder=false){
 }
 function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
+ for(const logo of document.querySelectorAll('#lobby [data-football-logo]'))setCupBadge(logo,s.tournament,$('footballLogo').src);
+ $('footballLobbyKicker').textContent=cupEventLabel(s.tournament)||(offlineEntry?'HANCOCK RACING CO. / OFFLINE BOT MATCH':'HANCOCK RACING CO. / ONLINE FAMILY');
  show('footballTournamentLobby',!!s.tournament?.finished);
  const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host,integrated,returnRequested,s.tournament]);if(k===lobbyKey)return;lobbyKey=k;
  $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;setCarChoice('lobby',me.car);paintCar($('lobbyCarPreview'),me.car,me.team);if(!offlineEntry&&$('car').value!==me.car){setCarChoice('home',me.car);save(carStore,me.car)}
@@ -475,6 +477,8 @@ function configChange(){request('config',{duration:+$('lobbyDuration').value,tea
 $('lobbyDuration').onchange=configChange;$('lobbySize').onchange=configChange;
 function showResults(s){
  resultShown=true;setReplayUI(false);switchScreen('results');show('exitDialog',false);exitOpen=false;paused=false;
+ for(const logo of document.querySelectorAll('#result [data-football-logo]'))setCupBadge(logo,room?.tournament,$('footballLogo').src);
+ $('footballResultKicker').textContent=cupEventLabel(room?.tournament)||'HANCOCK RACING CO. / CAR FOOTBALL';
  const title=s.winner?s.winner.toUpperCase()+' TEAM WINS!':'FULL TIME — DRAW';
  $('resultTitle').textContent=title;$('resultTitle').style.color='';
  $('finalRed').textContent=s.score.red;$('finalBlue').textContent=s.score.blue;

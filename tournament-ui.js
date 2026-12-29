@@ -7,6 +7,19 @@ export const TOURNAMENT_MAPS={
  football:{name:'Car Football',art:'hancock-track-art/car-football.webp'}
 };
 export function tournamentMapName(id){return TOURNAMENT_MAPS[id]?.name||String(id||'Event')}
+export const SUNSET_CUP_BADGE='menu-assets/sunset-cup-logo.svg?v=2';
+export function cupEventLabel(t){
+ if(!t||!Array.isArray(t.events)||!t.events.length)return null;
+ return 'SUNSET CUP · EVENT '+(Math.max(0,Math.min(t.events.length-1,Number(t.index)||0))+1)+' / '+t.events.length;
+}
+// The snapshot, rather than remembered local state, controls which emblem is shown.
+export function setCupBadge(img,t,defaultSource){
+ if(!img)return;
+ const active=!!cupEventLabel(t),src=active?SUNSET_CUP_BADGE:defaultSource,alt=active?'Sunset Cup':'Hancock Racing Co.';
+ if(src&&img.getAttribute('src')!==src)img.setAttribute('src',src);
+ if(img.getAttribute('alt')!==alt)img.setAttribute('alt',alt);
+}
+
 export function installTournamentStyles(){
  if(document.getElementById('hrcTournamentStyle'))return;
  const style=document.createElement('style');style.id='hrcTournamentStyle';style.textContent=`
