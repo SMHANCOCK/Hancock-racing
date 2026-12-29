@@ -26,6 +26,16 @@ assert.ok(bonnetHeight(1.89,1.94)>.94&&bonnetHeight(1.89,1.94)<1.01);
 assert.ok(bonnetHeight(2.06,2.12)>.88&&bonnetHeight(2.06,2.12)<.96);
 assert.ok(bonnetHeight(2.30,2.41)>.78&&bonnetHeight(2.30,2.41)<.86);
 
+// A genuine raked front quarter pane, rather than a narrowing slit.
+const projectedArea=p=>p.slice(1,-1).reduce((area,v,i)=>area+Math.abs((v[0]-p[0][0])*(p[i+2][1]-p[0][1])-(v[1]-p[0][1])*(p[i+2][0]-p[0][0]))*.5,0);
+for(const side of [-1,1]){
+ const quarter=f.filter(q=>q.c==='#415663'&&q.p.every(([x,y,z])=>x>=.81&&x<=1.26&&z*side>.73));
+ assert.ok(quarter.reduce((area,q)=>area+projectedArea(q.p),0)>.055,'ample triangular quarter glass');
+ const divider=f.filter(q=>q.c==='#161e24'&&q.p.every(([x,y,z])=>x>=.3369&&x<=.8101&&z*side>.70&&y>1.05));
+ const pts=divider.flatMap(q=>q.p);
+ assert.ok(pts.some(([x,y])=>x<.40&&y>1.58),'raked pillar reaches roof');
+ assert.ok(pts.some(([x,y])=>x>.75&&y<1.12),'raked pillar reaches beltline');
+}
 const reflect=(p,m=false)=>p.map(([x,y,z])=>[x,y,m?-z:z].map(n=>Math.abs(n)<1e-8?'0.00000000':n.toFixed(8)).join(',')).sort().join(';');
 for(const [faces,colour] of [[f,car.color],[r,repaint]]){
  const mids=faces.filter(q=>q.c===colour&&q.p.every(([x,y,z])=>Math.abs(x)<.95&&y>.25&&y<1.05&&Math.abs(z)>.72));

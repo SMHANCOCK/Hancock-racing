@@ -970,31 +970,47 @@ function buildGalaxy(){
  // steep raked panoramic windscreen and distinct triangular A-pillar glass.
  const cab=[[-2.37,1.094,.770,.765],[-2.31,1.331,.792,.768],[-2.21,1.564,.821,.739],[-2.08,1.676,.833,.699],[-1.90,1.723,.842,.689],[-1.66,1.743,.842,.692],[-1.30,1.756,.843,.696],[-.87,1.760,.843,.697],[-.46,1.758,.846,.700],[-.05,1.744,.847,.704],[.27,1.707,.847,.715],[.48,1.653,.848,.724],[.68,1.540,.851,.745],[.89,1.391,.854,.774],[1.09,1.247,.855,.805],[1.27,1.106,.855,.829],[1.37,1.040,.836,.834]];
  const roof=x=>station(cab,x),base=x=>Math.min(top(x)-.002,roof(x)-.032),cabW=x=>station(cab,x,2),roofW=x=>station(cab,x,3);
- // Clip the three glass openings around the tapered front/rear tips; side 
- // windows are inlaid in the mesh, including black B and C pillars.
- const windows=[[-2.12,-1.18],[-1.12,-.11],[-.025,.765],[.835,1.24]];
+ // A continuous side-glass belt, with a properly raked forward quarter
+ // divider. The quarter is part of the cabin, not a tiny separate slit.
+ const windows=[[-2.12,-1.18],[-1.135,-.11],[-.065,1.26]];
  const winT=x=>{
   const q=windows.find(([a,b])=>x>=a-1e-6&&x<=b+1e-6);
   if(!q)return null;
-  const h=roof(x)-.032-base(x), rear=q===windows[0]?smooth((x-q[0])/.31):1,front=q===windows[3]?smooth((q[1]-x)/.32):q===windows[2]?smooth((q[1]-x)/.14):1;
-  let lo=clamp(.041/Math.max(h,.04)+(1-rear*front)*.14,.075,.40);
-  let hi=clamp(1-.040/Math.max(h,.04)-(1-rear*front)*.27,.42,.92);
-  return [lo,Math.max(lo+.018,hi)];
+  const h=roof(x)-.032-base(x);
+  const rear=q===windows[0]?1-smooth((x-q[0])/.28):0;
+  // Constant-height lower seal and upper reveal in metres, not a
+  // percentage that balloons as the triangular quarter gets narrower.
+  const low=.043+.080*rear,high=.043+.092*rear;
+  let lo=clamp(low/Math.max(h,.04),.05,.75);
+  let hi=clamp(1-high/Math.max(h,.04),.25,.95);
+  if(hi<lo+.018){const mid=(lo+hi)*.5;lo=mid-.009;hi=mid+.009}
+  return [lo,hi];
  };
  const cp=(x,t,s,o=0)=>[x,mix(base(x),roof(x)-.032,t),s*(mix(cabW(x),roofW(x),t)+o)];
- const cx=unique([...cab.map(p=>p[0]),...Array.from({length:19},(_,i)=>-2.37+3.74*i/18),...windows.flatMap(([a,b])=>[a,a+.12,b-.12,b]),-2.33,-1.95,.48,1.30]).filter(x=>x>=-2.37&&x<=1.37);
+ const cx=unique([...cab.map(p=>p[0]),...shell.map(p=>p[0]),...Array.from({length:19},(_,i)=>-2.37+3.74*i/18),...windows.flatMap(([a,b])=>[a,a+.10,b-.10,b]),-2.33,-1.95,.48,1.30,.337,.397,.75,.81]).filter(x=>x>=-2.37&&x<=1.37);
  for(let i=0;i<cx.length-1;i++){
   const a=cx[i],b=cx[i+1],m=(a+b)/2,wt=winT(m),A=winT(a),B=winT(b);
   const pi=windows.findIndex((window,i)=>i<windows.length-1&&m>window[1]&&m<windows[i+1][0]);
   for(const s of [-1,1]){
    let la=[0,1],lb=[0,1],cs=[paint];
-   if(wt){const v=A||wt,w=B||wt;la=[0,v[0],v[0]+.015,v[1]-.015,v[1],1];lb=[0,w[0],w[0]+.015,w[1]-.015,w[1],1];cs=[paint,black,m<-.1?glassRear:glass,black,paint]}
+   if(wt){const v=A||wt,w=B||wt;la=[0,v[0],v[0]+.006,v[1]-.006,v[1],1];lb=[0,w[0],w[0]+.006,w[1]-.006,w[1],1];cs=[paint,black,m<-.1?glassRear:glass,black,paint]}
    else if(pi>=0){const v=winT(windows[pi][1]),w=winT(windows[pi+1][0]);la=[0,v[0],v[1],1];lb=[0,w[0],w[1],1];cs=[paint,black,paint]}
    for(let j=0;j<cs.length;j++)face([cp(a,la[j],s),cp(b,lb[j],s),cp(b,lb[j+1],s),cp(a,la[j+1],s)],cs[j]);
    const screen=m>-2.33&&m<-1.95||m>.48&&m<1.30;
    const rp=(x,t)=>[x,roof(x)+.006-.038*t*t,s*roofW(x)*t];
    for(const [u,v] of [[0,.52],[.52,.87],[.87,1]])face([rp(a,u),rp(b,u),rp(b,v),rp(a,v)],screen?(v===1?black:m<0?glassRear:glass):paint);
   }
+ }
+ // Divider from .367 at the roof to .780 at the beltline, following
+ // the raked A-pillar. Tessellate at exact cabin stations to avoid
+ // cutting through or floating off the curved window surface.
+ const dividerTop=.367,dividerBottom=.780,dividerHalf=.030;
+ const divEdges=x=>[clamp((dividerBottom-dividerHalf-x)/(dividerBottom-dividerTop),0,1),clamp((dividerBottom+dividerHalf-x)/(dividerBottom-dividerTop),0,1)];
+ const dividerXs=cx.filter(x=>x>=dividerTop-dividerHalf-1e-6&&x<=dividerBottom+dividerHalf+1e-6);
+ const divPt=(x,u,s)=>{const [lo,hi]=winT(x);return cp(x,mix(lo,hi,u),s,.005)};
+ for(const s of [-1,1])for(let i=0;i<dividerXs.length-1;i++){
+  const a=dividerXs[i],b=dividerXs[i+1],A=divEdges(a),B=divEdges(b);
+  face([divPt(a,A[0],s),divPt(b,B[0],s),divPt(b,B[1],s),divPt(a,A[1],s)],black);
  }
  // Bonnet shuts and shoulder crease, placed on the curved hood surface:
  // dark outlines are tiny and rounded rather than a raised painted stripe.
@@ -1008,10 +1024,10 @@ function buildGalaxy(){
  for(const s of [-1,1]){
   const seam=colorMix(paint,'#090e14',.58),highlight=colorMix(paint,'#bac7ce',.16);
   const sideLine=(pts,w,c,o=.021)=>curveLine(pts.map(([x,y])=>surf(x,y,s,o)),w,c);
-  const sillPts=cx.filter(x=>x>=-2.12&&x<=1.24).map(x=>{const w=winT(x);const t=w?.[0]??.085;return cp(x,t,s,.009)});
-  curveLine(sillPts,.016,chrome);
+  const sillPts=cx.filter(x=>x>=-2.12&&x<=1.26).map(x=>{const w=winT(x);const t=w?.[0]??.085;return cp(x,t,s,.009)});
+  curveLine(sillPts,.010,'#aab2b5');
   for(const [a,b] of windows){
-   const pts=cx.filter(x=>x>=a-1e-6&&x<=b+1e-6).map(x=>cp(x,winT(x)?.[1]??.85,s,.010));curveLine(pts,.012,chrome);
+   const pts=cx.filter(x=>x>=a-1e-6&&x<=b+1e-6).map(x=>cp(x,winT(x)?.[1]??.85,s,.010));curveLine(pts,.010,'#252e33');
   }
   for(const x0 of [-1.22,-.067,1.04]){
    const y0=top(x0)-.021;
@@ -1036,7 +1052,7 @@ function buildGalaxy(){
   const x=1.20,y=.889;
   face([[x-.10,y+.022],[x+.079,y+.014],[x+.105,y-.01],[x-.086,y-.023]].map(([a,b])=>surf(a,b,s,.035)),chrome);
   face([[x-.068,y+.009],[x+.044,y+.007],[x+.061,y-.008],[x-.065,y-.009]].map(([a,b])=>surf(a,b,s,.041)),'#e6a558');
-  const mx=.83,my=1.215;
+  const mx=.722,my=1.202;
   box(mx-.045,my-.037,s*.864,.102,.056,.14,black);
   const rings=[[mx-.135,.047,.06],[mx-.092,.105,.11],[mx+.054,.11,.103],[mx+.112,.052,.068]].map(([x,h,w])=>Array.from({length:10},(_,i)=>{const t=i*Math.PI/5;return [x,my+h*.5*Math.sin(t),s*(.96+w*Math.cos(t))]}));
   loft(rings,paint,(i,j)=>j===6||j===7?black:paint);face(rings[0].map(([x,y,z])=>[x-.004,y,z]),'#a3b9c3');
