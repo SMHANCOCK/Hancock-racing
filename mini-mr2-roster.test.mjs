@@ -34,6 +34,11 @@ assert.equal(vehicleInfo('mr2').length,4.17);assert.equal(vehicleInfo('mr2').col
 assert.ok(mr2.length>2500&&mr2.length<4500);assert.ok(mr2.every(f=>f.p.flat().every(Number.isFinite)));
 for(const c of ['#c42c3e','#df8f43','#080d11','#15242c','#b5bfc2','#bfc8ca'])assert.ok(mr2.some(f=>f.c===c),c);
 assert.ok(bounds.max.z-bounds.min.z>3.55&&bounds.max.y>1.05&&bounds.max.y<1.18);
+// SW20 recessed back glass and visible engine-deck slats.
+assert.ok(mr2.filter(f=>f.c==='#344b55'&&f.p.every(([x,y,z])=>x<-.50&&x>-.88&&y>.82)).length>=8);
+assert.ok(mr2.filter(f=>f.c==='#202b31'&&f.p.every(([x,y,z])=>x<-0.80&&x>-1.48&&y>.78&&y<.90)).length>=20);
+assert.ok(createVehicleVisual(THREE,'mr2').userData.triangleCount<8300);
+
 assert.equal(new Set(mr2.filter(f=>f.group).map(f=>JSON.stringify(f.group.center))).size,4);
 const model=createVehicleVisual(THREE,'mini',red,custom);assert.ok(model.userData.triangleCount<8500);
 for(const Room of [LAN,ONLINE]){
@@ -51,6 +56,6 @@ for(const Room of [LAN,ONLINE]){
 }
 let total=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++)total+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='mr2').length;assert.ok(total>10);
 for(const file of ['index.html','motorway-mayhem.html']){
- const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=15'));
+ const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=16'));
 }
 console.log('Mini independent paints, local/LAN/online loadout compatibility, MR2 geometry and traffic all pass.',{roofFaces:roof.length,stripeFaces:stripes.length,mr2Triangles:createVehicleVisual(THREE,'mr2').userData.triangleCount});
