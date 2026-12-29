@@ -1,8 +1,9 @@
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=2';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=3';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=1';
 import {readPad} from './game-input.js';
-import {createArena,drawScorerCar} from './car-football-render.js?v=3';
+import {createArena,drawScorerCar} from './car-football-render.js?v=4';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
@@ -12,6 +13,7 @@ for(const id of ['car','lobbyCar'])for(const car of roster){const o=document.cre
 for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$(to).innerHTML=$(from).innerHTML;
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=roster.some(v=>v.id===read(carStore))?read(carStore):'fiesta';
 const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',screen='menu',mode='solo',cameraMode='chase',game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
+const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 const status=(id,msg)=>{$(id).textContent=msg||''};
@@ -22,13 +24,13 @@ function switchScreen(next){
  if(screen!==next){clearInput();phaseKey='';screen=next}
  show('menu',next==='menu');show('lobby',next==='lobby');show('hud',next==='match'||next==='results');show('result',next==='results');
  if(next!=='match'){show('announcement',false);show('ballArrow',false)}
- if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;paused=false;exitOpen=false;show('exitDialog',false)}
+ if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;smoother.clear();soloPrevious=null;paused=false;exitOpen=false;show('exitDialog',false)}
 }
 function clearInput(){keys.clear();touch.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
 function newSolo(){
  try{
   const p=profile();mode='solo';you='local';game=createMatch(makeTeams([{id:you,name:p.name,car:p.car,team:soloTeam,captain:true}],p.teamSize),p);
-  arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode='chase';syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
+  arena.clear();soloPrevious=null;cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode='chase';syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
  }catch(e){status('homeStatus',e.message)}
 }
 $('solo').onclick=newSolo;
@@ -58,7 +60,7 @@ function control(){
 function openExit(){
  if(screen!=='match'||exitOpen)return;exitOpen=true;clearInput();paused=mode==='solo';$('exitMessage').textContent=mode==='online'?'Leaving an online match gives your car to an AI bot. If you are the host, the room ends.':'Return to the Car Football menu.';show('exitDialog',true);
 }
-$('exit').onclick=openExit;$('cancelExit').onclick=()=>{exitOpen=false;paused=false;show('exitDialog',false);acc=0};
+$('exit').onclick=openExit;$('cancelExit').onclick=()=>{exitOpen=false;paused=false;show('exitDialog',false);acc=0;soloPrevious=null};
 $('confirmExit').onclick=()=>{exitOpen=false;show('exitDialog',false);paused=false;if(mode==='online')leaveRoom();else{game=null;switchScreen('menu')}};
 async function checkRelay(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
@@ -96,11 +98,11 @@ function accept(s){
  }
  if(s.phase==='match'||s.phase==='results'){
   if(oldRound!==s.round||screen==='lobby'||screen==='menu'){
-   arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);latest=older=null;resultShown=false;goalEvent=null;goalFlashUntil=0;cameraMode='chase';syncCamButton();switchScreen('match');
+   arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);latest=older=null;smoother.clear();resultShown=false;goalEvent=null;goalFlashUntil=0;cameraMode='chase';syncCamButton();switchScreen('match');
   }
   if(s.match&&(!latest||s.match.tick>=latest.tick)){
    if(s.match.replay?.tick===s.match.goal?.tick&&s.match.replay?.frames?.length)cachedReplay=s.match.replay;
-   if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now()}
+   if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
   }
   if(s.phase==='results'&&!resultShown&&s.match){showResults(s.match)}
  }
@@ -158,13 +160,7 @@ function showResults(s){
 }
 $('resultBack').onclick=()=>{if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
 $('rematch').onclick=()=>{if(mode==='online')request('continue',{});else newSolo()};
-function interpolation(now){
- if(!latest)return null;if(!older||older.phase!==latest.phase||latest.phase!=='play')return latest;
- const interval=Math.max(33,Math.min(150,(latest.tick-older.tick)*STEP*1000)),t=Math.max(0,Math.min(1.15,(now-lastReceiveAt)/interval));
- const mix=(a,b)=>a+(b-a)*t,angle=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
- const old=new Map(older.cars.map(c=>[c.id,c]));const cars=latest.cars.map(c=>{const p=old.get(c.id);return p?{...c,x:mix(p.x,c.x),z:mix(p.z,c.z),yaw:angle(p.yaw,c.yaw)}:c});
- return {...latest,cars,ball:{...latest.ball,x:mix(older.ball.x,latest.ball.x),z:mix(older.ball.z,latest.ball.z),rollX:mix(older.ball.rollX,latest.ball.rollX),rollZ:mix(older.ball.rollZ,latest.ball.rollZ)}};
-}
+function interpolation(now){return smoother.sample(now)}
 function paintGoalCard(goal){
  if(!goal)return;
  const key=[goal.tick,goal.scorer,goal.scorerCar,goal.scorerTeam,goal.ownGoal].join('|');
@@ -205,6 +201,15 @@ function hud(s,now){
  set('time',label);set('period',s.overtime?'GOLDEN GOAL':'MATCH TIME');set('redScore',s.score.red);set('blueScore',s.score.blue);
  const me=s.cars.find(c=>c.id===you);if(me){set('youLabel',me.team.toUpperCase()+' TEAM'+(me.captain?' · CAPTAIN':''));$('youLabel').style.borderColor=TEAM_COLOURS[me.team]}
  if(mode==='online'){show('connection',true);set('connection',errorCount?'RECONNECTING…':'ONLINE · '+Math.round(roundTrip)+' ms')}else show('connection',false);
+ show('driftHud',!!me&&s.phase==='play'&&screen==='match'&&!replaying);
+ if(me){const c=me.charge||0,boost=me.boost||0,over=me.overheat||0;
+  const ready=me.drifting&&c>=68&&c<=84;
+  const state=boost>0?'boost':over>0||c>84?'hot':ready?'ready':me.drifting?'charge':'idle';
+  set('driftLabel',boost>0?'BLUE BOOST!':over>0?'OVERHEAT':ready?'BLUE — ACCELERATE':c>84?'TOO HOT':me.drifting?'CHARGING DRIFT':'DRIFT BOOST');
+  const el=$('driftHud');if(el.dataset.state!==state)el.dataset.state=state;
+  const fill=Math.round(boost>0?Math.min(100,boost/.92*100):c);
+  const transform='scaleX('+fill/100+')';if($('driftFill').style.transform!==transform)$('driftFill').style.transform=transform;
+ }
  let title='',sub='';
  if(s.phase==='goal'&&!replaying){paintGoalCard(s.goal);title=s.goal.team.toUpperCase()+' GOAL!';sub=s.goal.ownGoal?'OWN GOAL':'GOAL SCORED';$('announceMain').style.color=TEAM_COLOURS[s.goal.team]}
  else if(s.phase==='countdown'){title=s.phaseTime>0?String(Math.max(1,Math.ceil(s.phaseTime))):'GO!';sub=s.overtime?'GOLDEN GOAL':'KICK OFF';$('announceMain').style.color='white'}
@@ -226,20 +231,21 @@ function drawRadar(s,me){
 }
 let lastRadar=0;
 function loop(now){
- const dt=prevTime?Math.min(.1,(now-prevTime)/1000):0;prevTime=now;
+ const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
  if(mode==='online'&&transport&&room){
   const interval=screen==='match'?50:screen==='results'?200:330;
   if(now-lastPoll>=interval&&pending<5){lastPoll=now;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
  }
  let state=null;
  if(mode==='solo'&&game&&(screen==='match'||screen==='results')){
-  if(screen==='match'&&!paused){setInput(game,you,control());acc+=dt;let n=0;while(acc+1e-8>=STEP&&n++<8){stepMatch(game);acc-=STEP}}
+  if(screen==='match'&&!paused){setInput(game,you,control());acc+=dt;let n=0;while(acc+1e-8>=STEP&&n++<15){soloPrevious=captureMatchPose(game);stepMatch(game);acc-=STEP}}
   state=game;
   if(game.phase==='finished'&&!resultShown)showResults(game);
  }else if(mode==='online'&&(screen==='match'||screen==='results'))state=interpolation(now);
  const replay=replayView(state,now);
- arena.draw(replay||state,you,replay?'replay':cameraMode,now);
- if(state&&now-lastRadar>=40){lastRadar=now;hud(state,now)}
+ const rendered=mode==='solo'&&state&&!paused?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
+ arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
+ if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.returnAt){
   const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-lastReceiveAt))/1000));status('resultInfo','Returning to the lobby in '+seconds+'s…');
  }

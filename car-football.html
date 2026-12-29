@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=2">
+<link rel="stylesheet" href="car-football.css?v=3">
 </head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
 <div id="hud" hidden>
@@ -14,6 +14,7 @@
  <div id="replayBanner" hidden aria-live="polite"><div class="replayTag"><span class="replayDot"></span> INSTANT REPLAY</div><div class="replayCard"><div id="replayTeam">GOAL</div><div class="goalPlayer"><canvas id="replayCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="replayScorer"></strong><small id="replayCarName"></small></div></div><div class="replayTrack"><i id="replayProgress"></i></div></div></div>
  <div id="announcement" role="status" aria-live="polite" hidden><strong id="announceMain"></strong><span id="announceSub"></span><div id="announceCarCard" class="goalPlayer announceCarCard" hidden><canvas id="announceCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="announceScorer"></strong><small id="announceCarName"></small></div></div></div>
  <div id="ballArrow" hidden>▲ BALL</div>
+ <div id="driftHud" data-state="idle" hidden><div id="driftLabel">DRIFT BOOST</div><div class="driftTrack"><i id="driftFill"></i><b class="driftBlue"></b><b class="driftRed"></b></div></div>
  <div id="driveControls">
   <div class="driveGroup"><button data-drive="left" aria-label="Steer left">◀</button><button data-drive="right" aria-label="Steer right">▶</button></div>
   <div class="driveGroup pedals"><button data-drive="brake" aria-label="Handbrake">⏹<small>BRAKE</small></button><button data-drive="reverse" aria-label="Reverse">▼<small>REV</small></button><button data-drive="gas" aria-label="Accelerate">▲<small>GO</small></button></div>
@@ -65,5 +66,5 @@
  </div>
 </section>
 <section id="exitDialog" class="overlay" hidden><div class="panel exitPanel"><h1>LEAVE MATCH?</h1><p id="exitMessage">Return to the Car Football menu.</p><div class="lobbyFooter"><button id="cancelExit" class="dark">KEEP PLAYING</button><button id="confirmExit" class="primary">LEAVE MATCH</button></div></div></section>
-<script type="module" src="car-football.js?v=3"></script>
+<script type="module" src="car-football.js?v=4"></script>
 </body></html>

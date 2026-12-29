@@ -36,7 +36,7 @@ test('goal replay is bounded, accurate, immutable, and preserves time and scorer
  assert.equal(clip.tick,s.goal.tick);assert.ok(clip.frames.length<=61);
  assert.ok((clip.frames.at(-1).tick-clip.frames[0].tick)*STEP<=REPLAY_LOOKBACK_SECONDS+1e-8);
  const original=JSON.stringify(s),first=sampleGoalReplay(s,clip,0),final=sampleGoalReplay(s,clip,1);
- assert.notEqual(first.ball.z,final.ball.z);assert.ok(Math.abs(final.ball.z-s.ball.z)<.001);assert.equal(JSON.stringify(s),original);
+ assert.notEqual(first.ball.z,final.ball.z);assert.ok(Math.abs(final.ball.z-s.goalFlight.at(-1).z)<.001);assert.equal(JSON.stringify(s),original);
  const mid=sampleGoalReplay(s,clip,.5);assert.ok(Number.isFinite(mid.cars[0].yaw));assert.equal(mid.score.red,1);
  assert.equal(matchSnapshot(s,clip.tick).replay,undefined);assert.deepEqual(matchSnapshot(s).replay,clip);
  const remaining=s.remaining;for(let i=0;i<180;i++)stepMatch(s);assert.equal(s.phase,'goal');assert.equal(s.remaining,remaining);assert.equal(s.score.red,1);
@@ -109,4 +109,32 @@ test('real Worker and WebSocket RPC: 4 clients, wrong-mode guard, input, shared 
   now+=15000;for(const client of clients.slice(0,4))assert.equal((await client.request('poll',{})).phase,'lobby');
   const health=await worker.fetch(new Request('https://test.workers.dev/health'),{});assert.equal((await health.json()).footballProtocol,1);
  }finally{Date.now=realNow;for(const c of clients)c.close();for(const r of rooms.values())r.finish('test complete')}
+});
+
+test('lift-off drift charges in blue, accelerates for a short burst, and punishes late release',()=>{
+ function setup(){
+  const s=play(),r=s.cars[0];r.x=-8;r.z=-10;r.vz=17;s.ball.x=20;s.cars[1].x=20;
+  setInput(s,'r',{throttle:1});stepMatch(s);return s;
+ }
+ const s=setup(),r=s.cars[0];setInput(s,'r',{steer:1,boost:99,charge:99});
+ for(let i=0;i<26;i++)stepMatch(s);
+ assert.ok(r.drifting&&r.charge>=68&&r.charge<=84);
+ const before=Math.hypot(r.vx,r.vz);setInput(s,'r',{throttle:1});stepMatch(s);
+ assert.ok(r.boost>.8);assert.equal(r.overheat,0);assert.equal(r.drifting,false);
+ for(let i=0;i<20;i++)stepMatch(s);assert.ok(Math.hypot(r.vx,r.vz)>before+5);assert.ok(matchSnapshot(s).cars[0].boost>0);
+ const hot=setup(),h=hot.cars[0];setInput(hot,'r',{steer:1});for(let i=0;i<34;i++)stepMatch(hot);
+ assert.ok(h.charge>84);setInput(hot,'r',{throttle:1});stepMatch(hot);assert.equal(h.boost,0);assert.ok(h.overheat>0);
+});
+test('each goal net catches a hard shot, stretches, rebounds and matches authoritative replay',()=>{
+ for(const dir of [-1,1]){
+  const s=play();s.ball.x=0;s.ball.z=dir*(FIELD.halfLength+FIELD.ballRadius-.05);s.ball.vz=dir*34;stepMatch(s);
+  assert.equal(s.phase,'goal');const goalTick=s.tick,clip=s.replay,remaining=s.remaining;
+  assert.ok(Math.max(...s.goalFlight.map(b=>b.netBack))>.5);
+  assert.ok(s.goalFlight.some(b=>dir*b.vz<0));assert.ok(s.goalFlight.at(-1).netBack<.05);
+  assert.ok(s.goalFlight.every(b=>dir*b.z<=FIELD.halfLength+FIELD.goalDepth-FIELD.ballRadius+1.55+.001));
+  assert.ok(clip.frames.some(f=>f.ball[4]>.5));
+  for(let i=1;i<s.goalFlight.length;i++){stepMatch(s);assert.deepEqual(s.ball,s.goalFlight[s.tick-goalTick])}
+  assert.equal(s.remaining,remaining);assert.equal(s.score[dir===1?'red':'blue'],1);
+  assert.ok(Math.abs(sampleGoalReplay(s,clip,1).ball.z-s.ball.z)<.001);
+ }
 });

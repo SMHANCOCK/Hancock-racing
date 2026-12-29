@@ -122,3 +122,16 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 #announcement .announceCarCard{background:#142333ec;border:1px solid #fff6;border-radius:9px;padding:5px 12px;max-width:90vw;box-shadow:0 3px 15px #0003}
 #announcement #announceScorer{display:block;font-size:clamp(17px,3vw,29px);font-style:italic;line-height:1.1;-webkit-text-stroke:0;overflow-wrap:anywhere}
 @media(max-height:450px){.goalPlayer canvas{width:85px}.goalPlayer{gap:7px}.replayCard{width:min(375px,72vw)}}
+
+/* Lift-off drift meter: cyan target zone and red overheat zone. */
+#driftHud{position:absolute;bottom:calc(max(15px,env(safe-area-inset-bottom)) + 17px);left:50%;transform:translateX(-50%);width:clamp(135px,23vw,235px);padding:6px 9px 8px;background:#142132dd;border:1px solid #d8e7f58c;border-radius:8px;text-align:center;pointer-events:none;box-shadow:0 3px 10px #0003}
+#driftLabel{font-size:clamp(9px,1.5vw,13px);font-weight:900;font-style:italic;line-height:1.2;white-space:nowrap;margin-bottom:4px;color:#e5f2ff}
+.driftTrack{height:7px;background:#435266;border-radius:4px;position:relative;overflow:hidden}
+.driftTrack b{position:absolute;top:0;bottom:0;pointer-events:none}.driftBlue{left:68%;width:16%;background:#45baff70;border-left:1px solid #9fe5ff;border-right:1px solid #9fe5ff}.driftRed{left:84%;right:0;background:#dc354b8a}
+#driftFill{display:block;height:100%;background:#f4f6ff;transform:scaleX(0);transform-origin:left;position:relative;z-index:1}
+#driftHud[data-state=ready] #driftLabel,#driftHud[data-state=boost] #driftLabel{color:#76eaff}
+#driftHud[data-state=ready] #driftFill,#driftHud[data-state=boost] #driftFill{background:#41cfff}
+#driftHud[data-state=hot] #driftLabel{color:#ff6979}#driftHud[data-state=hot] #driftFill{background:#ff5066}
+#hud.replaying #driftHud{visibility:hidden}
+@media(orientation:portrait){#driftHud{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 65px);width:170px}}
+@media(orientation:landscape) and (max-height:450px){#driftHud{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);width:clamp(120px,20vw,195px);padding:4px 6px 6px}}

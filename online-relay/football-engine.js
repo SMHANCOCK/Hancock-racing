@@ -3,6 +3,9 @@
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
 export const TEAM_COLOURS=Object.freeze({red:'#e82032',blue:'#196de3'});
 export const STEP=1/60;
+export const FOOTBALL_DRIVE=Object.freeze({speed:28.5,boostSpeed:35,acceleration:15,boostAcceleration:34,boostSeconds:.92,blueMin:68,blueMax:84});
+export const NET_FLIGHT_SECONDS=1.1;
+const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
 export const FOOTBALL_PROTOCOL=1;
 // Record 4 seconds of authoritative positions at 15 Hz. The score stays
 // frozen for a brief celebration and a slightly slowed cinematic replay.
@@ -24,12 +27,14 @@ const forward=c=>[Math.sin(c.yaw),Math.cos(c.yaw)],side=c=>[Math.cos(c.yaw),-Mat
 const dot=(a,b,x,z)=>a*x+b*z;
 const limit=(a,max)=>{const l=hyp(a.vx,a.vz);if(l>max){a.vx*=max/l;a.vz*=max/l}};
 const goalSign=t=>direction(t);
+const freshDrift=()=>({drifting:false,driftDirection:0,driftHold:0,driftTwist:0,charge:0,boost:0,overheat:0,liftWindow:0,wasGas:false,skid:0});
+const freshBall=()=>({x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
 const dimensions={fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
 export const FOOTBALL_CARS=Object.freeze(Object.keys(dimensions).filter(x=>x!=='mg'));
 function player(p){
  const car=FOOTBALL_CARS.includes(p.car)?p.car:'fiesta',team=p.team==='blue'?'blue':'red',dim=dimensions[car];
  return {id:String(p.id),name:String(p.name||'Racer').slice(0,24),car,team,bot:!!p.bot,captain:!!p.captain,
-  x:0,z:0,yaw:0,vx:0,vz:0,hl:dim[0],hw:dim[1],input:neutral(),goals:0,touches:0};
+  x:0,z:0,yaw:0,vx:0,vz:0,hl:dim[0],hw:dim[1],input:neutral(),goals:0,touches:0,...freshDrift()};
 }
 export function makeTeams(humans,teamSize=2){
  const result=humans.map(p=>({...p,bot:false}));
@@ -40,12 +45,12 @@ export function makeTeams(humans,teamSize=2){
  return result;
 }
 function resetPositions(s){
- const b=s.ball;b.x=b.z=b.vx=b.vz=b.rollX=b.rollZ=0;s.lastTouch=null;s.history=[];s.replay=null;
+ Object.assign(s.ball,freshBall());s.lastTouch=null;s.history=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team),d=direction(team);
   members.forEach((c,i)=>{
    c.x=members.length===1?0:(i===0?-6:6)*d;
-   c.z=-(i===0?13:22)*d;c.yaw=d===1?0:Math.PI;c.vx=c.vz=0;
+   c.z=-(i===0?13:22)*d;c.yaw=d===1?0:Math.PI;c.vx=c.vz=0;Object.assign(c,freshDrift());c.input=neutral();
   });
  }
 }
@@ -54,7 +59,7 @@ export function createMatch(players,{duration=180,teamSize=2}={}){
  teamSize=teamSize===1?1:2;
  if(!Array.isArray(players)||players.length<2||players.length>4||new Set(players.map(p=>p.id)).size!==players.length||['red','blue'].some(t=>players.filter(p=>p.team===t).length!==teamSize))throw Error('Both teams must have equal numbers of cars.');
  const s={phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,
-  goal:null,lastTouch:null,history:[],replay:null,ball:{x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0},cars:players.map(player)};
+  goal:null,lastTouch:null,history:[],replay:null,goalFlight:null,ball:freshBall(),cars:players.map(player)};
  resetPositions(s);return s;
 }
 export function setInput(s,id,input){const c=s.cars.find(c=>c.id===id&&!c.bot);if(c)c.input=sanitiseInput(input)}
@@ -77,9 +82,9 @@ export function botInput(s,c){
    const sign=(c.x-b.x)*az-(c.z-b.z)*ax>=0?1:-1;
    tx=bx+az*sign*5.7;tz=bz-ax*sign*5.7;desiredSpeed=11;
   }else if(along<-.4&&(cross<2.8||dist<4.5)){
-   tx=b.x+ax*2.4+b.vx*.15;tz=b.z+az*2.4+b.vz*.15;desiredSpeed=24;
+   tx=b.x+ax*2.4+b.vx*.15;tz=b.z+az*2.4+b.vz*.15;desiredSpeed=27;
   }else{
-   tx=bx+b.vx*.12;tz=bz+b.vz*.12;desiredSpeed=dist>12?22:12;
+   tx=bx+b.vx*.12;tz=bz+b.vz*.12;desiredSpeed=dist>12?25:12;
   }
  }
  tx=clamp(tx,-FIELD.halfWidth+2,FIELD.halfWidth-2);tz=clamp(tz,-FIELD.halfLength+2,FIELD.halfLength-2);
@@ -89,22 +94,62 @@ export function botInput(s,c){
  const throttle=reverse?(v> -8?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
  return {steer:clamp(-angle*1.65,-1,1),throttle,brake:!reverse&&(Math.abs(angle)>1.18&&v>10||hyp(tx-c.x,tz-c.z)<1.4&&Math.abs(v)>5)};
 }
+// Same lift-off mechanic as circuit racing: lift throttle, steer into a
+// slide, and return to gas in the blue 68–84 range. Brake/steer may also
+// initiate a slide on the smaller pitch. All charge and boost is authoritative.
 function drive(c,u,dt){
- let [fx,fz]=forward(c),[sx,sz]=side(c),v=dot(fx,fz,c.vx,c.vz),l=dot(sx,sz,c.vx,c.vz);
- const force=u.throttle>=0?12.8:9.8;
- v+=u.throttle*force*dt;
- v*=Math.exp(-(u.brake?4.4:u.throttle===0?.73:.19)*dt);
- v=clamp(v,-10,25);
- // Snow retains some lateral momentum; braking can tighten a turn.
- l*=Math.exp(-(u.brake?1.8:3.3)*dt);
- const turn=(.9+1.5*Math.min(1,Math.abs(v)/8))*(1-.40*Math.min(1,Math.abs(v)/25));
+ const d=FOOTBALL_DRIVE,oldForward=forward(c);
+ let v=dot(...oldForward,c.vx,c.vz);
+ const steerSign=Math.abs(u.steer)>.45?Math.sign(u.steer):0;
+ const handbrakeSlide=u.brake&&steerSign&&v>8;
+ const gas=u.throttle>.15&&!handbrakeSlide,reverse=u.throttle<-.15;
+ c.boost=Math.max(0,c.boost-dt);c.overheat=Math.max(0,c.overheat-dt);
+ if(c.wasGas&&!gas)c.liftWindow=.65;
+ if(handbrakeSlide)c.liftWindow=.65;
+ if(gas||reverse)c.liftWindow=0;else c.liftWindow=Math.max(0,c.liftWindow-dt);
+ if(!c.drifting&&!gas&&!reverse&&c.liftWindow>0&&steerSign&&v>9&&!c.overheat&&!c.boost){
+  c.drifting=true;c.driftDirection=steerSign;c.driftHold=0;c.driftTwist=0;c.charge=0;c.liftWindow=0;
+ }
+ if(c.drifting){
+  c.driftHold+=dt;
+  const into=u.steer*c.driftDirection;
+  c.driftTwist=clamp(c.driftTwist+(into>.35?1.65*into:into<-.2?2.5*into:-1)*dt,0,1.15);
+  if(!gas&&!reverse&&steerSign)c.charge=Math.min(100,c.charge+dt*(142+Math.abs(u.steer)*32));
+  const exit=reverse||v<7||gas||(!steerSign&&c.driftHold>.22);
+  if(exit){
+   if(gas&&c.charge>d.blueMax){c.overheat=.8;c.boost=0;v=Math.min(v,14)}
+   else if(gas&&c.charge>=d.blueMin&&c.charge<=d.blueMax){c.boost=d.boostSeconds}
+   c.drifting=false;
+  }
+ }
+ if(!c.drifting){c.charge=Math.max(0,c.charge-dt*(gas?285:145));c.driftTwist=Math.max(0,c.driftTwist-dt*3);c.driftHold=0}
+ if(reverse||(u.brake&&!handbrakeSlide)){c.boost=0;c.drifting=false;c.charge=0}
+ c.wasGas=gas;
+ const force=c.boost>0?d.boostAcceleration:u.throttle>=0?d.acceleration:11.2;
+ const effectiveGas=c.boost>0?1:handbrakeSlide?0:u.throttle;
+ const max=c.boost>0?d.boostSpeed:c.overheat>0?20:d.speed;
+ if(v<max||effectiveGas<0)v+=effectiveGas*force*dt;
+ v*=Math.exp(-((u.brake&&!handbrakeSlide)?4.4:c.drifting?.20:effectiveGas===0?.69:.17)*dt);
+ v=Math.max(-11,v>max?Math.max(max,v-10*dt):v);v=Math.min(d.boostSpeed,v);
+ const turn=(.96+1.45*Math.min(1,Math.abs(v)/8))*(1-.39*Math.min(1,Math.abs(v)/d.speed))*(c.drifting?.84:1);
  if(Math.abs(v)>.15)c.yaw=wrap(c.yaw-u.steer*turn*Math.sign(v)*dt);
- c.vx=fx*v+sx*l;c.vz=fz*v+sz*l;c.x+=c.vx*dt;c.z+=c.vz*dt;carWalls(c);
+ const [fx,fz]=forward(c),[sx,sz]=side(c);
+ // Retain world-space lateral momentum and smoothly blend toward drift
+ // slip. No per-frame orientation snapping or loss of steering control.
+ let lateral=dot(sx,sz,c.vx,c.vz);
+ const desiredSlip=c.drifting?clamp(c.driftDirection*(.16+c.driftTwist*.58)+u.steer*.035,-.77,.77):0;
+ const wanted=Math.tan(desiredSlip)*Math.max(0,v)*.78;
+ lateral+=(wanted-lateral)*(1-Math.exp(-dt*(c.drifting?5:5.4)));
+ c.skid=Math.atan2(lateral,Math.max(2,Math.abs(v)));
+ c.vx=fx*v+sx*lateral;c.vz=fz*v+sz*lateral;limit(c,d.boostSpeed);
+ c.x+=c.vx*dt;c.z+=c.vz*dt;carWalls(c);
 }
 function carWalls(c){
  const [fx,fz]=forward(c),[sx,sz]=side(c),ex=Math.abs(fx)*c.hl+Math.abs(sx)*c.hw,ez=Math.abs(fz)*c.hl+Math.abs(sz)*c.hw;
  const x=clamp(c.x,-FIELD.halfWidth+ex,FIELD.halfWidth-ex),z=clamp(c.z,-FIELD.halfLength+ez,FIELD.halfLength-ez);
- if(x!==c.x)c.vx*=-.24;if(z!==c.z)c.vz*=-.24;c.x=x;c.z=z;
+ if(x!==c.x&&Math.sign(c.x)*c.vx>0){if(Math.abs(c.vx)>4){c.boost=0;c.drifting=false;c.charge=0}c.vx*=-.22}
+ if(z!==c.z&&Math.sign(c.z)*c.vz>0){if(Math.abs(c.vz)>4){c.boost=0;c.drifting=false;c.charge=0}c.vz*=-.22}
+ c.x=x;c.z=z;
 }
 function overlapCars(a,b){
  const af=forward(a),as=side(a),bf=forward(b),bs=side(b),dx=b.x-a.x,dz=b.z-a.z;
@@ -137,7 +182,7 @@ function carBall(s,c){
   if(closing>1.0&&(s.lastTouch?.id!==c.id||s.tick-s.lastTouch.tick>30)){c.touches++;s.lastTouch={id:c.id,team:c.team,tick:s.tick}}
   else if(closing>.12&&s.lastTouch?.id!==c.id){s.lastTouch={id:c.id,team:c.team,tick:s.tick}}
  }
- limit(b,40);limit(c,25);
+ limit(b,42);limit(c,FOOTBALL_DRIVE.boostSpeed);
 }
 function post(b,x,z){
  const dx=b.x-x,dz=b.z-z,r=FIELD.ballRadius+.34,l=hyp(dx,dz);
@@ -152,14 +197,60 @@ function ballWalls(b){
   const d=Math.sign(b.z);b.z=d*(L-R);if(b.vz*d>0)b.vz*=-.71;
  }
 }
+// Goal mouth stays open. Once the entire ball crosses the line we freeze
+// cars, keep the ball rolling into the net, and simulate elastic fabric.
+// The same deterministic flight samples drive live celebration and replay.
+export function stepGoalNet(b,dir,dt=STEP){
+ const {halfLength:L,goalDepth:D,goalHalf:G,ballRadius:R}=FIELD;
+ b.vx*=Math.exp(-1.2*dt);b.vz*=Math.exp(-1.2*dt);
+ b.x+=b.vx*dt;b.z+=b.vz*dt;
+ const depth=dir*b.z,backRest=L+D-R,sideRest=G-R;
+ const back=Math.max(0,depth-backRest);
+ const edge=Math.max(0,Math.abs(b.x)-sideRest);
+ if(back>0){
+  const outward=dir*b.vz;
+  b.vz-=dir*Math.max(0,185*back+19*outward)*dt;
+  b.netBack=Math.max(b.netBack||0,Math.min(1.65,back));b.netX=clamp(b.x,-G+.4,G-.4);
+  if(depth>backRest+1.55){b.z=dir*(backRest+1.55);if(dir*b.vz>0)b.vz*=-.17}
+ }
+ if(edge>0){
+  const side=Math.sign(b.x),outward=side*b.vx;
+  b.vx-=side*Math.max(0,185*edge+19*outward)*dt;
+  b.netSide=side*Math.max(Math.abs(b.netSide||0),Math.min(1.35,edge));b.netZ=clamp(b.z,dir>0?L:L*-1-D,dir>0?L+D:-L);
+  if(edge>1.2){b.x=side*(sideRest+1.2);if(side*b.vx>0)b.vx*=-.17}
+ }
+ if(dir*b.z<L+R){b.z=dir*(L+R);if(dir*b.vz<0)b.vz=0}
+ // Residual flex dies away instead of snapping the fabric to its rest pose.
+ if(!back)b.netBack=(b.netBack||0)*Math.exp(-5.7*dt);
+ else b.netBack=Math.min(1.65,Math.max(back,(b.netBack||0)*Math.exp(-5.7*dt)));
+ if(!edge)b.netSide=(b.netSide||0)*Math.exp(-5.7*dt);
+ else b.netSide=Math.sign(b.x)*Math.min(1.35,Math.max(edge,Math.abs(b.netSide||0)*Math.exp(-5.7*dt)));
+ b.rollX+=b.vz*dt/R;b.rollZ-=b.vx*dt/R;
+ return b;
+}
+const ballFields=['x','z','rollX','rollZ','netBack','netSide','netX','netZ'];
+const rounded=n=>Math.round((n||0)*1000)/1000;
+function replayFrame(s,tick=s.tick,ball=s.ball){
+ return {tick,ball:ballFields.map(k=>rounded(ball[k])),
+  cars:s.cars.map(c=>[c.x,c.z,c.yaw,c.skid,c.charge,c.boost,Number(c.drifting),c.overheat].map(rounded))};
+}
+function compileGoalFlight(s,team){
+ const dir=direction(team),b={...s.ball},flight=[{...b}],frames=s.history.slice();
+ // Simulate the post-score flight exactly once on the authority.
+ for(let i=1;i<=NET_STEPS;i++){
+  stepGoalNet(b,dir);if(i===NET_STEPS){b.vx=b.vz=0}
+  flight.push({...b});
+  if(i%REPLAY_STRIDE===0||i===NET_STEPS)frames.push(replayFrame(s,s.tick+i,b));
+ }
+ const cutoff=s.tick+NET_STEPS-REPLAY_LOOKBACK_SECONDS/STEP;
+ return {flight,frames:frames.filter(f=>f.tick>=cutoff).slice(-REPLAY_MAX_FRAMES)};
+}
 function finish(s,winner){s.phase='finished';s.winner=winner;s.phaseTime=0;for(const c of s.cars)c.input=neutral()}
 // Small numeric arrays are deliberate: they avoid retransmitting names,
 // car geometry, velocity and other match state with every replay frame.
 function recordReplayFrame(s,force=false){
  if(!force&&s.tick%REPLAY_STRIDE!==0)return;
- const round=n=>Math.round(n*1000)/1000,b=s.ball;
- const frame={tick:s.tick,ball:[b.x,b.z,b.rollX,b.rollZ].map(round),
-  cars:s.cars.map(c=>[c.x,c.z,c.yaw].map(round))};
+ const frame=replayFrame(s);
  if(s.history.at(-1)?.tick===s.tick)s.history[s.history.length-1]=frame;
  else s.history.push(frame);
  while(s.history.length>REPLAY_MAX_FRAMES||s.tick-s.history[0].tick>REPLAY_LOOKBACK_SECONDS/STEP)s.history.shift();
@@ -171,8 +262,9 @@ function score(s,team){
  if(p&&!ownGoal)p.goals++;
  s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,ownGoal,tick:s.tick};
  recordReplayFrame(s,true);
- s.replay={tick:s.tick,carIds:s.cars.map(c=>c.id),frames:s.history.slice()};
- s.ball.vx=s.ball.vz=0;for(const c of s.cars){c.vx=c.vz=0;c.input=neutral()}
+ for(const c of s.cars){c.vx=c.vz=0;c.input=neutral();c.boost=0;c.drifting=false;c.charge=0;c.skid=0}
+ const {flight,frames}=compileGoalFlight(s,team);
+ s.goalFlight=flight;s.replay={tick:s.tick,carIds:s.cars.map(c=>c.id),frames};
  s.phase='goal';s.phaseTime=GOAL_ANNOUNCE_SECONDS+GOAL_REPLAY_SECONDS;
 }
 function finishGoal(s){
@@ -195,10 +287,10 @@ export function sampleGoalReplay(state,replay,progress){
  const mix=(x,y)=>x+(y-x)*t,angle=(x,y)=>x+wrap(y-x)*t;
  const cars=state.cars.map(c=>{
   const k=replay.carIds.indexOf(c.id);if(k<0||!a.cars[k]||!b.cars[k])return c;
-  const x=a.cars[k],y=b.cars[k];return {...c,x:mix(x[0],y[0]),z:mix(x[1],y[1]),yaw:angle(x[2],y[2])};
+  const x=a.cars[k],y=b.cars[k];return {...c,x:mix(x[0],y[0]),z:mix(x[1],y[1]),yaw:angle(x[2],y[2]),skid:mix(x[3]||0,y[3]||0),charge:mix(x[4]||0,y[4]||0),boost:mix(x[5]||0,y[5]||0),drifting:!!(t<.5?x[6]:y[6]),overheat:mix(x[7]||0,y[7]||0)};
  });
- const [x,z,rollX,rollZ]=a.ball.map((v,j)=>mix(v,b.ball[j]));
- return {...state,tick,ball:{...state.ball,x,z,rollX,rollZ},cars,replayProgress:clamp(progress,0,1)};
+ const ball={...state.ball};for(let j=0;j<ballFields.length;j++)ball[ballFields[j]]=mix(a.ball[j]||0,b.ball[j]||0);
+ return {...state,tick,ball,cars,replayProgress:clamp(progress,0,1)};
 }
 function advanceClock(s,dt){
  s.remaining=Math.max(0,s.remaining-dt);
@@ -212,6 +304,7 @@ export function stepMatch(s,dt=STEP){
  s.tick++;
  if(s.phase==='countdown'||s.phase==='goal'){
   s.phaseTime=Math.max(0,s.phaseTime-dt);
+  if(s.phase==='goal'&&s.goalFlight)Object.assign(s.ball,s.goalFlight[Math.min(s.goalFlight.length-1,s.tick-s.goal.tick)]);
   if(s.phaseTime<=1e-6){
    if(s.phase==='goal'){finishGoal(s)}
    else {s.phase='play';s.goal=null;s.history=[];s.replay=null;recordReplayFrame(s,true)}
