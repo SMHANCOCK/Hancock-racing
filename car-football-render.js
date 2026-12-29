@@ -45,6 +45,25 @@ function ballGeometry(){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(norms,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cs,3));return geo;
 }
 function shadowTexture(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,3,32,32,32);g.addColorStop(0,'rgba(25,39,62,.40)');g.addColorStop(.55,'rgba(25,39,62,.23)');g.addColorStop(1,'rgba(25,39,62,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+// Match the circuit's LAN/online name tag: white Arial on a dark rounded
+// bordered plate, always facing the active camera and attached to the car.
+function nameTagText(name){return String(name??'Racer').trim().slice(0,24)||'Racer'}
+function paintNameTag(canvas,name){
+ const ctx=canvas.getContext('2d');ctx.font='bold 40px Arial, sans-serif';
+ const width=Math.ceil(ctx.measureText(name).width)+34;canvas.width=Math.min(660,Math.max(90,width));canvas.height=66;
+ ctx.font='bold 40px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(12,17,23,.84)';ctx.beginPath();
+ if(ctx.roundRect)ctx.roundRect(2,3,canvas.width-4,60,15);else ctx.rect(2,3,canvas.width-4,60);
+ ctx.fill();ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.fillText(name,canvas.width/2,34,canvas.width-16);return canvas;
+}
+export function footballNameTagsVisible(state,mode){return mode!=='replay'&&(state?.phase==='play'||state?.phase==='countdown')}
+function createNameTag(name){
+ const canvas=paintNameTag(document.createElement('canvas'),nameTagText(name)),tex=new THREE.CanvasTexture(canvas);
+ tex.colorSpace=THREE.SRGBColorSpace;
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false}));
+ label.position.set(0,2.5,0);label.scale.set(Math.min(7,canvas.width/66*.82),.82,1);
+ return label;
+}
+function disposeNameTag(label){if(!label)return;label.parent?.remove(label);label.material.map.dispose();label.material.dispose()}
 export function createArena(container){
  let renderer;
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0xa5cee7);renderer.domElement.setAttribute('aria-label','3D car football pitch');container.append(renderer.domElement)}
@@ -179,17 +198,17 @@ export function createArena(container){
   boostFX.count=nb;snowFX.count=ns;if(nb)boostFX.instanceMatrix.needsUpdate=true;if(ns)snowFX.instanceMatrix.needsUpdate=true;
  }
 
- function disposeCar(c){scene.remove(c.group,c.shadow,c.marker);c.group.traverse(x=>{if(x.isMesh){x.geometry.dispose();x.material.dispose()}});c.shadow.geometry.dispose();c.marker.geometry.dispose();c.marker.material.dispose()}
+ function disposeCar(c){disposeNameTag(c.nameTag);scene.remove(c.group,c.shadow,c.marker);c.group.traverse(x=>{if(x.isMesh){x.geometry.dispose();x.material.dispose()}});c.shadow.geometry.dispose();c.marker.geometry.dispose();c.marker.material.dispose()}
  function sync(state,you){
   const ids=new Set(state.cars.map(c=>c.id));for(const [id,c] of cars)if(!ids.has(id)){disposeCar(c);cars.delete(id)}
   for(const c of state.cars){
-   const key=c.car+'|'+c.team;let old=cars.get(c.id);
-   if(old?.key===key)continue;if(old)disposeCar(old);
+   const key=c.car+'|'+c.team,name=nameTagText(c.name);let old=cars.get(c.id);
+   if(old?.key===key){if(old.name!==name){disposeNameTag(old.nameTag);old.nameTag=createNameTag(name);old.group.add(old.nameTag);old.name=name}continue}if(old)disposeCar(old);
    const group=new THREE.Group(),color=TEAM_COLOURS[c.team];let visual=createVehicleVisual(THREE,c.car,color,{roofColor:color,stripeColor:color});
    if(!visual)visual=box(group,material(color),0,.6,0,1.7,1.1,3.6);else group.add(visual);
    scene.add(group);const shadow=plane(scene,sm,0,0,3.5,5.3,.04);
    const marker=mesh(scene,new THREE.RingGeometry(1.1,1.22,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,side:THREE.DoubleSide}),0,.057,0);marker.rotation.x=-Math.PI/2;
-   cars.set(c.id,{group,shadow,marker,key});
+   const nameTag=createNameTag(name);group.add(nameTag);cars.set(c.id,{group,shadow,marker,key,name,nameTag});
   }
  }
  let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
@@ -199,6 +218,7 @@ export function createArena(container){
   const frameDt=previousNow?(now-previousNow)/1000:1/60,dt=clamp(frameDt,0,.1);previousNow=now;
   const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null)renderer.setPixelRatio(ratio);
   if(!state){
+   for(const v of cars.values())v.nameTag.visible=false;
    updateNets(null);boostFX.count=snowFX.count=0;
    const a=now*.000065;camera.position.set(54*Math.sin(a+.7),30,54*Math.cos(a+.7));camera.lookAt(0,0,0);
    ballGroup.position.set(0,R,0);bshadow.position.set(0,.038,0);renderer.render(scene,camera);return;
@@ -207,7 +227,8 @@ export function createArena(container){
   if((state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'){trackCount=0;trackIndex=0;tracks.count=0;wheelPos.clear();initialized=false}prevTick=state.tick;previousPhase=state.phase;
   updateNets(state.ball);effects(state);
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
-  for(const c of state.cars){const v=cars.get(c.id);v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
+  const showNames=footballNameTagsVisible(state,mode);
+  for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
   if(state.phase==='play'&&mode!=='replay'){
    let changed=false;
    for(const c of state.cars)for(const side of [-1,1]){
@@ -293,7 +314,7 @@ export function createArena(container){
 }
 // Functional overhead fallback if a phone/browser cannot initialise WebGL.
 function createCanvasArena(container){
- const canvas=document.createElement('canvas');container.append(canvas);const ctx=canvas.getContext('2d');
+ const canvas=document.createElement('canvas');container.append(canvas);const ctx=canvas.getContext('2d'),labels=new Map();
  function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=container.clientWidth*d;canvas.height=container.clientHeight*d}
  window.addEventListener('resize',resize);resize();
  function draw(s,you,mode,now){
@@ -308,8 +329,20 @@ function createCanvasArena(container){
   for(const d of [-1,1]){ctx.fillStyle=d===1?'#236ee36a':'#e820326a';ctx.fillRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle=d===1?'#196de3':'#e82032';ctx.strokeRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle='#7596ad';ctx.strokeRect(X(-16),Z(d*L),32*scale,-d*12*scale)}
   const b=s?.ball||{x:0,z:0};if(b.netBack>.01){const d=Math.sign(b.z);ctx.strokeStyle=d>0?TEAM_COLOURS.blue:TEAM_COLOURS.red;ctx.lineWidth=Math.max(1,scale*.18);ctx.beginPath();ctx.moveTo(X(-G),Z(d*(L+D)));ctx.quadraticCurveTo(X(b.netX),Z(d*(L+D+2*b.netBack)),X(G),Z(d*(L+D)));ctx.stroke()}ctx.fillStyle='#17263766';ctx.beginPath();ctx.ellipse(X(b.x)+2,Z(b.z)+3,R*scale,R*scale*.78,0,0,TAU);ctx.fill();ctx.fillStyle='#f7f7fa';ctx.beginPath();ctx.arc(X(b.x),Z(b.z),R*scale,0,TAU);ctx.fill();ctx.strokeStyle='#18212b';ctx.stroke();ctx.fillStyle='#18212b';ctx.beginPath();for(let i=0;i<5;i++){const a=i*TAU/5-.5;ctx.lineTo(X(b.x)+Math.cos(a)*R*scale*.49,Z(b.z)+Math.sin(a)*R*scale*.49)}ctx.closePath();ctx.fill();
   for(const c of s?.cars||[]){ctx.save();ctx.translate(X(c.x),Z(c.z));ctx.rotate(-c.yaw);if(c.boost>0){ctx.fillStyle='#66e4ff';ctx.fillRect(-.77*scale,-4*scale,.18*scale,2*scale);ctx.fillRect(.59*scale,-4*scale,.18*scale,2*scale)}ctx.fillStyle='#17253655';ctx.fillRect(-.9*scale,-1.8*scale,2*scale,4*scale);ctx.fillStyle=TEAM_COLOURS[c.team];ctx.fillRect(-.86*scale,-1.9*scale,1.72*scale,3.8*scale);ctx.fillStyle='#283947';ctx.fillRect(-.7*scale,-.65*scale,1.4*scale,1.4*scale);ctx.fillStyle='#ffffcf';ctx.fillRect(-.68*scale,1.62*scale,.48*scale,.22*scale);ctx.fillRect(.2*scale,1.62*scale,.48*scale,.22*scale);if(c.id===you){ctx.strokeStyle='white';ctx.lineWidth=2;ctx.strokeRect(-1.02*scale,-2.08*scale,2.04*scale,4.16*scale)}ctx.restore()}
+  if(footballNameTagsVisible(s,mode)){
+   const ids=new Set(s.cars.map(c=>c.id));for(const id of labels.keys())if(!ids.has(id))labels.delete(id);
+   const dp=canvas.width/Math.max(1,container.clientWidth),labelH=clamp(scale*1.0,13*dp,25*dp);
+   for(const c of s.cars){
+    const name=nameTagText(c.name);let label=labels.get(c.id);
+    if(!label||label.name!==name){label={name,canvas:paintNameTag(document.createElement('canvas'),name)};labels.set(c.id,label)}
+    const x=X(c.x),z=Z(c.z),rw=labelH*label.canvas.width/66;
+    const y=z-Math.abs(Math.cos(c.yaw))*1.9*scale-Math.abs(Math.sin(c.yaw))*.9*scale-labelH-4*dp;
+    if(x+rw/2<0||x-rw/2>w||y+labelH<0||y>h)continue;
+    ctx.drawImage(label.canvas,x-rw/2,y,rw,labelH);
+   }
+  }else if(!s||s.phase==='finished')labels.clear();
  }
- return {draw,resize,clear(){},kind:'overhead fallback'};
+ return {draw,resize,clear(){labels.clear()},kind:'overhead fallback'};
 }
 
 
