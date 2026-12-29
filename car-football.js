@@ -1,4 +1,4 @@
-import {renderTournamentStandings,setCupBadge,cupEventLabel} from './tournament-ui.js?v=5';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=6';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=6';
@@ -24,7 +24,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19089';
+const mainVersion='19090';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -492,8 +492,11 @@ function showResults(s){
  $('rematch').textContent=mode==='online'?'READY FOR NEXT MATCH':'PLAY AGAIN ›';
  status('resultInfo',mode==='online'?'Returning to the lobby automatically…':s.overtime?'Golden goal / extra time':'Full time');
 }
+const footballCupResults=createCupResultsView();
 function advanceFootballTournament(){
- if(!room?.tournament||!room.host||returnRequested||transitioning)return;
+ if(!room?.tournament||returnRequested||transitioning)return;
+ if(screen==='results'&&footballCupResults.stage(room)==='event'){footballCupResults.reveal(room);paintResultReturn(room);return}
+ if(!room.host)return;
  const t=room.tournament;
  if(!['results','complete'].includes(t.phase)||room.serverTime+Math.max(0,performance.now()-roomReceivedAt)<t.nextAt)return;
  returnRequested=true;if(screen==='lobby'){lobbyKey='';paintLobby()}else paintResultReturn(room);
@@ -501,6 +504,11 @@ function advanceFootballTournament(){
 }
 function paintFootballTournamentResult(s){
  const t=s?.tournament;if(!t||!['results','complete'].includes(t.phase))return false;
+ if(footballCupResults.stage(s)==='event'){
+  renderTournamentStandings($('footballTournamentStandings'),null,s.you);show('resultPlayers',true);show('resultProgress',false);
+  show('rematch',false);$('rematch').disabled=true;show('resultBack',true);$('resultBack').disabled=false;$('resultBack').textContent='VIEW CUP STANDINGS ›';
+  status('resultInfo','Full time · Cup standings in '+footballCupResults.seconds(s)+'s');return true;
+ }
  renderTournamentStandings($('footballTournamentStandings'),t,s.you);show('resultPlayers',false);show('resultProgress',false);
  show('rematch',false);$('rematch').disabled=true;show('resultBack',s.host);
  const seconds=Math.max(0,Math.ceil((t.nextAt-s.serverTime-Math.max(0,performance.now()-roomReceivedAt))/1000));

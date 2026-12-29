@@ -1,0 +1,187 @@
+/* Circuit multiplayer results only. The existing live scoreboard owns ranks,
+   status, times, real vehicle canvases and continue/leave controls. */
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])){
+ --rr-ink:#242526;--rr-muted:#666059;--rr-line:#c4bcae;--rr-red:#b31827;--rr-paper:#fffaf2;
+ color:var(--rr-ink);
+ background:linear-gradient(#09090cc4,#09090ce8),var(--rr-backdrop,url('hancock-track-art/sunset-circuit.jpg')) center/cover no-repeat;
+ --rr-cols:clamp(36px,5.5vw,70px) minmax(0,1.25fr) minmax(34px,.48fr) minmax(0,1.22fr) minmax(60px,1fr) minmax(70px,.9fr) minmax(68px,.9fr);
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel{
+ width:min(1320px,96vw)!important;height:auto!important;min-height:0!important;max-height:96dvh!important;
+ display:flex!important;flex-direction:column;gap:clamp(7px,1.6vh,14px)!important;
+ padding:clamp(9px,2vh,22px) clamp(10px,2vw,28px)!important;
+ border:1px solid var(--rr-line)!important;border-top:clamp(4px,.8vh,6px) solid var(--rr-red)!important;
+ border-radius:8px!important;background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+ box-shadow:0 15px 46px #0009!important;overflow:auto!important;
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel::before,
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel::after{content:none!important}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanTop{justify-content:flex-start;align-items:center;margin:0!important}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanHeading{
+ display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+ column-gap:clamp(8px,1.2vw,16px);align-items:center;text-align:left;
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanSelectionLogo{
+ grid-area:1/1/3/2;width:clamp(36px,9vh,70px)!important;height:clamp(36px,9vh,70px)!important;
+ margin:0!important;object-fit:contain!important;clip-path:none!important;box-shadow:none!important;border-radius:50%;
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanKicker{
+ grid-area:1/2;align-self:end;color:var(--rr-muted);font:800 clamp(9px,1.8vh,14px)/1.1 system-ui,sans-serif;letter-spacing:.09em;
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanTitle{
+ grid-area:2/2;align-self:start;text-shadow:none!important;color:var(--rr-ink);
+ font:italic 700 clamp(22px,6.8vh,52px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;letter-spacing:0!important;
+}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanTitle::before,
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanTitle::after{content:none!important}
+#lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanBody{display:flex;flex:1 1 auto;min-width:0;min-height:0;overflow:auto!important}
+#lanDialog.lanResultsScreen #lanResults:has(.lanResultTable:not([hidden])){gap:clamp(6px,1.6vh,12px);min-width:0;min-height:0}
+#lanResults:has(.lanResultTable:not([hidden])) .lanResultMeta{padding:0;gap:6px;flex-wrap:wrap;flex:none;font-style:normal}
+#lanResults:has(.lanResultTable:not([hidden])) #lanResultTitle{
+ display:inline-block;padding:clamp(4px,1vh,8px) clamp(9px,1.5vw,18px);border-radius:4px;
+ background:#dfd9cd;color:var(--rr-ink);text-shadow:none;font:800 clamp(11px,2.4vh,17px)/1.1 system-ui,sans-serif;letter-spacing:.04em;
+}
+#lanDialog.lanResultsScreen #lanResults:has(.lanResultTable:not([hidden])) #lanResultTitle.winner{background:var(--rr-red);color:#fffaf0!important}
+#lanResults:has(.lanResultTable:not([hidden])) #lanResultCircuit{
+ color:var(--rr-muted);font:800 clamp(9px,2.1vh,15px)/1.1 system-ui,sans-serif;letter-spacing:.04em;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]){
+ background:#ebe5da;border:1px solid var(--rr-line);border-radius:7px;
+ padding:clamp(5px,.8vw,10px);box-shadow:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) :is(.lanResultHead,.lanResultRow){
+ grid-template-columns:var(--rr-cols);gap:clamp(4px,.75vw,12px);min-width:0;
+ padding:clamp(4px,.65vh,8px) clamp(5px,.8vw,13px);text-align:left;align-items:center;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead{
+ position:sticky;top:0;z-index:1;background:#ebe5da;min-height:clamp(23px,4.5vh,35px);color:var(--rr-muted);
+ font:800 clamp(9px,1.8vh,13px)/1.1 system-ui,sans-serif;letter-spacing:.07em;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead span:nth-child(1),
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead span:nth-last-child(-n+2){text-align:center}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanVehicleHead{text-align:center}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) #lanResultRows{gap:clamp(4px,.9vh,7px)}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow{
+ min-height:clamp(42px,10.5vh,78px);overflow:visible;border:1px solid #cdc5b8;border-radius:6px;
+ background:var(--rr-paper);color:var(--rr-ink);box-shadow:none;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isWinner{
+ background:#fbf1dc;border-color:#c6a775;box-shadow:inset 4px 0 var(--rr-red);
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isYou:not(.isWinner){box-shadow:inset 3px 0 var(--rr-red)}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRank{
+ justify-self:stretch;align-self:stretch;height:auto;min-height:0;clip-path:none;border-radius:5px;
+ background:#e4ded3;color:var(--rr-ink);text-shadow:none;
+ font:italic 700 clamp(22px,5.5vh,44px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;display:grid;place-items:center;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRank strong{font:inherit}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="1"] .lanResultRank{background:var(--rr-red);color:white}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="2"] .lanResultRank{background:#d7dbdd;color:#32393f;text-shadow:none}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="3"] .lanResultRank{background:#e4c3a4;color:#684220}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="pending"] .lanResultRank{color:#716a60}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultName{
+ overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;
+ color:var(--rr-ink);font:800 clamp(11px,2.75vh,20px)/1.15 system-ui,sans-serif;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultModel{
+ color:var(--rr-muted);font:700 clamp(10px,2.3vh,17px)/1.15 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand{
+ display:block;justify-self:center;width:100%;max-width:clamp(28px,6vw,76px);height:clamp(25px,6vh,49px);
+ max-height:none;object-fit:contain!important;object-position:center;background:none!important;clip-path:none!important;
+ filter:none!important;mix-blend-mode:multiply!important;border-radius:0;padding:3px;box-sizing:border-box;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand[alt="FORD" i]{content:url('menu-assets/heritage-ford-badge.png')}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand[alt="PEUGEOT" i]{content:url('menu-assets/heritage-peugeot-badge.png')}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow canvas{
+ display:block;visibility:visible!important;width:100%;height:clamp(34px,8.3vh,65px);object-fit:contain;min-width:0;
+ background:transparent!important;mask-image:none!important;mix-blend-mode:normal!important;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) :is(.lanResultTime,.lanResultBest){
+ color:var(--rr-ink);font:800 clamp(11px,3vh,22px)/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBest{color:var(--rr-muted);font-weight:700}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isWinner .lanResultTime{color:var(--rr-red)}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isRacing .lanResultTime{
+ color:#76521f;font:800 clamp(9px,2.05vh,14px)/1.1 system-ui,sans-serif;white-space:normal;overflow-wrap:normal;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="pending"]:not(.isRacing) .lanResultTime{color:#a62c35}
+#lanResults:has(.lanResultTable:not([hidden])) .lanResultFooter{gap:clamp(6px,1.2vw,14px)}
+#lanResults:has(.lanResultTable:not([hidden])) .lanResultFooter>div{gap:clamp(6px,1.2vw,14px);flex:1;flex-wrap:wrap;align-items:center;min-width:0}
+#lanResults:has(.lanResultTable:not([hidden])) #lanResultStatus{color:var(--rr-muted);font:800 clamp(9px,2vh,14px)/1.25 system-ui,sans-serif;overflow-wrap:anywhere}
+#lanResults:has(.lanResultTable:not([hidden])) :is(#lanExit,#lanContinue){
+ min-height:44px;padding:clamp(7px,1.5vh,12px) clamp(10px,1.7vw,22px)!important;border:1px solid var(--rr-line)!important;
+ border-radius:6px!important;background:var(--rr-paper)!important;box-shadow:none!important;color:var(--rr-ink)!important;
+ font:800 clamp(10px,2.25vh,16px)/1.15 system-ui,sans-serif;white-space:normal;flex-shrink:0;
+}
+#lanResults:has(.lanResultTable:not([hidden])) #lanContinue{background:var(--rr-red)!important;border-color:var(--rr-red)!important;color:white!important}
+#lanResults:has(.lanResultTable:not([hidden])) #lanContinue:disabled{background:#d6cfc3!important;border-color:#c4bcae!important;color:#635f58!important;opacity:1}
+#lanResults:has(.lanResultTable:not([hidden])) :is(#lanExit,#lanContinue):focus-visible{outline:2px solid var(--rr-red)!important;outline-offset:2px}
+@media(orientation:landscape) and (max-height:440px){
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel{gap:6px!important;padding:7px 10px!important}
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])){--rr-cols:34px minmax(0,1.15fr) minmax(31px,.43fr) minmax(0,1.19fr) minmax(55px,.92fr) minmax(70px,.9fr) minmax(68px,.85fr)}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow{min-height:40px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow canvas{height:32px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand{height:27px}
+ #lanResults:has(.lanResultTable:not([hidden])) .lanResultFooter>div{flex:1}
+}
+@media(orientation:portrait){
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel{padding:10px!important;gap:10px!important;min-height:0}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead{display:none}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow{
+  grid-template-columns:clamp(25px,7vw,38px) minmax(0,1fr) minmax(48px,22vw) minmax(66px,22vw);
+  grid-template-rows:auto auto;grid-template-areas:"rank driver thumb total" "rank model thumb best";gap:4px 6px;min-height:58px;
+ }
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRank{grid-area:rank}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultName{grid-area:driver;align-self:end;font-size:clamp(11px,3.1vw,15px)}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultModel{grid-area:model;align-self:start;font-size:clamp(9px,2.7vw,13px)}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand{display:none}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow canvas{grid-area:thumb;height:clamp(34px,11vw,50px)}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultTime{grid-area:total}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBest{grid-area:best}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) :is(.lanResultTime,.lanResultBest){font-size:clamp(10px,3vw,15px);text-align:right}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultTime::before,
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBest::before{display:block;color:var(--rr-muted);font:700 8px/1.1 system-ui,sans-serif;letter-spacing:.06em;margin-bottom:2px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultTime::before{content:'TOTAL TIME'}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBest::before{content:'BEST LAP'}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isRacing .lanResultTime{font-size:10px}
+ #lanResults:has(.lanResultTable:not([hidden])) .lanResultFooter{flex-wrap:wrap}
+ #lanResults:has(.lanResultTable:not([hidden])) .lanResultFooter>div{display:contents}
+ #lanResults:has(.lanResultTable:not([hidden])) #lanResultStatus{width:100%}
+ #lanResults:has(.lanResultTable:not([hidden])) :is(#lanExit,#lanContinue){flex:1}
+}
+
+/* Override the legacy !important Heritage colours in the older track sheet.
+   Pale table heading and monochrome marks stay legible on the cream paper. */
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead{
+ background:#e3ddd1!important;color:#625c53!important;border-radius:4px;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow{
+ background:var(--rr-paper)!important;border-color:#cdc5b8!important;
+}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isWinner{background:#fbf1dc!important;border-color:#c6a775!important}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isYou:not(.isWinner){box-shadow:inset 3px 0 var(--rr-red)!important}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow .lanResultModel,
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow .lanResultBest{color:var(--rr-muted)!important}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow.isRacing .lanResultTime{color:#76521f!important;font-size:clamp(10px,2.1vh,14px)}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="pending"]:not(.isRacing) .lanResultTime{color:#a62c35!important}
+#lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand:is([alt="MINI" i],[alt="PEUGEOT" i]){filter:brightness(0)!important}
+#lanResults:has(.lanResultTable:not([hidden])) #lanResultStatus{font-size:clamp(10px,2vh,14px)}
+@media(orientation:landscape) and (max-height:350px){
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) .lanPanel{gap:4px!important;padding-block:6px!important}
+ #lanDialog.lanResultsScreen #lanResults:has(.lanResultTable:not([hidden])){gap:4px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]){padding:3px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) #lanResultRows{gap:3px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultHead{min-height:20px;padding-block:2px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow{min-height:32px;padding-block:2px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow canvas{height:26px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultBrand{height:23px;padding-block:2px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultName{font-size:11px}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultModel{font-size:10px}
+}
+@media(orientation:portrait){
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRank{font-size:clamp(19px,6vw,27px)}
+ #lanDialog.lanResultsScreen .lanResultTable:not([hidden]) .lanResultRow[data-rank="pending"] .lanResultRank{font-size:18px}
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanTitle{font-size:clamp(27px,9vw,43px)!important}
+ #lanDialog.lanResultsScreen:has(.lanResultTable:not([hidden])) #lanSelectionLogo{width:clamp(42px,13vw,58px)!important;height:clamp(42px,13vw,58px)!important}
+}

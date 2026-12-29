@@ -1,11 +1,11 @@
-import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel} from './tournament-ui.js?v=5';
+import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=6';
 import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=8';
 import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose} from './online-motion.js?v=2';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
  const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
- const remote=new Map();
+ const remote=new Map(),cupResultsView=createCupResultsView();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-sunset.webp'},football:{name:'CAR FOOTBALL',art:'hancock-track-art/car-football.webp'}};
  const motorwayOutline='M68 95L79 55Q81 42 93 22L104 5 M100 95L111 55Q113 42 125 22L136 5';
  const footballOutline='M28 19H152V81H28Z M90 19V81 M90 36A14 14 0 1 1 89.99 36 M28 31H46V69H28 M152 31H134V69H152';
@@ -361,13 +361,13 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','35');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','36');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','30-19089');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','30-19090');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
@@ -392,11 +392,12 @@ export function installLAN(game){
  }
  function renderResults(r){
    if(!$('lanResults')){
-    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>command(state.room?.tournament?'tournament-next':'continue'));
+    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>{if(cupResultsView.stage(state.room)==='event'){cupResultsView.reveal(state.room);renderResults(state.room)}else command(state.room?.tournament?'tournament-next':'continue')});
    }
    const mine=r.players.find(p=>p.id===r.you),rank=mine?.finishPlace,t=r.tournament;
+   dialog.style.setProperty('--rr-backdrop','url('+ (tracks[r.track]?.art||tracks.sunset.art)+')');
    setCupBadge($('lanSelectionLogo'),t,logoSrc);putText(dialog.querySelector('.lanKicker'),cupEventLabel(t)||'RACE COMPLETE');
-   const tournamentResult=t&&(t.phase==='results'||t.phase==='complete');
+   const cupStage=cupResultsView.stage(r),tournamentResult=cupStage==='cup';putText($('lanTitle'),tournamentResult?'CUP STANDINGS':'RACE RESULTS');
    const resultTable=$('lanResults').querySelector('.lanResultTable');resultTable.hidden=!!tournamentResult;resultTable.style.display=tournamentResult?'none':'';
    renderTournamentStandings($('lanTournamentResults'),tournamentResult?t:null,r.you);
    $('lanResultTitle').textContent=rank===1?'WINNER!':rank?(['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'):'RACE FINISHED';
@@ -412,9 +413,9 @@ export function installLAN(game){
    for(const row of Array.from(list.children))if(!rows.some(p=>p.id===row.dataset.player))row.remove();
    rows.forEach((p,i)=>{const row=Array.from(list.children).find(el=>el.dataset.player===p.id);if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null)});
    if(t){
-    $('lanContinue').disabled=!tournamentResult||!r.host||(t.nextAt??0)>r.serverTime;
-    $('lanContinue').textContent=!tournamentResult?'WAITING FOR RACERS':!r.host?'WAITING FOR HOST':t.finished?'🏆 RETURN TO LOBBY →':'NEXT EVENT →';
-    if(tournamentResult){$('lanResultTitle').textContent=t.finished?'SUNSET CUP COMPLETE':'EVENT '+(t.index+1)+' COMPLETE';$('lanResultTitle').classList.remove('winner');$('lanResultStatus').textContent=r.host?(t.nextAt??0)>r.serverTime?'STANDINGS CONFIRMED · PLEASE WAIT':'STANDINGS CONFIRMED · CONTINUE WHEN READY':'HOST WILL CONTINUE WHEN READY';}else $('lanResultStatus').textContent=rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED';
+    $('lanContinue').disabled=cupStage==='waiting'||(tournamentResult&&(!r.host||(t.nextAt??0)>r.serverTime));
+    $('lanContinue').textContent=cupStage==='waiting'?'WAITING FOR RACERS':cupStage==='event'?'VIEW CUP STANDINGS →':!r.host?'WAITING FOR HOST':t.finished?'🏆 RETURN TO LOBBY →':'NEXT EVENT →';
+    if(tournamentResult){$('lanResultTitle').textContent=t.finished?'SUNSET CUP COMPLETE':'EVENT '+(t.index+1)+' COMPLETE';$('lanResultTitle').classList.remove('winner');$('lanResultStatus').textContent=r.host?(t.nextAt??0)>r.serverTime?'STANDINGS CONFIRMED · PLEASE WAIT':'STANDINGS CONFIRMED · CONTINUE WHEN READY':'HOST WILL CONTINUE WHEN READY';}else $('lanResultStatus').textContent=cupStage==='event'?'FINAL RACE RESULTS · CUP STANDINGS IN '+cupResultsView.seconds(r)+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED';
     return;
    }
    const status=r.returnAt?'RETURNING TO LOBBY IN '+Math.max(0,Math.ceil((r.returnAt-Date.now()-state.clockOffset)/1000))+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED · WAITING FOR REMAINING RACERS';

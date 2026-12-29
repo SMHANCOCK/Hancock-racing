@@ -2,7 +2,7 @@
 // and survives racing/football view changes; clients never submit points.
 const TRACKS=new Set(['sunset','london','cliff','motorway','football']);
 const PLACES=[10,6,3,1];
-export const TOURNAMENT_PROTOCOL=1,TOURNAMENT_RESULT_HOLD_MS=5000;
+export const TOURNAMENT_PROTOCOL=1,TOURNAMENT_EVENT_RESULTS_MS=7000,TOURNAMENT_STANDINGS_HOLD_MS=5000,TOURNAMENT_RESULT_HOLD_MS=TOURNAMENT_EVENT_RESULTS_MS+TOURNAMENT_STANDINGS_HOLD_MS;
 export function tournamentEvents(value){
  if(!Array.isArray(value)||value.length<2||value.length>5)throw Error('Choose 2–5 different tournament events.');
  const list=value.map(entry=>{
@@ -23,7 +23,7 @@ export function requireTournamentPlayers(players,events){
 const active=room=>[...room.players.values()].filter(p=>!p.disconnected);
 const placementPoints=rank=>PLACES[rank-1]??0;
 export class TournamentSeries{
- constructor(events){this.events=tournamentEvents(events);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.nextAt=0;this.reason=null}
+ constructor(events){this.events=tournamentEvents(events);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.standingsAt=0;this.nextAt=0;this.reason=null}
  get locked(){return this.phase!=='setup'}
  get result(){return this.phase==='results'||this.phase==='complete'}
  get current(){return this.events[this.index]}
@@ -65,7 +65,7 @@ export class TournamentSeries{
   }
   placements.sort((a,b)=>(a.rank??999)-(b.rank??999)||a.id.localeCompare(b.id));
   this.results.push({index:this.index,track:this.current.track,placements,...(football?{winnerTeam,score:{...room.match.score}}:{})});
-  this.phase=this.index===this.events.length-1?'complete':'results';this.nextAt=room.clock()+TOURNAMENT_RESULT_HOLD_MS;
+  this.phase=this.index===this.events.length-1?'complete':'results';const scoredAt=room.clock();this.standingsAt=scoredAt+TOURNAMENT_EVENT_RESULTS_MS;this.nextAt=scoredAt+TOURNAMENT_RESULT_HOLD_MS;
   this.ensureEnough(room);return true;
  }
  standings(room){
@@ -77,12 +77,12 @@ export class TournamentSeries{
  }
  snapshot(room){
   const standings=this.standings(room),finished=this.phase==='complete';
-  return {protocol:TOURNAMENT_PROTOCOL,phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
+  return {protocol:TOURNAMENT_PROTOCOL,phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
  }
  next(room){
   if(!this.result)throw Error('Wait for this tournament event to finish.');
   if(room.clock()<this.nextAt)throw Error('Give everyone a moment to see the tournament standings.');
   if(this.phase==='complete')return null;
-  this.index++;this.phase='ready';this.nextAt=0;return this.current;
+  this.index++;this.phase='ready';this.standingsAt=0;this.nextAt=0;return this.current;
  }
 }

@@ -20,6 +20,19 @@ export function setCupBadge(img,t,defaultSource){
  if(img.getAttribute('alt')!==alt)img.setAttribute('alt',alt);
 }
 
+// A scored event first displays its own results, then the cumulative table.
+export function createCupResultsView(){
+ let revealed=null;
+ function key(r){const t=r?.tournament;return t?JSON.stringify([r.code,r.round,t.index,t.completed,t.nextAt]):null}
+ function stage(r){
+  const t=r?.tournament;if(!t)return 'normal';
+  if(!['results','complete'].includes(t.phase))return 'waiting';
+  if(t.reason||!t.standingsAt&&!(t.nextAt>0))return 'cup';
+  const at=Number(t.standingsAt)||Number(t.nextAt)||0;
+  return revealed===key(r)||Number(r.serverTime)>=at?'cup':'event';
+ }
+ return {stage,reveal(r){if(stage(r)==='event')revealed=key(r);return stage(r)},seconds(r){const at=Number(r?.tournament?.standingsAt)||Number(r?.tournament?.nextAt)||0;return Math.max(0,Math.ceil((at-Number(r?.serverTime||0))/1000))}};
+}
 export function installTournamentStyles(){
  if(document.getElementById('hrcTournamentStyle'))return;
  const style=document.createElement('style');style.id='hrcTournamentStyle';style.textContent=`

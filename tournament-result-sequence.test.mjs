@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createCupResultsView} from './tournament-ui.js';
+const view=createCupResultsView(),r={code:'CUPTEST2',round:1,serverTime:1000,tournament:{phase:'event',index:0,completed:0,nextAt:0}};
+assert.equal(view.stage(r),'waiting');
+const scored={...r,tournament:{...r.tournament,phase:'results',completed:1,standingsAt:8000,nextAt:13000}};
+assert.equal(view.stage(scored),'event');assert.equal(view.seconds(scored),7);
+assert.equal(view.stage({...scored,serverTime:7999}),'event');assert.equal(view.stage({...scored,serverTime:8000}),'cup');
+assert.equal(view.reveal(scored),'cup');assert.equal(view.stage(scored),'cup');
+const next={...scored,round:2,tournament:{...scored.tournament,index:1,completed:2,phase:'complete',standingsAt:18000,nextAt:23000}};
+assert.equal(view.stage(next),'event');
+assert.equal(view.stage({...next,tournament:{...next.tournament,reason:'not-enough-racers'}}),'cup');
+const legacy={...next,tournament:{...next.tournament,standingsAt:undefined,nextAt:2000}};
+assert.equal(view.stage(legacy),'event');assert.equal(view.stage({...legacy,serverTime:2000}),'cup');
+assert.equal(view.stage({}), 'normal');
+console.log('PASS race results first, manual reveal is local and round-scoped, synchronized timed cup standings, normal mode unchanged.');

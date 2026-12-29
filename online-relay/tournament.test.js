@@ -39,6 +39,9 @@ test('actual Worker RPC mixed circuit, motorway and football tournament: same ro
   assert.equal(s.tournament.phase,'results');assert.equal(s.tournament.completed,1);assert.deepEqual(standings(s),{Josie:10,Steve:6,Edith:3,Evie:1});
   assert.equal(s.tournament.lastResult.placements[0].id,ids[1]);
   await assert.rejects(b.request('tournament-next'),/Only the host/);await assert.rejects(host.request('tournament-next'),/moment/);
+  assert.equal(s.tournament.standingsAt-s.serverTime,7000);assert.equal(s.tournament.nextAt-s.tournament.standingsAt,5000);
+  jump(7000);s=await b.request('poll');assert.equal(s.serverTime,s.tournament.standingsAt);
+  await assert.rejects(host.request('tournament-next'),/moment/); // every player gets a standings dwell as well
   // Beyond normal 12-second circuit result timer still frozen, no duplicate points.
   jump(70000);for(const client of clients){s=await client.request('poll');assert.equal(s.phase,'race');assert.equal(s.tournament.completed,1)}
   s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.track,'motorway');assert.equal(s.tournament.index,1);assert.equal(s.tournament.phase,'ready');assert.deepEqual(s.players.map(p=>p.id),ids);assert.ok(s.players.every(p=>!p.ready));
@@ -61,7 +64,7 @@ test('actual Worker RPC mixed circuit, motorway and football tournament: same ro
   start=await readyStart(clients,'london',3);
   ({s,jump}=await finishCircuit(h,code,clients,[0,1,2,3],start));
   assert.equal(s.tournament.phase,'complete');assert.equal(s.tournament.finished,true);assert.deepEqual(standings(s),{Steve:32,Edith:26,Josie:23,Evie:11});assert.deepEqual(s.tournament.winners,[ids[0]]);
-  jump(6000);s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.tournament,undefined);assert.equal(s.code,code);assert.deepEqual(s.players.map(x=>x.id),ids);
+  jump(13000);s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.tournament,undefined);assert.equal(s.code,code);assert.deepEqual(s.players.map(x=>x.id),ids);
  }finally{h.cleanup()}
 });
 test('setup configure/cancel, older joins safely rejected, started roster locked and disconnected racer withdraws',async()=>{
@@ -83,7 +86,7 @@ test('setup configure/cancel, older joins safely rejected, started roster locked
   await assert.rejects(a.request('config',{track:'london',laps:3}),/during|locked/i);
   await c.request('leave');const result=await finishCircuit(h,code,[a,b],[0,1],start);s=result.s;
   assert.equal(s.tournament.standings.find(x=>x.name==='Edith').withdrawn,true);assert.equal(s.tournament.standings.find(x=>x.name==='Edith').lastPoints,0);
-  result.jump(6000);s=await a.request('tournament-next');assert.equal(s.track,'football');
+  result.jump(13000);s=await a.request('tournament-next');assert.equal(s.track,'football');
   await readyStart([a,b],'football',1);
   await b.request('leave');s=await a.request('poll');assert.equal(s.tournament.phase,'complete');assert.equal(s.tournament.reason,'not-enough-racers');
   s=await a.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.tournament,undefined);
@@ -96,7 +99,7 @@ test('football draw gives 8 each, scores cannot change after final disconnect',a
   await readyStart([a,b],'football',1);for(const c of [a,b])await c.request('ready',{ready:true});await a.request('start');
   const f=h.rooms.get(first.code).room;let now=Date.now()+50;f.clock=()=>now;f.lastTick=now-50;f.match.phase='play';f.match.overtime=true;f.match.score.red=1;f.match.score.blue=1;f.match.remaining=.001;
   let s=await a.request('poll');assert.deepEqual(standings(s),{Josie:8,Steve:8});assert.equal(s.tournament.lastResult.winnerTeam,null);
-  now+=6000;s=await a.request('tournament-next');assert.equal(s.track,'sunset');
+  now+=13000;s=await a.request('tournament-next');assert.equal(s.track,'sunset');
   // A true two-way tie across the series is covered by the server model;
   // this race awards unequal actual finishing-place points.
   const start=await readyStart([a,b],'sunset',3);const r=await finishCircuit(h,first.code,[a,b],[0,1],start);s=r.s;assert.equal(s.tournament.finished,true);assert.deepEqual(standings(s),{Steve:18,Josie:14});
@@ -108,7 +111,7 @@ test('equal cumulative point totals produce shared first rank and both champion 
   const a=h.make(),b=h.make(),clients=[a,b];
   const first=await a.request('host',profile('Steve',{track:'sunset',laps:1,tournamentEvents:[{track:'sunset',laps:1},{track:'london',laps:1}]})),code=first.code;
   await b.request('join',profile('Josie',{code}));
-  let r=await finishCircuit(h,code,clients,[0,1],await readyStart(clients,'sunset',1));r.jump(6000);
+  let r=await finishCircuit(h,code,clients,[0,1],await readyStart(clients,'sunset',1));r.jump(13000);
   await a.request('tournament-next');r=await finishCircuit(h,code,clients,[1,0],await readyStart(clients,'london',1));
   assert.equal(r.s.tournament.finished,true);assert.deepEqual(standings(r.s),{Josie:16,Steve:16});
   assert.ok(r.s.tournament.standings.every(p=>p.rank===1));assert.equal(r.s.tournament.winners.length,2);
