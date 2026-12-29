@@ -228,7 +228,7 @@ export function createArena(container){
   updateNets(state.ball);effects(state);
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
   const showNames=footballNameTagsVisible(state,mode);
-  for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
+  for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames&&c.id!==you;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
   if(state.phase==='play'&&mode!=='replay'){
    let changed=false;
    for(const c of state.cars)for(const side of [-1,1]){
@@ -333,6 +333,7 @@ function createCanvasArena(container){
    const ids=new Set(s.cars.map(c=>c.id));for(const id of labels.keys())if(!ids.has(id))labels.delete(id);
    const dp=canvas.width/Math.max(1,container.clientWidth),labelH=clamp(scale*1.0,13*dp,25*dp);
    for(const c of s.cars){
+    if(c.id===you)continue;
     const name=nameTagText(c.name);let label=labels.get(c.id);
     if(!label||label.name!==name){label={name,canvas:paintNameTag(document.createElement('canvas'),name)};labels.set(c.id,label)}
     const x=X(c.x),z=Z(c.z),rw=labelH*label.canvas.width/66;

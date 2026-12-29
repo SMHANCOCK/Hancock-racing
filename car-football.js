@@ -4,7 +4,7 @@ import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIEL
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=2';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=1';
-import {createArena,drawScorerCar} from './car-football-render.js?v=9';
+import {createArena,drawScorerCar} from './car-football-render.js?v=10';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=1';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -23,7 +23,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19080';
+const mainVersion='19081';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
