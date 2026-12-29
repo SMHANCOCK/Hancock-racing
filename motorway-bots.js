@@ -12,12 +12,12 @@ function onPavedRoad(r){return !r.stationary&&Math.abs(r.x)<=ROAD+roadExtra(r.s)
 const closingAhead=(s,l)=>l===0&&[0,28,55,90].some(d=>closes(s+d));
 const lengthByModel={mini:3.05,fiesta:3.95,focus:4.35,estate:4.8,sport:4.55,zx:4.07,clio:3.75,synergy:4.45,galaxy:4.65,p406:4.6,mx5:3.95,mr2:4.17,tiguan:4.5,midget:3.5};
 export const MOTORWAY_BOT_PROFILES=Object.freeze([
- {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:62.0,reaction:.075,look:142,aggression:.64},
- {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:64.0,reaction:.09,look:132,aggression:.95},
- {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:60.5,reaction:.07,look:150,aggression:.43}
+ {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:62.0,reaction:.13,look:142,aggression:.64},
+ {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:64.0,reaction:.12,look:132,aggression:.95},
+ {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:60.5,reaction:.15,look:150,aggression:.43}
 ]);
 export function createMotorwayBots(){
- return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,bump:0,stun:0,attackUntil:3.2,targetSpeed:0,pedal:"gas",pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
+ return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,laneHoldUntil:0,bump:0,stun:0,attackUntil:3.2,targetSpeed:0,pedal:"gas",pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
 }
 function dimensions(v){return [v.type==='lorry'?2.45:v.type==='van'?2.06:1.88,v.type==='lorry'?10.8:v.type==='van'?5.1:lengthByModel[v.modelId]||4.3]}
 export function motorwayOfflineLeader(racers){
@@ -49,7 +49,7 @@ function laneSafeToMove(bot,lane,rows){
 function laneSafeToCross(bot,lane,rows){
  if(lane<0||lane>2||closingAhead(bot.s,lane))return false;
  const g=nearestInLane(bot,lane,rows),closing=Math.max(0,bot.speed-(g.front?.speed??bot.speed)),rearClosing=Math.max(0,(g.rearCar?.speed??bot.speed)-bot.speed);
- return g.gap>Math.max(14,closing*.58+9)&&g.rear>4+rearClosing*.65;
+ return g.gap>Math.max(14,closing*.64+9)&&g.rear>4+rearClosing*.65;
 }
 function canReachLane(bot,dest,rows,others=[]){
  const from=clamp(Math.round(bot.x/LANE)+1,0,2);
@@ -81,7 +81,7 @@ function laneValue(bot,lane,rows,others){
 // A signal alone is not an obstacle. A vehicle leaving our driving corridor
 // before we reach it should not keep a bot on the brakes after its lane pass.
 function throttleHazard(bot,rows,future){
- const projected=bot.x+clamp(LANES[bot.lane]-bot.x,-5.0,5.0);
+ const projected=bot.x+clamp(LANES[bot.lane]-bot.x,-4.1,4.1);
  let nearest=null,gap=Infinity;
  const ahead=new Map(future.map(v=>[v.id,v]));
  for(const v of rows){
@@ -134,7 +134,13 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   const rows=sample(seed,time,b.s,95,225,true,true),oldS=b.s,link=links.find(l=>l.follower.id===b.id);
   const current=clamp(Math.round(b.x/LANE)+1,0,2),front=nearestInLane(b,b.lane,rows);
   b.decision-=dt;
-  if(b.decision<=0&&(Math.abs(b.x-LANES[b.lane])<.32||front.gap<12)){
+  // Once a car chooses a gap, keep the intended lane through the manoeuvre
+  // and a short settling period. A genuinely closing traffic hazard can still
+  // override the commitment; a marginally better gap cannot cause ping-pong.
+  const laneSettled=Math.abs(b.x-LANES[b.lane])<.32;
+  const frontClosing=Math.max(0,b.speed-(front.front?.speed??b.speed));
+  const urgent=front.gap<Math.max(15,frontClosing*frontClosing/34+9)||closingAhead(b.s,b.lane);
+  if(b.decision<=0&&((laneSettled&&(time>=(b.laneHoldUntil||0)||urgent))||front.gap<12)){
    b.decision=b.reaction;b.maneuver='cruise';
    const initialLane=b.lane,closing=Math.max(0,b.speed-(front.front?.speed??b.speed));
    const emergency=front.gap<closing*closing/34+20||closingAhead(b.s,b.lane);
@@ -146,14 +152,14 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
    }
    if(b.lane===initialLane&&(front.gap<b.look+Math.max(0,b.speed-45)*.65||closingAhead(b.s,b.lane))){
     const choices=[b.lane,...[0,1,2].filter(l=>l!==b.lane&&canReachLane(b,l,rows,active))].sort((a,c)=>laneValue(b,c,rows,active)-laneValue(b,a,rows,active));
-    const chosen=choices[0];if(chosen!==undefined&&laneValue(b,chosen,rows,active)>laneValue(b,b.lane,rows,active)+3){b.lane=chosen;b.maneuver='traffic'}
+    const chosen=choices[0];if(chosen!==undefined&&laneValue(b,chosen,rows,active)>laneValue(b,b.lane,rows,active)+(emergency?3:11)){b.lane=chosen;b.maneuver='traffic'}
    }else if(b.lane===initialLane&&!emergency)b.lane=racerTactics(b,rows,active,link,time);
-   if(b.lane!==initialLane&&(b.maneuver==='pass'||b.maneuver==='traffic'))b.attackUntil=time+2.6;
+   if(b.lane!==initialLane){b.laneHoldUntil=time+.55+.39*Math.abs(b.lane-initialLane)-.10*b.aggression;if(b.maneuver==='pass'||b.maneuver==='traffic')b.attackUntil=time+2.6;}
   }
   const edgeRisk=(b.x>ROAD-b.width*.435-.50&&(b.bump||0)>0)||(b.x<-ROAD-roadExtra(b.s)+b.width*.435+.50&&(b.bump||0)<0);
  if(edgeRisk){const inward=b.x>0?Math.max(0,current-1):Math.min(2,current+1);if(canReachLane(b,inward,rows))b.lane=inward}
- b.stun=Math.max(0,(b.stun||0)-dt);const steering=clamp((LANES[b.lane]-b.x)*5.2,-1,1)*(b.stun>0?.52:1);
-  b.steer=mix(b.steer,steering*(9.8+b.aggression*1.4+difficulty*.45),1-Math.exp(-dt*19));
+ b.stun=Math.max(0,(b.stun||0)-dt);const steering=clamp((LANES[b.lane]-b.x)*4.1,-1,1)*(b.stun>0?.52:1);
+  b.steer=mix(b.steer,steering*(8.25+b.aggression*.95+difficulty*.45),1-Math.exp(-dt*15.5));
   // Full pedal on open road, with an extra short push during a committed
   // pass. Brakes override this only for actual predicted obstacles.
   const attacking=time<(b.attackUntil||0);
@@ -161,7 +167,7 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   const predicted=sample(seed,time+.45,b.s,95,225,true,true),laneFront=throttleHazard(b,rows,predicted),changing=Math.abs(b.x-LANES[b.lane])>.30;
   if(laneFront.front){
    const closing=Math.max(0,b.speed-laneFront.front.speed),brakingDistance=closing*closing/34+7;
-   const escaping=changing&&current!==b.lane&&canReachLane(b,b.lane,rows)&&laneFront.gap>closing*.40+9;
+   const escaping=changing&&current!==b.lane&&canReachLane(b,b.lane,rows)&&laneFront.gap>closing*.46+9;
    if(!escaping&&laneFront.gap<brakingDistance+(changing?12:8))target=Math.min(target,Math.max(15,laneFront.front.speed+(laneFront.gap-8)*.21));
   }
   if(closingAhead(b.s,current)&&b.lane===current)target=Math.min(target,24);

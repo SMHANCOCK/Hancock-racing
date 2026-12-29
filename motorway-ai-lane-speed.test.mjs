@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=6';
+import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=7';
 const absent={id:'you',s:-100,x:0,speed:52.6,steer:0,bump:0,width:1.8,length:4.2,out:true};
 const racers=createMotorwayBots(),r=racers[0];racers[1].out=racers[2].out=true;r.x=0;r.s=0;r.lane=2;r.speed=58;r.decision=99;
 let elapsed=null;
