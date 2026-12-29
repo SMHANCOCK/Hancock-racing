@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {createVehicleVisual} from './vehicle-roster.js?football=1';
-import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=1';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?football=1';
+import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=2';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -127,7 +127,7 @@ export function createArena(container){
    cars.set(c.id,{group,shadow,marker,key});
   }
  }
- let previousId='',initialized=false,prevTick=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3();
+ let previousId='',previousMode='',initialized=false,prevTick=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3();
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
  function draw(state,you,mode,now){
@@ -138,7 +138,7 @@ export function createArena(container){
   sync(state,you);
   if(state.tick<prevTick||state.phase==='countdown'&&state.phaseTime>2.95&&prevTick!==state.tick){trackCount=0;trackIndex=0;tracks.count=0;initialized=false}prevTick=state.tick;
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
-  for(const c of state.cars){const v=cars.get(c.id);v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you}
+  for(const c of state.cars){const v=cars.get(c.id);v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
   if(state.phase==='play'&&state.tick!==lastTrackTick&&state.tick%3===0){lastTrackTick=state.tick;
    for(const c of state.cars){if(Math.hypot(c.vx,c.vz)<2)continue;for(const side of [-1,1]){
     dummy.position.set(c.x+Math.cos(c.yaw)*.68*side-Math.sin(c.yaw)*1.1,.032,c.z-Math.sin(c.yaw)*.68*side-Math.cos(c.yaw)*1.1);dummy.rotation.set(-Math.PI/2,0,-c.yaw);dummy.updateMatrix();tracks.setMatrixAt(trackIndex,dummy.matrix);trackIndex=(trackIndex+1)%360;trackCount=Math.min(360,trackCount+1);
@@ -149,15 +149,23 @@ export function createArena(container){
    let yaw=me.yaw;
    if(mode==='ball'){const dx=state.ball.x-me.x,dz=state.ball.z-me.z;if(Math.hypot(dx,dz)>2.6)yaw=Math.atan2(dx,dz)}
    const narrow=camera.aspect<1.05,d=narrow?10.9:9.5;
-   if(mode==='overhead'){camTmp.set(me.x*.32,72,me.z*.25-8);lookTmp.set(me.x*.18,0,me.z*.15)}
+   if(mode==='replay'){
+    // Broadcast-style tracking shot. Look across the action toward the
+    // scored-in net; dolly along with the real, replayed ball path.
+    const b=state.ball,dir=state.goal?.team==='red'?1:-1;
+    const side=state.goal?.scorerTeam==='blue'?-1:1;
+    const p=state.replayProgress||0,zoom=1-.16*p;
+    camTmp.set(b.x+side*(15*zoom),8.3-1.2*p,b.z-dir*(10*zoom));
+    lookTmp.set(b.x,1.35,b.z+dir*4.8);
+    }else if(mode==='overhead'){camTmp.set(me.x*.32,72,me.z*.25-8);lookTmp.set(me.x*.18,0,me.z*.15)}
    else{
     camTmp.set(me.x-Math.sin(yaw)*d,5.9+(narrow?2:0),me.z-Math.cos(yaw)*d);
     lookTmp.set(me.x+Math.sin(yaw)*5.8,1.15,me.z+Math.cos(yaw)*5.8);
     if(mode==='ball'){lookTmp.x=me.x*.58+state.ball.x*.42;lookTmp.z=me.z*.58+state.ball.z*.42}
    }
-   if(!initialized||previousId!==you){camera.position.copy(camTmp);look.copy(lookTmp);initialized=true;previousId=you}
+   if(!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay')){camera.position.copy(camTmp);look.copy(lookTmp);initialized=true;previousId=you}
    else{camera.position.lerp(camTmp,mode==='overhead'?.2:.19);look.lerp(lookTmp,.20)}
-   camera.lookAt(look);
+   previousMode=mode;camera.lookAt(look);
   }
   renderer.render(scene,camera);
  }
@@ -177,4 +185,37 @@ function createCanvasArena(container){
   for(const c of s?.cars||[]){ctx.save();ctx.translate(X(c.x),Z(c.z));ctx.rotate(-c.yaw);ctx.fillStyle='#17253655';ctx.fillRect(-.9*scale,-1.8*scale,2*scale,4*scale);ctx.fillStyle=TEAM_COLOURS[c.team];ctx.fillRect(-.86*scale,-1.9*scale,1.72*scale,3.8*scale);ctx.fillStyle='#283947';ctx.fillRect(-.7*scale,-.65*scale,1.4*scale,1.4*scale);ctx.fillStyle='#ffffcf';ctx.fillRect(-.68*scale,1.62*scale,.48*scale,.22*scale);ctx.fillRect(.2*scale,1.62*scale,.48*scale,.22*scale);if(c.id===you){ctx.strokeStyle='white';ctx.lineWidth=2;ctx.strokeRect(-1.02*scale,-2.08*scale,2.04*scale,4.16*scale)}ctx.restore()}
  }
  return {draw,resize,clear(){},kind:'overhead fallback'};
+}
+
+
+// Tiny transparent 3/4-view of the actual roster mesh, with team paint.
+export function drawScorerCar(canvas,id,team){
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!id||!TEAM_COLOURS[team])return false;
+ const paint=TEAM_COLOURS[team],faces=rawVehicleFaces(id,paint,{roofColor:paint,stripeColor:paint});
+ if(!faces?.length)return false;
+ const yaw=-.99,sy=Math.sin(yaw),cy=Math.cos(yaw),se=.31,ce=Math.sqrt(1-se*se);
+ const rows=[];let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ const shadeCache=new Map(),col=new THREE.Color();
+ for(const f of faces){
+  if(!f.p||f.p.length<3||typeof f.c!=='string')continue;
+  const pts=f.p.map(p=>{
+   const x=-p[2],y=p[1],z=p[0],r=x*sy+z*cy;
+   const u=x*cy-z*sy,v=y*ce-r*se,d=y*se+r*ce;
+   minX=Math.min(minX,u);maxX=Math.max(maxX,u);minY=Math.min(minY,v);maxY=Math.max(maxY,v);
+   return [u,v,d];
+  });
+  // Preserve the baked-in material colours and depth-sort each polygon.
+  let color=shadeCache.get(f.c);if(!color){col.set(f.c);color='#'+col.getHexString();shadeCache.set(f.c,color)}
+  rows.push({pts,depth:pts.reduce((n,p)=>n+p[2],0)/pts.length,color});
+ }
+ if(!rows.length)return false;
+ const w=canvas.width,h=canvas.height,scale=Math.min(w*.92/Math.max(.01,maxX-minX),h*.88/Math.max(.01,maxY-minY));
+ const mx=(minX+maxX)/2,my=(minY+maxY)/2;
+ rows.sort((a,b)=>a.depth-b.depth);
+ for(const r of rows){
+  ctx.beginPath();r.pts.forEach((p,i)=>{const x=w/2+(p[0]-mx)*scale,y=h/2-(p[1]-my)*scale;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+  ctx.closePath();ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle=r.color;ctx.lineWidth=.42;ctx.stroke();
+ }
+ return true;
 }

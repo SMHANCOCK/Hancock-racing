@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {FIELD,STEP,createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral} from './football-engine.js';
+import {FIELD,STEP,createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,sampleGoalReplay,GOAL_ANNOUNCE_SECONDS,GOAL_REPLAY_SECONDS,REPLAY_LOOKBACK_SECONDS} from './football-engine.js';
 import {FootballRoom} from './football-room.js';
 import worker,{FamilyRoom} from './worker.js';
 import {createSocketTransport} from '../online-socket.js';
@@ -24,11 +24,32 @@ test('walls, posts, whole ball crosses line, one goal only and reset',()=>{
  B.x=FIELD.goalHalf;B.z=FIELD.halfLength-1.1;B.vz=28;B.vx=0;stepMatch(s);assert.ok(B.vz<=0||B.x<FIELD.goalHalf);assert.equal(s.score.red,0);
  B.x=0;B.z=FIELD.halfLength+.1;B.vx=0;B.vz=0;stepMatch(s);assert.equal(s.score.red,0);
  B.z=FIELD.halfLength+FIELD.ballRadius-.1;B.vz=20;stepMatch(s);assert.equal(s.score.red,1);assert.equal(s.phase,'goal');
- for(let i=0;i<160;i++)stepMatch(s);assert.equal(s.score.red,1);assert.equal(s.phase,'countdown');assert.equal(B.z,0);assert.equal(B.x,0);
+ for(let i=0;i<Math.ceil((GOAL_ANNOUNCE_SECONDS+GOAL_REPLAY_SECONDS)/STEP)+2;i++)stepMatch(s);assert.equal(s.score.red,1);assert.equal(s.phase,'countdown');assert.equal(B.z,0);assert.equal(B.x,0);
+});
+test('goal replay is bounded, accurate, immutable, and preserves time and scorer/car attribution',()=>{
+ const s=play(),r=s.cars[0];s.ball.x=15;setInput(s,'r',{throttle:1});
+ for(let i=0;i<300;i++)stepMatch(s);
+ setInput(s,'r',{});r.x=-10;r.z=-10;s.ball.x=0;s.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;s.ball.vz=20;s.ball.vx=0;
+ s.lastTouch={id:r.id,team:r.team,tick:s.tick-30};stepMatch(s);
+ assert.equal(s.phase,'goal');assert.equal(s.goal.scorer,'Red Human');assert.equal(s.goal.scorerCar,'focus');assert.equal(s.goal.scorerTeam,'red');assert.equal(r.goals,1);
+ const snap=matchSnapshot(s),clip=snap.replay;
+ assert.equal(clip.tick,s.goal.tick);assert.ok(clip.frames.length<=61);
+ assert.ok((clip.frames.at(-1).tick-clip.frames[0].tick)*STEP<=REPLAY_LOOKBACK_SECONDS+1e-8);
+ const original=JSON.stringify(s),first=sampleGoalReplay(s,clip,0),final=sampleGoalReplay(s,clip,1);
+ assert.notEqual(first.ball.z,final.ball.z);assert.ok(Math.abs(final.ball.z-s.ball.z)<.001);assert.equal(JSON.stringify(s),original);
+ const mid=sampleGoalReplay(s,clip,.5);assert.ok(Number.isFinite(mid.cars[0].yaw));assert.equal(mid.score.red,1);
+ assert.equal(matchSnapshot(s,clip.tick).replay,undefined);assert.deepEqual(matchSnapshot(s).replay,clip);
+ const remaining=s.remaining;for(let i=0;i<180;i++)stepMatch(s);assert.equal(s.phase,'goal');assert.equal(s.remaining,remaining);assert.equal(s.score.red,1);
+ for(let i=0;i<200;i++)stepMatch(s);assert.equal(s.phase,'countdown');assert.equal(s.ball.z,0);assert.equal(s.replay,null);assert.equal(s.remaining,remaining);
+});
+test('own goal credits name and car but not an individual attacking goal; late equaliser goes to golden goal',()=>{
+ const s=play(),b=s.cars[1];s.score.blue=1;s.lastTouch={id:b.id,team:b.team,tick:s.tick};s.ball.x=0;s.ball.z=FIELD.halfLength+FIELD.ballRadius-.02;s.ball.vz=20;s.remaining=.001;
+ stepMatch(s);assert.equal(s.goal.scorer,b.name);assert.equal(s.goal.scorerCar,'midget');assert.equal(s.goal.scorerTeam,'blue');assert.equal(s.goal.ownGoal,true);assert.equal(b.goals,0);assert.equal(s.score.red,1);
+ for(let i=0;i<370;i++)stepMatch(s);assert.equal(s.phase,'countdown');assert.equal(s.overtime,true);assert.equal(s.remaining,90);
 });
 test('opposite goal, full-time, golden goal and draw after bounded overtime',()=>{
  let s=play();s.remaining=.01;stepMatch(s);assert.equal(s.overtime,true);assert.equal(s.phase,'countdown');assert.equal(s.remaining,90);
- for(let i=0;i<181;i++)stepMatch(s);s.ball.x=0;s.ball.z=-FIELD.halfLength-FIELD.ballRadius+.05;s.ball.vz=-25;stepMatch(s);assert.equal(s.phase,'finished');assert.equal(s.winner,'blue');assert.equal(s.score.blue,1);
+ for(let i=0;i<181;i++)stepMatch(s);s.ball.x=0;s.ball.z=-FIELD.halfLength-FIELD.ballRadius+.05;s.ball.vz=-25;stepMatch(s);assert.equal(s.phase,'goal');assert.equal(s.score.blue,1);for(let i=0;i<Math.ceil((GOAL_ANNOUNCE_SECONDS+GOAL_REPLAY_SECONDS)/STEP)+2;i++)stepMatch(s);assert.equal(s.phase,'finished');assert.equal(s.winner,'blue');
  s=play();s.score.red=1;s.remaining=.01;stepMatch(s);assert.equal(s.phase,'finished');assert.equal(s.winner,'red');
  s=play();s.overtime=true;s.remaining=.01;stepMatch(s);assert.equal(s.winner,null);assert.equal(s.phase,'finished');
 });
@@ -80,8 +101,10 @@ test('real Worker and WebSocket RPC: 4 clients, wrong-mode guard, input, shared 
   assert.equal(room.match.phase,'play');assert.equal(room.match.score.red,0);
   room.match.ball.x=0;room.match.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;room.match.ball.vz=20;now+=20;
   const snaps=[];for(let i=0;i<4;i++)snaps.push(await clients[i].request('poll',{round:s.round,input:{}}));
-  assert.equal(snaps[0].match.score.red,1);assert.equal(snaps[0].match.phase,'goal');for(const snap of snaps)assert.deepEqual(snap.match,snaps[0].match);
-  room.match.phase='play';room.match.remaining=.01;now+=20;
+  assert.equal(snaps[0].match.score.red,1);assert.equal(snaps[0].match.phase,'goal');assert.ok(snaps[0].match.replay.frames.length>=2);for(const snap of snaps)assert.deepEqual(snap.match,snaps[0].match);
+  const ack=await clients[0].request('poll',{round:s.round,replayTick:snaps[0].match.goal.tick});assert.equal(ack.match.replay,undefined);
+  for(let i=0;i<190;i++){now+=50;await clients[0].request('poll',{round:s.round,input:{}})}
+  assert.equal(room.match.phase,'play');room.match.remaining=.01;now+=20;
   assert.equal((await clients[0].request('poll',{})).phase,'results');
   now+=15000;for(const client of clients.slice(0,4))assert.equal((await client.request('poll',{})).phase,'lobby');
   const health=await worker.fetch(new Request('https://test.workers.dev/health'),{});assert.equal((await health.json()).footballProtocol,1);

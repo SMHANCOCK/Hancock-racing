@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=1">
+<link rel="stylesheet" href="car-football.css?v=2">
 </head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
 <div id="hud" hidden>
@@ -11,7 +11,8 @@
  </header>
  <div class="matchInfo"><span id="youLabel"></span><span id="connection" hidden></span></div>
  <canvas id="minimap" width="190" height="244" aria-label="Radar showing the cars, ball and goals"></canvas>
- <div id="announcement" role="status" aria-live="polite" hidden><strong id="announceMain"></strong><span id="announceSub"></span></div>
+ <div id="replayBanner" hidden aria-live="polite"><div class="replayTag"><span class="replayDot"></span> INSTANT REPLAY</div><div class="replayCard"><div id="replayTeam">GOAL</div><div class="goalPlayer"><canvas id="replayCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="replayScorer"></strong><small id="replayCarName"></small></div></div><div class="replayTrack"><i id="replayProgress"></i></div></div></div>
+ <div id="announcement" role="status" aria-live="polite" hidden><strong id="announceMain"></strong><span id="announceSub"></span><div id="announceCarCard" class="goalPlayer announceCarCard" hidden><canvas id="announceCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="announceScorer"></strong><small id="announceCarName"></small></div></div></div>
  <div id="ballArrow" hidden>▲ BALL</div>
  <div id="driveControls">
   <div class="driveGroup"><button data-drive="left" aria-label="Steer left">◀</button><button data-drive="right" aria-label="Steer right">▶</button></div>
@@ -64,5 +65,5 @@
  </div>
 </section>
 <section id="exitDialog" class="overlay" hidden><div class="panel exitPanel"><h1>LEAVE MATCH?</h1><p id="exitMessage">Return to the Car Football menu.</p><div class="lobbyFooter"><button id="cancelExit" class="dark">KEEP PLAYING</button><button id="confirmExit" class="primary">LEAVE MATCH</button></div></div></section>
-<script type="module" src="car-football.js?v=2"></script>
+<script type="module" src="car-football.js?v=3"></script>
 </body></html>

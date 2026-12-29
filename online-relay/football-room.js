@@ -24,12 +24,12 @@ export class FootballRoom {
   this.players.set(key,{id:uid(),name,car:FOOTBALL_CARS.includes(d.car)?d.car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   if(host)this.host=key;this.captains(true);this.resetReady();return this.snapshot(key);
  }
- snapshot(key){
+ snapshot(key,knownReplayTick=null){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   return {footballProtocol:FOOTBALL_PROTOCOL,mode:'football',phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
-   match:this.match?matchSnapshot(this.match):null};
+   match:this.match?matchSnapshot(this.match,knownReplayTick):null};
  }
  toLobby(){
   this.phase='lobby';this.match=null;this.returnAt=0;this.acc=0;
@@ -56,7 +56,7 @@ export class FootballRoom {
   if(action==='leave'){this.drop(key);return {ok:true}}
   if(action==='poll'){
    if(this.phase==='match'&&d.round===this.round){setInput(this.match,p.id,d.input);p.lastInput=now}
-   return this.snapshot(key);
+   return this.snapshot(key,d.replayTick);
   }
   if(action==='continue'){
    if(this.phase==='results'){p.continued=true;if([...this.players.values()].every(q=>q.continued||q.disconnected))this.toLobby()}

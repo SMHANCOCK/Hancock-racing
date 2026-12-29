@@ -4,6 +4,12 @@ export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDept
 export const TEAM_COLOURS=Object.freeze({red:'#e82032',blue:'#196de3'});
 export const STEP=1/60;
 export const FOOTBALL_PROTOCOL=1;
+// Record 4 seconds of authoritative positions at 15 Hz. The score stays
+// frozen for a brief celebration and a slightly slowed cinematic replay.
+export const GOAL_ANNOUNCE_SECONDS=1.4;
+export const GOAL_REPLAY_SECONDS=4.7;
+export const REPLAY_LOOKBACK_SECONDS=4;
+const REPLAY_STRIDE=4, REPLAY_MAX_FRAMES=Math.ceil(REPLAY_LOOKBACK_SECONDS/STEP/REPLAY_STRIDE)+1;
 export const DURATIONS=[60,120,180,300];
 const TAU=2*Math.PI,clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n)),hyp=Math.hypot;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -34,7 +40,7 @@ export function makeTeams(humans,teamSize=2){
  return result;
 }
 function resetPositions(s){
- const b=s.ball;b.x=b.z=b.vx=b.vz=b.rollX=b.rollZ=0;s.lastTouch=null;
+ const b=s.ball;b.x=b.z=b.vx=b.vz=b.rollX=b.rollZ=0;s.lastTouch=null;s.history=[];s.replay=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team),d=direction(team);
   members.forEach((c,i)=>{
@@ -48,7 +54,7 @@ export function createMatch(players,{duration=180,teamSize=2}={}){
  teamSize=teamSize===1?1:2;
  if(!Array.isArray(players)||players.length<2||players.length>4||new Set(players.map(p=>p.id)).size!==players.length||['red','blue'].some(t=>players.filter(p=>p.team===t).length!==teamSize))throw Error('Both teams must have equal numbers of cars.');
  const s={phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,
-  goal:null,lastTouch:null,ball:{x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0},cars:players.map(player)};
+  goal:null,lastTouch:null,history:[],replay:null,ball:{x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0},cars:players.map(player)};
  resetPositions(s);return s;
 }
 export function setInput(s,id,input){const c=s.cars.find(c=>c.id===id&&!c.bot);if(c)c.input=sanitiseInput(input)}
@@ -129,6 +135,7 @@ function carBall(s,c){
   const impulse=closing*1.40;b.vx+=nx*impulse;b.vz+=nz*impulse;c.vx-=nx*impulse*.18;c.vz-=nz*impulse*.18;
   // Record a new meaningful touch rather than counting every contact tick.
   if(closing>1.0&&(s.lastTouch?.id!==c.id||s.tick-s.lastTouch.tick>30)){c.touches++;s.lastTouch={id:c.id,team:c.team,tick:s.tick}}
+  else if(closing>.12&&s.lastTouch?.id!==c.id){s.lastTouch={id:c.id,team:c.team,tick:s.tick}}
  }
  limit(b,40);limit(c,25);
 }
@@ -146,14 +153,52 @@ function ballWalls(b){
  }
 }
 function finish(s,winner){s.phase='finished';s.winner=winner;s.phaseTime=0;for(const c of s.cars)c.input=neutral()}
+// Small numeric arrays are deliberate: they avoid retransmitting names,
+// car geometry, velocity and other match state with every replay frame.
+function recordReplayFrame(s,force=false){
+ if(!force&&s.tick%REPLAY_STRIDE!==0)return;
+ const round=n=>Math.round(n*1000)/1000,b=s.ball;
+ const frame={tick:s.tick,ball:[b.x,b.z,b.rollX,b.rollZ].map(round),
+  cars:s.cars.map(c=>[c.x,c.z,c.yaw].map(round))};
+ if(s.history.at(-1)?.tick===s.tick)s.history[s.history.length-1]=frame;
+ else s.history.push(frame);
+ while(s.history.length>REPLAY_MAX_FRAMES||s.tick-s.history[0].tick>REPLAY_LOOKBACK_SECONDS/STEP)s.history.shift();
+}
 function score(s,team){
  s.score[team]++;
- const p=s.lastTouch?.team===team?s.cars.find(c=>c.id===s.lastTouch.id):null;if(p)p.goals++;
- s.goal={team,scorer:p?.name||null,ownGoal:!!s.lastTouch&&s.lastTouch.team!==team,tick:s.tick};
- s.ball.vx=s.ball.vz=0;for(const c of s.cars)c.vx=c.vz=0;
- if(s.overtime){finish(s,team);return}
- if(s.remaining<=0){finish(s,s.score.red>s.score.blue?'red':'blue');return}
- s.phase='goal';s.phaseTime=2.5;
+ const p=s.cars.find(c=>c.id===s.lastTouch?.id);
+ const ownGoal=!!p&&p.team!==team;
+ if(p&&!ownGoal)p.goals++;
+ s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,ownGoal,tick:s.tick};
+ recordReplayFrame(s,true);
+ s.replay={tick:s.tick,carIds:s.cars.map(c=>c.id),frames:s.history.slice()};
+ s.ball.vx=s.ball.vz=0;for(const c of s.cars){c.vx=c.vz=0;c.input=neutral()}
+ s.phase='goal';s.phaseTime=GOAL_ANNOUNCE_SECONDS+GOAL_REPLAY_SECONDS;
+}
+function finishGoal(s){
+ if(s.overtime){finish(s,s.goal.team);return}
+ if(s.remaining<=1e-6){
+  if(s.score.red!==s.score.blue){finish(s,s.score.red>s.score.blue?'red':'blue');return}
+  s.overtime=true;s.remaining=90;
+ }
+ resetPositions(s);s.phase='countdown';s.phaseTime=3;
+}
+// Render-only historical interpolation. The live match state is never mutated.
+// The camera and replay clock are shared by both solo and online clients.
+export function sampleGoalReplay(state,replay,progress){
+ if(!replay?.frames?.length||replay.tick!==state.goal?.tick)return state;
+ const frames=replay.frames,first=frames[0],last=frames.at(-1);
+ const tick=first.tick+(last.tick-first.tick)*clamp(progress,0,1);
+ let i=1;while(i<frames.length&&frames[i].tick<tick)i++;
+ const a=frames[Math.max(0,i-1)],b=frames[Math.min(i,frames.length-1)];
+ const t=b.tick===a.tick?0:clamp((tick-a.tick)/(b.tick-a.tick),0,1);
+ const mix=(x,y)=>x+(y-x)*t,angle=(x,y)=>x+wrap(y-x)*t;
+ const cars=state.cars.map(c=>{
+  const k=replay.carIds.indexOf(c.id);if(k<0||!a.cars[k]||!b.cars[k])return c;
+  const x=a.cars[k],y=b.cars[k];return {...c,x:mix(x[0],y[0]),z:mix(x[1],y[1]),yaw:angle(x[2],y[2])};
+ });
+ const [x,z,rollX,rollZ]=a.ball.map((v,j)=>mix(v,b.ball[j]));
+ return {...state,tick,ball:{...state.ball,x,z,rollX,rollZ},cars,replayProgress:clamp(progress,0,1)};
 }
 function advanceClock(s,dt){
  s.remaining=Math.max(0,s.remaining-dt);
@@ -168,8 +213,8 @@ export function stepMatch(s,dt=STEP){
  if(s.phase==='countdown'||s.phase==='goal'){
   s.phaseTime=Math.max(0,s.phaseTime-dt);
   if(s.phaseTime<=1e-6){
-   if(s.phase==='goal'){resetPositions(s);s.phase='countdown';s.phaseTime=3}
-   else {s.phase='play';s.goal=null}
+   if(s.phase==='goal'){finishGoal(s)}
+   else {s.phase='play';s.goal=null;s.history=[];s.replay=null;recordReplayFrame(s,true)}
   }
   return s;
  }
@@ -189,10 +234,10 @@ export function stepMatch(s,dt=STEP){
  if(eligible&&Math.abs(b.z)>=FIELD.halfLength+FIELD.ballRadius){
   s.remaining=Math.max(0,s.remaining-dt);score(s,b.z>0?'red':'blue');return s;
  }
- advanceClock(s,dt);return s;
+ recordReplayFrame(s);advanceClock(s,dt);return s;
 }
-export function matchSnapshot(s){
+export function matchSnapshot(s,knownReplayTick=null){
  return {phase:s.phase,phaseTime:s.phaseTime,remaining:s.remaining,duration:s.duration,overtime:s.overtime,tick:s.tick,
-  score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},ball:{...s.ball},
+  score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:{...s.ball},
   cars:s.cars.map(({input,hl,hw,...c})=>({...c})),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }

@@ -101,3 +101,24 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
  .lobbySettings{margin:7px 0}.teamGrid{gap:9px}.teamPanel{padding:7px}.teamPanel header{margin:-7px -7px 5px;padding:4px 6px}.teamPanel h2{font-size:16px}.member{min-height:34px;padding:4px 7px}.member strong{font-size:12px}.member small{font-size:9px}.teamRows{gap:4px}.lobbyFooter{margin-top:7px}.lobbyFooter>*{min-height:30px}.lobbyPanel .status{padding-top:4px;font-size:11px}
  .matchHud{top:6px}.score strong{font-size:30px}.clock strong{font-size:25px}.matchInfo{top:49px}.score{min-width:84px}.clock{min-width:76px}#minimap{top:42px;width:72px}.driveGroup button{width:clamp(44px,13vh,66px)}.pedals button[data-drive=brake]{width:clamp(40px,11vh,55px)}#driveControls{bottom:max(8px,env(safe-area-inset-bottom))}
 }
+
+/* Broadcast replay: keep the authoritative scoreboard visible, but leave
+   the centre of the frame free for the ball and the scoring player. */
+#replayBanner{position:absolute;inset:0;pointer-events:none}
+.replayTag{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 52px);left:50%;transform:translateX(-50%);background:#111b28e8;border:1px solid #fff7;border-radius:6px;padding:7px 13px;color:#fff;font-weight:900;font-style:italic;letter-spacing:.09em;font-size:clamp(10px,1.55vw,16px);white-space:nowrap;box-shadow:0 3px 12px #0014}
+.replayDot{display:inline-block;background:#ff3947;border-radius:50%;width:.62em;height:.62em;margin-right:4px;box-shadow:0 0 8px #ff475a}
+.replayCard{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(420px,78vw);background:linear-gradient(115deg,#0e1524f2,#222c3eea);border:1px solid #fff7;border-radius:10px;text-align:center;padding:9px 14px 10px;color:white;box-shadow:0 4px 18px #0006;overflow:hidden}
+#replayTeam{font-size:clamp(12px,1.8vw,17px);font-style:italic;font-weight:1000;letter-spacing:.065em;text-shadow:0 1px 1px #000}
+#replayScorer{display:block;font-size:clamp(14px,2.7vw,24px);line-height:1.25;overflow-wrap:anywhere;margin:3px 0 5px}
+.replayTrack{height:3px;background:#fff3;border-radius:5px;overflow:hidden}
+#replayProgress{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+#hud.replaying #driveControls,#hud.replaying #keyHint,#hud.replaying #minimap,#hud.replaying #camera,#hud.replaying #ballArrow,#hud.replaying .matchInfo{visibility:hidden}
+@media(max-height:480px){.replayTag{top:49px;padding:4px 9px}.replayCard{bottom:max(8px,env(safe-area-inset-bottom));padding:5px 12px 6px}.replayCard strong{margin:2px 0 3px}}
+
+.goalPlayer{display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;min-width:0}
+.goalPlayer canvas{width:clamp(75px,13vw,115px);height:auto;flex-shrink:0;filter:drop-shadow(0 3px 3px #0006)}
+.goalPlayer>div{min-width:0}
+.goalPlayer small{display:block;color:#d1ddea;font-size:clamp(10px,1.4vw,13px);font-weight:700;line-height:1.2}
+#announcement .announceCarCard{background:#142333ec;border:1px solid #fff6;border-radius:9px;padding:5px 12px;max-width:90vw;box-shadow:0 3px 15px #0003}
+#announcement #announceScorer{display:block;font-size:clamp(17px,3vw,29px);font-style:italic;line-height:1.1;-webkit-text-stroke:0;overflow-wrap:anywhere}
+@media(max-height:450px){.goalPlayer canvas{width:85px}.goalPlayer{gap:7px}.replayCard{width:min(375px,72vw)}}
