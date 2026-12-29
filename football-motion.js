@@ -18,21 +18,33 @@ export function interpolateMatchPose(a,b,t,base=b){
 }
 export class SnapshotInterpolator{
  constructor(){this.clear()}
- clear(){this.samples=[];this.tick=null;this.lastTime=null;this.phase=null;this.arrival=0}
+ clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.delay=4.5}
  push(s,now){
-  const last=this.samples.at(-1);
-  if(last&&(s.phase!==last.phase||s.tick<last.tick))this.clear();
-  if(this.samples.at(-1)?.tick===s.tick)return;
-  this.samples.push(s);if(this.samples.length>12)this.samples.shift();
+  let last=this.samples.at(-1);
+  // Round changes are cleared by caller; stale snapshots cannot rewind.
+  if(last&&s.tick<last.tick)return;
+  if(last&&s.phase!==last.phase){this.clear();last=null}
+  if(last?.tick===s.tick)return;
+  if(last){
+   const spacing=(s.tick-last.tick)*1000/60;
+   const variation=Math.min(120,Math.abs(now-this.arrival-spacing));
+   this.jitter+=.18*(variation-this.jitter);
+   const wanted=clamp(4+this.jitter*.12,4,9);
+   this.delay+=(wanted>this.delay?.35:.08)*(wanted-this.delay);
+  }
+  this.samples.push(s);if(this.samples.length>24)this.samples.shift();
   this.arrival=now;
  }
  sample(now){
   const list=this.samples,b=list.at(-1);if(!b)return null;
-  if(this.tick===null){this.tick=list[0].tick;this.lastTime=now}
+  if(this.tick===null){this.tick=Math.max(list[0].tick,b.tick-this.delay);this.lastTime=now}
   const dt=clamp((now-this.lastTime)/1000,0,.15);this.lastTime=now;
-  // Maintain a small interpolation buffer without restarting the blend on every packet.
-  const target=b.tick+Math.min(3,Math.max(0,(now-this.arrival)*.06))-5;
-  this.tick=clamp(this.tick+dt*60*clamp(1+(target-this.tick)*.045,.75,1.25),list[0].tick,b.tick);
+  // Advance the render clock between snapshots; adaptive buffer absorbs
+  // jitter while positions always remain within authoritative samples.
+  const elapsed=clamp((now-this.arrival)*.06,0,9);
+  const target=b.tick+elapsed-this.delay;
+  const speed=clamp(1+(target-this.tick)*.04,.84,1.16);
+  this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
   let i=1;while(i<list.length&&list[i].tick<this.tick)i++;
   const p=list[Math.max(0,i-1)],q=list[Math.min(i,list.length-1)];
   return interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b);

@@ -1,9 +1,10 @@
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=5';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=1';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=6';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=2';
 import {readPad} from './game-input.js';
-import {createArena,drawScorerCar} from './car-football-render.js?v=6';
+import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=1';
+import {createArena,drawScorerCar} from './car-football-render.js?v=7';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=1';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -12,14 +13,14 @@ function save(k,v){try{localStorage.setItem(k,v)}catch{}}
 const roster=VEHICLE_ROSTER.filter(v=>FOOTBALL_CARS.includes(v.id));
 for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$(to).innerHTML=$(from).innerHTML;
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=roster.some(v=>v.id===read(carStore))?read(carStore):'fiesta';
-const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',screen='menu',mode='solo',cameraMode='chase',game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
+const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19065';
+const mainVersion='19066';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -166,12 +167,13 @@ function clearInput(){keys.clear();touch.clear();document.querySelectorAll('[dat
 function newSolo(){
  try{
   const p=profile();mode='solo';you='local';game=createMatch(makeTeams([{id:you,name:p.name,car:p.car,team:soloTeam,captain:true}],p.teamSize),p);
-  arena.clear();soloPrevious=null;cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode='chase';syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
+  arena.clear();soloPrevious=null;cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode=DEFAULT_CAMERA;syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
  }catch(e){status('homeStatus',e.message)}
 }
 $('solo').onclick=()=>{requestLandscape();newSolo()};
-function syncCamButton(){$('camera').textContent=cameraMode==='chase'?'▣ BALL CAM':cameraMode==='ball'?'▣ OVERHEAD':'▣ CHASE CAM'}
-function cycleCamera(){if(replaying)return;cameraMode=cameraMode==='chase'?'ball':cameraMode==='ball'?'overhead':'chase';syncCamButton()}
+function syncCamButton(){const btn=$('camera'),label=cameraLabel(cameraMode);btn.textContent='▣ '+label+' ↔';btn.setAttribute('aria-pressed',String(cameraMode==='ball'));btn.setAttribute('aria-label',label+' active. Switch to '+cameraLabel(nextCamera(cameraMode)));}
+
+function cycleCamera(){if(replaying)return;cameraMode=nextCamera(cameraMode);syncCamButton()}
 $('camera').onclick=cycleCamera;
 const controlCodes=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space']);
 window.addEventListener('keydown',e=>{
@@ -265,7 +267,7 @@ function accept(s){
  }
  if(s.phase==='match'||s.phase==='results'){
   if(oldRound!==s.round||screen==='lobby'||screen==='menu'){
-   arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);latest=older=null;smoother.clear();resultShown=false;goalEvent=null;goalFlashUntil=0;cameraMode='chase';syncCamButton();switchScreen('match');
+   arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);latest=older=null;smoother.clear();resultShown=false;goalEvent=null;goalFlashUntil=0;cameraMode=DEFAULT_CAMERA;syncCamButton();switchScreen('match');
   }
   if(s.match&&(!latest||s.match.tick>=latest.tick)){
    if(s.match.replay?.tick===s.match.goal?.tick&&s.match.replay?.frames?.length)cachedReplay=s.match.replay;
@@ -453,7 +455,7 @@ let lastRadar=0;
 function loop(now){
  const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
  if(mode==='online'&&transport&&room&&!transitioning&&!returnRequested){
-  const baseInterval=screen==='match'?50:screen==='results'?200:330;
+  const baseInterval=screen==='match'?40:screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
   if(now-lastPoll>=interval&&pending<(integrated&&screen!=='match'?1:5)){lastPoll=now;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
  }

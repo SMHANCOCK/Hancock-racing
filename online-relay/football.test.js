@@ -29,7 +29,7 @@ test('walls, posts, whole ball crosses line, one goal only and reset',()=>{
 test('goal replay is bounded, accurate, immutable, and preserves time and scorer/car attribution',()=>{
  const s=play(),r=s.cars[0];s.ball.x=15;setInput(s,'r',{throttle:1});
  for(let i=0;i<300;i++)stepMatch(s);
- setInput(s,'r',{});r.x=-10;r.z=-10;s.ball.x=0;s.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;s.ball.vz=20;s.ball.vx=0;
+ setInput(s,'r',{});r.x=-10;r.z=-10;s.cars[1].x=15;s.cars[1].z=10; s.ball.x=0;s.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;s.ball.vz=20;s.ball.vx=0;
  s.lastTouch={id:r.id,team:r.team,tick:s.tick-30};stepMatch(s);
  assert.equal(s.phase,'goal');assert.equal(s.goal.scorer,'Red Human');assert.equal(s.goal.scorerCar,'focus');assert.equal(s.goal.scorerTeam,'red');assert.equal(r.goals,1);
  const snap=matchSnapshot(s),clip=snap.replay;
@@ -152,11 +152,49 @@ test('faster reverse by shared simulation, with forward boost unchanged',()=>{
  c.x=0;c.z=-9;c.yaw=0;c.vx=c.vz=0;s.ball.x=20;s.cars[1].x=20;
  setInput(s,'r',{throttle:-1});
  for(let i=0;i<60;i++)stepMatch(s);
- assert.equal(FOOTBALL_DRIVE.reverseSpeed,11.5);
- assert.ok(c.vz<-11.4&&c.vz>=-11.51);
+ assert.equal(FOOTBALL_DRIVE.reverseSpeed,13.5);
+ assert.ok(c.vz<-13.4&&c.vz>=-13.51);
  assert.ok(c.z<-17);
  setInput(s,'r',{throttle:1});
  for(let i=0;i<90;i++)stepMatch(s);
  assert.ok(c.vz>0&&c.vz<=FOOTBALL_DRIVE.speed);
  assert.equal(c.boost,0);
+});
+
+test('cars drive into both nets, reverse out, and cannot drive through the goal walls',()=>{
+ for(const dir of [-1,1]){
+  const s=play(),c=s.cars[0];s.ball.x=20;s.cars[1].x=-20;
+  c.z=dir*35;c.yaw=dir>0?0:Math.PI;
+  setInput(s,'r',{throttle:1});
+  for(let i=0;i<100;i++)stepMatch(s);
+  assert.ok(dir*c.z>FIELD.halfLength&&dir*c.z+c.hl<=FIELD.halfLength+FIELD.goalDepth+1e-8);
+  assert.equal(s.score.red+s.score.blue,0);
+  // Facing sideways near the side net cannot drive through it.
+  c.z=dir*(FIELD.halfLength+2.5);c.x=FIELD.goalHalf-c.hl-.5;c.yaw=Math.PI/2;c.vx=c.vz=0;
+  for(let i=0;i<60;i++)stepMatch(s);
+  assert.ok(c.x+c.hl<=FIELD.goalHalf-.34+1e-8);
+  // Goal-mouth posts/end boards still stop cars outside the opening.
+  c.x=FIELD.goalHalf+.8;c.z=dir*(FIELD.halfLength-5);c.yaw=dir>0?0:Math.PI;c.vx=c.vz=0;
+  for(let i=0;i<90;i++)stepMatch(s);
+  assert.ok(dir*c.z+c.hl<=FIELD.halfLength-.34+1e-8);
+  c.x=0;c.z=dir*(FIELD.halfLength+2.5);c.vx=c.vz=0;
+  setInput(s,'r',{throttle:-1});
+  for(let i=0;i<100;i++)stepMatch(s);
+  assert.ok(dir*c.z<FIELD.halfLength-5);
+ }
+});
+test('responsive low-speed half turn, reverse yaw, and controlled high-speed steering',()=>{
+ function setup(){
+  const s=play(),c=s.cars[0];c.x=c.z=c.yaw=c.vx=c.vz=0;s.ball.x=20;s.cars[1].x=-20;return {s,c};
+ }
+ let {s,c}=setup();setInput(s,'r',{throttle:1,steer:1});
+ for(let i=0;i<80;i++)stepMatch(s);
+ assert.ok(Math.abs(c.yaw)>2.8&&Math.hypot(c.x,c.z)<13);
+ ({s,c}=setup());setInput(s,'r',{throttle:-1,steer:1});
+ for(let i=0;i<20;i++)stepMatch(s);
+ assert.ok(c.yaw>.3&&c.z<0);
+ ({s,c}=setup());c.vz=FOOTBALL_DRIVE.speed;setInput(s,'r',{throttle:1,steer:.2});
+ for(let i=0;i<12;i++)stepMatch(s);
+ assert.ok(c.yaw<0&&Math.abs(c.yaw)<.1);
+ assert.ok(Math.hypot(c.vx,c.vz)<=FOOTBALL_DRIVE.boostSpeed);
 });

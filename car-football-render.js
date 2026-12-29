@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?football=1';
-import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=5';
+import {FIELD,TEAM_COLOURS} from './online-relay/football-engine.js?v=6';
+import {FootballCameraHeading,FrameQuality} from './football-view.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -191,11 +192,12 @@ export function createArena(container){
    cars.set(c.id,{group,shadow,marker,key});
   }
  }
- let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3();
+ let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
  function draw(state,you,mode,now){
-  const dt=previousNow?clamp((now-previousNow)/1000,0,.1):1/60;previousNow=now;
+  const frameDt=previousNow?(now-previousNow)/1000:1/60,dt=clamp(frameDt,0,.1);previousNow=now;
+  const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null)renderer.setPixelRatio(ratio);
   if(!state){
    updateNets(null);boostFX.count=snowFX.count=0;
    const a=now*.000065;camera.position.set(54*Math.sin(a+.7),30,54*Math.cos(a+.7));camera.lookAt(0,0,0);
@@ -219,8 +221,8 @@ export function createArena(container){
   }
   const me=state.cars.find(c=>c.id===you)||state.cars[0];
   if(me){
-   let yaw=me.yaw;
-   if(mode==='ball'){const dx=state.ball.x-me.x,dz=state.ball.z-me.z;if(Math.hypot(dx,dz)>2.6)yaw=Math.atan2(dx,dz)}
+   const reset=!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay');
+   const yaw=mode==='replay'?me.yaw:heading.update(mode,me,state.ball,dt,reset);
    const narrow=camera.aspect<1.05,d=narrow?10.9:9.5;
    if(mode==='replay'){
     // Broadcast-style tracking shot. Look across the action toward the
@@ -230,13 +232,12 @@ export function createArena(container){
     const p=state.replayProgress||0,zoom=1-.16*p;
     camTmp.set(b.x+side*(15*zoom),8.3-1.2*p,b.z-dir*(10*zoom));
     lookTmp.set(b.x,1.35,b.z+dir*4.8);
-    }else if(mode==='overhead'){camTmp.set(me.x*.32,72,me.z*.25-8);lookTmp.set(me.x*.18,0,me.z*.15)}
-   else{
+    }else{
     camTmp.set(me.x-Math.sin(yaw)*d,5.9+(narrow?2:0),me.z-Math.cos(yaw)*d);
     lookTmp.set(me.x+Math.sin(yaw)*5.8,1.15,me.z+Math.cos(yaw)*5.8);
     if(mode==='ball'){lookTmp.x=me.x*.58+state.ball.x*.42;lookTmp.z=me.z*.58+state.ball.z*.42}
    }
-   if(!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay')){camera.position.copy(camTmp);look.copy(lookTmp);initialized=true;previousId=you}
+   if(reset){camera.position.copy(camTmp);look.copy(lookTmp);initialized=true;previousId=you}
    else{camera.position.lerp(camTmp,1-Math.exp(-dt*13));look.lerp(lookTmp,1-Math.exp(-dt*14))}
    previousMode=mode;camera.lookAt(look);
   }
@@ -280,7 +281,12 @@ function createCanvasArena(container){
  function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=container.clientWidth*d;canvas.height=container.clientHeight*d}
  window.addEventListener('resize',resize);resize();
  function draw(s,you,mode,now){
-  const w=canvas.width,h=canvas.height,scale=Math.min(w/(2*W+12),h/(2*L+2*D+9)),X=x=>w/2+x*scale,Z=z=>h/2+z*scale;
+  const w=canvas.width,h=canvas.height,base=Math.min(w/(2*W+12),h/(2*L+2*D+9)),me=s?.cars.find(c=>c.id===you);
+  let cx=0,cz=0,scale=base;
+  if(me&&mode!=='replay'){if(mode==='ball'){cx=me.x*.55+s.ball.x*.45;cz=me.z*.55+s.ball.z*.45;const dx=Math.abs(me.x-s.ball.x),dz=Math.abs(me.z-s.ball.z);scale=Math.min(base*1.5,w/(dx+14),h/(dz+15))}
+   else{cx=me.x;cz=me.z;scale=base*1.5}
+   cx=clamp(cx,-W*.55,W*.55);cz=clamp(cz,-L*.55,L*.55)}
+  const X=x=>w/2+(x-cx)*scale,Z=z=>h/2+(z-cz)*scale;
   ctx.fillStyle='#94b2c9';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e6f0f6';ctx.fillRect(X(-W),Z(-L),W*2*scale,L*2*scale);
   ctx.lineWidth=Math.max(1,scale*.18);ctx.strokeStyle='#7596ad';ctx.strokeRect(X(-W),Z(-L),W*2*scale,L*2*scale);ctx.beginPath();ctx.moveTo(X(-W),Z(0));ctx.lineTo(X(W),Z(0));ctx.stroke();ctx.beginPath();ctx.arc(X(0),Z(0),8*scale,0,TAU);ctx.stroke();
   for(const d of [-1,1]){ctx.fillStyle=d===1?'#236ee36a':'#e820326a';ctx.fillRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle=d===1?'#196de3':'#e82032';ctx.strokeRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle='#7596ad';ctx.strokeRect(X(-16),Z(d*L),32*scale,-d*12*scale)}

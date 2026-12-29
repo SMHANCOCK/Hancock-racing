@@ -394,3 +394,7 @@ body.integrated-football #resultInfo{font-size:clamp(12px,1.55vw,17px);line-heig
 .roomCode{transition:border-color .15s,box-shadow .15s}
 .roomCode.copied{border-color:#76f0ab;box-shadow:0 0 12px #5bff9377}
 .roomCode.copied #roomCodeCopyLabel,.roomCode.copied #roomCodeCopyIcon{color:#9affbd}
+
+/* Two camera modes, with current view shown on the button. */
+#camera[aria-pressed=true]{border-color:#ffdb49;box-shadow:0 0 9px #ffda4945,0 3px 8px #001423a0}
+#camera{font-variant-numeric:tabular-nums}

@@ -1,0 +1,39 @@
+// Camera headings are calculated independently of authoritative car physics.
+// Keep the ball-facing heading through close contact, and turn by the shortest
+// angle rather than jumping across the car when the ball crosses it.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+export const DEFAULT_CAMERA='ball';
+export function nextCamera(mode){return mode==='ball'?'chase':'ball'}
+export function cameraLabel(mode){return mode==='ball'?'BALL CAM':'FREE VIEW'}
+export class FootballCameraHeading{
+ constructor(){this.clear()}
+ clear(){this.yaw=null;this.ballYaw=null;this.tracking=false}
+ update(mode,car,ball,dt,reset=false){
+  const dx=ball.x-car.x,dz=ball.z-car.z,dist=Math.hypot(dx,dz);
+  if(reset)this.clear();
+  if(mode==='ball'){
+   if(dist>=3.3||this.tracking&&dist>=2.15){this.ballYaw=Math.atan2(dx,dz);this.tracking=true}
+   else this.tracking=false;
+  }
+  const target=mode==='ball'?(this.ballYaw??car.yaw):car.yaw;
+  if(this.yaw===null){this.yaw=target;return this.yaw}
+  const step=clamp(dt,0,.1),turn=delta(this.yaw,target);
+  this.yaw+=clamp(turn*(1-Math.exp(-step*10)),-step*5.4,step*5.4);
+  return this.yaw
+ }
+}
+// Adjust only drawing resolution after sustained slow frames. Game rules,
+// latency, frame-independent effects and controller input are unaffected.
+export class FrameQuality{
+ constructor(max=1){this.max=Math.max(.8,max);this.ratio=this.max;this.average=1/60;this.slow=0;this.fast=0}
+ update(dt,playing){
+  if(!playing||dt<=0||dt>.12){this.slow=this.fast=0;return null}
+  this.average+=.07*(dt-this.average);
+  this.slow=this.average>1/39?this.slow+dt:Math.max(0,this.slow-dt*2);
+  this.fast=this.average<1/54?this.fast+dt:0;
+  if(this.slow>2.1&&this.ratio>Math.min(.9,this.max)+.01){this.ratio=Math.max(Math.min(.9,this.max),Math.round((this.ratio-.16)*100)/100);this.slow=this.fast=0;return this.ratio}
+  if(this.fast>8&&this.ratio<this.max-.01){this.ratio=Math.min(this.max,Math.round((this.ratio+.08)*100)/100);this.slow=this.fast=0;return this.ratio}
+  return null
+ }
+}

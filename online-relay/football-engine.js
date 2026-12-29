@@ -7,7 +7,7 @@ export const STEP=1/60;
 const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEED;
 // Bots deliberately reverse more cautiously in tight ball-planning manoeuvres.
 const AI_REVERSE_SPEED=15*DRIVE_SCALE;
-export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:11.5,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
+export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:13.5,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
 export const NET_FLIGHT_SECONDS=1.1;
 const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
 export const FOOTBALL_PROTOCOL=1;
@@ -133,8 +133,13 @@ function drive(c,u,dt){
  if(u.brake&&!reverse)target=0;
  v+=clamp(target-v,-acceleration*dt,acceleration*dt);
  v=clamp(v,-reverseLimit,d.boostSpeed);
- const turn=(.96+1.45*Math.min(1,Math.abs(v)/8))*(1-.39*Math.min(1,Math.abs(v)/d.speed))*(c.drifting?.79:1);
- if(Math.abs(v)>.15)c.yaw=wrap(c.yaw-u.steer*turn*Math.sign(v)*dt);
+ // Like circuit mode, steering responds immediately at low speed rather
+ // than vanishing while the car stops. Arena turns are tighter, with
+ // authority tapering at higher speeds to avoid twitchy full-throttle turns.
+ const speed=Math.abs(v),low=Math.min(1,speed/4),high=clamp((speed-6)/(d.speed-6),0,1);
+ const turn=(.62+2.4*low)*(1-.45*high)*(c.drifting?.79:1);
+ const travelSign=Math.abs(v)>.05?Math.sign(v):reverse?-1:1;
+ c.yaw=wrap(c.yaw-u.steer*turn*travelSign*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);
  // Retain world-space lateral momentum and smoothly blend toward drift
  // slip. No per-frame orientation snapping or loss of steering control.
@@ -148,10 +153,26 @@ function drive(c,u,dt){
 }
 function carWalls(c){
  const [fx,fz]=forward(c),[sx,sz]=side(c),ex=Math.abs(fx)*c.hl+Math.abs(sx)*c.hw,ez=Math.abs(fz)*c.hl+Math.abs(sz)*c.hw;
- const x=clamp(c.x,-FIELD.halfWidth+ex,FIELD.halfWidth-ex),z=clamp(c.z,-FIELD.halfLength+ez,FIELD.halfLength-ez);
- if(x!==c.x&&Math.sign(c.x)*c.vx>0){if(Math.abs(c.vx)>4){c.boost=0;c.drifting=false;c.charge=0}c.vx*=-.22}
- if(z!==c.z&&Math.sign(c.z)*c.vz>0){if(Math.abs(c.vz)>4){c.boost=0;c.drifting=false;c.charge=0}c.vz*=-.22}
- c.x=x;c.z=z;
+ const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D}=FIELD;
+ // The playable floor is the pitch plus both goal recesses. Conservative
+ // oriented-body extents keep the complete car inside the posts/side net,
+ // rather than clamping only its centre. Resolve the nearest edge when
+ // straddling a goal corner, so a car can slide along a post or net wall.
+ const postRadius=.34,sideLimit=G-postRadius-ex,endLimit=L-postRadius-ez;
+ let x=clamp(c.x,-W+ex,W-ex),z=clamp(c.z,-L-D+ez,L+D-ez);
+ if(Math.abs(z)>endLimit&&Math.abs(x)>sideLimit){
+  const dx=Math.abs(x)-sideLimit,dz=Math.abs(z)-endLimit;
+  if(dx<dz)x=Math.sign(x)*sideLimit;
+  else z=Math.sign(z)*endLimit;
+ }
+ function bounce(axis,next){
+  const pos=c[axis],vel=axis==='x'?'vx':'vz';
+  if(next!==pos&&(pos-next)*c[vel]>0){
+   if(Math.abs(c[vel])>4){c.boost=0;c.drifting=false;c.charge=0}
+   c[vel]*=-.22;
+  }
+ }
+ bounce('x',x);bounce('z',z);c.x=x;c.z=z;
 }
 function overlapCars(a,b){
  const af=forward(a),as=side(a),bf=forward(b),bs=side(b),dx=b.x-a.x,dz=b.z-a.z;
