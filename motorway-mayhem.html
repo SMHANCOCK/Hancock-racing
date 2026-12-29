@@ -551,7 +551,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=22';
 import {createGameInput} from './game-input.js';
-import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration,motorwayWakeSegments} from './motorway-shared.js?v=7';
+import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration,motorwayWakeSegments} from './motorway-shared.js?v=8';
 import {createRaceStream} from './online-motion.js?v=1';
 let motorwayPending=null;try{if(new URLSearchParams(location.search).get('online')==='1'&&window.parent!==window&&window.parent.hancockLANTransport)motorwayPending=JSON.parse(sessionStorage.getItem('hancockMotorwayRoom')||'null')}catch{}
 const online=!!(motorwayPending?.room?.track==='motorway'&&motorwayPending.room.mode==='online');
@@ -965,7 +965,14 @@ class CanvasRoadRenderer{
  for(let layer=0;layer<3;layer++){let pts=[[0,horizon+18]];for(let i=0;i<=22;i++){let u=i/22,x=u*w,y=horizon-15-layer*11-(Math.sin(i*.53+layer*1.7)+1)*h*(.020+layer*.007);pts.push([x,y])}pts.push([w,horizon+25]);poly(pts,['#a9c2ae','#8baa8b','#779e78'][2-layer])}
  let start=Math.floor((distance-10)/STEP)*STEP,end=Math.floor((distance+DRAW)/STEP)*STEP;
  for(let s=end;s>=start;s-=STEP){let t=s+STEP;if(s-distance+12.8<.9)continue;for(const spec of stripSpecs){if(spec.on&&!spec.on(s))continue;let l=spec.l(s),r=spec.r(s),ll=spec.l(t),rr=spec.r(t);if(Math.abs(l-r)+Math.abs(ll-rr)<.009)continue;let color=Math.floor(s/20)%2===0?spec.col:spec.alt||spec.col;poly([project(s,l,spec.y),project(s,r,spec.y),project(t,rr,spec.y),project(t,ll,spec.y)],'#'+color.toString(16).padStart(6,'0'))}}
- if(wakeLinks.length){c.strokeStyle='rgba(226,248,255,.65)';c.lineWidth=1.5;c.beginPath();for(const seg of motorwayWakeSegments(wakeLinks,onlineWorldTime)){if(seg.endS-distance< -10.5)continue;const a=project(seg.s,seg.x,seg.y),b=project(seg.endS,seg.endX,seg.endY);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke()}
+ if(wakeLinks.length){c.strokeStyle='rgba(244,251,255,.72)';c.lineWidth=1.5;c.beginPath();for(const seg of motorwayWakeSegments(wakeLinks)){
+  // Clip at the near plane instead of dropping a whole trail when it
+  // extends past the camera. Both lines remain visible on close passes.
+  const near=distance-10.5;if(seg.s<=near)continue;
+  const endS=Math.max(seg.endS,near),f=(seg.s-endS)/(seg.s-seg.endS),endX=lerp(seg.x,seg.endX,f),endY=lerp(seg.y,seg.endY,f);
+  const a=project(seg.s,seg.x,seg.y),b=project(endS,endX,endY);
+  c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
+ }c.stroke()}
  function cuboid(s,x,y,ww,hh,len,col){let a=s-len/2,b=s+len/2,l=x-ww/2,r=x+ww/2;let A=project(a,l,y),B=project(a,r,y),C=project(b,r,y),D=project(b,l,y),E=project(a,l,y+hh),F=project(a,r,y+hh),G=project(b,r,y+hh),H=project(b,l,y+hh);poly([E,F,G,H],shade(col,1.12));poly([D,A,E,H],shade(col,.82));poly([B,C,G,F],shade(col,.73));poly([A,B,F,E],shade(col,.87))}
  function drawVehicle(v,isPlayer=false){let s=v.s,x=v.x,len=v.len,ww=v.width,type=['synergy','galaxy','tiguan'].includes(v.modelId)?'van':v.type,col=v.color;let a=project(s,x,0);if(a[1]>h+150||a[2]<.85)return;let shadowW=ww*a[2]*.67,shadowH=len*a[2]*.16;c.beginPath();c.ellipse(a[0],a[1],shadowW,shadowH,0,0,Math.PI*2);c.fillStyle='#1520254f';c.fill();if(type==='lorry'){cuboid(s+3.8,x,.48,ww*.92,2.45,2.35,0xf1f2ed);cuboid(s-.7,x,.50,ww,2.87,len-2.4,col);cuboid(s-.7,x,.39,ww*.91,.20,len-2.4,0x242a2c);cuboid(s-len*.44,x,1.05,ww*.85,.13,.10,0xf3cd58)}else{
  for(let sign of [-1,1]){cuboid(s-len*.30,x+sign*ww*.43,.02,.29,.57,.65,0x24292b);cuboid(s+len*.30,x+sign*ww*.43,.02,.29,.57,.65,0x24292b)}
@@ -1153,11 +1160,11 @@ function placeRemoteRacers(){
 function updateRemoteRacers(dt){sampleRemoteRacers(dt);placeRemoteRacers()}
 function activeDraftRacers(){
  const racers=[];
- if(state==='run'&&!onlineFinished)racers.push({id:onlineRoom.you,s:distance,x:offset,speed});
+ if(state==='run'&&!onlineFinished)racers.push({id:onlineRoom.you,s:distance,x:offset,speed,width:playerWidth*2,length:playerLength*2});
  const elapsed=elapsedOnline();
  for(const v of remoteRacers.values()){
   if(v.out||!v.motion||!v.sample||elapsed-v.sample.elapsed>850)continue;
-  racers.push({id:v.id,...v.motion});
+  racers.push({id:v.id,...v.motion,width:v.width,length:v.len});
  }
  return racers;
 }
@@ -1167,12 +1174,12 @@ function updateWake(){
  if(!wakeLinks.length){if(wakeLines)wakeLines.visible=false;return}
  if(!wakeLines){
   const geo=new THREE.BufferGeometry();
-  const positions=new THREE.BufferAttribute(new Float32Array(4*12*2*3),3);
+  const positions=new THREE.BufferAttribute(new Float32Array(4*2*2*3),3);
   positions.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('position',positions);
-  wakeLines=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xe2f8ff,transparent:true,opacity:.64,depthWrite:false}));
+  wakeLines=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xf4fbff,transparent:true,opacity:.72,depthWrite:false}));
   wakeLines.frustumCulled=false;scene.add(wakeLines);
  }
- const segments=motorwayWakeSegments(wakeLinks,onlineWorldTime),attr=wakeLines.geometry.attributes.position;
+ const segments=motorwayWakeSegments(wakeLinks),attr=wakeLines.geometry.attributes.position;
  let n=0;for(const seg of segments){
   attr.setXYZ(n++,worldX(seg.s,seg.x),seg.y,seg.s-distance);
   attr.setXYZ(n++,worldX(seg.endS,seg.endX),seg.endY,seg.endS-distance);
@@ -1252,13 +1259,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19060');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19061');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19060');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19061');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};

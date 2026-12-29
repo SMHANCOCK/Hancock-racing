@@ -139,20 +139,24 @@ export function motorwayDraftStep(strength,hold,target,dt,braking,enhanced=false
  }
  return {strength,hold};
 }
-// A single small batch of animated line segments in road coordinates. Render
-// the same wake for both cars (including the leader's chase camera).
-export function motorwayWakeSegments(links,time){
+// Two long, continuous slipstream rails per leading car, anchored beside
+// its rear corners. Multiple followers never stack extra rails on one leader.
+// Both the drafter and leader's chase camera see the same clean wake.
+export function motorwayWakeSegments(links){
+ const leaders=new Map();
+ for(const link of links){
+  if(!link||link.strength<=0)continue;
+  const current=leaders.get(link.leader.id);
+  if(!current||link.gap>current.gap)leaders.set(link.leader.id,link);
+ }
  const segments=[];
- for(const {leader,follower,gap,strength} of links){
-  const span=Math.min(24,Math.max(4,gap-2.5));
-  for(let i=0;i<12;i++){
-   const phase=((time*(1.7+i%3*.17)+i*.371)%1+1)%1;
-   const tail=2.6+phase*span,fade=Math.sin(Math.PI*phase)*Math.sqrt(strength);
-   const length=Math.min((2.6+2.8*(i%3)/2)*fade,span+2.6-tail);
-   if(length<.13)continue;
-   const side=i%2===0?-1:1,spread=1.04+(i%4)*.12+phase*.36;
-   const s=leader.s-tail,x=mix(leader.x,follower.x,clamp(tail/gap,0,1))+side*spread;
-   segments.push({s,x,y:.65+(i%3)*.24,endS:s-length,endX:x+side*.12,endY:.62+(i%3)*.24});
+ for(const {leader,gap} of leaders.values()){
+  const halfLength=clamp((leader.length??4.2)/2,1.15,2.8);
+  const spread=clamp((leader.width??1.85)/2+.10,.70,1.35);
+  const s=leader.s-halfLength-.09;
+  const endS=leader.s-Math.max(12,Math.min(50,gap+8));
+  for(const side of [-1,1]){
+   segments.push({leaderId:leader.id,side,s,x:leader.x+side*spread,y:.50,endS,endX:leader.x+side*(spread+.10),endY:.36});
   }
  }
  return segments;

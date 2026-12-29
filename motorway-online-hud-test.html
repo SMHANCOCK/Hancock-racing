@@ -7,7 +7,7 @@
 <p id="case"></p><button id="runMatrix">Run 320 / 393 / 412 / 980 px × 2 / 4 racer layout checks</button>
 <pre id="result">Loading actual Motorway Mayhem in a sized iframe…</pre><div id="preview" class="preview"></div>
 <script>
-const params=new URLSearchParams(location.search),version=params.get('v')||'19060',out=document.getElementById('result'),preview=document.getElementById('preview'),previous=sessionStorage.getItem('hancockMotorwayRoom');
+const params=new URLSearchParams(location.search),version=params.get('v')||'19061',out=document.getElementById('result'),preview=document.getElementById('preview'),previous=sessionStorage.getItem('hancockMotorwayRoom');
 let activeFrame=null,runId=0,savedMock=false;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function restore(){if(!savedMock)return;savedMock=false;if(previous===null)sessionStorage.removeItem('hancockMotorwayRoom');else sessionStorage.setItem('hancockMotorwayRoom',previous)}
