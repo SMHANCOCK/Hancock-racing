@@ -1,0 +1,30 @@
+/* Offline race selector and standings are scoped to Motorway Mayhem only. */
+#overlay.homeOverlay #menu .motorwayModeChoice {display:grid;grid-template-columns:1fr 1.3fr;gap:6px;min-width:0}
+#overlay.homeOverlay #menu .motorwayModeChoice button{
+ min-height:44px;padding:5px 9px;border:1px solid #bdb5a7;background:#fffdf8;color:#252526;border-radius:5px;
+ font:800 clamp(11px,3vw,14px)/1.1 system-ui,sans-serif;letter-spacing:.045em;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+#overlay.homeOverlay #menu .motorwayModeChoice button[aria-pressed="true"]{background:#272b2e;color:#fff8ed;border-color:#272b2e;box-shadow:inset 3px 0 0 #b31827}
+#overlay.homeOverlay #menu .motorwayModeChoice button small{font:800 10px/1 system-ui,sans-serif;opacity:.82;white-space:nowrap}
+body.botSurvival #hud #onlineRivals .botLeader{border-color:#ffc95a!important}
+body.botSurvival #hud #onlineRivals .botLeader span::after{content:" ×1.5";color:#ffd79a;font-size:.85em}
+body.botSurvival #hud #onlineRivals .onlineRival span{min-width:0}
+body.botSurvival #hud #overStat small{letter-spacing:0;font-size:clamp(9px,2.55vw,12px)!important}
+body.botSurvival #hud .speed small{letter-spacing:0!important;font-size:clamp(8px,2.3vw,11px)!important}
+body.botSurvival #overlay #onlineScores .onlineRow.botYou{font-weight:800;border-left:3px solid #b31827}
+body.botSurvival #overlay #onlineScores .onlineRow small{font-size:10px}
+@media(orientation:portrait) and (max-height:660px){
+ #overlay.homeOverlay #menu .homeHero{aspect-ratio:3}
+ #overlay.homeOverlay #menu .motorwayModeChoice button{min-height:44px;padding:4px 6px}
+}
+/* Preserve the compact speed panel even while the long draft label is active. */
+body.botSurvival #hud .speed small{white-space:nowrap!important;line-height:1!important;font-size:clamp(8px,2.05vw,11px)!important}
+@media(orientation:portrait){
+ body.botSurvival #hud #overStat{width:100%!important}
+ body.botSurvival #hud #overStat small{white-space:nowrap!important;font-size:clamp(8px,2.4vw,12px)!important}
+}
+html[data-hrc-page="motorway"] body.botSurvival #hud .hudbottom .speed small{
+ display:block!important;max-width:100%;width:100%;min-width:0;
+ font:800 clamp(8px,2.05vw,11px)/1 system-ui,sans-serif!important;
+ letter-spacing:0!important;white-space:nowrap!important;text-align:center;
+}
