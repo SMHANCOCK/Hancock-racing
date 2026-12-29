@@ -22,7 +22,7 @@ function finishFootball(room){
  room.match.phase='play';room.match.score.red=1;room.match.score.blue=0;room.match.remaining=.001;
  return {jump(ms){now+=ms}};
 }
-test('integrated Football: same code and sockets, first and second lobby, late joins, unanimous rematch and restored racing profile',async()=>{
+test('integrated Football: same code and sockets, first and second lobby, late joins, host-only results return and restored racing profile',async()=>{
  const h=harness();try{
  const a=h.make(),b=h.make(),c=h.make(),d=h.make(),extra=h.make();
  const original=await a.request('host',upgraded('Steve',{track:'london',laps:5,maxPlayers:4,car:'original',color:'#12ab34'})),code=original.code;
@@ -53,11 +53,11 @@ test('integrated Football: same code and sockets, first and second lobby, late j
  await assert.rejects(a.request('return-lobby'),/lobby or results/);
  const timer=finishFootball(server.room);snap=await a.request('poll');assert.equal(snap.phase,'results');assert.equal(snap.returnAt,0);
  timer.jump(30000);assert.equal((await b.request('poll')).phase,'results'); // integrated mode is never forced out of results
- snap=await a.request('continue');assert.equal(snap.phase,'results');assert.equal(snap.players.find(p=>p.id===ids[0]).continued,true);
- await assert.rejects(a.request('reset'),/must vote for a rematch/);
- for(const t of [b,c]){snap=await t.request('continue');assert.equal(snap.phase,'results')}
- snap=await d.request('continue');assert.equal(snap.phase,'lobby');assert.equal(snap.match,null);assert.ok(snap.players.every(p=>!p.ready&&!p.continued));
- await assert.rejects(a.request('start'),/ready up/);
+ for(const t of clients){await assert.rejects(t.request('continue'),/Rematch is disabled/);assert.equal((await t.request('poll')).phase,'results')}
+ await assert.rejects(a.request('reset'),/Rematch is disabled/);
+ await assert.rejects(b.request('return-lobby'),/Only the host/);
+ assert.ok((await a.request('poll')).players.every(p=>!Object.hasOwn(p,'continued')));
+ await assert.rejects(a.request('start'),/locked/);
  snap=await a.request('return-lobby');assert.equal(snap.mode,'online');assert.equal(snap.code,code);assert.equal(snap.track,'london');assert.equal(snap.laps,5);assert.equal(snap.maxPlayers,4);assert.equal(snap.phase,'lobby');assert.equal(snap.you,ids[0]);assert.equal(snap.host,true);assert.ok(snap.players.every(p=>!p.ready&&p.footballHandoff===1));
  const byName=Object.fromEntries(snap.players.map(p=>[p.name,p]));
  assert.equal(byName.Steve.car,'original');assert.equal(byName.Steve.color,'#12ab34');assert.equal(byName.Josie.car,'mini');assert.equal(byName.Josie.color,'#126598');assert.equal(byName.Josie.roofColor,'#e84b16');assert.equal(byName.Josie.stripeColor,'#000000');assert.equal(byName['Late 3'].car,'midget');assert.equal(byName['Late 3'].color,'#d44122');
@@ -117,5 +117,19 @@ test('standalone football retains original behavior and cannot migrate to racing
  for(const t of [a,b])await ready(t);assert.equal((await a.request('start')).phase,'match');
  const timer=finishFootball(h.rooms.get(f.code).room);let snap=await a.request('poll');assert.equal(snap.phase,'results');assert.ok(snap.returnAt>0);
  timer.jump(15000);assert.equal((await a.request('poll')).phase,'lobby');
+ }finally{h.cleanup()}
+});
+
+test('integrated result remains on results if all guests disconnect, until host returns',async()=>{
+ const h=harness();try{
+ const a=h.make(),b=h.make();const first=await a.request('host',upgraded('Host',{track:'football',laps:1,maxPlayers:2}));
+ await b.request('join',upgraded('Guest',{code:first.code}));
+ for(const t of [a,b])await t.request('ready',racingReady());
+ await a.request('start');for(const t of [a,b])await ready(t);await a.request('start');
+ const room=h.rooms.get(first.code).room,timer=finishFootball(room);assert.equal((await a.request('poll')).phase,'results');
+ b.close();await pause();timer.jump(30000);
+ assert.equal((await a.request('poll')).phase,'results');assert.equal((await a.request('poll')).players.filter(p=>p.disconnected).length,1);
+ await assert.rejects(a.request('continue'),/Rematch is disabled/);
+ const back=await a.request('return-lobby');assert.equal(back.phase,'lobby');assert.equal(back.mode,'online');assert.equal(back.players.length,1);assert.equal(back.code,first.code);
  }finally{h.cleanup()}
 });

@@ -371,7 +371,10 @@ body.integrated-football #lobbyMainReturn{
  flex:1.1;min-width:0;font-size:clamp(12px,1.9vw,26px);line-height:1.12;white-space:normal;
 }
 body.integrated-football #resultBack{white-space:normal;line-height:1.15;font-size:clamp(12px,1.85vw,20px)}
-body.integrated-football #rematch:disabled{opacity:.82;cursor:default;box-shadow:none}
+body.integrated-football #rematch{display:none!important}
+body.integrated-football #result .lobbyFooter:has(#resultBack[hidden]){display:none}
+body.integrated-football #resultBack{max-width:480px;margin-inline:auto;min-height:48px}
+#handoffBack{display:grid;place-items:center;text-align:center;text-decoration:none}
 body.integrated-football #resultInfo{font-size:clamp(12px,1.55vw,17px);line-height:1.35}
 @media (orientation:portrait) and (max-width:480px){
  body.integrated-football .lobbyFooter:has(#lobbyMainReturn:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}

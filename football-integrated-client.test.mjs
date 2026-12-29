@@ -10,7 +10,7 @@ const chunks=[
  source.slice(source.lastIndexOf("window.addEventListener('pagehide'"))
 ];
 const clone=o=>JSON.parse(JSON.stringify(o));
-function create({integrated=true,host=true,n=2}={}){
+function create({integrated=true,host=true,n=2,valid=true}={}){
  const events={},calls=[],nav=[],keys=new Map(),nodes=new Map(),phaseChanges=[];
  const player=(i)=>({id:'p'+i,name:['Steve','Becky','Dad','Joe'][i],car:'fiesta',team:i%2?'blue':'red',ready:false,disconnected:false,continued:false,host:i===0});
  const players=Array.from({length:n},(_,i)=>player(i));
@@ -19,7 +19,7 @@ function create({integrated=true,host=true,n=2}={}){
  const classes=new Set();
  const node=(id)=>{if(!nodes.has(id))nodes.set(id,{id,textContent:'',value:'',hidden:false,disabled:false,style:{},classList:{add:x=>classes.add(x),toggle:(x,v)=>v?classes.add(x):classes.delete(x)},setAttribute(){},replaceChildren(){},append(){}});return nodes.get(id)};
  const t={attach:()=>calls.push(['attach']),close:()=>calls.push(['close']),suspend:()=>calls.push(['suspend']),request:async(action,data)=>{calls.push([action,data]);if(t.fail)throw Error('temporary timeout');return clone(t.next??room)},racePoll:async(data)=>{calls.push(['racePoll',data]);if(t.fail)throw Error('temporary timeout');return clone(t.next??room)}};
- if(integrated){keys.set('hancockFootballPending',JSON.stringify({room}));keys.set('hancockMotorwayRoom','keep');keys.set('hancockLanPendingRace','unrelated-before-return')}
+ if(integrated){keys.set('hancockFootballPending',JSON.stringify({room:valid?room:null}));keys.set('hancockMotorwayRoom','keep');keys.set('hancockLanPendingRace','unrelated-before-return')}
  const ctx={URL,URLSearchParams,Math,Number,JSON,Promise,setTimeout:(fn)=>{fn();return 1},clearTimeout(){},FOOTBALL_PROTOCOL:1,TEAM_COLOURS:{red:'red',blue:'blue'},neutral:()=>({steer:0,throttle:0,brake:false}),
  location:{href:'https://example.test/car-football.html'+(integrated?'?integrated=1':''),search:integrated?'?integrated=1':'',replace:x=>nav.push(x)},
  window:{parent:{hancockLANTransport:t},addEventListener:(k,fn)=>events[k]=fn,confirm:()=>true},
@@ -32,11 +32,11 @@ function create({integrated=true,host=true,n=2}={}){
  };
  ctx.window.window=ctx.window;
  vm.createContext(ctx);
- vm.runInContext(chunks.join('\n')+'\nthis.test={resumeFootball,accept,request,returnPressed,paintResultVotes,returnMainLobby,leaveRoom,get integrated(){return integrated},get transitioning(){return transitioning}};',ctx);
+ vm.runInContext(chunks.join('\n')+'\nthis.test={resumeFootball,accept,request,returnPressed,paintResultReturn,returnMainLobby,leaveRoom,get integrated(){return integrated},get transitioning(){return transitioning}};',ctx);
  return{ctx,room,t,keys,calls,nav,events,nodes,phaseChanges,get:id=>node(id)};
 }
-assert.match(html,/id="lobbyMainReturn"/);assert.doesNotMatch(html,/id="ready"/);
-assert.match(html,/car-football\.js\?v=7/);assert.match(html,/car-football\.css\?v=6/);
+assert.match(html,/html\.football-handoff #menu\{display:none!important\}/);assert.match(html,/id="handoffError"/);assert.match(html,/id="lobbyMainReturn"/);assert.doesNotMatch(html,/id="ready"/);
+assert.match(html,/car-football\.js\?v=8/);assert.match(html,/car-football\.css\?v=7/);
 assert.match(css,/#ready\.readyTag\{/,'Ready-green styling retained');assert.match(source,/garageDone.*closeGarage\(true\)/,'Confirm-only garage retained');
 assert.match(source,/if\(mode==='online'&&!integrated&&screen==='results'&&room\?\.returnAt\)/,'No integrated auto-return countdown');
 assert.match(source,/pending<\(integrated&&screen!=='match'\?1:5\)/,'Integrated lobby/results have one poll at a time');
@@ -45,24 +45,20 @@ function results(c){const s=clone(c.room);s.phase='results';s.round=1;s.match=cl
 function main(c){return {mode:'online',phase:'lobby',code:c.room.code,you:c.room.you,host:c.room.host,track:'sunset',laps:3,players:clone(c.room.players)}}
 for(const n of [2,4])for(const host of [true,false]){
  const c=create({host,n});
- assert.equal(c.ctx.test.integrated,true);assert.deepEqual(c.calls,[['attach']]);assert.equal(c.ctx.screen,'lobby');assert.equal(c.keys.has('hancockFootballPending'),false);assert.equal(c.keys.get('hancockMotorwayRoom'),'keep');
+ assert.equal(c.ctx.test.integrated,true);assert.deepEqual(c.calls,[['attach']]);assert.equal(c.ctx.screen,'lobby');assert.deepEqual(c.phaseChanges,['lobby']);assert.equal(c.keys.has('hancockFootballPending'),false);assert.equal(c.keys.get('hancockMotorwayRoom'),'keep');
  assert.equal(c.keys.get('hancockLanPendingRace'),'unrelated-before-return');assert.equal(c.get('lobbyMainReturn').hidden,!host);
  assert.equal(c.get('ready').textContent,'NOT READY');assert.equal(c.get('start').disabled,true); // group stays in team lobby until second ready/start
  c.events.pagehide();assert.ok(!c.calls.some(x=>x[0]==='close'),'Do not close persistent transport on integrated pagehide');
  const ownReady=clone(c.room);ownReady.players.find(p=>p.id===c.room.you).ready=true;c.t.next=ownReady;c.get('ready').onclick();await new Promise(r=>setImmediate(r));assert.equal(c.get('ready').textContent,'✓ READY');assert.ok(c.calls.some(x=>x[0]==='ready'&&x[1].ready===true));
  c.t.next=c.room;c.get('ready').onclick();await new Promise(r=>setImmediate(r));assert.equal(c.get('ready').textContent,'NOT READY');assert.ok(c.calls.some(x=>x[0]==='ready'&&x[1].ready===false));
  const second=clone(c.room);second.players.forEach(p=>p.ready=true);c.ctx.test.accept(second);assert.equal(c.get('start').disabled,!host);assert.equal(c.get('ready').textContent,'✓ READY');
- c.ctx.test.accept(results(c));assert.equal(c.ctx.screen,'results');assert.equal(c.get('resultBack').hidden,!host);assert.equal(c.get('rematch').textContent,'VOTE REMATCH');assert.match(c.get('resultInfo').textContent,new RegExp('0 / '+n));
- const voted=results(c);voted.players.find(p=>p.id===c.room.you).continued=true;c.t.next=voted;
- c.get('rematch').onclick();await new Promise(r=>setImmediate(r));
- assert.equal(c.calls.filter(a=>a[0]==='continue').length,1);assert.equal(c.get('rematch').disabled,true);assert.equal(c.get('rematch').textContent,'✓ REMATCH VOTED');assert.match(c.get('resultInfo').textContent,new RegExp('1 / '+n));
- c.get('rematch').onclick();await new Promise(r=>setImmediate(r));assert.equal(c.calls.filter(a=>a[0]==='continue').length,1,'No duplicate vote');
- const rematch=clone(c.room);rematch.round=1;rematch.players.forEach(p=>{p.ready=false;p.continued=false});c.t.next=rematch;await c.ctx.test.request('poll',{},true);
- assert.equal(c.ctx.screen,'lobby');assert.equal(c.get('start').disabled,true);assert.equal(c.get('ready').textContent,'NOT READY');assert.equal(c.nav.length,0,'All votes return to team lobby, not main lobby and not match');
- if(host){c.t.next=main(c);c.get('lobbyMainReturn').onclick();await new Promise(r=>setImmediate(r));assert.ok(c.calls.some(a=>a[0]==='return-lobby'))}
- else {c.get('lobbyMainReturn').onclick();assert.ok(!c.calls.some(a=>a[0]==='return-lobby'));c.t.next=main(c);await c.ctx.test.request('poll',{},true)}
+ c.ctx.test.accept(results(c));assert.equal(c.ctx.screen,'results');assert.equal(c.get('resultBack').hidden,!host);assert.equal(c.get('rematch').hidden,true);assert.equal(c.get('rematch').disabled,true);assert.match(c.get('resultInfo').textContent,host?/Return everyone/:/Waiting for the host/);
+ c.get('rematch').onclick();await new Promise(r=>setImmediate(r));assert.ok(!c.calls.some(a=>a[0]==='continue'));
+ c.t.next=results(c);await c.ctx.test.request('poll',{},true);assert.equal(c.ctx.screen,'results');assert.equal(c.nav.length,0);
+ if(host){c.t.next=main(c);c.get('resultBack').onclick();await new Promise(r=>setImmediate(r));assert.ok(c.calls.some(a=>a[0]==='return-lobby'))}
+ else {c.get('resultBack').onclick();assert.ok(!c.calls.some(a=>a[0]==='return-lobby'));c.t.next=main(c);await c.ctx.test.request('poll',{},true)}
  assert.equal(c.nav.length,1);assert.equal(c.ctx.test.transitioning,true);assert.equal(c.calls.filter(a=>a[0]==='suspend').length,1);assert.ok(!c.calls.some(a=>a[0]==='close'));assert.deepEqual(JSON.parse(c.keys.get('hancockLanPendingRace')),{action:'rematch',data:{track:'sunset',laps:3,fromFootball:true,code:'ABCD2345',you:c.room.you}});
- assert.match(c.nav[0],/index\.html\?embedded=1&v=19062&track=sunset/);c.events.pagehide();assert.ok(!c.calls.some(a=>a[0]==='close'));await c.ctx.test.request('poll');assert.equal(c.nav.length,1,'Stop polling/navigation after transition');
+ assert.match(c.nav[0],/index\.html\?embedded=1&v=19063&track=sunset/);c.events.pagehide();assert.ok(!c.calls.some(a=>a[0]==='close'));await c.ctx.test.request('poll');assert.equal(c.nav.length,1,'Stop polling/navigation after transition');
 }
 // Host result return and transient failure recover without severing room.
 const c=create({host:true,n:4});c.ctx.test.accept(results(c));c.t.fail=true;c.get('resultBack').onclick();await new Promise(r=>setImmediate(r));
@@ -70,6 +66,10 @@ assert.equal(c.get('resultBack').disabled,false);assert.match(c.get('resultInfo'
 for(let i=0;i<6;i++)await c.ctx.test.request('poll',{},true);
 assert.ok(!c.calls.some(a=>a[0]==='close'));assert.match(c.get('resultInfo').textContent,/Retrying/);
 c.t.fail=false;c.t.next=main(c);await c.ctx.test.request('poll',{},true);assert.equal(c.nav.length,1);
+// Expired handoff cannot flash or fall through to solo/host/join; recovery is visible.
+const invalid=create({valid:false});assert.equal(invalid.ctx.test.integrated,false);assert.equal(invalid.get('menu').hidden,true);assert.equal(invalid.get('handoffError').hidden,false);assert.match(invalid.get('handoffBack').href,/index\.html\?embedded=1&v=19063/);assert.ok(['solo','host','join'].every(id=>invalid.get(id).disabled));assert.equal(invalid.calls.length,0);
+// Solo replay is not the integrated multiplayer rematch feature.
+const offline=create({integrated:false});offline.ctx.test.accept(results(offline));assert.equal(offline.get('rematch').textContent,'PLAY AGAIN ›');assert.equal(offline.get('rematch').hidden,false);offline.get('rematch').onclick();assert.ok(offline.calls.some(a=>a[0]==='solo'));
 // Standalone behavior preserved: continue for both buttons and close on pagehide.
 const solo=create({integrated:false});assert.equal(solo.ctx.test.integrated,false);solo.ctx.mode='online';solo.ctx.transport=solo.t;solo.ctx.test.accept(solo.room);solo.ctx.test.accept(results(solo));assert.equal(solo.get('resultBack').hidden,false);assert.equal(solo.get('resultBack').textContent,'RETURN TO LOBBY');assert.equal(solo.get('rematch').textContent,'READY FOR NEXT MATCH');assert.match(solo.get('resultInfo').textContent,/automatically/);solo.events.pagehide();assert.ok(solo.calls.some(a=>a[0]==='close'));
-console.log('PASS integrated 2/4 player host/guest entry, second ready/start, result voting, rematch waiting, host return, guest auto restore, identity and connection preservation, retries, standalone behavior.');
+console.log('PASS integrated 2/4 player host/guest entry, second ready/start, no rematch, guests wait on results, host return, guest auto restore, identity and connection preservation, retries, standalone behavior.');

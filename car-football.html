@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=6">
+<link rel="stylesheet" href="car-football.css?v=7">
+<!-- Before painting, integrated room handoff must not show the standalone menu. -->
+<style>html.football-handoff #menu{display:none!important}</style>
+<script>if(new URLSearchParams(location.search).get('integrated')==='1')document.documentElement.classList.add('football-handoff');</script>
 </head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
 <div id="hud" hidden>
@@ -61,6 +64,9 @@
   <p id="lobbyStatus" class="status" role="status"></p>
  </div>
 </section>
+<section id="handoffError" class="overlay" hidden>
+ <div class="panel resultPanel"><div class="subbrand">CAR FOOTBALL</div><h1>ROOM NOT AVAILABLE</h1><p>Could not resume the shared football room. Return to the main game and reconnect if needed.</p><div class="lobbyFooter"><a id="handoffBack" class="primary" href="index.html?embedded=1&amp;v=19063">RETURN TO MAIN GAME</a></div></div>
+</section>
 <section id="result" class="overlay" hidden>
  <div class="panel resultPanel">
   <div class="subbrand">CAR FOOTBALL</div><h1 id="resultTitle">FULL TIME</h1><div class="finalScore"><div class="red"><span>RED TEAM</span><strong id="finalRed">0</strong></div><div class="blue"><strong id="finalBlue">0</strong><span>BLUE TEAM</span></div></div>
@@ -77,5 +83,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Automatically matches your red or blue team during the match.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=7"></script>
+<script type="module" src="car-football.js?v=8"></script>
 </body></html>

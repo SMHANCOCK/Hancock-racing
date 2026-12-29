@@ -59,7 +59,7 @@ export class FootballRoom {
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   return {footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
-   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected,...(this.integrated?{continued:p.continued}: {})})),
+   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match:this.match?matchSnapshot(this.match,knownReplayTick):null};
  }
  toLobby(){
@@ -79,7 +79,7 @@ export class FootballRoom {
  drop(key){
   const p=this.players.get(key);if(!p)return;
   if(this.phase==='lobby'){this.players.delete(key);this.racePlayers.delete(key);this.captains(true);this.resetReady()}
-  else {p.disconnected=true;p.continued=true;if(this.match){const c=this.match.cars.find(c=>c.id===p.id);if(c){c.bot=true;c.input=neutral();c.name=(p.name+' (AI)').slice(0,24)}}if(this.integrated&&this.phase==='results'&&[...this.players.values()].every(q=>q.continued||q.disconnected))this.toLobby()}
+  else {p.disconnected=true;p.continued=true;if(this.match){const c=this.match.cars.find(c=>c.id===p.id);if(c){c.bot=true;c.input=neutral();c.name=(p.name+' (AI)').slice(0,24)}}}
  }
  act(key,action,d={}){
   const p=this.players.get(key);if(!p||p.disconnected)throw Error('Your football session ended.');
@@ -90,11 +90,12 @@ export class FootballRoom {
    return this.snapshot(key,d.replayTick);
   }
   if(action==='continue'){
+   if(this.integrated)throw Error('Rematch is disabled. The host can return everyone to the main lobby.');
    if(this.phase==='results'){p.continued=true;if([...this.players.values()].every(q=>q.continued||q.disconnected))this.toLobby()}
    return this.snapshot(key);
   }
   if(action==='reset'){
-   if(this.integrated)throw Error('All players must vote for a rematch.');
+   if(this.integrated)throw Error('Rematch is disabled. The host can return everyone to the main lobby.');
    if(key!==this.host||this.phase!=='results')throw Error('Match must finish first.');
    this.toLobby();return this.snapshot(key);
   }

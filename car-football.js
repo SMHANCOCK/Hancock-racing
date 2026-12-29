@@ -19,8 +19,8 @@ let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=perfo
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19062';
-let integrated=false,returnRequested=false,voteRequested=false,transitioning=false;
+const mainVersion='19063';
+let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
  if(typeof track==='string'&&track)target.searchParams.set('track',track);
@@ -44,7 +44,7 @@ function resumeFootball(){
  integrated=true;mode='online';transport=pending.shared;connectionGeneration++;requestSeq=lastReceivedSeq=0;pendingReset();
  document.body.classList.add('integrated-football');accept(pending.snapshot);return true;
 }
-function pendingReset(){pending=0;lastPoll=0;errorCount=0;returnRequested=voteRequested=transitioning=false}
+function pendingReset(){pending=0;lastPoll=0;errorCount=0;returnRequested=transitioning=false}
 function returnMainLobby(snapshot){
  if(!integrated||transitioning)return false;
  if(snapshot.code!==room?.code||snapshot.you!==you)throw Error('The original multiplayer room could not be verified.');
@@ -57,8 +57,8 @@ function returnMainLobby(snapshot){
 }
 function returnPressed(){
  if(!integrated||!room?.host||!['lobby','results'].includes(room.phase)||returnRequested||transitioning)return;
- returnRequested=true;voteRequested=false;
- if(screen==='lobby')paintLobby();else paintResultVotes(room);
+ returnRequested=true;
+ if(screen==='lobby')paintLobby();else paintResultReturn(room);
  request('return-lobby');
 }
 
@@ -249,7 +249,7 @@ function accept(s){
  if(integrated&&s.integrated!==true)throw Error('The integrated football room could not be verified.');
  const oldRound=room?.round;room=s;you=s.you;errorCount=0;
  if(s.phase==='lobby'){
-  const changed=screen!=='lobby';if(changed){switchScreen('lobby');lobbyKey='';status('lobbyStatus','');voteRequested=false}
+  const changed=screen!=='lobby';if(changed){switchScreen('lobby');lobbyKey='';status('lobbyStatus','')}
   paintLobby();return;
  }
  if(s.phase==='match'||s.phase==='results'){
@@ -261,7 +261,7 @@ function accept(s){
    if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
   }
   if(s.phase==='results'&&!resultShown&&s.match){showResults(s.match)}
-  if(integrated&&s.phase==='results'&&resultShown)paintResultVotes(s);
+  if(integrated&&s.phase==='results'&&resultShown)paintResultReturn(s);
  }
 }
 function connectionStatus(message){
@@ -285,14 +285,12 @@ async function request(action,data={},silent=false){
   const recovering=errorCount>0;
   accept(result);
   if(gen!==connectionGeneration)return;
-  if(action==='return-lobby'&&integrated){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room);connectionStatus('Still in football. Returning again is safe.')}
-  if(action==='continue'&&integrated){voteRequested=false;if(screen==='results')paintResultVotes(room)}
+  if(action==='return-lobby'&&integrated){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultReturn(room);connectionStatus('Still in football. Returning again is safe.')}
   if((!silent||recovering)&&screen==='lobby'&&!returnRequested)status('lobbyStatus','');
  }catch(e){if(gen!==connectionGeneration)return;
   if(action==='return-lobby')returnRequested=false;
-  if(action==='continue')voteRequested=false;
   if(!silent){
-   if(integrated){lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room)}
+   if(integrated){lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultReturn(room)}
    connectionStatus(e.message||'The request failed. Try again.');
   }
   else if(++errorCount>=5){
@@ -305,8 +303,7 @@ async function request(action,data={},silent=false){
   pending=Math.max(0,pending-1);
   // Older commands can be superseded by a newer poll; never leave buttons
   // disabled if the corresponding command promise has already settled.
-  if(integrated&&action==='return-lobby'&&returnRequested){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultVotes(room)}
-  if(integrated&&action==='continue'&&voteRequested){voteRequested=false;if(screen==='results')paintResultVotes(room)}
+  if(integrated&&action==='return-lobby'&&returnRequested){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultReturn(room)}
  }}
 }
 function memberRow(p,placeholder=false){
@@ -350,26 +347,22 @@ function showResults(s){
  $('resultTitle').textContent=title;$('resultTitle').style.color=s.winner?TEAM_COLOURS[s.winner]:'#fff';
  $('finalRed').textContent=s.score.red;$('finalBlue').textContent=s.score.blue;
  $('resultPlayers').replaceChildren(...s.cars.map(c=>{const d=document.createElement('div');d.className=c.team;const b=document.createElement('b');b.textContent=c.name+(c.id===you?' (YOU)':'');const sp=document.createElement('span');sp.textContent=c.goals+' GOALS · '+c.touches+' TOUCHES';d.append(b,sp);return d}));
- voteRequested=false;
- if(integrated){paintResultVotes(room);return}
- show('resultBack',true);$('resultBack').disabled=false;$('rematch').disabled=false;
+ if(integrated){paintResultReturn(room);return}
+ show('resultBack',true);show('rematch',true);$('resultBack').disabled=false;$('rematch').disabled=false;
  $('resultBack').textContent=mode==='online'?'RETURN TO LOBBY':'BACK TO MENU';
  $('rematch').textContent=mode==='online'?'READY FOR NEXT MATCH':'PLAY AGAIN ›';
  status('resultInfo',mode==='online'?'Returning to the lobby automatically…':s.overtime?'Golden goal / extra time':'Full time');
 }
-function paintResultVotes(s){
+function paintResultReturn(s){
  if(!integrated||!s||s.phase!=='results')return;
- const active=s.players.filter(p=>!p.disconnected),votes=active.filter(p=>p.continued).length,me=active.find(p=>p.id===you);
- const voted=me?.continued===true;
  show('resultBack',s.host);$('resultBack').disabled=returnRequested;
  $('resultBack').textContent=returnRequested?'RETURNING…':'RETURN TO MAIN LOBBY';
- $('rematch').disabled=voted||voteRequested||returnRequested||!me;
- $('rematch').textContent=voted?'✓ REMATCH VOTED':voteRequested?'VOTING…':'VOTE REMATCH';
- status('resultInfo',votes+' / '+active.length+' players voted for a rematch. '+(s.host?'All votes reopen the team lobby. You can also return everyone to the main lobby.':'All votes reopen the team lobby. The host can return everyone to the main lobby.'));
+ show('rematch',false);$('rematch').disabled=true;
+ status('resultInfo',s.host?'Return everyone to the main lobby to choose the next game.':'Waiting for the host to return everyone to the main lobby…');
 }
 $('resultBack').onclick=()=>{if(integrated){returnPressed();return}if(mode==='online')request('continue',{});else{game=null;switchScreen('menu')}};
 $('rematch').onclick=()=>{
- if(integrated){if(room?.phase!=='results'||voteRequested||returnRequested||room.players.find(p=>p.id===you)?.continued)return;voteRequested=true;paintResultVotes(room);request('continue',{});return}
+ if(integrated||integratedEntry)return;
  if(mode==='online')request('continue',{});else{requestLandscape();newSolo()}
 };
 function interpolation(now){return smoother.sample(now)}
@@ -474,7 +467,6 @@ syncCamButton();syncOrientation();
 if(integratedEntry&&!resumeFootball()){
  // Bad/expired handoff must not silently create another socket.
  $('solo').disabled=$('host').disabled=$('join').disabled=true;
- status('homeStatus','Could not resume the shared football room. Return to the main game and reconnect if needed.');
- const back=document.querySelector('#menu .back');if(back)back.href=mainURL();
+ show('menu',false);show('handoffError',true);$('handoffBack').href=mainURL();
 }
 requestAnimationFrame(loop);

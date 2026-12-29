@@ -1,0 +1,17 @@
+import {readFileSync} from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const source=readFileSync('garage-client.js','utf8'),index=readFileSync('index.html','utf8'),shell=readFileSync('play.html','utf8');
+const cut=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b));
+const state={mode:null};const calls=[];const buttons={};
+const test=vm.createContext({state,WebSocket:function(){},page:(title,html)=>calls.push([title,html]),button:(id,fn)=>buttons[id]=fn,showHost:()=>calls.push('host'),showOnlineJoin:()=>calls.push('join'),say:s=>calls.push(s)});
+vm.runInContext(cut(' async function showModeChoices',' function showHost')+';this.api={open,path};',test);
+await test.api.open();
+assert.equal(state.mode,'online');assert.equal(calls[0][0],'MULTIPLAYER');
+assert.match(calls[0][1],/HOST ROOM/);assert.match(calls[0][1],/JOIN ROOM/);
+assert.doesNotMatch(calls[0][1],/LOCAL LAN|CHOOSE CONNECTION|WI-FI/);
+assert.deepEqual(Object.keys(buttons),['lanHost','lanJoin']);
+await buttons.lanHost();await buttons.lanJoin();assert.deepEqual(calls.slice(1),['host','join']);
+const game={track:()=> 'sunset',sceneryReady:()=>true},shared={};const c=vm.createContext({state,game,shared});vm.runInContext(cut(' const tracks=',' let hostSettings')+';this.available=availableTracks;this.ready=circuitReady;',c);
+assert.deepEqual([...c.available()],['sunset','london','cliff','motorway','football']);for(const id of ['motorway','football'])assert.ok(c.ready({track:id,mode:'online'}));
+assert.doesNotMatch(index,/LOCAL LAN &amp; ONLINE FAMILY/);assert.match(index,/ONLINE PRIVATE ROOMS/);assert.match(shell,/index\.html\?embedded=1&v=19063/);
+assert.doesNotMatch(source,/id="lanLocalMode"|FIND HOSTED MATCHES|request\('rooms'\)/);assert.match(source,/data=\{\.\.\.data,mode:'online'\}/);
+console.log('PASS direct online Host/Join, no WebRTC dependency or LAN discovery, all 5 maps and versioned entry.');
