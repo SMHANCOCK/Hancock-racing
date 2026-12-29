@@ -20,6 +20,13 @@ for(let i=0;i<plain.length;i++){
  else assert.equal(plain[i].c,changed[i].c);
 }
 assert.ok(roof.length>30);assert.ok(stripes.length>10);
+// Front and rear windscreen pillars must repaint with the body, not roof/chrome.
+const upper=plain.filter(f=>f.p.every(([x,y,z])=>y>.91&&Math.abs(z)>.34&&Math.abs(x)>.43));
+assert.ok(upper.some(f=>f.c===red));
+assert.ok(!upper.some(f=>['#b9c3c5','#d5dddc'].includes(f.c)));
+const charcoal=rawVehicleFaces('mini','#262f39',custom);
+for(let i=0;i<plain.length;i++)if(plain[i].c===red&&plain[i].p.every(([x,y,z])=>y>.91&&Math.abs(z)>.34&&Math.abs(x)>.43))assert.equal(charcoal[i].c,'#262f39');
+
 const separate=rawVehicleFaces('mini',red,{roofColor:custom.roofColor,stripeColor:white.stripeColor});
 assert.ok(separate.some(f=>f.c===custom.roofColor));assert.ok(!separate.some(f=>f.c===custom.stripeColor));
 const mr2=rawVehicleFaces('mr2'),bounds=createVehicleVisual(THREE,'mr2').geometry.boundingBox;
@@ -44,6 +51,6 @@ for(const Room of [LAN,ONLINE]){
 }
 let total=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++)total+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='mr2').length;assert.ok(total>10);
 for(const file of ['index.html','motorway-mayhem.html']){
- const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=14'));
+ const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=15'));
 }
 console.log('Mini independent paints, local/LAN/online loadout compatibility, MR2 geometry and traffic all pass.',{roofFaces:roof.length,stripeFaces:stripes.length,mr2Triangles:createVehicleVisual(THREE,'mr2').userData.triangleCount});
