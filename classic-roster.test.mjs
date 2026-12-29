@@ -48,5 +48,5 @@ for(const [id,d] of Object.entries(specs)){
  console.log('PASS',id,{triangles:model.userData.triangleCount,bounds:s.toArray()});
 }
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=12'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=13'));
 console.log('All four revised models share the existing garage and traffic roster.');
