@@ -8,7 +8,7 @@ for(let i=0;i<faces.length;i++){assert.deepEqual(faces[i].p,custom[i].p);if(face
 const centers=[...new Set(faces.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);assert.equal(centers.length,4);assert.deepEqual([...new Set(centers.map(c=>c[0]))].sort((a,b)=>a-b),[-1.41,1.41]);
 const mesh=V.createVehicleVisual(THREE,'synergy'),dims=mesh.geometry.boundingBox.getSize(new THREE.Vector3());assert.ok(dims.x>1.83*.86&&dims.x<2&&dims.z>4.45*.86&&dims.z<4.2&&dims.y>1.45&&dims.y<1.60);
 assert.ok(mesh.userData.triangleCount>2000&&mesh.userData.triangleCount<9000);
-for(const c of ['#c8d0d2','#445c69','#3c505e','#d9e1dd','#b13c2f','#d0d8d6'])assert.ok(faces.some(f=>f.c===c),c);
+for(const c of ['#c8d0d2','#445c69','#3c505e','#d9e1dd','#b13c2f','#e6e9df'])assert.ok(faces.some(f=>f.c===c),c);
 console.log('Synergie tests passed',{faces:faces.length,triangles:mesh.userData.triangleCount,bounds:dims.toArray(),wheelCenters:centers});
 const {Room:LAN}=await import('./garage-transport.js'),{Room:ONLINE}=await import('./online-relay/room-state.js');
 const {sampleSharedTraffic}=await import('./motorway-shared.js');
@@ -22,3 +22,6 @@ for(const Room of [LAN,ONLINE]){
 }
 let samples=0;for(let seed=1;seed<=20;seed++)for(let i=1;i<=30;i++)samples+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='synergy').length;
 assert.ok(samples>10);console.log('Synergie room and traffic tests passed',samples);
+// New raised, squared bonnet checked at front shoulder on orthographic geometry.
+const nose=faces.filter(f=>f.c===d.color).flatMap(f=>f.p).filter(([x,y,z])=>x>d.length*.475&&Math.abs(z)<.35);
+assert.ok(Math.max(...nose.map(p=>p[1]))>.86,'boxier front nose should remain high');

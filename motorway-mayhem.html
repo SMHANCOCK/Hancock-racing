@@ -450,7 +450,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 </section>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey} from './vehicle-roster.js?v=16';
+import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=17';
 import {createGameInput} from './game-input.js';
 import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftEase,motorwayDraftSpeed,motorwayWakeSegments} from './motorway-shared.js?v=4';
 import {createRaceStream} from './online-motion.js?v=1';
@@ -479,9 +479,9 @@ const LANE=3.55,ROAD=LANE*1.5,LANES=[-LANE,0,LANE],SHOULDER=2.85,CYCLE=1600,DRAW
 const STORAGE='hancock-motorway-mayhem-board-v1',CAR_KEY='hancock-vehicle-test-selection-v1',NAME='hancock-racer-name';
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let board=read(STORAGE,[]);if(!Array.isArray(board))board=[];board=board.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(r.score)&&r.score>=0);
-let saved=read(CAR_KEY,{id:'fiesta',color:'#c9ad16'}),selected=vehicleInfo(saved?.id||'fiesta'),playerLivery=miniLivery(selected.id,saved);$('driver').value=(()=>{try{return localStorage.getItem(NAME)||''}catch{return''}})();
-for(const v of VEHICLE_ROSTER){let o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('vehicle').append(o)}$('vehicle').value=selected.id;$('paint').value=validPaint(saved?.color,selected.color);
-function updateVehicle(reset=false){selected=vehicleInfo($('vehicle').value);if(reset){$('paint').value=selected.color;playerLivery=miniLivery(selected.id);}$('vehicleName').textContent=selected.name;write(CAR_KEY,{id:selected.id,color:$('paint').value,...miniLivery(selected.id,playerLivery)});if(scene&&state==='menu'){replacePlayer();queueHomePreview()}}
+const prior=read(CAR_KEY,{id:'fiesta',color:'#c9ad16'});let saved=motorwaySelection(prior?.id,prior?.color,prior),selected=vehicleInfo(saved.id),playerLivery=miniLivery(selected.id,saved);$('driver').value=(()=>{try{return localStorage.getItem(NAME)||''}catch{return''}})();
+for(const v of MOTORWAY_VEHICLES){let o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('vehicle').append(o)}$('vehicle').value=selected.id;$('paint').value=validPaint(saved?.color,selected.color);
+function updateVehicle(reset=false){const requested=$('vehicle').value,choice=motorwaySelection(requested,$('paint').value,playerLivery);selected=vehicleInfo(choice.id);if(requested!==choice.id){$('vehicle').value=choice.id;reset=true}if(reset){$('paint').value=selected.color;playerLivery=miniLivery(selected.id);}$('vehicleName').textContent=selected.name;write(CAR_KEY,{id:selected.id,color:$('paint').value,...miniLivery(selected.id,playerLivery)});if(scene&&state==='menu'){replacePlayer();queueHomePreview()}}
 $('vehicle').addEventListener('change',()=>updateVehicle(true));$('paint').addEventListener('change',()=>updateVehicle());
 function playerName(){return $('driver').value.trim().slice(0,24)||'Racer'}function personalBest(){return Math.max(0,...board.filter(r=>r.name.toLowerCase()===playerName().toLowerCase()).map(r=>r.score))}
 function showBoard(){let rows=board.slice().sort((a,b)=>b.score-a.score||a.date-b.date).slice(0,20);let slot=$('boardRows');slot.replaceChildren();if(!rows.length){let p=document.createElement('p');p.className='micro';p.textContent='No completed runs yet. Set the first record!';slot.append(p);return}let table=document.createElement('table');table.className='scores';let head=table.createTHead().insertRow();for(const t of ['POS','DRIVER','CAR','PASSED']){let th=document.createElement('th');th.textContent=t;head.append(th)}let body=table.createTBody();rows.forEach((r,i)=>{let tr=body.insertRow();for(const t of [i+1,r.name,r.car,r.score])tr.insertCell().textContent=t});slot.append(table)}
@@ -972,7 +972,7 @@ function queueGaragePreview(){if(garagePreviewQueued)return;garagePreviewQueued=
 })}
 function queueGarageThumbs(){
  if(!draft)return;
- for(const v of VEHICLE_ROSTER){const target=$('garageGrid').querySelector('[data-vehicle="'+v.id+'"] .garageThumb');if(!target)continue;const col=v.id===draft.id?draft.color:v.color,livery=v.id===draft.id?draft:undefined,key=v.id+'|'+col+'|'+vehicleLiveryKey(v.id,livery);
+ for(const v of MOTORWAY_VEHICLES){const target=$('garageGrid').querySelector('[data-vehicle="'+v.id+'"] .garageThumb');if(!target)continue;const col=v.id===draft.id?draft.color:v.color,livery=v.id===draft.id?draft:undefined,key=v.id+'|'+col+'|'+vehicleLiveryKey(v.id,livery);
   if(target.dataset.choice===key&&!garageThumbJobs.has(v.id))continue;garageThumbJobs.set(v.id,{id:v.id,col,target,key,livery})
  }
  if(!thumbQueued){thumbQueued=true;requestAnimationFrame(garageThumbFrame)}
@@ -1003,7 +1003,7 @@ function closeGarage(save){
 }
 function setupMenuGarage(){
  const source=document.querySelector('.hudLogo').getAttribute('src');$('homeLogo').src=source;$('garageHancockLogo').src=source;$('resultLogo').src=source;$('portraitLogo').src=source;
- for(const v of VEHICLE_ROSTER){const b=document.createElement('button');b.type='button';b.className='carTile';b.dataset.vehicle=v.id;const c=document.createElement('canvas');c.width=240;c.height=120;c.className='garageThumb';c.setAttribute('aria-hidden','true');b.append(c);const label=document.createElement('span');label.textContent=v.name;b.append(label);$('garageGrid').append(b);b.onclick=()=>{if(!draft)return;if(draft.id!==v.id)draft={id:v.id,color:v.color,...miniLivery(v.id)};syncGarage()}}
+ for(const v of MOTORWAY_VEHICLES){const b=document.createElement('button');b.type='button';b.className='carTile';b.dataset.vehicle=v.id;const c=document.createElement('canvas');c.width=240;c.height=120;c.className='garageThumb';c.setAttribute('aria-hidden','true');b.append(c);const label=document.createElement('span');label.textContent=v.name;b.append(label);$('garageGrid').append(b);b.onclick=()=>{if(!draft)return;if(draft.id!==v.id)draft={id:v.id,color:v.color,...miniLivery(v.id)};syncGarage()}}
  for(const [label,col] of garagePalette){const b=document.createElement('button');b.type='button';b.className='garageSwatch';b.dataset.paint=col;b.style.background=col;b.setAttribute('aria-label',label);b.title=label;b.onclick=()=>{if(draft){draft.color=col;syncGarage()}};$('garageSwatches').append(b)}
  $('garageOpen').onclick=openGarage;$('preview').onclick=openGarage;$('garageCancel').onclick=()=>closeGarage(false);$('garageDone').onclick=()=>closeGarage(true);$('garagePaint').oninput=()=>{if(draft){draft.color=$('garagePaint').value;syncGarage()}};
  $('garageRoofPaint').oninput=()=>{if(draft){draft.roofColor=$('garageRoofPaint').value;syncGarage()}};$('garageStripePaint').oninput=()=>{if(draft){draft.stripeColor=$('garageStripePaint').value;syncGarage()}};
@@ -1015,12 +1015,12 @@ function setupMenuGarage(){
 }
 
 function spawnRemote(p){
- const color=validPaint(p.color,vehicleInfo(p.car).color),col=parseInt(color.slice(1),16);
- let obj=p.car==='original'?kart(col):garageRoadCar(p.car,col,p);
+ const choice=motorwaySelection(p.car,p.color,p),color=choice.color,col=parseInt(color.slice(1),16);
+ let obj=garageRoadCar(choice.id,col,choice);
  if(!obj)obj=genericCar(col);
  const tag=document.createElement('div');tag.className='remoteTag';tag.hidden=true;tag.textContent=p.name;$('remoteTags').append(tag);
  scene.add(obj);obj.visible=false;
- const v={id:p.id,car:p.car,color,name:p.name,obj,tag,len:obj.userData.len??3.3,width:obj.userData.width??2.2,motion:null,sample:null};
+ const v={id:p.id,car:choice.id,color,name:p.name,obj,tag,len:obj.userData.len??3.3,width:obj.userData.width??2.2,motion:null,sample:null};
  remoteRacers.set(p.id,v);return v;
 }
 function syncRemoteRacers(r){
@@ -1151,13 +1151,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19052');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19053');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19052');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19053');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
@@ -1220,7 +1220,7 @@ async function onlineContinue(automatic=false){
 function startOnline(){
  document.body.classList.add('onlineSurvival'); $('watchRace').onclick=()=>{clearTimeout(watchTimer);watchRace()};$('watchPrev').onclick=()=>watchRace(-1);$('watchNext').onclick=()=>watchRace(1);$('watchResults').onclick=()=>{clearTimeout(watchTimer);showOnlineResults()};$('onlineRivals').hidden=false;$('bestStat').querySelector('small').textContent='LEADER';if(bonusEnabled()){$('overStat').querySelector('small').textContent='POINTS';$('finalScore').parentElement.querySelector('.resultStatLabel span').textContent='OVERTAKE POINTS';}$('resultMenu').textContent='LEAVE MATCH';$('retry').onclick=()=>onlineContinue(false);$('resultMenu').onclick=leaveOnline;$('portraitReturn').textContent='LEAVE MATCH';$('portraitReturn').onclick=e=>{e.preventDefault();leaveOnline()};
  const mine=onlineRoom.players.find(p=>p.id===onlineRoom.you);if(!mine){leaveOnline();return}if(mine.finish!==null){onlineFinished=true;onlineFinalElapsed=mine.finish;onlineFinalPose=mine.state;score=mine.state?.passedCars??mine.state?.score??0}
- onlineTransport.attach();$('vehicle').value=mine.car;$('paint').value=validPaint(mine.color,vehicleInfo(mine.car).color);playerLivery=miniLivery(mine.car,mine);$('driver').value=mine.name;
+ onlineTransport.attach();const choice=motorwaySelection(mine.car,mine.color,mine);$('vehicle').value=choice.id;$('paint').value=choice.color;playerLivery=miniLivery(choice.id,choice);$('driver').value=mine.name;
  updateVehicle();try{window.screen?.orientation?.unlock?.()}catch{}tryPortraitLock(false);
  syncRemoteRacers(onlineRoom);if(onlineFinished){runEnded=true;state='result';finishOnline('Your run is complete.');}else startRun(true);onlineRender(onlineRoom);onlinePoll();
 }

@@ -49,7 +49,7 @@ export function installLAN(game){
   state.editing=true;if(lobby)updateLobby(state.room);
   try{
    if(lobby&&state.room?.players.find(p=>p.id===state.room.you)?.ready){if(!await command('ready',{ready:false}))return;if(epoch!==state.epoch||state.active)return;}
-   const pick=await game.chooseCar();if(!pick)return;
+   const roadOnly=(lobby?state.room?.track:state.view==='HOST GAME'?hostSettings.track:null)==='motorway';const pick=await game.chooseCar(roadOnly);if(!pick)return;
    if(lobby){if(epoch!==state.epoch||!state.connected||state.room.phase!=='lobby')return;await command('loadout',{car:pick.id,color:pick.color,roofColor:pick.roofColor,stripeColor:pick.stripeColor})}
    else if(!state.connected)game.setCar(pick.id,pick.color,pick);
   }finally{state.editing=false;if(state.connected&&state.room?.phase==='lobby')updateLobby(state.room);else refreshCarRow()}
@@ -83,7 +83,7 @@ export function installLAN(game){
    button('lanCreate',()=>enter('host',{...profile(),...hostSettings,name:$('lanName').value.trim(),mode:state.mode||'lan'}));
  }
  function refreshHostSettings(){
-   $('lanHostTrackName').textContent=trackName(hostSettings.track);$('lanHostTrackArt').src=tracks[hostSettings.track].art;$('lanHostTrackArt').alt=trackName(hostSettings.track);const motorway=hostSettings.track==='motorway',laps=$('lanHostLaps');if(motorway)hostSettings.laps=1;laps.value=String(hostSettings.laps);laps.options[0].textContent=motorway?'ENDLESS SURVIVAL':'1 LAP';laps.disabled=motorway;
+   $('lanHostTrackName').textContent=trackName(hostSettings.track);$('lanHostTrackArt').src=tracks[hostSettings.track].art;$('lanHostTrackArt').alt=trackName(hostSettings.track);const motorway=hostSettings.track==='motorway',laps=$('lanHostLaps');if(motorway){hostSettings.laps=1;if(profile().car==='original'){game.setCar('fiesta','#c9ad16');refreshCarRow()}}laps.value=String(hostSettings.laps);laps.options[0].textContent=motorway?'ENDLESS SURVIVAL':'1 LAP';laps.disabled=motorway;
    const ai=body.querySelector('.lanHostStats>span:last-child');if(ai?.lastChild?.nodeType===3)ai.lastChild.textContent=motorway?'LIVE TRAFFIC':'NO AI';
    if(state.mode==='online')body.querySelector('.lanHostHint').textContent=motorway?'Race side by side. Avoid shared traffic; one crash eliminates you. Slipstream rivals and earn 1.5× overtake points while leading. Highest points wins. Rotate to portrait to race.':'Share your private room code after creating the room. Keep this game open.';
  }
@@ -345,7 +345,7 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19052');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19053');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}

@@ -9,6 +9,7 @@ const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','es
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 const liveryPaint=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#ffffff';
 function miniLivery(car,d={}){return car==='mini'?{roofColor:liveryPaint(d.roofColor),stripeColor:liveryPaint(d.stripeColor)}:{}}
+function forceRoadCar(p){if(p.car==='original'){p.car='fiesta';p.color='#c9ad16';delete p.roofColor;delete p.stripeColor;}return p}
 function profile(d){
  const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
  return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222',...miniLivery(d.car,d)};
@@ -19,7 +20,7 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,rosterVersion:d.rosterVersion===7?7:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,rosterVersion:d.rosterVersion===7?7:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};if(this.track==='motorway')forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
@@ -52,11 +53,12 @@ export class Room {
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
-  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.ready=false}
-  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values())v.ready=false}}
+  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if(this.track==='motorway'&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.ready=false}
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(this.track==='motorway')forceRoadCar(v)}}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
+   if(this.track==='motorway'&&[...this.players.values()].some(v=>v.car==='original'))throw Error('The original kart is for circuit races only. Choose a road car.');
    if(this.track==='motorway'&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Mayhem.');
    if([...this.players.values()].some(v=>v.car==='tiguan')&&[...this.players.values()].some(v=>v.rosterVersion!==7))throw Error('Everyone must open the latest game link to race the Volkswagen Tiguan.');
    this.phase='race';this.startAt=t+(this.track==='motorway'?12000:4500);this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}

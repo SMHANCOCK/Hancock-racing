@@ -17,6 +17,15 @@ for(let i=0;i<f.length;i++){
  if(f[i].c===car.color)assert.equal(r[i].c,repaint);
 }
 assert.ok(f.filter(q=>q.c===car.color).length>400);
+// Side blueprint ground line is ~310px/metre at 2.85 m wheelbase.
+ // Keep the higher, more distinct bonnet silhouette through regressions.
+const paintPts=f.filter(q=>q.c===car.color).flatMap(q=>q.p);
+const bonnetHeight=(lo,hi)=>Math.max(...paintPts.filter(([x,y,z])=>x>=lo&&x<=hi&&Math.abs(z)<.14).map(([,y])=>y));
+assert.ok(bonnetHeight(1.65,1.72)>1.00&&bonnetHeight(1.65,1.72)<1.09);
+assert.ok(bonnetHeight(1.89,1.94)>.94&&bonnetHeight(1.89,1.94)<1.01);
+assert.ok(bonnetHeight(2.06,2.12)>.88&&bonnetHeight(2.06,2.12)<.96);
+assert.ok(bonnetHeight(2.30,2.41)>.78&&bonnetHeight(2.30,2.41)<.86);
+
 const reflect=(p,m=false)=>p.map(([x,y,z])=>[x,y,m?-z:z].map(n=>Math.abs(n)<1e-8?'0.00000000':n.toFixed(8)).join(',')).sort().join(';');
 for(const [faces,colour] of [[f,car.color],[r,repaint]]){
  const mids=faces.filter(q=>q.c===colour&&q.p.every(([x,y,z])=>Math.abs(x)<.95&&y>.25&&y<1.05&&Math.abs(z)>.72));
