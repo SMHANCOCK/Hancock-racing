@@ -5,7 +5,7 @@ export function installLAN(game){
  const $=id=>document.getElementById(id);
  const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
  const remote=new Map();
- const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-survival.svg'}};
+ const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-sunset.webp'}};
  const motorwayOutline='M68 95L79 55Q81 42 93 22L104 5 M100 95L111 55Q113 42 125 22L136 5';
  const availableTracks=()=>Object.keys(tracks).filter(id=>id!=='motorway'||state.mode==='online'&&shared);
  const raceLength=(track,laps)=>track==='motorway'?'SURVIVAL':lapName(laps);
