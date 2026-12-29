@@ -28,3 +28,20 @@ for(const Room of [LAN,ONLINE]){
 let samples=0;for(let seed=1;seed<=20;seed++)for(let i=1;i<=30;i++)samples+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='fiesta').length;
 assert.ok(samples>10);
 console.log('Fiesta geometry, recolouring, LAN/online and traffic passed',{faces:faces.length,triangles:mesh.userData.triangleCount,bounds:dims.toArray(),wheelCenters:centers,samples});
+
+// The red/clear lens patches must be continuous across each rear corner.
+// Detect a disconnected cluster of lens polygons or lens crossing the hatch centre.
+const lampCoats=new Set(['#8c1425','#cc283b','#db3849','#dce3e3','#ad2639','#c62e40','#821726']);
+for(const side of [-1,1]){
+ const lens=faces.filter(f=>lampCoats.has(f.c)&&f.p.every(([x,y,z])=>x< -1.45&&y>.85&&side*z>.42));
+ assert.ok(lens.length>40);
+ assert.ok(lens.some(f=>f.c==='#dce3e3'),'integrated clear lens pocket');
+ assert.ok(lens.some(f=>f.p.some(p=>p[1]>1.24))&&lens.some(f=>f.p.some(p=>p[1]<.96)),'lens height span');
+ const coords=f=>f.p.map(p=>p.map(v=>v.toFixed(5)).join(','));
+ const graph=lens.map(coords),visited=new Set([0]),todo=[0];
+ while(todo.length){const i=todo.pop();for(let j=0;j<graph.length;j++)if(!visited.has(j)&&graph[i].some(p=>graph[j].includes(p))){visited.add(j);todo.push(j)}}
+ assert.equal(visited.size,graph.length,'corner lens is a single connected mesh');
+}
+assert.ok(faces.some(f=>f.c==='#d0d8db'&&f.p.every(p=>p[0]<-1.8&&p[1]>.82&&p[1]<.88)),'chrome hatch strip');
+assert.ok(faces.some(f=>f.c==='#252b2e'&&f.p.every(p=>p[0]< -1.8&&p[1]<.40)),'rear lower diffuser');
+console.log('Continuous swept corner lamps, chrome hatch trim and diffuser verified');

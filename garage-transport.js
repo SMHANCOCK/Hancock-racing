@@ -10,7 +10,7 @@ const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
 const SLOTS=4;
-const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan']);
 const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
 let tagPromise=null,tagAt=0;
 export function networkTag(){
@@ -71,6 +71,7 @@ export class Room {
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
+   if([...this.players.values()].some(v=>!CARS.has(v.car)))throw Error('A retired vehicle is selected. Choose another car.');
    this.phase='race';this.startAt=t+4500;this.returnAt=0;this.finishCount=0;this.round++;for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)

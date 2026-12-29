@@ -7,12 +7,11 @@ import {Room as ONLINE} from './online-relay/room-state.js';
 import {sampleSharedTraffic} from './motorway-shared.js';
 const specs={
  mx5:{color:'#c42128',length:3.98,width:1.68,wb:2.27,height:1.22,details:['#080c0e','#f0c579','#b32635','#bfc8ca','#435b65']},
- alfa:{color:'#a82329',length:4.08,width:1.60,wb:2.35,height:1.30,details:['#ecede3','#d5dddc','#b92e3a','#c4ccca','#e7e9df']},
  mini:{color:'#e5d9b9',length:3.05,width:1.41,wb:2.04,height:1.38,details:['#d2d6d0','#dce0db','#c88447','#d5d9d3','#a72c35']},
  clio:{color:'#1e3e63',length:3.71,width:1.64,wb:2.47,height:1.42,details:['#e5dbc0','#d5dddc','#b79b50','#dac16f','#a82732']}
 };
 const reflect=(p,m=false)=>p.map(([x,y,z])=>[x,y,m?-z:z].map(n=>Math.abs(n)<1e-8?'0.00000000':n.toFixed(8)).join(',')).sort().join(';');
-assert.equal(VEHICLE_ROSTER.length,15);
+assert.equal(VEHICLE_ROSTER.length,14);
 for(const [id,d] of Object.entries(specs)){
  const car=vehicleInfo(id),repaint='#879dc2',f=rawVehicleFaces(id),r=rawVehicleFaces(id,repaint);
  assert.equal(car.color,d.color);assert.equal(car.length,d.length);assert.equal(VEHICLE_ROSTER.filter(v=>v.id===id).length,1);
@@ -48,5 +47,5 @@ for(const [id,d] of Object.entries(specs)){
  console.log('PASS',id,{triangles:model.userData.triangleCount,bounds:s.toArray()});
 }
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=18'));
-console.log('All four revised models share the existing garage and traffic roster.');
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=19'));
+console.log('All three revised models share the existing garage and traffic roster.');
