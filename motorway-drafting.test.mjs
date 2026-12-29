@@ -4,7 +4,7 @@ import { Room } from './online-relay/room-state.js';
 import { motorwayDraftLinks,motorwayDraftEase,motorwayDraftSpeed,motorwayWakeSegments } from './motorway-shared.js';
 import { readFileSync } from 'node:fs';
 
-test('narrow wake, gentle speed gain, braking, fading and animated lines for both cars',()=>{
+test('narrow wake, gentle speed gain, braking, fading and two continuous wake rails',()=>{
  const follower={id:'chaser',s:100,x:0,speed:45},leader={id:'leader',s:115,x:.3,speed:45};
  const links=motorwayDraftLinks([follower,leader]);
  assert.equal(links.length,1);assert.equal(links[0].leader.id,'leader');assert.equal(links[0].follower.id,'chaser');
@@ -23,10 +23,10 @@ test('narrow wake, gentle speed gain, braking, fading and animated lines for bot
  for(let i=0;i<180;i++)strength=motorwayDraftEase(strength,0,1/60);
  assert.ok(strength<.02);
  const wake=motorwayWakeSegments(links,.2);
- assert.ok(wake.length>=6&&wake.length<=12);
+ assert.equal(wake.length,2);
  assert.ok(wake.every(s=>s.s<leader.s-2&&s.endS<s.s&&Number.isFinite(s.x)));
  assert.ok(wake.some(s=>s.s>leader.s-10)&&wake.some(s=>s.x<0)&&wake.some(s=>s.x>0));
- assert.notDeepEqual(wake,motorwayWakeSegments(links,.4));
+ assert.deepEqual(wake,motorwayWakeSegments(links,.4));
  assert.deepEqual(motorwayWakeSegments([],0),[]);
 });
 function race(flags=[1,1],track='motorway'){
@@ -67,11 +67,11 @@ test('old cached clients retain original integer scoring',()=>{
  send(0,460,0);send(1,445,0);
  assert.equal(send(0,460,2).players[0].state.score,2);
 });
-test('both renderer paths use wake lines and only online motorway negotiates the feature',()=>{
+test('both renderer paths use local wake lines and the online motorway negotiates the feature',()=>{
  const source=readFileSync(new URL('./motorway-mayhem.html',import.meta.url),'utf8');
  assert.ok(source.includes('new THREE.LineSegments(geo'));
- assert.ok(source.includes('for(const seg of motorwayWakeSegments(wakeLinks,onlineWorldTime))'));
- assert.ok(source.includes('wakeLinks=bonusEnabled()'));
+ assert.ok(source.includes('for(const seg of motorwayWakeSegments(wakeLinks))'));
+ assert.ok(source.includes('wakeLinks=draftEnabled()')&&source.includes('motorwayDriverWakeLinks('));
  assert.ok(source.includes('payload.state={score,elapsed:'));
  assert.ok(source.includes('OVERTAKE POINTS'));
  const {start}=race([1,1],'sunset');assert.equal(start.motorwayBonus,false);

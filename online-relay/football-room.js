@@ -6,14 +6,14 @@ const validTeam=t=>t==='red'||t==='blue';
 function config(d={}){const teamSize=d.teamSize??2,duration=d.duration??180;if(![1,2].includes(teamSize)||!DURATIONS.includes(duration))throw Error('Choose a valid team size and match time.');return {teamSize,duration}}
 export class FootballRoom {
  constructor(code,clock=Date.now,d={}){
-  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;
+  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;
  }
  // The first, racing lobby is not a football match. Convert the seated
  // racers to a separate team-selection lobby with the very same player IDs
  // and WebSocket keys. Original loadouts remain untouched in racePlayers.
  static fromRacing(room){
   const f=new FootballRoom(room.code,room.clock,{integrated:true,teamSize:room.maxPlayers>2?2:1,duration:180});
-  f.raceReturnConfig=room.raceReturnConfig||{track:'sunset',laps:3,maxPlayers:room.maxPlayers};f.raceRound=room.round;f.host=room.host;
+  f.raceReturnConfig=room.raceReturnConfig||{track:'sunset',laps:3,maxPlayers:room.maxPlayers};f.raceRound=room.round;f.raceContactSequence=room.motorwayContactState?.sequence??0;f.host=room.host;
   const ordered=[...room.players].filter(([,p])=>!p.disconnected).sort((a,b)=>a[1].slot-b[1].slot);
   for(const [i,[key,source]] of ordered.entries()){
    f.racePlayers.set(key,{...source});
@@ -30,7 +30,8 @@ export class FootballRoom {
    return [k,{...old,id:p.id,name:p.name}];
   });
   const saved=this.raceReturnConfig||{track:'sunset',laps:3,maxPlayers:4};
-  return new Room(this.code,this.clock,{...saved,maxPlayers:Math.max(saved.maxPlayers,entries.length),mode:'online'}).restorePlayers(entries,this.host,this.raceRound);
+  const racing=new Room(this.code,this.clock,{...saved,maxPlayers:Math.max(saved.maxPlayers,entries.length),mode:'online'}).restorePlayers(entries,this.host,this.raceRound);
+  racing.motorwayContactState.sequence=this.raceContactSequence;return racing;
  }
  members(team){return [...this.players.values()].filter(p=>p.team===team&&!p.disconnected)}
  captains(random=false){

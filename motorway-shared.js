@@ -88,8 +88,9 @@ export function sharedGrid(slot,players){
 }
 export function validMotorwayPose(p){return !!p&&Number.isFinite(p.distance)&&p.distance>=0&&p.distance<=600000&&Number.isFinite(p.offset)&&Math.abs(p.offset)<=300&&Number.isFinite(p.speed)&&p.speed>=0&&p.speed<=85&&Number.isFinite(p.steer)&&Math.abs(p.steer)<=12}
 export function predictMotorwayPose(p,elapsed,maxLead=.48){
- const lead=clamp((elapsed-p.elapsed)/1000,0,maxLead);
- return {s:p.distance+p.speed*lead,x:clamp(p.offset+p.steer*Math.min(lead,.22),-300,300),speed:p.speed,steer:p.steer};
+ const lead=clamp((elapsed-p.elapsed)/1000,0,maxLead),bump=Number.isFinite(p.bump)?clamp(p.bump,-6,6):0;
+ const shove=bump*(1-Math.exp(-2.35*lead))/2.35;
+ return {s:p.distance+p.speed*lead,x:clamp(p.offset+p.steer*Math.min(lead,.22)+shove,-300,300),speed:p.speed,steer:p.steer+bump*Math.exp(-2.35*lead)};
 }
 export function smoothMotorwayPose(current,next,dt){
  if(!current||Math.abs(current.s-next.s)>45||Math.abs(current.x-next.x)>10)return {...next};

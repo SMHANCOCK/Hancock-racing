@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=7';
+import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=8';
 const absent={id:'you',s:-100,x:0,speed:52.6,steer:0,bump:0,width:1.8,length:4.2,out:true};
 const field=createMotorwayBots(),driver=field[0];field[1].out=field[2].out=true;driver.s=0;driver.x=0;driver.lane=1;driver.decision=0;driver.speed=60;
 const rows=(seed,t)=>t<.1?[{id:'center-traffic',s:45+25*t,x:0,speed:25,type:'car',indicator:0},{id:'right-traffic',s:37+25*t,x:3.55,speed:25,type:'car',indicator:0}]:[{id:'left-clearer',s:110+25*t,x:-3.55,speed:25,type:'car',indicator:0}];

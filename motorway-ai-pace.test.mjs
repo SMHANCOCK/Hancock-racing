@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=7';
+import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=8';
 const bots=createMotorwayBots();assert.ok(bots.every(b=>b.pace>52.6),'every rival can outrun unboosted full throttle on clear road');
 assert.ok(bots[1].pace>bots[0].pace&&bots[0].pace>bots[2].pace,'distinct rival pace');
 let distance=0,passes=0,survivors=0,leaderSum=0,peak=0;
