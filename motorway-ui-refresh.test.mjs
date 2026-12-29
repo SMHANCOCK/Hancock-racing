@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const html=readFileSync('motorway-mayhem.html','utf8'),home=readFileSync('heritage-motorway-home-refresh.css','utf8'),hud=readFileSync('heritage-motorway-hud-refresh.css','utf8');
-assert.match(html,/heritage-motorway-home-refresh\.css\?v=1/);assert.match(html,/heritage-motorway-hud-refresh\.css\?v=1/);
+assert.match(html,/heritage-motorway-home-refresh\.css\?v=1/);assert.match(html,/heritage-motorway-hud-refresh\.css\?v=2/);
 assert.match(html,/<img id="homeHeroArt" src="hancock-track-art\/motorway-sunset\.webp"/);
 assert.match(html,/<canvas id="homeHeroCanvas"[^>]* hidden/);
 const capture=html.slice(html.indexOf('function captureHomePreview()'),html.indexOf('function queueGaragePreview()'));

@@ -153,3 +153,43 @@ html[data-hrc-page="motorway"] body #hud #spectatorControls .watchName{color:var
 }
 /* Preserve original hidden-state semantics despite responsive layout declarations. */
 html[data-hrc-page="motorway"] body #hud[hidden],html[data-hrc-page="motorway"] body #hud [hidden]{display:none!important}
+
+/* Raceway red lower cockpit: keep the compact Heritage header untouched.
+   The checkered stripe stays inside the existing bottom safe-area footprint. */
+html[data-hrc-page="motorway"] body #hud .hudbottom{
+  background:
+    repeating-linear-gradient(125deg,#b71929 0 12px,#7b0915 12px 24px,#e12938 24px 36px,#7b0915 36px 48px) left bottom/100% 5px no-repeat,
+    linear-gradient(110deg,#35050b 0%,#870c19 25%,#bd1828 50%,#870c19 75%,#35050b 100%)!important;
+  border-top:2px solid #f13946!important;
+  box-shadow:0 -3px 12px #28000655,inset 0 1px 0 #fb687855!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch button{
+  background:linear-gradient(155deg,#b32838 0%,#7e1120 38%,#260a12 100%)!important;
+  border:1px solid #fa7882!important;
+  border-bottom:2px solid #e02a3a!important;
+  box-shadow:inset 0 1px 0 #ffc0bc55,0 2px 3px #17000988!important;
+  color:#fff8e9!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch #brake{
+  background:linear-gradient(145deg,#8d1728,#3e0712)!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch #gas{
+  background:linear-gradient(145deg,#fa414d,#b6182b 58%,#8b0b18)!important;
+  border-color:#ffb0a9!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch button:is(:hover,:focus-visible){
+  background:linear-gradient(145deg,#d93241,#7f101d)!important;border-color:#ffe0ce!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch button:is(.active,:active),
+html[data-hrc-page="motorway"] body #hud .hudbottom .touch #gas:is(.active,:active){
+  background:linear-gradient(145deg,#ff6067,#d01d30)!important;
+  border-color:#fff4de!important;box-shadow:inset 0 2px 6px #3b000b77!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .speed{
+  background:linear-gradient(150deg,#2c0a13,#17191e 56%,#380912)!important;
+  border:2px solid #ff5260!important;
+  border-top:3px solid #ff8a8d!important;
+  box-shadow:0 2px 4px #24000d99,inset 0 1px 0 #ffd1c133!important;
+  text-shadow:0 2px 1px #200009!important;
+}
+html[data-hrc-page="motorway"] body #hud .hudbottom .speed small{color:#ffd3cb!important;}
