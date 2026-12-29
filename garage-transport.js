@@ -37,9 +37,11 @@ export function loadPeer(){
  }).catch(e=>{loading=null;throw e});
  return loading;
 }
+const liveryPaint=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#ffffff';
+function miniLivery(car,d={}){return car==='mini'?{roofColor:liveryPaint(d.roofColor),stripeColor:liveryPaint(d.stripeColor)}:{}}
 function profile(d){
  const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
- return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222'};
+ return {name,car:CARS.has(d.car)?d.car:'mx5',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#dd2222',...miniLivery(d.car,d)};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.players=new Map();this.host=null}
@@ -52,7 +54,7 @@ export class Room {
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),slot:p.slot,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -64,7 +66,7 @@ export class Room {
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
-  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;p.ready=false}
+  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.ready=false}
   else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.maxPlayers<this.players.size)throw Error('Cannot set fewer slots than connected racers.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers){Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values())v.ready=false}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');

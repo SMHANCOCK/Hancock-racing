@@ -1,4 +1,4 @@
-import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=4';
+import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=5';
 import {pushPose,samplePose} from './lan-motion.js?v=1';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose} from './online-motion.js?v=1';
 export function installLAN(game){
@@ -39,7 +39,7 @@ export function installLAN(game){
  const carRow='<div class="lanCarRow"><div><i class="carPaintDot" id="lanCarPaint"></i><strong id="lanCarName"></strong></div><button id="lanChangeCar" class="lanSecondary" type="button">CHANGE CAR / COLOUR →</button></div>';
  function refreshCarRow(){const p=profile(),name=$('lanCarName'),paint=$('lanCarPaint');if(name)name.textContent=p.carName;if(paint)paint.style.background=p.color;
   const badge=$('lanJoinCarBadge'),preview=$('lanJoinCarPreview');if(!badge||!preview)return;
-  const card=game.carCard?.(p.car,p.color,preview);if(!card)return;
+  const card=game.carCard?.(p.car,p.color,preview,p);if(!card)return;
   if(badge.getAttribute('src')!==card.logo)badge.src=card.logo;badge.alt=card.manufacturer;badge.dataset.brand=card.brand;
   $('lanJoinManufacturer').textContent=card.manufacturer;$('lanJoinModel').textContent=dialog.classList.contains('lanHostScreen')?p.carName.toUpperCase():card.model;
  }
@@ -50,8 +50,8 @@ export function installLAN(game){
   try{
    if(lobby&&state.room?.players.find(p=>p.id===state.room.you)?.ready){if(!await command('ready',{ready:false}))return;if(epoch!==state.epoch||state.active)return;}
    const pick=await game.chooseCar();if(!pick)return;
-   if(lobby){if(epoch!==state.epoch||!state.connected||state.room.phase!=='lobby')return;await command('loadout',{car:pick.id,color:pick.color})}
-   else if(!state.connected)game.setCar(pick.id,pick.color);
+   if(lobby){if(epoch!==state.epoch||!state.connected||state.room.phase!=='lobby')return;await command('loadout',{car:pick.id,color:pick.color,roofColor:pick.roofColor,stripeColor:pick.stripeColor})}
+   else if(!state.connected)game.setCar(pick.id,pick.color,pick);
   }finally{state.editing=false;if(state.connected&&state.room?.phase==='lobby')updateLobby(state.room);else refreshCarRow()}
  }
 
@@ -251,9 +251,9 @@ export function installLAN(game){
     const own=p.id===r.you;row.classList.toggle('isHost',p.host);row.classList.toggle('isYou',own);
     putText(row.querySelector('.lanLobbyPlace'),slot+1);putText(row.querySelector('.lanLobbyName'),p.name);
     putText(row.querySelector('.lanLobbyHostTag'),p.host?' (HOST)':own?' (YOU)':'');
-    const signature=p.car+'|'+p.color;
+    const signature=p.car+'|'+p.color+'|'+(p.roofColor||'')+'|'+(p.stripeColor||'');
     if(row.dataset.loadout!==signature){
-     const card=game.carCard?.(p.car,p.color,row.querySelector('canvas')),badge=row.querySelector('.lanLobbyBrand');
+     const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'),p),badge=row.querySelector('.lanLobbyBrand');
      if(card){badge.src=card.logo;badge.alt=card.manufacturer;badge.dataset.brand=card.brand;row.querySelector('.lanLobbyModel').textContent=card.model}
      else row.querySelector('.lanLobbyModel').textContent=game.carName(p.car);
      row.dataset.loadout=signature;
@@ -321,7 +321,7 @@ export function installLAN(game){
   putText($('lanCount'),r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),raceLength(r.track,r.laps));
   const art=$('lanLobbyTrackArt'),asset=tracks[r.track]?.art;if(asset&&art.getAttribute('src')!==asset){art.src=asset;art.alt=trackName(r.track)}
   const outline=r.track==='motorway'?motorwayOutline:game.trackOutline?.(r.track)||'';putAttr($('lanLobbyPath'),'d',outline);putAttr($('lanLobbyPathGlow'),'d',outline);
-  const mine=r.players.find(p=>p.id===r.you);if(!mine)return;game.setCar(mine.car,mine.color);renderLobbyPlayers(r);
+  const mine=r.players.find(p=>p.id===r.you);if(!mine)return;game.setCar(mine.car,mine.color,mine);renderLobbyPlayers(r);
   if($('onlinePing'))putText($('onlinePing'),r.host?(state.latency?'HOST • '+Math.round(state.latency)+' ms':'HOST • ONLINE'):state.latency?Math.round(state.latency)+' ms':'CONNECTED');
   $('lanRaceSettings').disabled=state.editing||!!state.readyIntent;$('lanLobbyCar').disabled=state.editing||!!state.readyIntent;putText($('lanStartLabel'),r.host?(r.track==='motorway'?'START SURVIVAL →':'START RACE →'):'WAITING FOR HOST');$('lanStart').disabled=!r.host||state.editing||!!state.readyIntent||r.players.length<2||!r.players.every(p=>p.ready);flushReadyIntent(r);
  }
@@ -345,9 +345,9 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19049');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19050');target.searchParams.set('online','1');location.assign(target.href);return;
    }
-   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
+   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
    if(r.phase==='race'){syncRemote(r);if(state.finished)renderResults(r)}
@@ -379,7 +379,7 @@ export function installLAN(game){
    const list=$('lanResultRows'),rows=[...r.players].sort((a,b)=>(a.finishPlace??99)-(b.finishPlace??99)||Number(a.disconnected)-Number(b.disconnected)||(b.state?.progress??0)-(a.state?.progress??0)||a.slot-b.slot);
    for(const p of rows){
     let row=Array.from(list.children).find(el=>el.dataset.player===p.id);
-    if(!row){row=document.createElement('div');row.dataset.player=p.id;row.className='lanResultRow';row.innerHTML='<div class="lanResultRank"><strong></strong></div><strong class="lanResultName"></strong><img class="lanResultBrand" alt=""><span class="lanResultModel"></span><canvas width="270" height="128" aria-label="Racer vehicle"></canvas><b class="lanResultTime"></b><b class="lanResultBest"></b>';const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'));if(card){row.querySelector('img').src=card.logo;row.querySelector('img').alt=card.manufacturer;row.querySelector('.lanResultModel').textContent=game.carName(p.car)}else row.querySelector('.lanResultModel').textContent=game.carName(p.car);list.append(row)}
+    if(!row){row=document.createElement('div');row.dataset.player=p.id;row.className='lanResultRow';row.innerHTML='<div class="lanResultRank"><strong></strong></div><strong class="lanResultName"></strong><img class="lanResultBrand" alt=""><span class="lanResultModel"></span><canvas width="270" height="128" aria-label="Racer vehicle"></canvas><b class="lanResultTime"></b><b class="lanResultBest"></b>';const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'),p);if(card){row.querySelector('img').src=card.logo;row.querySelector('img').alt=card.manufacturer;row.querySelector('.lanResultModel').textContent=game.carName(p.car)}else row.querySelector('.lanResultModel').textContent=game.carName(p.car);list.append(row)}
     row.dataset.rank=p.finishPlace??'pending';row.classList.toggle('isWinner',p.finishPlace===1);row.classList.toggle('isYou',p.id===r.you);row.classList.toggle('isRacing',p.finish===null&&!p.disconnected);
     row.querySelector('.lanResultRank strong').textContent=p.finishPlace??'—';row.querySelector('.lanResultName').textContent=p.name+(p.id===r.you?' (YOU)':'');row.querySelector('.lanResultTime').textContent=p.finish!==null?formatRaceTime(p.finish):p.disconnected?'DNF':'STILL RACING';row.querySelector('.lanResultBest').textContent=Number.isFinite(p.bestLap)?formatRaceTime(p.bestLap):'—';
    }

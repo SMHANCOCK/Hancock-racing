@@ -165,6 +165,11 @@
 #vehiclePicker .carTile[aria-pressed=true]{background:radial-gradient(ellipse,#8c1115,#3b1017);border-color:#fff;box-shadow:inset 0 0 15px #ff2938aa,0 0 13px #ff3842}
 #vehiclePicker .garageThumb{position:static!important;display:block;width:100%;height:0;min-height:0;flex:1 1 0;max-height:100%;object-fit:contain;pointer-events:none;mix-blend-mode:normal;mask-image:radial-gradient(ellipse 65% 70% at center,#000 62%,transparent 100%)}
 #vehiclePicker .carTile span{position:relative;width:100%;flex:0 0 auto;font-size:clamp(8px,2.25vh,15px);font-weight:850;font-style:italic;line-height:1.1;white-space:normal;text-align:center;text-shadow:0 1px 2px #000}
+#vehiclePicker .garagePaintRow.miniActive{flex-wrap:wrap}
+#vehiclePicker .garageMiniLivery{display:flex;flex:0 0 100%;grid-column:1/-1;min-width:0;justify-content:center;align-items:center;gap:clamp(7px,2vw,24px);border-top:1px solid #ffffff35;padding:3px 0 0}
+#vehiclePicker .garageMiniLivery[hidden]{display:none!important}
+#vehiclePicker .garageMiniLivery label{display:flex;gap:6px;align-items:center;color:white;font-weight:900;font-size:clamp(10px,1.9vh,15px);line-height:1.1;white-space:nowrap}
+#vehiclePicker .garageMiniLivery input[type=color]{width:clamp(32px,5vh,48px);height:clamp(25px,4vh,34px);padding:0;border:1px solid #fff;border-radius:5px;cursor:pointer}
 #vehiclePicker .garagePaintRow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-evenly;gap:clamp(7px,1.6vw,25px);margin:0;padding:clamp(6px,1.9vh,14px) clamp(6px,2.4vw,34px);background:linear-gradient(110deg,#1e1517,#100d0f);border:2px solid #fff;border-radius:clamp(10px,3vh,20px);box-sizing:border-box}
 #vehiclePicker .garagePaintRow>label:first-child{flex-basis:auto;padding:0 clamp(6px,2vw,28px) 0 0;border-right:1px solid #ffffff55;font-size:clamp(9px,2.9vh,20px);letter-spacing:0;color:#fff;white-space:nowrap;font-style:italic}
 #vehiclePicker #garageSwatches{display:flex;flex-wrap:nowrap;justify-content:center;gap:clamp(6px,1.2vw,18px);flex:0 1 auto}
@@ -432,7 +437,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
  </div>
 </section>
 </div>
-<section id="vehiclePicker" hidden role="dialog" aria-modal="true" aria-labelledby="vehiclePickerTitle"><div class="garagePanel"><div class="garageHeader"><button id="garageCancel" type="button"><svg class="raceIcon garageArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> BACK</button><div class="garageHeading"><img id="garageHancockLogo" alt="Hancock Racing Co."><small id="garageKicker">MOTORWAY RUN</small><h2 id="vehiclePickerTitle">CHOOSE YOUR CAR</h2></div><button id="garageDone" class="garageDone" type="button">CONFIRM <svg class="raceIcon garageArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke-width="2.6"/></svg></button></div><div class="garageLayout"><div class="garagePreviewCol"><div class="garagePreview"><canvas id="garagePreviewCanvas" width="800" height="400" aria-label="3D preview of selected vehicle"></canvas><div class="garagePreviewLabel"><img id="garageBrandLogo" alt=""><div><small id="garageManufacturer"></small><strong id="garageModelName"></strong></div></div><div class="garageRotateHint"><svg class="raceIcon garageRotateIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 9.5a8.4 8.4 0 1 0 0 5M20 3.5v6h-6" stroke-width="2.1"/></svg>DRAG TO ROTATE</div></div></div><div id="garageGrid" class="garageGrid" aria-label="Vehicle selection"></div></div><div class="garagePaintRow"><label>BODY COLOUR</label><div id="garageSwatches"></div><label class="garageCustom" for="garagePaint">CUSTOM <input id="garagePaint" type="color"></label></div></div></section>
+<section id="vehiclePicker" hidden role="dialog" aria-modal="true" aria-labelledby="vehiclePickerTitle"><div class="garagePanel"><div class="garageHeader"><button id="garageCancel" type="button"><svg class="raceIcon garageArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> BACK</button><div class="garageHeading"><img id="garageHancockLogo" alt="Hancock Racing Co."><small id="garageKicker">MOTORWAY RUN</small><h2 id="vehiclePickerTitle">CHOOSE YOUR CAR</h2></div><button id="garageDone" class="garageDone" type="button">CONFIRM <svg class="raceIcon garageArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke-width="2.6"/></svg></button></div><div class="garageLayout"><div class="garagePreviewCol"><div class="garagePreview"><canvas id="garagePreviewCanvas" width="800" height="400" aria-label="3D preview of selected vehicle"></canvas><div class="garagePreviewLabel"><img id="garageBrandLogo" alt=""><div><small id="garageManufacturer"></small><strong id="garageModelName"></strong></div></div><div class="garageRotateHint"><svg class="raceIcon garageRotateIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 9.5a8.4 8.4 0 1 0 0 5M20 3.5v6h-6" stroke-width="2.1"/></svg>DRAG TO ROTATE</div></div></div><div id="garageGrid" class="garageGrid" aria-label="Vehicle selection"></div></div><div class="garagePaintRow"><label>BODY COLOUR</label><div id="garageSwatches"></div><label class="garageCustom" for="garagePaint">CUSTOM <input id="garagePaint" type="color"></label><div id="garageMiniLivery" class="garageMiniLivery" hidden><label for="garageRoofPaint">ROOF <input id="garageRoofPaint" type="color" value="#ffffff"></label><label for="garageStripePaint">BONNET STRIPES <input id="garageStripePaint" type="color" value="#ffffff"></label></div></div></div></section>
 <section id="portraitGuard" hidden role="dialog" aria-modal="true" aria-labelledby="portraitTitle">
  <div class="portraitGuardCard">
   <img id="portraitLogo" alt="Hancock Racing Co.">
@@ -445,7 +450,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 </section>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=13';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey} from './vehicle-roster.js?v=14';
 import {createGameInput} from './game-input.js';
 import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftEase,motorwayDraftSpeed,motorwayWakeSegments} from './motorway-shared.js?v=4';
 import {createRaceStream} from './online-motion.js?v=1';
@@ -474,9 +479,9 @@ const LANE=3.55,ROAD=LANE*1.5,LANES=[-LANE,0,LANE],SHOULDER=2.85,CYCLE=1600,DRAW
 const STORAGE='hancock-motorway-mayhem-board-v1',CAR_KEY='hancock-vehicle-test-selection-v1',NAME='hancock-racer-name';
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let board=read(STORAGE,[]);if(!Array.isArray(board))board=[];board=board.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(r.score)&&r.score>=0);
-let saved=read(CAR_KEY,{id:'fiesta',color:'#c9ad16'}),selected=vehicleInfo(saved?.id||'fiesta');$('driver').value=(()=>{try{return localStorage.getItem(NAME)||''}catch{return''}})();
+let saved=read(CAR_KEY,{id:'fiesta',color:'#c9ad16'}),selected=vehicleInfo(saved?.id||'fiesta'),playerLivery=miniLivery(selected.id,saved);$('driver').value=(()=>{try{return localStorage.getItem(NAME)||''}catch{return''}})();
 for(const v of VEHICLE_ROSTER){let o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('vehicle').append(o)}$('vehicle').value=selected.id;$('paint').value=validPaint(saved?.color,selected.color);
-function updateVehicle(reset=false){selected=vehicleInfo($('vehicle').value);if(reset)$('paint').value=selected.color;$('vehicleName').textContent=selected.name;write(CAR_KEY,{id:selected.id,color:$('paint').value});if(scene&&state==='menu'){replacePlayer();queueHomePreview()}}
+function updateVehicle(reset=false){selected=vehicleInfo($('vehicle').value);if(reset){$('paint').value=selected.color;playerLivery=miniLivery(selected.id);}$('vehicleName').textContent=selected.name;write(CAR_KEY,{id:selected.id,color:$('paint').value,...miniLivery(selected.id,playerLivery)});if(scene&&state==='menu'){replacePlayer();queueHomePreview()}}
 $('vehicle').addEventListener('change',()=>updateVehicle(true));$('paint').addEventListener('change',()=>updateVehicle());
 function playerName(){return $('driver').value.trim().slice(0,24)||'Racer'}function personalBest(){return Math.max(0,...board.filter(r=>r.name.toLowerCase()===playerName().toLowerCase()).map(r=>r.score))}
 function showBoard(){let rows=board.slice().sort((a,b)=>b.score-a.score||a.date-b.date).slice(0,20);let slot=$('boardRows');slot.replaceChildren();if(!rows.length){let p=document.createElement('p');p.className='micro';p.textContent='No completed runs yet. Set the first record!';slot.append(p);return}let table=document.createElement('table');table.className='scores';let head=table.createTHead().insertRow();for(const t of ['POS','DRIVER','CAR','PASSED']){let th=document.createElement('th');th.textContent=t;head.append(th)}let body=table.createTBody();rows.forEach((r,i)=>{let tr=body.insertRow();for(const t of [i+1,r.name,r.car,r.score])tr.insertCell().textContent=t});slot.append(table)}
@@ -606,7 +611,7 @@ function genericCar(col,type='car',olderDriver=false){
  g.userData={width,len,lights,paintColor:col,paintMeshes:g.children.filter(o=>o.material===mat(col))};return g
 }
 function kart(col){let g=new THREE.Group();shadow(g,1.2,1.9);box(g,2.2,.5,3.2,0,.65,0,col);box(g,1.75,.55,1.5,0,1.08,-.4,col);box(g,1.35,.3,.75,0,1.43,-.5,0xb9e9f1);box(g,1.3,.5,.55,0,1.1,.75,0x313b4b);box(g,2.7,.2,.48,0,.8,1.55,col);box(g,2.5,.25,.35,0,.65,-1.6,col);for(let x of [-1.18,1.18])for(let z of [-1.04,1.04])tyre(g,x,z,.48,.35);return g}
-function replacePlayer(){if(!scene)return;if(player){scene.remove(player);player.traverse(o=>{if(o.name?.startsWith('HancockVehicle:')){o.geometry.dispose();o.material.dispose()}})}let v=vehicleInfo($('vehicle').value),col=$('paint').value;player=new THREE.Group();if(v.id==='original'){player.add(kart(col));playerLength=1.65;playerWidth=1.1}else{let model=createVehicleVisual(THREE,v.id,col);if(model){player.add(model);let b=model.geometry.boundingBox;playerLength=(b.max.z-b.min.z)/2;playerWidth=(b.max.x-b.min.x)/2;shadow(player,playerWidth*1.3,playerLength*1.2)}else{let g=genericCar(col);player.add(g);playerLength=2;playerWidth=.9}}scene.add(player);player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)}
+function replacePlayer(){if(!scene)return;if(player){scene.remove(player);player.traverse(o=>{if(o.name?.startsWith('HancockVehicle:')){o.geometry.dispose();o.material.dispose()}})}let v=vehicleInfo($('vehicle').value),col=$('paint').value;player=new THREE.Group();if(v.id==='original'){player.add(kart(col));playerLength=1.65;playerWidth=1.1}else{let model=createVehicleVisual(THREE,v.id,col,playerLivery);if(model){player.add(model);let b=model.geometry.boundingBox;playerLength=(b.max.z-b.min.z)/2;playerWidth=(b.max.x-b.min.x)/2;shadow(player,playerWidth*1.3,playerLength*1.2)}else{let g=genericCar(col);player.add(g);playerLength=2;playerWidth=.9}}scene.add(player);player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)}
 const stripSpecs=[
  {l:s=>-330,r:s=>shoulderEdge(s)-1.1,y:-.06,col:0x75964e,alt:0x789a50},
  {l:s=>ROAD+1.05,r:s=>ROAD+2.7,y:-.03,col:0x85a35e},
@@ -674,8 +679,8 @@ function trafficPaint(type,profile,modelId){
  if(modelId&&trafficRandom()<(modelId==='tiguan'?.55:.12))return parseInt(vehicleInfo(modelId).color.slice(1),16);
  return pick(profile==='cautious'?cautiousPalette:type==='van'?vanPalette:type==='lorry'?lorryPalette:carPalette)
 }
-function garageRoadCar(id,col){
- const model=createVehicleVisual(THREE,id,hexPaint(col));if(!model)return null;
+function garageRoadCar(id,col,livery){
+ const model=createVehicleVisual(THREE,id,hexPaint(col),livery);if(!model)return null;
  const b=model.geometry.boundingBox,g=new THREE.Group(),width=b.max.x-b.min.x,len=b.max.z-b.min.z;
  shadow(g,width*.69,len*.58);g.add(model);
  let lights=[];for(const sign of [-1,1]){
@@ -884,10 +889,10 @@ const garagePalette=[['Racing red','#c42128'],['Royal blue','#1e3e63'],['British
 let homePreviewQueued=false,draft=null,garageYaw=.95,garageDrag=null,garageReturnFocus=null,garagePreviewQueued=false,garageViewGroup=null,garageViewKey='',garageScene=null,garageCamera=null,thumbQueued=false;
 const garageThumbCache=new Map(),garageThumbJobs=new Map();
 function samePaint(a,b){return String(a).toLowerCase()===String(b).toLowerCase()}
-function createGarageGroup(id,colour){
+function createGarageGroup(id,colour,livery){
  const group=new THREE.Group();
  if(id==='original')group.add(kart(colour));
- else{let model=createVehicleVisual(THREE,id,colour);group.add(model||genericCar(colour))}
+ else{let model=createVehicleVisual(THREE,id,colour,livery);group.add(model||genericCar(colour))}
  return group
 }
 function disposeGarageGroup(group){if(!group)return;group.traverse(o=>{if(o.name?.startsWith('HancockVehicle:')){o.geometry.dispose();o.material.dispose()}})}
@@ -939,16 +944,16 @@ function garageImage(target,group,yaw){
  finally{garageScene.remove(group);renderer.setClearAlpha(alpha);renderer.setSize(prior.x,prior.y,false)}
  return ok||softwareGarageImage(target,group,yaw)
 }
-function garageThumbnail(id,colour,target,yaw=-1.45){
- const key=id+'|'+colour+'|'+yaw+'|'+target.width+'x'+target.height,ctx=target.getContext('2d');if(!ctx)return;
+function garageThumbnail(id,colour,target,yaw=-1.45,livery){
+ const key=id+'|'+colour+'|'+vehicleLiveryKey(id,livery)+'|'+yaw+'|'+target.width+'x'+target.height,ctx=target.getContext('2d');if(!ctx)return;
  if(garageThumbCache.has(key)){ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(garageThumbCache.get(key),0,0);target.dataset.rendered=key;return}
- const g=createGarageGroup(id,colour);let ok=garageImage(target,g,yaw);disposeGarageGroup(g);
+ const g=createGarageGroup(id,colour,livery);let ok=garageImage(target,g,yaw);disposeGarageGroup(g);
  if(ok){const copy=document.createElement('canvas');copy.width=target.width;copy.height=target.height;copy.getContext('2d').drawImage(target,0,0);if(garageThumbCache.size>=28)garageThumbCache.delete(garageThumbCache.keys().next().value);garageThumbCache.set(key,copy);target.dataset.rendered=key}
 }
 function queueHomePreview(){if(!menuReady||homePreviewQueued||state!=='menu')return;homePreviewQueued=true;requestAnimationFrame(()=>{homePreviewQueued=false;if(menuReady&&state==='menu'&&panel==='menu'&&$('vehiclePicker').hidden)captureHomePreview()})}
 function captureHomePreview(){
  if(!renderer||!scene||!player)return;
- garageThumbnail(selected.id,$('paint').value,$('preview'),-1.02);
+ garageThumbnail(selected.id,$('paint').value,$('preview'),-1.02,playerLivery);
  const target=$('homeHeroCanvas'),ctx=target.getContext('2d');if(!ctx)return;
  const previous=renderer.isCanvas?{x:renderer.w,y:renderer.h}:renderer.getSize(new THREE.Vector2());
  const oldTraffic=traffic.map(v=>({v,s:v.s}));let i=0;
@@ -962,45 +967,46 @@ function captureHomePreview(){
 function queueGaragePreview(){if(garagePreviewQueued)return;garagePreviewQueued=true;requestAnimationFrame(()=>{
  garagePreviewQueued=false;if($('vehiclePicker').hidden||!draft)return;
  const c=$('garagePreviewCanvas'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
- const key=draft.id+'|'+draft.color;if(key!==garageViewKey){disposeGarageGroup(garageViewGroup);garageViewGroup=createGarageGroup(draft.id,draft.color);garageViewKey=key}
+ const key=draft.id+'|'+draft.color+'|'+vehicleLiveryKey(draft.id,draft);if(key!==garageViewKey){disposeGarageGroup(garageViewGroup);garageViewGroup=createGarageGroup(draft.id,draft.color,draft);garageViewKey=key}
  c.width=Math.round(Math.min(900,w*1.4));c.height=Math.round(Math.min(600,h*1.4));garageImage(c,garageViewGroup,garageYaw);
 })}
 function queueGarageThumbs(){
  if(!draft)return;
- for(const v of VEHICLE_ROSTER){const target=$('garageGrid').querySelector('[data-vehicle="'+v.id+'"] .garageThumb');if(!target)continue;const col=v.id===draft.id?draft.color:v.color,key=v.id+'|'+col;
-  if(target.dataset.choice===key&&!garageThumbJobs.has(v.id))continue;garageThumbJobs.set(v.id,{id:v.id,col,target,key})
+ for(const v of VEHICLE_ROSTER){const target=$('garageGrid').querySelector('[data-vehicle="'+v.id+'"] .garageThumb');if(!target)continue;const col=v.id===draft.id?draft.color:v.color,livery=v.id===draft.id?draft:undefined,key=v.id+'|'+col+'|'+vehicleLiveryKey(v.id,livery);
+  if(target.dataset.choice===key&&!garageThumbJobs.has(v.id))continue;garageThumbJobs.set(v.id,{id:v.id,col,target,key,livery})
  }
  if(!thumbQueued){thumbQueued=true;requestAnimationFrame(garageThumbFrame)}
 }
 function garageThumbFrame(){
  thumbQueued=false;if($('vehiclePicker').hidden){garageThumbJobs.clear();return}
  const job=garageThumbJobs.values().next().value;if(!job)return;garageThumbJobs.delete(job.id);
- garageThumbnail(job.id,job.col,job.target,-1.45);job.target.dataset.choice=job.key;
+ garageThumbnail(job.id,job.col,job.target,-1.45,job.livery);job.target.dataset.choice=job.key;
  if(garageThumbJobs.size){thumbQueued=true;requestAnimationFrame(garageThumbFrame)}
 }
 function syncGarage(){
  if(!draft)return;
  for(const b of $('garageGrid').querySelectorAll('.carTile'))b.setAttribute('aria-pressed',String(b.dataset.vehicle===draft.id));
  for(const b of $('garageSwatches').querySelectorAll('button'))b.setAttribute('aria-pressed',String(samePaint(b.dataset.paint,draft.color)));
- $('garagePaint').value=draft.color;const brand=garageBrandInfo[draft.id]||garageBrandInfo.original,badge=$('garageBrandLogo');
+ $('garagePaint').value=draft.color;const l=miniLivery(draft.id,draft),mini=draft.id==='mini';$('garageMiniLivery').hidden=!mini;$('garagePaint').closest('.garagePaintRow').classList.toggle('miniActive',mini);if(mini){$('garageRoofPaint').value=l.roofColor;$('garageStripePaint').value=l.stripeColor;}const brand=garageBrandInfo[draft.id]||garageBrandInfo.original,badge=$('garageBrandLogo');
  $('garageManufacturer').textContent=brand[0];$('garageModelName').textContent=brand[1];badge.src=brand[2]?garageBrandLogos[brand[2]]:$('homeLogo').src;badge.alt=brand[0];badge.dataset.brand=brand[2]||'original';
  queueGaragePreview();queueGarageThumbs();
 }
 function openGarage(){
  if(!menuReady||state!=='menu'||panel!=='menu'||!$('vehiclePicker').hidden)return;
- garageReturnFocus=document.activeElement;draft={id:selected.id,color:$('paint').value};garageYaw=.95;garageDrag=null;$('vehiclePicker').hidden=false;$('menu').setAttribute('aria-hidden','true');syncGarage();$('garageDone').focus()
+ garageReturnFocus=document.activeElement;draft={id:selected.id,color:$('paint').value,...miniLivery(selected.id,playerLivery)};garageYaw=.95;garageDrag=null;$('vehiclePicker').hidden=false;$('menu').setAttribute('aria-hidden','true');syncGarage();$('garageDone').focus()
 }
 function closeGarage(save){
  if($('vehiclePicker').hidden)return;let result=save&&draft?{...draft}:null;
  $('vehiclePicker').hidden=true;$('menu').removeAttribute('aria-hidden');garageDrag=null;garageThumbJobs.clear();disposeGarageGroup(garageViewGroup);garageViewGroup=null;garageViewKey='';draft=null;
- if(result){$('vehicle').value=result.id;$('paint').value=result.color;updateVehicle()}else queueHomePreview();
+ if(result){$('vehicle').value=result.id;$('paint').value=result.color;playerLivery=miniLivery(result.id,result);updateVehicle()}else queueHomePreview();
  garageReturnFocus?.focus();garageReturnFocus=null
 }
 function setupMenuGarage(){
  const source=document.querySelector('.hudLogo').getAttribute('src');$('homeLogo').src=source;$('garageHancockLogo').src=source;$('resultLogo').src=source;$('portraitLogo').src=source;
- for(const v of VEHICLE_ROSTER){const b=document.createElement('button');b.type='button';b.className='carTile';b.dataset.vehicle=v.id;const c=document.createElement('canvas');c.width=240;c.height=120;c.className='garageThumb';c.setAttribute('aria-hidden','true');b.append(c);const label=document.createElement('span');label.textContent=v.name;b.append(label);$('garageGrid').append(b);b.onclick=()=>{if(!draft)return;if(draft.id!==v.id)draft={id:v.id,color:v.color};syncGarage()}}
+ for(const v of VEHICLE_ROSTER){const b=document.createElement('button');b.type='button';b.className='carTile';b.dataset.vehicle=v.id;const c=document.createElement('canvas');c.width=240;c.height=120;c.className='garageThumb';c.setAttribute('aria-hidden','true');b.append(c);const label=document.createElement('span');label.textContent=v.name;b.append(label);$('garageGrid').append(b);b.onclick=()=>{if(!draft)return;if(draft.id!==v.id)draft={id:v.id,color:v.color,...miniLivery(v.id)};syncGarage()}}
  for(const [label,col] of garagePalette){const b=document.createElement('button');b.type='button';b.className='garageSwatch';b.dataset.paint=col;b.style.background=col;b.setAttribute('aria-label',label);b.title=label;b.onclick=()=>{if(draft){draft.color=col;syncGarage()}};$('garageSwatches').append(b)}
  $('garageOpen').onclick=openGarage;$('preview').onclick=openGarage;$('garageCancel').onclick=()=>closeGarage(false);$('garageDone').onclick=()=>closeGarage(true);$('garagePaint').oninput=()=>{if(draft){draft.color=$('garagePaint').value;syncGarage()}};
+ $('garageRoofPaint').oninput=()=>{if(draft){draft.roofColor=$('garageRoofPaint').value;syncGarage()}};$('garageStripePaint').oninput=()=>{if(draft){draft.stripeColor=$('garageStripePaint').value;syncGarage()}};
  const c=$('garagePreviewCanvas');c.addEventListener('pointerdown',e=>{garageDrag={id:e.pointerId,x:e.clientX};c.setPointerCapture?.(e.pointerId)});
  c.addEventListener('pointermove',e=>{if(garageDrag?.id!==e.pointerId)return;garageYaw+=(e.clientX-garageDrag.x)*.012;garageDrag.x=e.clientX;queueGaragePreview()});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(event,()=>{garageDrag=null});
@@ -1010,7 +1016,7 @@ function setupMenuGarage(){
 
 function spawnRemote(p){
  const color=validPaint(p.color,vehicleInfo(p.car).color),col=parseInt(color.slice(1),16);
- let obj=p.car==='original'?kart(col):garageRoadCar(p.car,col);
+ let obj=p.car==='original'?kart(col):garageRoadCar(p.car,col,p);
  if(!obj)obj=genericCar(col);
  const tag=document.createElement('div');tag.className='remoteTag';tag.hidden=true;tag.textContent=p.name;$('remoteTags').append(tag);
  scene.add(obj);obj.visible=false;
@@ -1145,13 +1151,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19049');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19050');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19049');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19050');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
@@ -1214,7 +1220,7 @@ async function onlineContinue(automatic=false){
 function startOnline(){
  document.body.classList.add('onlineSurvival'); $('watchRace').onclick=()=>{clearTimeout(watchTimer);watchRace()};$('watchPrev').onclick=()=>watchRace(-1);$('watchNext').onclick=()=>watchRace(1);$('watchResults').onclick=()=>{clearTimeout(watchTimer);showOnlineResults()};$('onlineRivals').hidden=false;$('bestStat').querySelector('small').textContent='LEADER';if(bonusEnabled()){$('overStat').querySelector('small').textContent='POINTS';$('finalScore').parentElement.querySelector('.resultStatLabel span').textContent='OVERTAKE POINTS';}$('resultMenu').textContent='LEAVE MATCH';$('retry').onclick=()=>onlineContinue(false);$('resultMenu').onclick=leaveOnline;$('portraitReturn').textContent='LEAVE MATCH';$('portraitReturn').onclick=e=>{e.preventDefault();leaveOnline()};
  const mine=onlineRoom.players.find(p=>p.id===onlineRoom.you);if(!mine){leaveOnline();return}if(mine.finish!==null){onlineFinished=true;onlineFinalElapsed=mine.finish;onlineFinalPose=mine.state;score=mine.state?.passedCars??mine.state?.score??0}
- onlineTransport.attach();$('vehicle').value=mine.car;$('paint').value=validPaint(mine.color,vehicleInfo(mine.car).color);$('driver').value=mine.name;
+ onlineTransport.attach();$('vehicle').value=mine.car;$('paint').value=validPaint(mine.color,vehicleInfo(mine.car).color);playerLivery=miniLivery(mine.car,mine);$('driver').value=mine.name;
  updateVehicle();try{window.screen?.orientation?.unlock?.()}catch{}tryPortraitLock(false);
  syncRemoteRacers(onlineRoom);if(onlineFinished){runEnded=true;state='result';finishOnline('Your run is complete.');}else startRun(true);onlineRender(onlineRoom);onlinePoll();
 }
