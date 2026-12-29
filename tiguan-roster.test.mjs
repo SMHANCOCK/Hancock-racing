@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from './three.module.js';
+import { VEHICLE_ROSTER, vehicleInfo, rawVehicleFaces, createVehicleVisual } from './vehicle-roster.js';
+import {Room as LAN} from './garage-transport.js';
+import {Room as Online} from './online-relay/room-state.js';
+import {sampleSharedTraffic} from './motorway-shared.js';
+const t=vehicleInfo('tiguan');
+assert.equal(t.name,'Volkswagen Tiguan Mk1');
+assert.equal(t.color,'#bfc5c9');
+assert.equal(VEHICLE_ROSTER.length,15);
+assert.equal(new Set(VEHICLE_ROSTER.map(v=>v.id)).size,15);
+assert.ok(t.thumb.startsWith('data:image/svg+xml,'));
+const f=rawVehicleFaces(t.id),p=rawVehicleFaces(t.id,'#a51b25');
+assert.ok(f.length>1500);assert.equal(f.length,p.length);
+assert.ok(f.some((q,i)=>q.c!==p[i].c));
+for(let i=0;i<f.length;i++){assert.deepEqual(f[i].p,p[i].p);assert.ok(f[i].p.flat().every(Number.isFinite))}
+const model=createVehicleVisual(THREE,t.id,t.color),box=model.geometry.boundingBox;
+const size=box.getSize(new THREE.Vector3());assert.ok(size.x>1.5&&size.x<2.2&&size.y>1.4&&size.y<1.7&&size.z>3.8&&size.z<4.1);
+assert.equal(model.geometry.attributes.position.count,model.geometry.attributes.color.count);
+for(const R of [LAN,Online]){
+ const room=new R('ABCD2345',()=>1000,{track:'sunset',laps:1,mode:R===Online?'online':'lan',maxPlayers:4});
+ room.register('h',{name:'Host',car:'tiguan',color:t.color,motorwayProtocol:2,rosterVersion:7},true);
+ room.register('g',{name:'Guest',car:'fiesta',color:'#c9ad16',motorwayProtocol:2,rosterVersion:7});
+ const r=room.act('g','loadout',{car:'tiguan',color:'#123456'});assert.equal(r.players.find(p=>p.id===r.you).car,'tiguan');
+ for(const key of ['h','g'])room.act(key,'ready',{ready:true,track:'sunset',laps:1});
+ assert.equal(room.act('h','start').players.filter(p=>p.car==='tiguan').length,2);
+}
+let tig=0,old=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++){
+ const a=sampleSharedTraffic(seed,i*10,i*320), b=sampleSharedTraffic(seed,i*10,i*320,95,470,true);
+ assert.deepEqual(a.map(v=>[v.id,v.s,v.x,v.speed,v.indicator]),b.map(v=>[v.id,v.s,v.x,v.speed,v.indicator]));
+ assert.deepEqual(b,sampleSharedTraffic(seed,i*10,i*320,95,470,true));
+ tig+=b.filter(v=>v.modelId==='tiguan').length;old+=a.filter(v=>v.modelId==='tiguan').length;
+}
+assert.ok(tig>10);assert.equal(old,0);
+for(const page of ['index.html','motorway-mayhem.html']){const s=readFileSync(page,'utf8');assert.ok(s.includes("tiguan:['VOLKSWAGEN','TIGUAN MK1','volkswagen']"));assert.ok(s.includes('garage-volkswagen-badge.webp'));assert.ok(s.includes('vehicle-roster.js?v=7'))}
+assert.ok(readFileSync('motorway-mayhem.html','utf8').match(/const garageRoadModels=\[[^\]]*'tiguan'/));
+assert.ok(readFileSync('garage-client.js','utf8').includes('rosterVersion:7'));
+let r=new Online('ABCD2345',()=>1000,{track:'motorway',laps:1,mode:'online',maxPlayers:4});
+r.register('h',{name:'Host',car:'tiguan',color:t.color,motorwayProtocol:2,rosterVersion:7},true);
+r.register('g',{name:'Old client',car:'fiesta',color:'#c9ad16',motorwayProtocol:2});
+for(const k of ['h','g'])r.act(k,'ready',{ready:true,track:'motorway',laps:1});
+assert.throws(()=>r.act('h','start'),/latest game link/);
+console.log('Tiguan: geometry, paint, garage, LAN/online rooms, deterministic traffic and old-client compatibility passed.',{triangles:model.userData.triangleCount,trafficSamples:tig});

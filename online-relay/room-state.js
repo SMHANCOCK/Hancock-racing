@@ -5,7 +5,7 @@ export function createOnlineCode(){return Array.from(crypto.getRandomValues(new 
 const TRACKS=new Set(['sunset','london','cliff','motorway']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'?1:d.laps,maxPlayers}}
-const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy']);
+const CARS=new Set(['original','mx5','alfa','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 function profile(d){
  const name=String(d.name??'').trim().slice(0,24);if(!name)throw Error('Enter your racer name.');
@@ -17,12 +17,12 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),motorwayProtocol:d.motorwayProtocol===2?2:1,rosterVersion:d.rosterVersion===7?7:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,motorwayProtocol:p.motorwayProtocol,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
+  return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,slot:p.slot,motorwayProtocol:p.motorwayProtocol,rosterVersion:p.rosterVersion,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
  drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;this.advance(this.clock())}else this.players.delete(key)}
  advance(t){
@@ -46,6 +46,7 @@ export class Room {
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
    if(this.track==='motorway'&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Mayhem.');
+   if([...this.players.values()].some(v=>v.car==='tiguan')&&[...this.players.values()].some(v=>v.rosterVersion!==7))throw Error('Everyone must open the latest game link to race the Volkswagen Tiguan.');
    this.phase='race';this.startAt=t+(this.track==='motorway'?12000:4500);this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)

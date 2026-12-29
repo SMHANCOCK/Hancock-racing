@@ -15,7 +15,7 @@ function harness(){const rooms=new Map();class Client extends MockSocket {
 const racer=(name,extra={})=>({mode:'online',name,car:'mx5',color:'#dd2222',...extra});
 const ready={ready:true,track:'sunset',laps:1};
 test('Worker health, path, origin and upgrade validation',async()=>{
- const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);assert.equal((await r.json()).service,'hancock-racing-relay');
+ const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);const health=await r.json();assert.equal(health.service,'hancock-racing-relay');assert.equal(health.rosterVersion,7);
  r=await worker.fetch(new Request(base+'/invalid'),{});assert.equal(r.status,404);r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH'),{});assert.equal(r.status,426);
  r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://other.test'}}),{});assert.equal(r.status,403);
  let selected;const ns={idFromName:c=>c,get:c=>{selected=c;return {fetch:()=>new Response('stub')}}};r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://smhancock.github.io'}}),{FAMILY_ROOMS:ns});assert.equal(selected,'ABCDEFGH');assert.equal(await r.text(),'stub');
@@ -57,5 +57,17 @@ test('motorway survival works across four relay sockets, even when the host cras
   snap=await poll(1,11,25000,true);assert.deepEqual(snap.players.map(p=>p.finishPlace),[3,1,2,4]);assert.ok(snap.returnAt);
   for(const client of clients)await client.request('continue');
   snap=await clients[0].request('poll');assert.equal(snap.phase,'lobby');assert.ok(snap.players.every(p=>!p.ready));
+ }finally{h.cleanup()}
+});
+
+test('Tiguan loadout and shared traffic capability survive the relay',async()=>{
+ const h=harness();try{
+ const a=h.make(),b=h.make();
+ const host=await a.request('host',racer('Host',{track:'motorway',laps:1,motorwayProtocol:2,rosterVersion:7,car:'tiguan',color:'#bfc5c9'}));
+ assert.equal(host.players[0].car,'tiguan');assert.equal(host.players[0].rosterVersion,7);
+ await b.request('join',racer('Guest',{code:host.code,motorwayProtocol:2,rosterVersion:7}));
+ const load=await b.request('loadout',{car:'tiguan',color:'#123456'});assert.equal(load.players.find(p=>p.id===load.you).car,'tiguan');
+ for(const t of [a,b])await t.request('ready',{ready:true,track:'motorway',laps:1});
+ const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.car==='tiguan'&&p.rosterVersion===7));
  }finally{h.cleanup()}
 });

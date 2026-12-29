@@ -37,5 +37,5 @@ const road=readFileSync(new URL('./motorway-mayhem.html',import.meta.url),'utf8'
 const pool=road.match(/const garageRoadModels=\[([^\]]+)\]/)?.[1];
 assert.ok(pool?.includes("'galaxy'"));
 assert.ok(pool?.includes("'synergy'"));
-assert.ok(road.includes("pick(['fiesta','focus','estate','zx','galaxy'])"));
+assert.ok(road.includes("pick(['fiesta','focus','estate','zx','galaxy','tiguan'])"));
 console.log('Galaxy roster, recolour topology, existing cars, motorway traffic and LAN/online lobby tests passed.');

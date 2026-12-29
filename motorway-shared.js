@@ -13,11 +13,11 @@ export function sharedRampCenter(s){const t=part(s),base=-LANE*1.5-shoulder(s)-L
 function random(seed,index,salt){let n=(seed^Math.imul(index,0x9e3779b1)^Math.imul(salt,0x85ebca6b))>>>0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return ((n^(n>>>16))>>>0)/4294967296}
 const colors=[0xd5d7d5,0xc1c5c8,0xe6e7e2,0xf2f1eb,0x252b31,0x30353b,0x555e65,0x757e85,0x344557,0x294c74,0x4b7892,0x823b39,0x9b2932,0x49675b,0x8a8073,0xcdb34a,0x45494c];
 const models=['fiesta','focus','estate','sport','zx','clio','synergy','galaxy','galaxy','mini','p406','mx5','mr2','alfa'];
-function spec(seed,n,j,dual){
+function spec(seed,n,j,dual,tiguanTraffic){
  const r=k=>random(seed,n*2+j,k),roll=r(2),type=roll<.18?'lorry':roll<.30?'van':'car',profile=type==='car'&&r(3)<.19?'cautious':r(4)<.32?'erratic':'normal';
- const modelId=type==='car'&&profile!=='cautious'&&r(5)<.33?models[Math.floor(r(6)*models.length)]:null;
+ const modelId=type==='car'&&profile!=='cautious'&&r(5)<.33?(tiguanTraffic&&r(18)<.17?'tiguan':models[Math.floor(r(6)*models.length)]):null;
  const lane=j===1?2:dual?Math.floor(r(8)*2):Math.floor(r(8)*3);
- return {id:'v'+n+':'+j,type,profile,modelId,color:type==='lorry'&&r(9)<.4?0xe2e4df:colors[Math.floor(r(10)*colors.length)],lane,
+ return {id:'v'+n+':'+j,type,profile,modelId,color:modelId==='tiguan'&&r(19)<.55?0xbfc5c9:type==='lorry'&&r(9)<.4?0xe2e4df:colors[Math.floor(r(10)*colors.length)],lane,
   junction:j===0&&lane===0&&r(11)<.20,change:j===0&&r(12)<(profile==='erratic'?.84:profile==='cautious'?.12:.46),
   direction:lane===0?1:lane===2?-1:dual?-1:r(13)<.5?-1:1,
   phase:r(14)*Math.PI*2,period:profile==='erratic'?11+r(15)*4:17+r(15)*8,amp:profile==='cautious'?9:profile==='erratic'?8:5,shift:(r(16)-.5)*8+(j===1?1.8:0),laneShift:r(17)*16};
@@ -58,14 +58,14 @@ function location(o,base,t,dual){
  }
  return {id,s,x,yaw,indicator,speed,kind:'normal'};
 }
-export function sampleSharedTraffic(seed,t,around,back=95,ahead=470){
+export function sampleSharedTraffic(seed,t,around,back=95,ahead=470,tiguanTraffic=false){
  t=Math.max(0,t);const first=Math.floor((around-back-90-FLOW*t)/SPACING)-1,last=Math.ceil((around+ahead-60-FLOW*t)/SPACING)+1,rows=[];
  const include=row=>{if(row.s>=around-back&&row.s<=around+ahead)rows.push(row)};
  for(let n=first;n<=last;n++){
   if(n===-1||n===-2)continue; // safe start grid; never spawn traffic on top of racers
   const base=77+n*SPACING+FLOW*t,dual=random(seed,n,21)<(n>35?.60:n>10?.43:.28);
   for(let j=0;j<(dual?2:1);j++){
-   const o=spec(seed,n,j,dual),pos=location(o,base,t,dual);if(!pos||pos.s<-30)continue;
+   const o=spec(seed,n,j,dual,tiguanTraffic),pos=location(o,base,t,dual);if(!pos||pos.s<-30)continue;
    include({...o,...pos,stationary:false});
   }
  }
