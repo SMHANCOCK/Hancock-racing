@@ -161,7 +161,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const r=await request(action,online?{...data,motorwayProtocol:2,motorwayBonusVersion:1,rosterVersion:8}:{...data,rosterVersion:8});if(epoch!==state.epoch)return;
+   const r=await request(action,online?{...data,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,rosterVersion:8}:{...data,rosterVersion:8});if(epoch!==state.epoch)return;
    // Standalone test pages cannot keep a peer connection across circuit reloads.
    if(onlineJoin&&!shared&&r.track==='motorway'){await transport.request('leave');say('Open the main game link to join a motorway room.');return}
    if(onlineJoin&&!shared&&game.track()!==r.track){await transport.request('leave');if(epoch===state.epoch)game.reloadForLAN('join',{...data,track:r.track,laps:r.laps});return}
@@ -345,7 +345,7 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19059');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','18-19060');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motorway Online HUD - isolated layout preview</title>
+<style>body{margin:0;background:#141719;color:#eef2f4;font:14px/1.5 system-ui,sans-serif;padding:12px;box-sizing:border-box}h1{font-size:18px;margin:0 0 6px}p{margin:3px 0 9px}button{font:inherit;color:white;background:#26353c;border:1px solid #698392;border-radius:5px;padding:6px 12px;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:#0d1114;max-width:1100px;border-radius:6px;color:#e5edf0;margin:8px 0}.preview{overflow:auto;max-width:100%;border:1px solid #b8c1c3;border-radius:5px;width:max-content}iframe{display:block;border:0;background:#182327}a{color:#85c8ec}.pass{color:#9deb87}.fail{color:#ff908b}</style>
+</head><body><h1>Motorway online HUD · isolated layout preview</h1>
+<p>Synthetic racers and local transport only. No real rooms, relay requests, scores or networked multiplayer actions.</p>
+<p id="case"></p><button id="runMatrix">Run 320 / 393 / 412 / 980 px × 2 / 4 racer layout checks</button>
+<pre id="result">Loading actual Motorway Mayhem in a sized iframe…</pre><div id="preview" class="preview"></div>
+<script>
+const params=new URLSearchParams(location.search),version=params.get('v')||'19060',out=document.getElementById('result'),preview=document.getElementById('preview'),previous=sessionStorage.getItem('hancockMotorwayRoom');
+let activeFrame=null,runId=0,savedMock=false;
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+function restore(){if(!savedMock)return;savedMock=false;if(previous===null)sessionStorage.removeItem('hancockMotorwayRoom');else sessionStorage.setItem('hancockMotorwayRoom',previous)}
+addEventListener('pagehide',restore);addEventListener('beforeunload',restore);
+function mockRoom(n){return {track:'motorway',mode:'online',phase:'race',round:1,seed:314,code:'UI-TEST',host:true,you:'preview0',motorwayBonus:true,motorwayDraftVersion:2,startAt:Date.now()+120000,returnAt:0,serverTime:Date.now(),players:Array.from({length:n},(_,i)=>({id:'preview'+i,name:['Racer 1','Racer 2','Long Driver Name','Racer 4'][i],car:'focus',color:'#45494c',slot:i,rosterVersion:8,motorwayProtocol:2,motorwayDraftVersion:2,host:i===0,finish:null,disconnected:false,state:null}))}}
+function prepare(n,w,h){if(activeFrame)activeFrame.remove();restore();let room=mockRoom(n);window.hancockViewport={mobile:true,width:w,height:h,safe:[0,0,0,0]};
+ // Match production persistent shell APIs, but NEVER invoke the real transport.
+ window.hancockLANTransport={attach(){},suspend(){},close(){},request:async()=>({...room,serverTime:Date.now()}),racePoll:async()=>({...room,serverTime:Date.now()})};
+ savedMock=true;sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room,clockOffset:0}));
+ let iframe=document.createElement('iframe');iframe.id='game';iframe.title='Isolated motorway preview';iframe.width=w;iframe.height=h;iframe.style.width=w+'px';iframe.style.height=h+'px';
+ iframe.src='motorway-mayhem.html?online=1&v='+encodeURIComponent(version);
+ preview.append(iframe);activeFrame=iframe;document.getElementById('case').textContent=n+' racers • '+w+' × '+h+' CSS px iframe • build '+version;
+ return iframe;
+}
+function measure(doc,n){const vw=doc.defaultView.innerWidth,vh=doc.defaultView.innerHeight,$=q=>doc.querySelector(q),style=e=>doc.defaultView.getComputedStyle(e),rect=e=>{let x=e.getBoundingClientRect();return {x:x.x,w:x.width,y:x.y,h:x.height,r:x.right,b:x.bottom}},stat=e=>({...rect(e),font:parseFloat(style(e).fontSize),scroll:e.scrollWidth,client:e.clientWidth});
+ const a={vw,vh,hud:rect($('#hud')),upper:rect($('.hudUpper')),over:rect($('#overStat')),best:rect($('#bestStat')),mid:rect($('.hudcenter')),pause:style($('#pause')).display,standings:rect($('#onlineRivals')),rivals:[...doc.querySelectorAll('.onlineRival')].map(stat),buttons:['#left','#right','#brake','#gas'].map(x=>stat($(x))),bottom:rect($('.hudbottom')),speed:stat($('.speed')),adapter:doc.documentElement.className,mode:doc.body.className,scroll:doc.body.scrollWidth};
+ let checks={racers:a.rivals.length===n,hideUnusedPause:a.pause==='none',statWidths:Math.abs(a.over.w-a.best.w)<1,statCentered:Math.abs(a.over.x-(vw-a.best.r))<1,headerCenter:Math.abs(a.mid.x+a.mid.w/2-vw/2)<1,standingsCentered:Math.abs(a.rivals[0].x-(vw-a.rivals[1].r))<1,standingsReadable:a.rivals.every(r=>r.w>vw*.4&&r.font>=12&&r.h>=27),touchTargets:a.buttons.every(r=>r.w>=44&&r.h>=52&&r.scroll<=r.client+2),controlsCentered:Math.abs(a.buttons[0].x-(vw-a.buttons[3].r))<1&&Math.abs(a.speed.x+a.speed.w/2-vw/2)<1,noHorizontalOverflow:a.scroll<=vw+1,roadSpace:(a.bottom.y-a.upper.b)>vh*.48};
+ return {pass:Object.values(checks).every(Boolean),checks,dimensions:{viewport:[vw,vh],stats:[a.over.w,a.best.w],leftRight:[a.over.x,vw-a.best.r],rivals:a.rivals.map(r=>[r.w,r.h,r.font]),buttons:a.buttons.map(r=>[r.w,r.h,r.font]),speed:[a.speed.w,a.speed.h],roadPercent:Math.round((a.bottom.y-a.upper.b)/vh*100),mode:a.mode,adapter:a.adapter}};
+}
+async function runCase(n,w,h,myId){let iframe=prepare(n,w,h);for(let tries=0;tries<120;tries++){if(myId!==runId)throw Error('Cancelled');await pause(150);const d=iframe.contentDocument;if(d?.body?.classList.contains('onlineSurvival')&&!d.getElementById('hud')?.hidden&&d.querySelectorAll('.onlineRival').length===n){await pause(120);restore();return measure(d,n)}}restore();throw Error('Actual game HUD did not initialize within 18 seconds. Check Three.js/asset loading in this browser.')}
+async function run(matrix){const myId=++runId;document.getElementById('runMatrix').disabled=true;out.className='';out.textContent='Running…';let records=[];for(const [w,h,n] of matrix){try{const v=await runCase(n,w,h,myId);records.push({case:w+'×'+h+' '+n+' racers',...v})}catch(e){records.push({case:w+'×'+h+' '+n+' racers',pass:false,error:String(e)})}out.textContent=records.map(v=>(v.pass?'PASS ':'FAIL ')+v.case+'  '+JSON.stringify(v.dimensions||v.error)+'\n'+Object.entries(v.checks||{}).filter(x=>!x[1]).map(x=>x[0]).join(', ')).join('\n');}
+ const pass=records.every(v=>v.pass);out.className=pass?'pass':'fail';out.textContent=(pass?'ALL CHECKS PASSED':'CHECKS FAILED')+'\n'+out.textContent;document.getElementById('runMatrix').disabled=false;window.hudTestResults=records;restore()}
+document.getElementById('runMatrix').onclick=()=>run([[320,568,2],[320,568,4],[393,760,2],[393,760,4],[412,790,2],[412,790,4],[980,1860,2],[980,1860,4]]);
+const n=params.get('n')==='4'?4:2,w=Math.max(320,Math.min(1200,Number(params.get('w'))||393)),h=Math.max(w+100,Math.min(2200,Number(params.get('h'))||760));
+if(params.get('all')==='1')document.getElementById('runMatrix').click();else run([[w,h,n]]);
+</script></body></html>

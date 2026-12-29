@@ -99,7 +99,8 @@ export function smoothMotorwayPose(current,next,dt){
 
 // A draft is a narrow wake behind another moving racer, not adjacent traffic.
 // Strength fades at the edges, and an eased boost never snaps the speed.
-export function motorwayDraftLinks(racers){
+export function motorwayDraftLinks(racers,enhanced=false){
+ const range=enhanced?42:32,width=enhanced?1.8:1.65,ramp=enhanced?16:12;
  const links=[];
  for(const follower of racers){
   if(follower.out||follower.speed<20)continue;
@@ -107,8 +108,8 @@ export function motorwayDraftLinks(racers){
   for(const leader of racers){
    if(leader.id===follower.id||leader.out||leader.speed<20)continue;
    const gap=leader.s-follower.s,lateral=Math.abs(leader.x-follower.x);
-   if(gap<5||gap>=32||lateral>=1.65)continue;
-   const strength=smooth((32-gap)/12)*smooth((1.65-lateral)/.85);
+   if(gap<5||gap>=range||lateral>=width)continue;
+   const strength=smooth((range-gap)/ramp)*smooth((width-lateral)/(enhanced?1.0:.85));
    if(strength>0&&(!best||strength>best.strength))best={follower,leader,gap,strength};
   }
   if(best)links.push(best);
@@ -116,7 +117,28 @@ export function motorwayDraftLinks(racers){
  return links;
 }
 export function motorwayDraftEase(current,target,dt){return mix(current,clamp(target,0,1),1-Math.exp(-Math.max(0,dt)*(target>current?3.2:1.15)))}
-export function motorwayDraftSpeed(strength,braking){return braking?0:3.1*clamp(strength,0,1)}
+// Preserve the original draft in mixed-version rooms. With all updated
+// clients the larger speed gain and short earned carry make a pass possible
+// after steering out of the wake, rather than losing the boost immediately.
+export function motorwayDraftSpeed(strength,braking,enhanced=false){return braking?0:(enhanced?14.5:3.1)*clamp(strength,0,1)}
+export function motorwayDraftAcceleration(strength,enhanced=false){return 7+clamp(strength,0,1)*(enhanced?5:1.6)}
+export function motorwayDraftStep(strength,hold,target,dt,braking,enhanced=false){
+ if(braking)return {strength:0,hold:0};
+ if(!enhanced)return {strength:motorwayDraftEase(strength,target,dt),hold:0};
+ strength=clamp(strength,0,1);target=clamp(target,0,1);dt=Math.max(0,dt);hold=Math.max(0,hold-dt);
+ // Charge rapidly once in a useful wake. Only a substantial, sustained
+ // wake refreshes carry; brushing its edge cannot keep the boost forever.
+ if(target>=strength-.035&&target>=.30){
+  strength=mix(strength,target,1-Math.exp(-dt*4.6));
+  if(strength>=.38&&target>=.38)hold=2.25;
+ }else if(target>strength){
+  strength=mix(strength,target,1-Math.exp(-dt*4.6));
+ }else if(hold<=0){
+  strength=mix(strength,target,1-Math.exp(-dt*.88));
+  if(strength<.015)strength=0;
+ }
+ return {strength,hold};
+}
 // A single small batch of animated line segments in road coordinates. Render
 // the same wake for both cars (including the leader's chase camera).
 export function motorwayWakeSegments(links,time){

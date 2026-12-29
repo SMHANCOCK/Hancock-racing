@@ -371,6 +371,104 @@ body.onlineSurvival .speed small{font-size:clamp(8px,2.5vw,15px);white-space:now
 body.onlineSurvival #bestStat small{font-size:clamp(10px,2.8vw,14px)}
 @media(orientation:landscape) and (max-height:500px){#onlineScores .onlineRow{padding:5px 8px;font-size:12px}#onlineRivals{padding:2px 6px}}
 
+/* Online portrait HUD only: the common mobile grid reserves the solo pause
+   slot and caps standings at desktop pill widths. Online has NO pause, so
+   both score cards and both banks of controls must be truly symmetrical.
+   Width-relative sizing also covers Android browsers using a wide viewport. */
+@media (orientation:portrait) {
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud {
+  --online-edge:clamp(7px,2vw,20px);
+  --logo-size:clamp(50px,14vw,124px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .raceHeader {
+  padding:calc(var(--hrc-safe-t,env(safe-area-inset-top,0px)) + var(--logo-size) + 10px)
+    calc(max(var(--hrc-safe-l,env(safe-area-inset-left,0px)),var(--hrc-safe-r,env(safe-area-inset-right,0px))) + var(--online-edge))
+    clamp(6px,1.65vw,15px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudtop {
+  grid-template-columns:minmax(0,1fr) minmax(0,.86fr) minmax(0,1fr);
+  gap:clamp(5px,1.4vw,14px);align-items:stretch;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudright { display:block;min-width:0; }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud #pause { display:none!important; }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat {
+  display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;
+  max-width:none;min-height:clamp(48px,13vw,118px);padding:clamp(5px,1.4vw,13px) clamp(7px,2.1vw,20px);
+  border-radius:clamp(8px,2.2vw,20px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .statNumber { min-width:0;gap:clamp(2px,1vw,10px); }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat small {
+  font-size:clamp(11px,3.2vw,30px);line-height:1.05;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat strong {
+  min-width:0;font-size:clamp(26px,7.8vw,72px);line-height:.95;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat[data-wide="yes"] strong { font-size:clamp(21px,6.3vw,58px); }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat:not([data-wide="yes"]) .raceIcon {
+  display:block;width:clamp(19px,5.7vw,51px);height:clamp(19px,5.2vw,48px);flex:0 0 auto;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudcenter .runTitle {
+  font-size:clamp(11px,3vw,28px);white-space:normal;line-height:1.05;text-wrap:balance;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudcenter .distance {
+  font-size:clamp(12px,3.45vw,32px);margin-top:clamp(3px,.8vw,8px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #onlineRivals:not([hidden]) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;
+  gap:clamp(5px,1.3vw,12px);
+  padding:clamp(5px,1.2vw,12px)
+    calc(max(var(--hrc-safe-l,env(safe-area-inset-left,0px)),var(--hrc-safe-r,env(safe-area-inset-right,0px))) + var(--online-edge,8px));
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #onlineRivals .onlineRival {
+  width:100%;max-width:none;min-width:0;min-height:clamp(27px,7.6vw,68px);
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:clamp(4px,1.1vw,10px);padding:clamp(4px,1vw,10px) clamp(6px,1.7vw,16px);
+  font-size:clamp(12px,3.25vw,30px);line-height:1.15;border-radius:clamp(6px,1.5vw,14px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #onlineRivals .onlineRival:only-child,
+ html[data-hrc-page="motorway"] body.onlineSurvival #onlineRivals .onlineRival:nth-child(3):last-child {
+  grid-column:1/-1;justify-self:center;width:calc((100% - clamp(5px,1.3vw,12px))/2);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival #onlineRivals .onlineRival b { font-variant-numeric:tabular-nums;white-space:nowrap; }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .hudbottom {
+  grid-template-columns:minmax(0,1fr) minmax(0,.61fr) minmax(0,1fr);gap:clamp(5px,1.3vw,12px);
+  min-height:0;padding:clamp(6px,1.5vw,13px)
+    calc(max(var(--hrc-safe-l,env(safe-area-inset-left,0px)),var(--hrc-safe-r,env(safe-area-inset-right,0px))) + var(--online-edge))
+    calc(var(--hrc-safe-b,env(safe-area-inset-bottom,0px)) + clamp(13px,3vw,28px));
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .hudbottom>.touch-area {
+  min-width:0;width:100%;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .hudbottom .touch {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:clamp(4px,1.1vw,10px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .touch button {
+  min-width:44px;width:100%;height:clamp(52px,16vw,146px);border-radius:clamp(8px,2vw,18px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .touch .pedal {
+  font-size:clamp(10px,3.05vw,28px);letter-spacing:-.045em;white-space:nowrap;
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .steerIcon {
+  width:clamp(25px,7.8vw,70px);height:clamp(25px,7.8vw,70px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .speed {
+  width:100%;height:clamp(52px,16vw,146px);font-size:clamp(29px,9vw,83px);
+ }
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .speed small {
+  font-size:clamp(10px,3vw,27px);line-height:1;
+ }
+}
+@media (orientation:portrait) and (max-width:350px) {
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudtop {grid-template-columns:minmax(0,1fr) minmax(0,.78fr) minmax(0,1fr)}
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat {padding:5px 6px}
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .hudstat:not([data-wide="yes"]) .raceIcon {width:16px;height:17px}
+ html[data-hrc-page="motorway"] body.onlineSurvival:not(.spectating) #hud .hudbottom {--online-edge:5px;grid-template-columns:minmax(0,1fr) minmax(0,.54fr) minmax(0,1fr);gap:4px}
+}
+@media (orientation:portrait) and (max-height:620px) {
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud {--logo-size:clamp(42px,11vw,60px)}
+ html[data-hrc-page="motorway"] body.onlineSurvival #hud .raceHeader {--logo-size:inherit}
+}
+
 /* iOS Safari: match the circuit game's selection and long-press protection. */
 html,body,body *:not(input):not(textarea):not([contenteditable="true"]):not([contenteditable="true"] *){
  -webkit-user-select:none!important;user-select:none!important;
@@ -453,7 +551,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=22';
 import {createGameInput} from './game-input.js';
-import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftEase,motorwayDraftSpeed,motorwayWakeSegments} from './motorway-shared.js?v=6';
+import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration,motorwayWakeSegments} from './motorway-shared.js?v=7';
 import {createRaceStream} from './online-motion.js?v=1';
 let motorwayPending=null;try{if(new URLSearchParams(location.search).get('online')==='1'&&window.parent!==window&&window.parent.hancockLANTransport)motorwayPending=JSON.parse(sessionStorage.getItem('hancockMotorwayRoom')||'null')}catch{}
 const online=!!(motorwayPending?.room?.track==='motorway'&&motorwayPending.room.mode==='online');
@@ -461,8 +559,9 @@ const onlineTransport=online?window.parent.hancockLANTransport:null;
 let onlineRoom=online?motorwayPending.room:null,onlineClock=online?Number(motorwayPending.clockOffset)||0:0,onlineTimer=0,onlineBusy=false,onlineFailures=0,onlineLeaving=false,onlineFinished=false,onlineFinalElapsed=0,onlineConnected=online,onlineStarted=false,onlineHiddenAt=0,onlineSignature='',onlineReturnAt=0;
 let rngState=1,onlineWorldTime=0,onlineFinalPose=null,onlineClockBest=Infinity,watchId=null,watchTimer=0;
 const sharedPassed=new Set(),remoteRacers=new Map();
-let draftStrength=0,wakeLinks=[],wakeLines=null;
+let draftStrength=0,draftHold=0,wakeLinks=[],wakeLines=null;
 const bonusEnabled=()=>online&&onlineRoom?.motorwayBonus===true;
+const enhancedDraft=()=>bonusEnabled()&&onlineRoom?.motorwayDraftVersion===2;
 // The raw counter still travels over the wire. Weighted points are confirmed
 // by the relay; locally pending overtakes display as normal points until acked.
 function shownScore(){
@@ -824,7 +923,7 @@ function updateSharedTraffic(t){
  }
  sharedRoadworks();
 }
-function resetSimulation(active){for(let v of traffic)release(v);traffic.length=0;for(let o of obstacles)o.obj.visible=false;obstacles.length=0;distance=0;offset=0;speed=CRUISE;score=0;steerVel=0;runTime=0;cameraX=0;rngState=online?(Number(onlineRoom.seed)>>>0):1;runSeed=online?(rngState%1000000):Math.floor(trafficRandom()*1000000);spawnId=0;onlineWorldTime=0;sharedPassed.clear();draftStrength=0;wakeLinks=[];if(wakeLines)wakeLines.visible=false;nextShoulder=0;nextWork=1;nextMerge=0;nextExit=0;waveTimer=2.0;toastTime=0;lastWarning='';runEnded=false;
+function resetSimulation(active){for(let v of traffic)release(v);traffic.length=0;for(let o of obstacles)o.obj.visible=false;obstacles.length=0;distance=0;offset=0;speed=CRUISE;score=0;steerVel=0;runTime=0;cameraX=0;rngState=online?(Number(onlineRoom.seed)>>>0):1;runSeed=online?(rngState%1000000):Math.floor(trafficRandom()*1000000);spawnId=0;onlineWorldTime=0;sharedPassed.clear();draftStrength=0;draftHold=0;wakeLinks=[];if(wakeLines)wakeLines.visible=false;nextShoulder=0;nextWork=1;nextMerge=0;nextExit=0;waveTimer=2.0;toastTime=0;lastWarning='';runEnded=false;
  if(scene&&online){const mine=onlineRoom.players.find(p=>p.id===onlineRoom.you);// Clamp only the starting position, using the actual selected car's width.
   // Normal barrier collisions remain active as soon as the race begins.
   const startLimit=Math.max(0,ROAD-playerWidth-.30);
@@ -842,11 +941,12 @@ function hudUpdate(force=false){const shown=shownScore(),best=online?Math.max(sh
 function placePlayer(dt){if(!player)return;player.visible=state!=='spectate';player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)-steerVel*.036;cameraX=lerp(cameraX,worldX(distance,offset*.72),1-Math.exp(-dt*8));camera.position.set(cameraX,5.5,-11.8);camera.lookAt(cameraX*.35+worldX(distance+27)*.32,1.0,18)}
 function update(dt){if(online){runTime=elapsedOnline()/1000;onlineWorldTime=Math.max(onlineWorldTime,runTime)}else runTime+=dt;let pad=input.drive,steer=clamp((Number(keys.ArrowRight||keys.KeyD||touch.right)-Number(keys.ArrowLeft||keys.KeyA||touch.left))+pad.steer,-1,1),gas=keys.KeyW||keys.ArrowUp||touch.gas||pad.gas,brake=keys.KeyS||keys.ArrowDown||touch.brake||pad.brake,d=difficulty(),cruise=CRUISE+d*11,target=brake?24:gas?cruise+7:cruise;
  if(bonusEnabled()){
-  const link=motorwayDraftLinks(activeDraftRacers()).find(v=>v.follower.id===onlineRoom.you);
-  draftStrength=brake?0:motorwayDraftEase(draftStrength,link?.strength??0,dt);
-  target+=motorwayDraftSpeed(draftStrength,brake);
- }
- speed+=clamp(target-speed,-12*dt,(7+draftStrength*1.6)*dt);steerVel=lerp(steerVel,steer*(5.7+d*.45),1-Math.exp(-dt*12));offset+=steerVel*dt;distance+=speed*dt;
+  const link=motorwayDraftLinks(activeDraftRacers(),enhancedDraft()).find(v=>v.follower.id===onlineRoom.you);
+  const draft=motorwayDraftStep(draftStrength,draftHold,link?.strength??0,dt,brake,enhancedDraft());
+  draftStrength=draft.strength;draftHold=draft.hold;
+  target+=motorwayDraftSpeed(draftStrength,brake,enhancedDraft());
+ }else{draftStrength=0;draftHold=0}
+ speed+=clamp(target-speed,-12*dt,motorwayDraftAcceleration(draftStrength,enhancedDraft())*dt);steerVel=lerp(steerVel,steer*(5.7+d*.45),1-Math.exp(-dt*12));offset+=steerVel*dt;distance+=speed*dt;
  if(online)updateSharedTraffic(onlineWorldTime);else{waveTimer-=dt;if(waveTimer<=0&&traffic.length<34){spawnWave();waveTimer=rnd(1.45,2.25)-d*.52}scheduleFeatures();updateTraffic(dt)}scoreCheck();if(state!=='run')return;toastTime-=dt;if(toastTime<=0)$('toast').classList.remove('on');hudTime+=dt;if(hudTime>.095){hudTime=0;hudUpdate()}}
 function resize(){let w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<.9?67:56;camera.updateProjectionMatrix()}
 function loop(now){requestAnimationFrame(loop);let dt=clamp((now-frameTime)/1000,0,.06);frameTime=now;if(orientationBlocked){if(online&&onlineStarted&&state==='run'&&Date.now()-onlineHiddenAt>3500)finish('You left portrait orientation.');return}input.tick(now);
@@ -1062,7 +1162,7 @@ function activeDraftRacers(){
  return racers;
 }
 function updateWake(){
- wakeLinks=bonusEnabled()&&(state==='run'||state==='spectate')?motorwayDraftLinks(activeDraftRacers()):[];
+ wakeLinks=bonusEnabled()&&(state==='run'||state==='spectate')?motorwayDraftLinks(activeDraftRacers(),enhancedDraft()):[];
  if(renderer.isCanvas)return;
  if(!wakeLinks.length){if(wakeLines)wakeLines.visible=false;return}
  if(!wakeLines){
@@ -1152,13 +1252,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19059');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19060');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19059');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19060');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};

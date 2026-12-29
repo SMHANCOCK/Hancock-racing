@@ -88,3 +88,24 @@ test('MG Midget with roster 8 survives real relay protocol; old clients must ref
  const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.car==='midget'&&p.rosterVersion===8));
  }finally{h.cleanup()}
 });
+
+test('strong draft is negotiated equally for all current clients, preserves legacy and leader scoring',async()=>{
+ const h=harness();try{
+ const a=h.make(),old=h.make(),b=h.make();
+ const data={track:'motorway',laps:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,rosterVersion:8};
+ const host=await a.request('host',racer('Host',data));
+ assert.equal(host.motorwayDraftVersion,1);
+ const mixed=await old.request('join',racer('Old guest',{...data,code:host.code,motorwayDraftVersion:undefined}));
+ assert.equal(mixed.motorwayDraftVersion,1);assert.equal(mixed.motorwayBonus,true);
+ await old.request('leave');
+ const joined=await b.request('join',racer('Updated guest',{...data,code:host.code}));
+ assert.equal(joined.motorwayDraftVersion,2);assert.equal(joined.motorwayBonus,true);
+ assert.ok(joined.players.every(p=>p.motorwayDraftVersion===2));
+ for(const t of [a,b])await t.request('ready',{ready:true,track:'motorway',laps:1});
+ const start=await a.request('start');assert.equal(start.motorwayDraftVersion,2);
+ assert.equal(start.motorwayBonus,true);
+ const room=h.rooms.get(host.code).room;room.clock=()=>start.startAt+1000;
+ const snap=await b.request('poll',{round:start.round,state:{score:0,elapsed:1000,finished:false,distance:70,offset:1,speed:78.1,steer:0}});
+ assert.equal(snap.players.find(p=>p.id===snap.you).state.speed,78.1);
+ }finally{h.cleanup()}
+});
