@@ -20,6 +20,19 @@ for(let i=0;i<plain.length;i++){
  else assert.equal(plain[i].c,changed[i].c);
 }
 assert.ok(roof.length>30);assert.ok(stripes.length>10);
+// The green reference has eight thick rounded Minilite spokes, four
+// polished wheel nuts and an inset barrel. Wheel face stays inside tire.
+const miniGroups=[...new Set(plain.filter(f=>f.group).map(f=>JSON.stringify(f.group)))];
+assert.equal(miniGroups.length,4);
+for(const g of miniGroups){
+ const f=plain.filter(q=>q.group&&JSON.stringify(q.group)===g),z=Math.abs(f[0].group.center[2]);
+ assert.equal(f.filter(q=>q.c==='#d5d9d3').length,48);
+ assert.equal(f.filter(q=>q.c==='#b4bfbe').length,32);
+ assert.equal(f.filter(q=>q.c==='#dce2df').length,4);
+ assert.ok(f.every(q=>q.p.every(p=>Math.abs(p[2])<=z+1e-9)));
+}
+assert.deepEqual([...new Set(plain.filter(q=>q.c==='#b7c8cc').map(q=>Math.round(q.p[0][2]*1000)))].sort((a,b)=>a-b),[-276,-92,92,276]);
+
 // Front and rear windscreen pillars must repaint with the body, not roof/chrome.
 const upper=plain.filter(f=>f.p.every(([x,y,z])=>y>.91&&Math.abs(z)>.34&&Math.abs(x)>.43));
 assert.ok(upper.some(f=>f.c===red));
@@ -56,6 +69,6 @@ for(const Room of [LAN,ONLINE]){
 }
 let total=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++)total+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='mr2').length;assert.ok(total>10);
 for(const file of ['index.html','motorway-mayhem.html']){
- const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=19'));
+ const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=20'));
 }
 console.log('Mini independent paints, local/LAN/online loadout compatibility, MR2 geometry and traffic all pass.',{roofFaces:roof.length,stripeFaces:stripes.length,mr2Triangles:createVehicleVisual(THREE,'mr2').userData.triangleCount});

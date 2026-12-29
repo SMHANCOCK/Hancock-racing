@@ -15,7 +15,7 @@ assert.equal(VEHICLE_ROSTER.length,14);
 for(const [id,d] of Object.entries(specs)){
  const car=vehicleInfo(id),repaint='#879dc2',f=rawVehicleFaces(id),r=rawVehicleFaces(id,repaint);
  assert.equal(car.color,d.color);assert.equal(car.length,d.length);assert.equal(VEHICLE_ROSTER.filter(v=>v.id===id).length,1);
- assert.ok(f.length>2500&&f.length<4100,id+' mesh budgets '+f.length);assert.equal(f.length,r.length);
+ assert.ok(f.length>2500&&f.length<(id==='mini'?4500:4100),id+' mesh budgets '+f.length);assert.equal(f.length,r.length);
  assert.ok(f.every(q=>q.p.flat().every(Number.isFinite)&&/^#[a-f0-9]{6}$/i.test(q.c)));
  assert.ok(f.filter(q=>q.c===d.color).length>400);
  for(let i=0;i<f.length;i++){assert.deepEqual(f[i].p,r[i].p);if(f[i].c===car.color)assert.equal(r[i].c,repaint)}
@@ -32,7 +32,7 @@ for(const [id,d] of Object.entries(specs)){
  assert.ok(s.x>d.width*.80&&s.x<d.width*.89+.35,id+' width '+s.x);
  assert.ok(s.z>d.length*.86&&s.z<d.length*.89+.16,id+' length '+s.z);
  assert.ok(s.y>(d.height-.09)*.89&&s.y<(d.height+.10)*.89,id+' height '+s.y);
- assert.ok(model.userData.triangleCount<8200);
+ assert.ok(model.userData.triangleCount<(id==='mini'?8500:8200));
  for(const Room of [LAN,ONLINE]){
   const room=new Room('ABCD2345',()=>1000,{track:'sunset',laps:1,mode:Room===ONLINE?'online':'lan',maxPlayers:4});
   room.register('host',{name:'Host',car:id,color:car.color},true);
@@ -47,5 +47,5 @@ for(const [id,d] of Object.entries(specs)){
  console.log('PASS',id,{triangles:model.userData.triangleCount,bounds:s.toArray()});
 }
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=19'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=20'));
 console.log('All three revised models share the existing garage and traffic roster.');
