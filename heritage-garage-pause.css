@@ -91,3 +91,14 @@
 /* Keep the actual circular Hancock emblem, including on the standalone
    football picker where the original logo image has a square red canvas. */
 #vehiclePicker #garageHancockLogo{border-radius:50%;clip-path:circle(50%);object-fit:contain}
+
+/* Preview is transparent over the single charcoal studio; give the model its own
+   aspect-correct space between the name/logo and the rotation instruction. */
+#vehiclePicker .garagePreview #garagePreviewCanvas{background:transparent!important;mask-image:none!important;-webkit-mask-image:none!important}
+@media (orientation:landscape){
+ #vehiclePicker .garagePreview #garagePreviewCanvas{
+  position:absolute!important;inset:max(40px,23%) 0 max(19px,9%)!important;
+  height:calc(100% - max(40px,23%) - max(19px,9%))!important;width:100%!important;
+ }
+ #vehiclePicker .garageRotateHint{z-index:2;pointer-events:none}
+}

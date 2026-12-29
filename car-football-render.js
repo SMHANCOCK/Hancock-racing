@@ -47,7 +47,7 @@ function ballGeometry(){
 function shadowTexture(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,3,32,32,32);g.addColorStop(0,'rgba(25,39,62,.40)');g.addColorStop(.55,'rgba(25,39,62,.23)');g.addColorStop(1,'rgba(25,39,62,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
 export function createArena(container){
  let renderer;
- try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0xa5cee7);renderer.domElement.setAttribute('aria-label','3D car football pitch');container.append(renderer.domElement)}
+ try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0xa5cee7);renderer.domElement.setAttribute('aria-label','3D car football pitch');container.append(renderer.domElement)}
  catch(e){return createCanvasArena(container)}
  const scene=new THREE.Scene();scene.background=new THREE.Color(0xa7cbe0);scene.fog=new THREE.Fog(0xafcddd,82,220);
  const camera=new THREE.PerspectiveCamera(53,1,.1,280);
@@ -251,10 +251,9 @@ export function createArena(container){
  }
  function garagePreview(canvas,id,paint,yaw){
   if(!garageScene){
-   garageScene=new THREE.Scene();garageScene.background=new THREE.Color(0x24242b);
+   garageScene=new THREE.Scene();garageScene.background=null;
    garageCamera=new THREE.OrthographicCamera(-3,3,1.5,-1.5,.1,40);
    const fill=new THREE.HemisphereLight(0xffe0bc,0x55596e,2.5),sun=new THREE.DirectionalLight(0xffd2a0,2.8),rim=new THREE.DirectionalLight(0xb8d9ff,1.35);sun.position.set(-4,6,5);rim.position.set(4,3,-5);garageScene.add(fill,sun,rim);
-   const floor=plane(garageScene,material(0x393941,.92),0,0,100,100,-.04);
    const shade=mesh(garageScene,new THREE.CircleGeometry(1,36),new THREE.MeshBasicMaterial({color:0x15151a,transparent:true,opacity:.43,depthWrite:false}),0,-.025,0);
    shade.rotation.x=-Math.PI/2;shade.scale.set(1.05,2.2,1);
   }
@@ -262,16 +261,33 @@ export function createArena(container){
   if(key!==garageKey){clearGaragePreview();garageModel=createVehicleVisual(THREE,id,paint);if(!garageModel)return false;garageScene.add(garageModel);garageKey=key}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return false;
   const sz=renderer.getSize(new THREE.Vector2()),aspect=sz.x/Math.max(1,sz.y),desired=w/h,viewAspect=Math.min(aspect,desired);
-  const bounds=new THREE.Box3().setFromObject(garageModel),dim=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),radius=Math.hypot(dim.x,dim.z)/2;
-  const halfY=Math.max(dim.y*.68+.28,radius*1.13/viewAspect);
+  const bounds=new THREE.Box3().setFromObject(garageModel),dim=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const depth=9,rise=3.1;
+  garageCamera.position.set(center.x+Math.sin(yaw)*depth,center.y+rise,center.z+Math.cos(yaw)*depth);garageCamera.lookAt(center);garageCamera.updateMatrixWorld(true);
+  // Project each visible mesh vertex to find the silhouette, not the larger
+  // world-aligned bounding box (which is especially wasteful on wide phones).
+  garageModel.updateMatrixWorld(true);
+  const viewMatrix=new THREE.Matrix4();let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  garageModel.traverseVisible(o=>{
+   const pos=o.isMesh&&o.geometry?.attributes?.position;if(!pos)return;
+   const m=viewMatrix.multiplyMatrices(garageCamera.matrixWorldInverse,o.matrixWorld).elements;
+   for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),u=m[0]*x+m[4]*y+m[8]*z+m[12],v=m[1]*x+m[5]*y+m[9]*z+m[13];
+    minX=Math.min(minX,u);maxX=Math.max(maxX,u);minY=Math.min(minY,v);maxY=Math.max(maxY,v);
+   }
+  });
+  const cropHeight=Math.min(1,aspect/desired),halfY=1.22*Math.max((maxX-minX)*.5/viewAspect,(maxY-minY)*.5/cropHeight,.1);
+  garageCamera.position.addScaledVector(new THREE.Vector3().setFromMatrixColumn(garageCamera.matrixWorld,0),(minX+maxX)*.5);
+  garageCamera.position.addScaledVector(new THREE.Vector3().setFromMatrixColumn(garageCamera.matrixWorld,1),(minY+maxY)*.5);garageCamera.updateMatrixWorld(true);
   Object.assign(garageCamera,{left:-halfY*aspect,right:halfY*aspect,top:halfY,bottom:-halfY});garageCamera.updateProjectionMatrix();
-  garageCamera.position.set(Math.sin(yaw)*9,center.y+3.1,Math.cos(yaw)*9);garageCamera.lookAt(center.x,center.y+.12,center.z);
+  
+  const previousAlpha=renderer.getClearAlpha();
   try{
-   renderer.render(garageScene,garageCamera);
+   renderer.setClearAlpha(0);renderer.render(garageScene,garageCamera);
    const src=renderer.domElement,cw=Math.min(src.width,src.height*desired),ch=Math.min(src.height,src.width/desired);
    canvas.width=Math.max(1,Math.round(w*1.25));canvas.height=Math.max(1,Math.round(h*1.25));
    canvas.getContext('2d').drawImage(src,(src.width-cw)/2,(src.height-ch)/2,cw,ch,0,0,canvas.width,canvas.height);return true;
-  }catch(e){return false}
+  }catch(e){return false}finally{renderer.setClearAlpha(previousAlpha)}
  }
  return {draw,resize,garagePreview,clearGaragePreview,clear(){for(const c of cars.values())disposeCar(c);cars.clear();tracks.count=0;trackIndex=trackCount=0;wheelPos.clear();previousPhase='';updateNets(null);initialized=false},kind:'3D'};
 }
@@ -298,7 +314,7 @@ function createCanvasArena(container){
 
 
 // Tiny transparent 3/4-view of the actual roster mesh, with team paint.
-export function drawScorerCar(canvas,id,team,defaultPaint=null,yaw=-.99){
+export function drawScorerCar(canvas,id,team,defaultPaint=null,yaw=-.99,zoom=1){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!id||!defaultPaint&&!TEAM_COLOURS[team])return false;
  const paint=defaultPaint||TEAM_COLOURS[team],faces=rawVehicleFaces(id,paint,defaultPaint?undefined:{roofColor:paint,stripeColor:paint});
@@ -319,7 +335,7 @@ export function drawScorerCar(canvas,id,team,defaultPaint=null,yaw=-.99){
   rows.push({pts,depth:pts.reduce((n,p)=>n+p[2],0)/pts.length,color});
  }
  if(!rows.length)return false;
- const w=canvas.width,h=canvas.height,scale=Math.min(w*.92/Math.max(.01,maxX-minX),h*.88/Math.max(.01,maxY-minY));
+ const w=canvas.width,h=canvas.height,scale=zoom*Math.min(w*.92/Math.max(.01,maxX-minX),h*.88/Math.max(.01,maxY-minY));
  const mx=(minX+maxX)/2,my=(minY+maxY)/2;
  rows.sort((a,b)=>a.depth-b.depth);
  for(const r of rows){

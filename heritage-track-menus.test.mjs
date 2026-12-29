@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';imp
 const html=readFileSync('index.html','utf8'),garage=readFileSync('garage-client.js','utf8'),css=readFileSync('heritage-track-menus.css','utf8');
 const shell=readFileSync('play.html','utf8');
 assert.match(shell,/index\.html/,'Play shell still enters circuit client');
-assert.match(html,/href="heritage-track-menus\.css(?:\?v=1)?"/);
+assert.match(html,/href="heritage-track-menus\.css(?:\?v=\d+)?"/);
 for(const id of ['mapMenu','menuHome','mapBack','modeHeading','chooseSunset','chooseLondon','chooseCliff','shotSunset','shotMetro','shotCliff','boardModal','boardCard','boardTrack','boardCategory','boardRefresh','boardClose','boardRows','boardMsg','again','goHome','trialBoard']){
  assert.ok(html.includes('id="'+id+'"'),'missing '+id);
 }

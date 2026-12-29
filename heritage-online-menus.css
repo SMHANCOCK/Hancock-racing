@@ -697,3 +697,28 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
  #lanDialog.heritageOnline.lanHostScreen #lanHostLaps{min-height:38px!important;}
  #lanDialog.heritageOnline.lanHostScreen .lanJoinCar{grid-template-rows:auto auto 125px auto!important;}
 }
+
+/* Heritage lobby: keep the circuit's artwork and details joined edge-to-edge. */
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuit {
+  overflow:hidden!important;background:var(--ho-dark)!important;gap:0!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitArt {
+  margin:0!important;border-radius:0!important;width:100%!important;
+}
+#lanDialog.heritageOnline.lanLobbyScreen .lanLobbyCircuitInfo {
+  margin:0!important;border-radius:0!important;min-width:0!important;
+  width:100%!important;box-sizing:border-box!important;
+}
+/* Opaque badge tiles on cream backgrounds; no screen blending or clipped tile edges. */
+#lanDialog.heritageOnline:is(.lanLobbyScreen,.lanHostScreen) :is(.lanLobbyBrand,.lanJoinCarBadge)[data-brand] {
+  background:var(--ho-dark)!important;border:1px solid var(--ho-rule)!important;
+  border-radius:5px!important;clip-path:none!important;mix-blend-mode:normal!important;
+  filter:none!important;object-fit:contain!important;object-position:center!important;
+  padding:3px!important;box-sizing:border-box!important;
+}
+#lanDialog.heritageOnline:is(.lanLobbyScreen,.lanHostScreen) :is(.lanLobbyBrand,.lanJoinCarBadge)[data-brand=ford] {
+  content:url('menu-assets/heritage-ford-badge.png');
+}
+#lanDialog.heritageOnline:is(.lanLobbyScreen,.lanHostScreen) :is(.lanLobbyBrand,.lanJoinCarBadge)[data-brand=peugeot] {
+  content:url('menu-assets/heritage-peugeot-badge.png');
+}

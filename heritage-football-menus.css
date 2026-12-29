@@ -116,3 +116,9 @@ body.integrated-football #lobby #lobbyMainReturn{flex:0 0 37%;font-size:clamp(10
  #result .finalScore>div{padding:10px;min-height:80px}
  #result .resultPlayers b{font-size:14px}
 }
+
+/* Offline bots use the same lobby without room-code or host-only controls. */
+body.offline-football #lobby .brand{grid-template-columns:auto minmax(0,1fr);grid-template-areas:'logo title'}
+body.offline-football #lobby #lobbyMainReturn{flex:0 0 37%;font-size:clamp(10px,1.3vw,19px)}
+body.offline-football #result .lobbyFooter:has(#resultBack[hidden]):has(#rematch[hidden]){display:none}
+@media(orientation:portrait){body.offline-football #lobby #lobbyMainReturn{flex:1 1 100%}}

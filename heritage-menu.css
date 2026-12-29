@@ -261,3 +261,35 @@
   background:#fffdf8;color:#242323;border:1px solid #beb6a8;border-radius:5px;box-shadow:none;min-height:44px;
 }
 #controllerLanExit #controllerExitConfirm {background:#b31827;color:white;border-color:#b31827;}
+
+/* Five modes, two balanced rows: racing modes above and football/online
+   below. This preserves the compact landscape geometry of the Heritage home. */
+#menu:not(.finished) #panel #menuHome .modeGrid {
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+}
+#menu:not(.finished) #panel #menuHome .modeGrid > .modeCard {grid-column:span 2;}
+#menu:not(.finished) #panel #menuHome .modeGrid > :is(#footballMode,#lanMode){grid-column:span 3;}
+#menu:not(.finished) #panel #menuHome #footballMode {
+  --heritage-art:url('menu-assets/offline-football.webp');
+  --heritage-index:'04';
+  text-decoration:none;
+}
+#menu:not(.finished) #panel #menuHome #lanMode {--heritage-index:'05';}
+#menu:not(.finished) #panel #menuHome .modeGrid > :is(#race,#trial,#motorwayMode) strong {
+  font-size:clamp(18px,min(2.8vw,5.7vh),42px)!important;
+}
+@media(orientation:landscape) and (max-height:450px) {
+  #menu:not(.finished) #panel #menuHome .modeGrid > :is(#race,#trial,#motorwayMode) strong {
+    font-size:clamp(16px,min(3.2vw,5.3vh),26px)!important;
+  }
+}
+@media(orientation:portrait) {
+  #menu:not(.finished) #panel #menuHome .modeGrid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+  #menu:not(.finished) #panel #menuHome .modeGrid > :is(.modeCard,#footballMode) {grid-column:span 1;}
+  #menu:not(.finished) #panel #menuHome .modeGrid > #lanMode {grid-column:span 2;}
+  #menu:not(.finished) #panel #menuHome .modeGrid > :is(#race,#trial,#motorwayMode) strong {
+    font-size:clamp(20px,5.3vw,32px)!important;
+  }
+}

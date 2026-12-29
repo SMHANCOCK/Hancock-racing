@@ -266,3 +266,27 @@
 @media(orientation:portrait) and (max-width:420px){
  #boardModal.boardVisible #boardCard .heritageBoardFilter>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 }
+
+/* Lap times: the legacy "paper slips" transform, gold outline and shadow
+   targeted every tr (including the now-visible thead). Reset both sections
+   to a normal table grid so heading cells and timing data share columns. */
+#boardModal.boardVisible #boardCard #boardRows :is(thead,tbody){
+ transform:none!important;filter:none!important;box-shadow:none!important;
+}
+#boardModal.boardVisible #boardCard #boardRows :is(thead,tbody) tr{
+ position:static!important;transform:none!important;transform-origin:initial!important;
+ filter:none!important;box-shadow:none!important;border:0!important;outline:0!important;
+}
+#boardModal.boardVisible #boardCard #boardRows thead,
+#boardModal.boardVisible #boardCard #boardRows thead tr,
+#boardModal.boardVisible #boardCard #boardRows thead th{
+ background:var(--ht-ink)!important;color:var(--ht-cream)!important;
+ border:0!important;outline:0!important;box-shadow:none!important;
+}
+#boardModal.boardVisible #boardCard #boardRows :is(th,td){
+ box-sizing:border-box;text-align:left!important;vertical-align:middle!important;
+ padding-inline:clamp(5px,1vw,16px)!important;
+}
+#boardModal.boardVisible #boardCard #boardRows :is(th,td):first-child{
+ text-align:center!important;
+}

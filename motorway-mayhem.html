@@ -481,7 +481,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 #garageBrandLogo[data-brand=mg],#lanDialog img[data-brand=mg],#lanDialog .lanResultBrand[alt=MG]{object-fit:cover;clip-path:none;background:none;border:0;border-radius:0;padding:0}
 #garageBrandLogo[data-brand=volkswagen]{padding:0;background:none;object-fit:cover;clip-path:circle(47.6% at 50% 50%)}
 </style>
-<link rel="stylesheet" href="mobile-layout.css?v=4"><link rel="stylesheet" href="heritage-motorway.css?v=2"><script defer src="mobile-layout.js?v=4"></script><link rel="stylesheet" href="heritage-garage-pause.css?v=2">
+<link rel="stylesheet" href="mobile-layout.css?v=4"><link rel="stylesheet" href="heritage-motorway.css?v=2"><script defer src="mobile-layout.js?v=4"></script><link rel="stylesheet" href="heritage-garage-pause.css?v=3">
 </head>
 <body>
 <canvas id="view"></canvas><div id="remoteTags" aria-hidden="true"></div>
@@ -1013,7 +1013,7 @@ function setupGarageScene(){
  sun.position.set(-4,6,5);rim.position.set(4,3,-5);garageScene.add(fill,sun,rim);
 }
 // Software fallback draws the same 3D garage mesh when WebGL is unavailable.
-function softwareGarageImage(target,group,yaw){
+function softwareGarageImage(target,group,yaw,zoom=1){
  const ctx=target.getContext('2d');if(!ctx)return false;ctx.clearRect(0,0,target.width,target.height);
  group.updateMatrixWorld(true);let tris=[],minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
  const sy=Math.sin(yaw),cy=Math.cos(yaw),se=.32,ce=Math.sqrt(1-se*se),vec=new THREE.Vector3(),rgb=new THREE.Color(),shadeCache=new Map();
@@ -1031,27 +1031,28 @@ function softwareGarageImage(target,group,yaw){
   }
  });
  if(!tris.length)return false;
- const scale=Math.min(target.width*.90/Math.max(.01,maxX-minX),target.height*.82/Math.max(.01,maxY-minY)),cx=(minX+maxX)/2,cyy=(minY+maxY)/2;
+ const scale=zoom*Math.min(target.width*.90/Math.max(.01,maxX-minX),target.height*.82/Math.max(.01,maxY-minY)),cx=(minX+maxX)/2,cyy=(minY+maxY)/2;
  tris.sort((a,b)=>a.z-b.z);
  for(const t of tris){ctx.beginPath();ctx.moveTo(target.width/2+(t.a[0]-cx)*scale,target.height/2-(t.a[1]-cyy)*scale);ctx.lineTo(target.width/2+(t.b[0]-cx)*scale,target.height/2-(t.b[1]-cyy)*scale);ctx.lineTo(target.width/2+(t.c[0]-cx)*scale,target.height/2-(t.c[1]-cyy)*scale);ctx.closePath();ctx.fillStyle=t.color;ctx.fill()}
  return true
 }
-function garageImage(target,group,yaw){
+function garageImage(target,group,yaw,zoom=1){
  if(!renderer||!group||!target.width||!target.height)return false;
- if(renderer.isCanvas)return softwareGarageImage(target,group,yaw);
+ if(renderer.isCanvas)return softwareGarageImage(target,group,yaw,zoom);
  setupGarageScene();const ctx=target.getContext('2d');if(!ctx)return false;
  const prior=renderer.getSize(new THREE.Vector2()),alpha=renderer.getClearAlpha(),w=target.width,h=target.height,aspect=w/h;
  let ok=false;garageScene.add(group);group.updateMatrixWorld(true);
  try{
   const bounds=new THREE.Box3().setFromObject(group),dim=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),radius=Math.hypot(dim.x,dim.z)/2,
    projectedWidth=Math.abs(Math.cos(yaw))*dim.x+Math.abs(Math.sin(yaw))*dim.z,
-   halfY=Math.max((dim.y+radius*.58)*.60,projectedWidth*.57/aspect)+.12;
+   pitch=Math.atan2(3,9),projectedHeight=Math.cos(pitch)*dim.y+Math.sin(pitch)*(Math.abs(Math.sin(yaw))*dim.x+Math.abs(Math.cos(yaw))*dim.z),
+   halfY=zoom===1?Math.max((dim.y+radius*.58)*.60,projectedWidth*.57/aspect)+.12:Math.max(projectedWidth*.5/aspect,projectedHeight*.5)/zoom;
   garageCamera.left=-halfY*aspect;garageCamera.right=halfY*aspect;garageCamera.top=halfY;garageCamera.bottom=-halfY;garageCamera.updateProjectionMatrix();
   garageCamera.position.set(center.x+Math.sin(yaw)*9,center.y+3,center.z+Math.cos(yaw)*9);garageCamera.lookAt(center);
   renderer.setSize(w,h,false);renderer.setClearAlpha(0);renderer.render(garageScene,garageCamera);ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0,w,h);ok=true;
  }catch(e){console.warn('Garage preview fallback',e)}
  finally{garageScene.remove(group);renderer.setClearAlpha(alpha);renderer.setSize(prior.x,prior.y,false)}
- return ok||softwareGarageImage(target,group,yaw)
+ return ok||softwareGarageImage(target,group,yaw,zoom)
 }
 function garageThumbnail(id,colour,target,yaw=-1.45,livery){
  const key=id+'|'+colour+'|'+vehicleLiveryKey(id,livery)+'|'+yaw+'|'+target.width+'x'+target.height,ctx=target.getContext('2d');if(!ctx)return;
@@ -1077,7 +1078,7 @@ function queueGaragePreview(){if(garagePreviewQueued)return;garagePreviewQueued=
  garagePreviewQueued=false;if($('vehiclePicker').hidden||!draft)return;
  const c=$('garagePreviewCanvas'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const key=draft.id+'|'+draft.color+'|'+vehicleLiveryKey(draft.id,draft);if(key!==garageViewKey){disposeGarageGroup(garageViewGroup);garageViewGroup=createGarageGroup(draft.id,draft.color,draft);garageViewKey=key}
- c.width=Math.round(Math.min(900,w*1.4));c.height=Math.round(Math.min(600,h*1.4));garageImage(c,garageViewGroup,garageYaw);
+ c.width=Math.round(Math.min(900,w*1.4));c.height=Math.round(Math.min(600,h*1.4));garageImage(c,garageViewGroup,garageYaw,.82);
 })}
 function queueGarageThumbs(){
  if(!draft)return;
@@ -1260,13 +1261,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19069');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19070');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19069');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19070');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
