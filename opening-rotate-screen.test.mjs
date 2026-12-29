@@ -1,0 +1,18 @@
+import {readFileSync,existsSync} from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+const html=readFileSync('index.html','utf8'),css=readFileSync('heritage-menu.css','utf8');
+const notice=html.slice(html.indexOf('<section id="rotateNotice"'),html.indexOf('</section>',html.indexOf('<section id="rotateNotice"'))+10);
+assert.match(notice,/src="menu-assets\/hancock-logo\.webp"/);assert.ok(existsSync('menu-assets/hancock-logo.webp'));
+assert.equal((notice.match(/<button\b/g)||[]).length,1);assert.doesNotMatch(notice,/<a\b|PLAY MOTORWAY MAYHEM|VIEW LAP TIMES/);
+assert.match(notice,/id="landscapeBtn"[^>]*>[\s\S]*?GO FULLSCREEN/);
+assert.match(css,/#rotateNotice #landscapeBtn[\s\S]*?min-height:52px/);
+assert.doesNotMatch(html,/id="portraitMotorwayBtn"|id="portraitBoardBtn"|\$\('portraitBoardBtn'\)/);
+const script=html.slice(html.indexOf('/* Bind before the 3D module loads'),html.indexOf('</script>',html.indexOf('/* Bind before the 3D module loads')));
+let handler,fullscreen=0,locked=0,status={hidden:true,textContent:''};
+const button={addEventListener:(k,fn)=>{assert.equal(k,'click');handler=fn}},parentDoc={},root={ownerDocument:parentDoc,requestFullscreen:async function(){assert.equal(this,root);fullscreen++;parentDoc.fullscreenElement=root}};
+const win={parent:{document:{documentElement:root}}};
+const ctx={window:win,document:{getElementById:id=>id==='landscapeBtn'?button:status},screen:{orientation:{lock:async mode=>{assert.equal(mode,'landscape');locked++}}}};
+vm.runInNewContext(script,ctx);
+assert.equal(typeof handler,'function');await handler();assert.equal(fullscreen,1);assert.equal(locked,1);assert.equal(status.hidden,true);
+await handler();assert.equal(fullscreen,1);assert.equal(locked,2);
+ctx.screen.orientation.lock=async()=>{throw Error('unsupported')};await handler();assert.equal(status.hidden,false);assert.match(status.textContent,/Rotate your phone/);
+console.log('PASS actual opening logo, single action, early fullscreen parent shell handler, orientation lock and fallback.');

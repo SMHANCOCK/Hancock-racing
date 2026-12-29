@@ -235,22 +235,63 @@
 #menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus {color:#836119;}
 #menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus::before {content:'!';}
 
-/* Matching orientation and online leave prompts without changing visibility,
-   controls, keyboard navigation, or the portrait motorway shortcut. */
+/* Heritage opening splash: actual racing logo, one clear orientation
+   illustration and exactly one action. The existing portrait guard controls
+   visibility and the shared safe-area adapter controls the screen bounds. */
 #rotateNotice {
-  background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
-  color:#242323!important;border-top:7px solid #b31827;
+  background:linear-gradient(0deg,#11161de8,#11161d86 55%,#11161dbe),url('hancock-track-art/sunset-circuit.jpg') center/cover no-repeat!important;
+  color:#242323!important;border-top:0;
+  justify-content:safe center;align-items:center;
+  overflow-x:hidden!important;overflow-y:auto!important;
 }
-#rotateNotice strong {font:italic 700 clamp(30px,8vw,52px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:#242323!important;}
-#rotateNotice p {color:#69645d;font-weight:600;line-height:1.45;}
-#rotateNotice :is(#portraitMotorwayBtn,#portraitBoardBtn,#landscapeBtn) {
-  display:inline-flex;align-items:center;justify-content:center;
-  max-width:100%;min-width:min(290px,85vw);min-height:48px;
-  background:#fffdf8!important;color:#242323!important;border:1px solid #beb6a8!important;border-radius:5px!important;box-shadow:none!important;
-  font:800 14px/1.2 system-ui,Arial,sans-serif!important;letter-spacing:.065em;text-transform:uppercase;
+#rotateNotice .heritageRotateCard {
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;
+  width:min(100%,92vw,410px);min-width:0;flex:none;gap:clamp(8px,1.7dvh,16px);
+  padding:clamp(19px,4.4dvh,40px) clamp(18px,5.5vw,33px) clamp(22px,4.5dvh,42px);
+  border:1px solid #b7b0a4;border-top:5px solid #b31827;border-radius:10px;
+  background:linear-gradient(120deg,#e7e1d5,#fff9ed 68%,#e9e3d7);
+  box-shadow:0 18px 60px #0009;text-align:center;
 }
-#rotateNotice #portraitMotorwayBtn {background:#b31827!important;color:white!important;border-color:#b31827!important;}
-#rotateNotice :is(a,button):focus-visible {outline:3px solid #b31827;outline-offset:3px;}
+#rotateNotice .rotateBrandLogo {
+  width:clamp(83px,24vw,124px);height:clamp(83px,24vw,124px);
+  display:block;object-fit:contain;border-radius:50%;clip-path:circle(50%);
+  box-shadow:0 4px 12px #0003;
+}
+#rotateNotice .rotateWordmark {
+  color:#69645d;font:800 clamp(10px,3.1vw,13px)/1.25 system-ui,Arial,sans-serif;
+  letter-spacing:.16em;white-space:nowrap;
+}
+#rotateNotice .rotateIllustration {
+  display:block;width:min(100%,230px);height:clamp(92px,16.5dvh,145px);flex:none;
+  margin:clamp(2px,1.4dvh,12px) 0 0;
+}
+#rotateNotice #rotateHeading {
+  color:#242323!important;font:italic 700 clamp(30px,8.6vw,43px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif;
+  margin:0;letter-spacing:0;text-shadow:none;text-wrap:balance;
+}
+#rotateNotice p {
+  max-width:260px;color:#69645d;font:600 clamp(13px,3.6vw,15px)/1.45 system-ui,Arial,sans-serif;
+  margin:0;text-wrap:balance;
+}
+#rotateNotice #landscapeBtn {
+  width:100%;max-width:100%;min-width:0;min-height:52px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  margin-top:clamp(5px,1.7dvh,15px);padding:12px 14px;
+  background:#b31827!important;color:white!important;border:1px solid #9b1121!important;border-radius:5px!important;box-shadow:0 4px 0 #85121f!important;
+  font:800 clamp(13px,3.8vw,16px)/1.2 system-ui,Arial,sans-serif!important;
+  letter-spacing:.065em;text-transform:uppercase;
+}
+#rotateNotice #landscapeBtn:focus-visible {outline:3px solid #242323;outline-offset:4px;}
+#rotateNotice #landscapeBtn:active {transform:translateY(2px);box-shadow:0 2px 0 #85121f!important;}
+#rotateNotice #rotateFullscreenStatus:not([hidden]){color:#873523;font-size:12px;}
+@media (max-height:520px) and (orientation:portrait) {
+ #rotateNotice .heritageRotateCard {gap:7px;padding:14px 18px 18px}
+ #rotateNotice .rotateBrandLogo {width:70px;height:70px}
+ #rotateNotice .rotateIllustration {height:86px;margin:0}
+ #rotateNotice #rotateHeading {font-size:clamp(28px,8vw,34px)}
+ #rotateNotice #landscapeBtn {min-height:48px;margin-top:3px;}
+}
+
 #controllerLanExit .controllerEditorCard {
   color:#242323;background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf);
   border:1px solid #beb6a8;border-top:5px solid #b31827;border-radius:9px;box-shadow:0 15px 55px #0009;
