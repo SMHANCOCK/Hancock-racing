@@ -1,0 +1,89 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {FIELD,STEP,createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral} from './football-engine.js';
+import {FootballRoom} from './football-room.js';
+import worker,{FamilyRoom} from './worker.js';
+import {createSocketTransport} from '../online-socket.js';
+const humans=[{id:'r',name:'Red Human',team:'red',car:'focus'},{id:'b',name:'Blue Human',team:'blue',car:'midget'}];
+const make=()=>createMatch(humans,{teamSize:1,duration:60});
+const play=()=>{const s=make();for(let i=0;i<185;i++)stepMatch(s);assert.equal(s.phase,'play');return s};
+const allFinite=s=>[s.ball,...s.cars].every(v=>['x','z','vx','vz'].every(k=>Number.isFinite(v[k])));
+test('kickoff, drive input, snow steering, collision with a giant ball, no client score authority',()=>{
+ const s=play(),red=s.cars[0];let before=red.z;
+ setInput(s,'r',{throttle:1,steer:0,x:37,score:999});
+ for(let i=0;i<130;i++)stepMatch(s);
+ assert.ok(red.z>before+7);assert.ok(s.ball.z>1);assert.ok(s.ball.vz>0);assert.equal(s.score.red,0);
+ setInput(s,'r',{throttle:1,steer:1});const yaw=red.yaw;for(let i=0;i<20;i++)stepMatch(s);assert.notEqual(red.yaw,yaw);
+ assert.ok(allFinite(s));
+});
+test('oriented car collisions separate vehicles and apply reciprocal impulse',()=>{
+ const s=play(),[a,b]=s.cars;a.x=b.x=6;a.z=-1.5;b.z=1.5;a.vz=13;b.vz=-11;s.ball.x=20;
+ for(let i=0;i<3;i++)stepMatch(s);assert.ok(b.z-a.z>3.3);assert.ok(a.vz<13);assert.ok(b.vz>-11);assert.ok(allFinite(s));
+});
+test('walls, posts, whole ball crosses line, one goal only and reset',()=>{
+ const s=play(),B=s.ball;B.x=FIELD.halfWidth-1.7;B.vx=25;stepMatch(s);assert.ok(B.vx<0);assert.ok(B.x<=FIELD.halfWidth-FIELD.ballRadius);
+ B.x=FIELD.goalHalf;B.z=FIELD.halfLength-1.1;B.vz=28;B.vx=0;stepMatch(s);assert.ok(B.vz<=0||B.x<FIELD.goalHalf);assert.equal(s.score.red,0);
+ B.x=0;B.z=FIELD.halfLength+.1;B.vx=0;B.vz=0;stepMatch(s);assert.equal(s.score.red,0);
+ B.z=FIELD.halfLength+FIELD.ballRadius-.1;B.vz=20;stepMatch(s);assert.equal(s.score.red,1);assert.equal(s.phase,'goal');
+ for(let i=0;i<160;i++)stepMatch(s);assert.equal(s.score.red,1);assert.equal(s.phase,'countdown');assert.equal(B.z,0);assert.equal(B.x,0);
+});
+test('opposite goal, full-time, golden goal and draw after bounded overtime',()=>{
+ let s=play();s.remaining=.01;stepMatch(s);assert.equal(s.overtime,true);assert.equal(s.phase,'countdown');assert.equal(s.remaining,90);
+ for(let i=0;i<181;i++)stepMatch(s);s.ball.x=0;s.ball.z=-FIELD.halfLength-FIELD.ballRadius+.05;s.ball.vz=-25;stepMatch(s);assert.equal(s.phase,'finished');assert.equal(s.winner,'blue');assert.equal(s.score.blue,1);
+ s=play();s.score.red=1;s.remaining=.01;stepMatch(s);assert.equal(s.phase,'finished');assert.equal(s.winner,'red');
+ s=play();s.overtime=true;s.remaining=.01;stepMatch(s);assert.equal(s.winner,null);assert.equal(s.phase,'finished');
+});
+test('AI attacks, defends, scores in a full simulated 2v2 and snapshots are deterministic',()=>{
+ const a=createMatch(makeTeams([],2),{duration:180}),b=createMatch(makeTeams([],2),{duration:180});
+ for(let i=0;i<25000&&a.phase!=='finished';i++){stepMatch(a);stepMatch(b);assert.ok(allFinite(a))}
+ assert.equal(a.phase,'finished');assert.ok(a.score.red+a.score.blue>=1);assert.ok(a.cars.every(c=>c.touches>0));assert.deepEqual(matchSnapshot(a),matchSnapshot(b));
+});
+const p=(name,extra={})=>({name,car:'focus',footballProtocol:1,teamSize:2,duration:60,...extra});
+test('team switching, captain assignment, bot fill, host settings and shared snapshots',()=>{
+ let now=10000;const r=new FootballRoom('ABCD2345',()=>now,{teamSize:2,duration:60});
+ let a=r.register('a',p('Steve'),true),b=r.register('b',p('Josie'));
+ assert.equal(a.players[0].team,'red');assert.equal(b.players.find(q=>q.id===b.you).team,'blue');
+ assert.throws(()=>r.register('bad',{name:'Wrong mode'}),/Car Football/);
+ r.act('b','team',{team:'red'});assert.equal(r.snapshot('a').players.filter(x=>x.team==='red').length,2);
+ r.act('a','ready',{ready:true});r.act('b','ready',{ready:true});assert.throws(()=>r.act('a','start'),/Move players/);
+ r.act('b','team',{team:'blue'});assert.equal(r.snapshot('a').players.some(q=>q.ready),false);
+ assert.throws(()=>r.act('b','config',{duration:120}),/host/);
+ r.act('a','ready',{ready:true});r.act('b','ready',{ready:true});
+ assert.throws(()=>r.act('b','start'),/host/);
+ const start=r.act('a','start');assert.equal(start.match.cars.length,4);assert.equal(start.match.cars.filter(c=>c.bot).length,2);
+ assert.equal(start.players.filter(c=>c.captain).length,2);
+ for(let i=0;i<70;i++){now+=50;r.act('a','poll',{round:start.round,input:{throttle:1}});r.act('b','poll',{round:start.round,input:{throttle:1}})}
+ const one=r.snapshot('a').match,two=r.snapshot('b').match;assert.deepEqual(one,two);assert.equal(one.phase,'play');assert.ok(one.cars.find(c=>c.id===a.you).z>-13);
+ r.drop('b');assert.equal(r.snapshot('a').match.cars.find(c=>c.id===b.you).bot,true);
+ r.match.score.red=1;r.match.remaining=.01;now+=50;r.act('a','poll',{round:start.round});assert.equal(r.phase,'results');
+ now+=14001;r.act('a','poll',{});assert.equal(r.phase,'lobby');assert.equal(r.players.size,1);assert.equal(r.snapshot('a').players[0].ready,false);
+});
+class MockSocket{
+ constructor(){this.readyState=0;this.listeners=new Map()}addEventListener(event,fn){const arr=this.listeners.get(event)||[];arr.push(fn);this.listeners.set(event,arr)}
+ emit(event,data={}){for(const fn of this.listeners.get(event)||[])fn(data)}
+ send(data){if(this.readyState!==1)throw Error('closed');queueMicrotask(()=>this.peer.emit('message',{data}))}
+ close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=this.peer.readyState=3;queueMicrotask(()=>{this.emit('close',{code,reason});this.peer.emit('close',{code,reason})})}
+}
+test('real Worker and WebSocket RPC: 4 clients, wrong-mode guard, input, shared goal, automatic lobby return',async()=>{
+ const realNow=Date.now,rooms=new Map();class Client extends MockSocket{
+  constructor(url){super();const code=new URL(url).pathname.split('/').pop();let room=rooms.get(code);if(!room){room=new FamilyRoom({},{});rooms.set(code,room)}
+   const server=new MockSocket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
+ }
+ const makeTransport=()=>createSocketTransport({endpoint:'https://football-test.workers.dev',WebSocketClass:Client,timeout:500}),clients=Array.from({length:5},makeTransport);
+ try{
+  const host=await clients[0].request('host',p('Steve')),code=host.code;
+  await assert.rejects(()=>clients[4].request('join',{code,name:'Circuit racer'}),/different game mode/);
+  for(let i=1;i<4;i++)await clients[i].request('join',p('Player '+i,{code}));
+  for(let i=0;i<4;i++)await clients[i].request('ready',{ready:true});
+  const s=await clients[0].request('start',{});assert.equal(s.match.cars.length,4);assert.ok(s.match.cars.every(c=>!c.bot));
+  const room=rooms.get(code).room;let now=realNow();Date.now=()=>now;room.clock=()=>now;room.lastTick=now;
+  for(let i=0;i<65;i++){now+=50;for(let j=0;j<4;j++)await clients[j].request('poll',{round:s.round,input:{throttle:1,score:999,ball:{x:99,z:99}}})}
+  assert.equal(room.match.phase,'play');assert.equal(room.match.score.red,0);
+  room.match.ball.x=0;room.match.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;room.match.ball.vz=20;now+=20;
+  const snaps=[];for(let i=0;i<4;i++)snaps.push(await clients[i].request('poll',{round:s.round,input:{}}));
+  assert.equal(snaps[0].match.score.red,1);assert.equal(snaps[0].match.phase,'goal');for(const snap of snaps)assert.deepEqual(snap.match,snaps[0].match);
+  room.match.phase='play';room.match.remaining=.01;now+=20;
+  assert.equal((await clients[0].request('poll',{})).phase,'results');
+  now+=15000;for(const client of clients.slice(0,4))assert.equal((await client.request('poll',{})).phase,'lobby');
+  const health=await worker.fetch(new Request('https://test.workers.dev/health'),{});assert.equal((await health.json()).footballProtocol,1);
+ }finally{Date.now=realNow;for(const c of clients)c.close();for(const r of rooms.values())r.finish('test complete')}
+});
