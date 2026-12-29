@@ -49,6 +49,10 @@ export function installTournamentStyles(){
  .hrc-tour-row.head{min-height:20px;background:transparent;border:0;padding-block:0;font-size:clamp(9px,1.8vh,12px);text-transform:uppercase;color:#67594b}
  .hrc-tour-row span:first-child,.hrc-tour-row b{text-align:center;font-variant-numeric:tabular-nums}
  .hrc-tour-row span:nth-child(2){overflow-wrap:anywhere}
+ .hrc-tour-row .hrc-tour-rank{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+ .hrc-tour-move{font-size:.57em;font-style:normal;font-weight:900;line-height:1}
+ .hrc-tour-move.up{color:#18834d}.hrc-tour-move.down{color:#b6252a}
+ .hrc-tour-row.counting b:last-child{color:#a66b13}
  .hrc-tour-row.champ{background:#fff1c7;border-color:#c58b33}
  .hrc-tour-row.you{box-shadow:inset 3px 0 #b6252a}
  .hrc-tour-row b:nth-child(3){font-size:.85em;white-space:nowrap} .hrc-tour-row b:last-child{color:#aa2329;font-size:1.15em}
@@ -117,10 +121,59 @@ function renderTournamentAwards(t,you){
  }
  return podium;
 }
+// The relay supplies the final order and each event's points. Rewind only the
+// display to the previous totals, using the same competition-rank/tie rules.
+export function previousTournamentStandings(t){
+ const rows=(t.standings||[]).map(p=>({...p,points:(p.points??0)-(p.lastPoints??0)}))
+  .sort((a,b)=>Number(!!a.withdrawn)-Number(!!b.withdrawn)||b.points-a.points||a.name.localeCompare(b.name)||String(a.id).localeCompare(String(b.id)));
+ let place=0,prev=null,rank=0;
+ for(const p of rows){if(p.withdrawn){p.rank=null;continue}place++;if(p.points!==prev){rank=place;prev=p.points}p.rank=rank}
+ return rows;
+}
+const animatedStandings=new WeakMap();
+function animateTournamentTable(container,table,standings,previous,rows,heading,finalHeading,trophies){
+ const oldById=new Map(previous.map(p=>[p.id,p]));
+ const visible=()=>container.contains(table)&&!container.hidden;
+ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced||typeof requestAnimationFrame!=='function'||!table.animate)return;
+ heading.textContent=heading.dataset.countHeading;
+ if(trophies)trophies.style.visibility='hidden';
+ for(const p of previous){
+  const r=rows.get(p.id);r.firstChild.textContent=p.rank??'—';r.lastChild.textContent=p.points+' PTS';
+  r.classList.add('counting');r.classList.remove('champ');table.append(r);
+ }
+ const start=performance.now();
+ function count(now){
+  if(!visible())return;
+  const fraction=Math.max(0,Math.min(1,(now-start-350)/1000));
+  for(const p of standings){
+   const r=rows.get(p.id),old=oldById.get(p.id);
+   r.lastChild.textContent=(old.points+Math.round((p.points-old.points)*fraction))+' PTS';
+  }
+  if(fraction<1){requestAnimationFrame(count);return}
+  // First/last/invert/play: move whole rows from their old positions to
+  // their authoritative new positions, retaining each driver's identity.
+  const oldRects=new Map(standings.map(p=>[p.id,rows.get(p.id).getBoundingClientRect()]));
+  for(const p of standings)table.append(rows.get(p.id));
+  const offsets=new Map(standings.map(p=>[p.id,oldRects.get(p.id).top-rows.get(p.id).getBoundingClientRect().top]));
+  for(const p of standings){
+   const r=rows.get(p.id),old=oldById.get(p.id),offset=offsets.get(p.id);
+   r.classList.remove('counting');r.lastChild.textContent=(p.points??0)+' PTS';
+   if(offset)r.animate([{transform:'translateY('+offset+'px)',zIndex:2},{transform:'translateY(0)',zIndex:1}],{duration:650,easing:'cubic-bezier(.22,.8,.26,1)'});
+   r.firstChild.textContent=p.rank??'—';
+   if(Number.isInteger(old.rank)&&Number.isInteger(p.rank)&&old.rank!==p.rank){
+    const delta=old.rank-p.rank,move=el('i','hrc-tour-move '+(delta>0?'up':'down'),(delta>0?'▲':'▼')+Math.abs(delta));
+    move.setAttribute('aria-label',(delta>0?'Up ':'Down ')+Math.abs(delta)+' places');r.firstChild.append(move);
+   }
+  }
+  setTimeout(()=>{if(!visible())return;heading.textContent=finalHeading;if(trophies)trophies.style.visibility='';for(const p of standings){const r=rows.get(p.id);if(r.dataset.champion==='true')r.classList.add('champ')}},660);
+ }
+ requestAnimationFrame(count);
+}
 export function renderTournamentStandings(container,t,you){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
- container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;return false}
+ container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;animatedStandings.delete(container);return false}
  installTournamentStyles();
  // Repainting only on a changed standings snapshot avoids flicker and extra DOM work.
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
@@ -129,16 +182,26 @@ export function renderTournamentStandings(container,t,you){
  const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src='menu-assets/sunset-cup-logo.svg?v=2';cupLogo.alt='Sunset Cup';brand.append(cupLogo,el('div','hrc-tour-kicker',finished?'SUNSET CUP · COMPLETE':'SUNSET CUP · TOURNAMENT STANDINGS'));box.append(brand);
  const champIds=new Set(t.winners||[]);const top=finished?standings.filter(p=>champIds.has(p.id)):standings.filter(p=>p.rank===1&&!p.withdrawn);
  const heading=finished?(t.reason?'SUNSET CUP ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'SUNSET CUP COMPLETE'):'OVERALL STANDINGS';
- box.append(el('strong','hrc-tour-heading',heading));
+ const headingEl=el('strong','hrc-tour-heading',heading);headingEl.dataset.countHeading=finished?'FINAL STANDINGS':'OVERALL STANDINGS';box.append(headingEl);
  const row=el('div','hrc-tour-eventline');const latest=completed>0?t.events[completed-1]:null;
  row.append(el('span','',completed+' / '+total+' EVENTS COMPLETE'+(latest?' · '+tournamentMapName(latest.track||latest):'')));
  const progress=el('div','hrc-tour-progress');for(let i=0;i<total;i++)progress.append(el('span',i<completed?'done':''));progress.setAttribute('aria-label',completed+' of '+total+' events completed');row.append(progress);box.append(row);
  const trophies=renderTournamentAwards(t,you);if(trophies)box.append(trophies);
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
- for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.append(el('span','',p.rank??'—'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));table.append(r)}
+ const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank',p.rank??'—'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));table.append(r)}
  box.append(table);const next=t.events[completed];
  box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
- container.replaceChildren(box);return true;
+ container.replaceChildren(box);
+ // One reveal per scored event, not per network poll or unrelated room update.
+ // Early-aborted cups and non-result snapshots remain static.
+ if(completed>0&&!t.reason&&['results','complete'].includes(t.phase)){
+  const animationKey=JSON.stringify([t.events,completed,t.results||t.lastResult||standings.map(p=>[p.id,p.points,p.lastPoints])]);
+  if(animatedStandings.get(container)!==animationKey){
+   animatedStandings.set(container,animationKey);
+   animateTournamentTable(container,table,standings,previousTournamentStandings(t),rows,headingEl,heading,trophies);
+  }
+ }
+ return true;
 }
 export function openTournamentPicker(container,{selected,onApply,onBack}){
  installTournamentStyles();
