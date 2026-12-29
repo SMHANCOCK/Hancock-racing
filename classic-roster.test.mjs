@@ -15,7 +15,7 @@ assert.equal(VEHICLE_ROSTER.length,14);
 for(const [id,d] of Object.entries(specs)){
  const car=vehicleInfo(id),repaint='#879dc2',f=rawVehicleFaces(id),r=rawVehicleFaces(id,repaint);
  assert.equal(car.color,d.color);assert.equal(car.length,d.length);assert.equal(VEHICLE_ROSTER.filter(v=>v.id===id).length,1);
- assert.ok(f.length>2500&&f.length<(id==='mini'?4500:4100),id+' mesh budgets '+f.length);assert.equal(f.length,r.length);
+ assert.ok(f.length>2500&&f.length<(id==='mini'||id==='clio'?4500:4100),id+' mesh budgets '+f.length);assert.equal(f.length,r.length);
  assert.ok(f.every(q=>q.p.flat().every(Number.isFinite)&&/^#[a-f0-9]{6}$/i.test(q.c)));
  assert.ok(f.filter(q=>q.c===d.color).length>400);
  for(let i=0;i<f.length;i++){assert.deepEqual(f[i].p,r[i].p);if(f[i].c===car.color)assert.equal(r[i].c,repaint)}
@@ -32,7 +32,7 @@ for(const [id,d] of Object.entries(specs)){
  assert.ok(s.x>d.width*.80&&s.x<d.width*.89+.35,id+' width '+s.x);
  assert.ok(s.z>d.length*.86&&s.z<d.length*.89+.16,id+' length '+s.z);
  assert.ok(s.y>(d.height-.09)*.89&&s.y<(d.height+.10)*.89,id+' height '+s.y);
- assert.ok(model.userData.triangleCount<(id==='mini'?8500:8200));
+ assert.ok(model.userData.triangleCount<(id==='mini'||id==='clio'?8500:8200));
  for(const Room of [LAN,ONLINE]){
   const room=new Room('ABCD2345',()=>1000,{track:'sunset',laps:1,mode:Room===ONLINE?'online':'lan',maxPlayers:4});
   room.register('host',{name:'Host',car:id,color:car.color},true);
@@ -46,6 +46,19 @@ for(const [id,d] of Object.entries(specs)){
  assert.ok(samples>10,id+' not seen in shared motorway traffic');
  console.log('PASS',id,{triangles:model.userData.triangleCount,bounds:s.toArray()});
 }
+// Distinct inlaid Williams scoop: dark vent behind raised blue lip,
+ // broad eight-spoke gold wheels, and large wraparound red rear lenses.
+const clio=rawVehicleFaces('clio'),clioPaint=vehicleInfo('clio').color;
+const hoodVent=clio.filter(q=>q.c==='#17232b'&&q.p.every(([x,y,z])=>x>=1.025&&x<=1.151&&y>.78&&y<.91&&Math.abs(z)<.2));
+assert.ok(hoodVent.length>=2);
+const lipPts=clio.filter(q=>q.c===clioPaint).flatMap(q=>q.p).filter(([x,y,z])=>x>1.14&&x<1.16&&Math.abs(z)<.16);
+const ventTop=Math.max(...hoodVent.flatMap(q=>q.p.map(p=>p[1])));
+assert.ok(Math.max(...lipPts.map(p=>p[1]))>ventTop+.025,'raised bonnet lip');
+for(const ax of [-1.235,1.235])for(const side of [-1,1]){
+ const gold=clio.filter(q=>q.group?.center[0]===ax&&q.group.s===side&&q.c==='#dac16f');
+ assert.equal(gold.length,24,'three highlighted surfaces per eight Speedline spokes');
+}
+assert.ok(clio.filter(q=>q.c==='#a82732'&&q.p.every(([x,y,z])=>x< -1.65&&Math.abs(z)>.39)).length>=10);
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=20'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=21'));
 console.log('All three revised models share the existing garage and traffic roster.');
