@@ -373,6 +373,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
  -webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;
 }
 #view,.touch,.touch *{touch-action:none!important}
+#garageBrandLogo[data-brand=volkswagen]{padding:0;background:none;object-fit:cover;clip-path:circle(47.6% at 50% 50%)}
 </style>
 <link rel="stylesheet" href="mobile-layout.css?v=4"><script defer src="mobile-layout.js?v=4"></script></head>
 <body>
@@ -442,7 +443,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
 </section>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=7';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=8';
 import {createGameInput} from './game-input.js';
 import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose} from './motorway-shared.js?v=3';
 import {createRaceStream} from './online-motion.js?v=1';
@@ -1097,13 +1098,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19041');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19042');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19041');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19042');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};

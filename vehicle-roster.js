@@ -66,7 +66,17 @@ const sideZ=(x,y,s,offset=.012)=>{let top=bodyTop(x),bottom=base(x),width=bw(x),
 function sidept(x,y,s,o=.018){return [x,y,sideZ(x,y,s,o)]}
 let stations=[...new Set([...p.body.map(a=>a[0]*L),...Array.from({length:37},(_,i)=>L*(i/36-.5)),...ax.flatMap(c=>Array.from({length:13},(_,j)=>c+(r+.036)*Math.cos(j*Math.PI/12)))].map(v=>Math.max(-L/2,Math.min(L/2,v)).toFixed(5)))].map(Number).sort((a,b)=>a-b);
 function br(x){let t=bodyTop(x),b=base(x),z=bw(x);return [[x,b,-.86*z],[x,b,.86*z],[x,b+(t-b)*(d.style==='tiguan'?.20:.13),z],[x,b+(t-b)*.84,z],[x,t-.018,z*.86],[x,t+.021,0],[x,t-.018,-z*.86],[x,b+(t-b)*.84,-z],[x,b+(t-b)*(d.style==='tiguan'?.20:.13),-z]]}
-loft(stations.map(br),paint,(i,j)=>j===0?colorMix(paint,'#15191d',.15):j===1||j===7?(d.style==='tiguan'?'#323a40':colorMix(paint,'#10171e',.09)):j===3||j===6?colorMix(paint,'#e7eced',.035):paint);
+// The nine-point shell mirrors faces 1/8 (lower trim), 2/7 (doors)
+ // and 3/6 (shoulders). Keep the Tiguan's painted door faces symmetric.
+loft(stations.map(br),paint,(i,j)=>{
+ if(d.style==='tiguan'){
+  if(j===0)return colorMix(paint,'#15191d',.15);
+  if(j===1||j===8)return '#353a3d';
+  if(j===3||j===6)return colorMix(paint,'#e7eced',.035);
+  return paint;
+ }
+ return j===0?colorMix(paint,'#15191d',.15):j===1||j===7?colorMix(paint,'#10171e',.09):j===3||j===6?colorMix(paint,'#e7eced',.035):paint;
+});
 const roof=p.roof;
 if(roof.length){
 let start=roof[0][0]*L,end=roof.at(-1)[0]*L;
