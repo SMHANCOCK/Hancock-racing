@@ -14,7 +14,7 @@ console.log('PASS local bot motion, real traffic passes, scoring, first-place bo
 import {readFileSync} from 'node:fs';
 const game=readFileSync('motorway-mayhem.html','utf8');
 assert.match(game,/id="soloMode"/);assert.match(game,/id="botMode"/);assert.match(game,/botRace\?createMotorwayBots\(\):\[\]/);
-assert.match(game,/botLeader=stepMotorwayBots\(bots,botPlayer\(\),runSeed,runTime,dt\)/);
+assert.match(game,/botLeader=stepMotorwayBots\(bots,local,runSeed,runTime,dt,/);
 assert.match(game,/motorwayOfflinePassPoints\(1,'you',botLeader\)/);
 assert.match(game,/const draftEnabled=\(\)=>botRace\|\|bonusEnabled\(\)/);
 assert.match(game,/if\(botRace\)\{finishBotRace\(reason\);return\}/);assert.match(game,/Final AI race standings/);

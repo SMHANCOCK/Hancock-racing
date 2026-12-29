@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js';
+import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=2';
+const racer=(id,x,s,steer=0,speed=49)=>({id,x,s,steer,speed,width:1.8,length:4.0,bump:0,out:false});
+let a=racer('you',-1.05,50,5.7),b=racer('rival',.25,50,0),contacts=new Map();
+const hit=resolveMotorwayContacts([a,b],1,contacts);
+assert.equal(hit.length,1);assert.equal(hit[0].axis,'side');assert.ok(b.x>.25&&b.bump>2&&a.bump<0);assert.ok(!a.out&&!b.out);assert.ok(Math.abs(a.x-b.x)>1.7);
+const before=b.bump;a.x=b.x-1.45;assert.equal(resolveMotorwayContacts([a,b],1.1,contacts).length,0,'no repeated impulse on consecutive overlap');assert.equal(b.bump,before);assert.ok(decayMotorwayBump(before,1)<before*.1);
+a=racer('you',0,50,0,63);b=racer('rival',0,53.3,0,46);
+assert.equal(resolveMotorwayContacts([a,b],2,new Map())[0].axis,'rear');assert.ok(a.speed<63&&b.speed>46&&a.s<=50&&b.s>=53.3&&!a.out&&!b.out);
+const bots=createMotorwayBots(),target=bots[0];target.s=50;target.x=.6;target.steer=0;target.lane=1;target.decision=99;bots[1].out=bots[2].out=true;
+const player=racer('you',-.7,50.7,5.7,50);
+const traffic={id:'traffic',s:50.7,x:2.5,type:'car',speed:24,stationary:false};
+stepMotorwayBots(bots,player,1,.016,.016,{sample:()=>[traffic],contacts:new Map()});
+assert.ok(target.out,'shove into a real traffic car eliminates the rival');assert.equal(player.out,false,'contact never eliminates the player');
+const clean=createMotorwayBots();clean[0].s=50;clean[0].x=.6;clean[0].lane=1;clean[0].decision=99;clean[1].out=clean[2].out=true;
+stepMotorwayBots(clean,racer('you',-.7,50.7,5.7,50),1,.016,.016,{sample:()=>[],contacts:new Map()});assert.ok(!clean[0].out,'same car contact without traffic remains nonfatal');
+const draftBots=createMotorwayBots(),follower=draftBots[0];follower.x=-3.55;follower.lane=0;follower.s=0;follower.speed=48;draftBots[1].out=draftBots[2].out=true;
+const leader=racer('you',0,24,0,48);let charge=false,pass=false,seek=false;
+for(let i=1;i<=360;i++){leader.s+=leader.speed/60;stepMotorwayBots(draftBots,leader,1,i/60,1/60,{sample:()=>[],contacts:new Map()});seek ||= follower.maneuver==='draft';charge ||= follower.draftStrength>.38;pass ||= follower.maneuver==='pass'}
+assert.ok(seek&&charge&&pass,'AI intentionally seeks wake, charges draft and moves out to pass');
+console.log('PASS lateral push, rear shove, cooldown, decay, traffic-only elimination, and tactical draft-seeking AI.');
+import {readFileSync} from 'node:fs';
+const game=readFileSync('motorway-mayhem.html','utf8');
+assert.match(game,/if\(botRace\)playerBump=decayMotorwayBump/);assert.match(game,/distance=local.s;offset=local.x;speed=local.speed;playerBump=local.bump/);assert.match(game,/onImpact:impact=>/);assert.match(game,/\$\('toast'\)\.textContent='BUMP!'/);assert.match(game,/else if\(botRace\)\{[\s\S]*?stepMotorwayBots/);

@@ -1,21 +1,23 @@
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
 import {sampleSharedTraffic,sharedRampCenter,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=8';
+import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=1';
 const LANE=3.55, LANES=[-LANE,0,LANE], ROAD=LANE*1.5;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const part=s=>((s%1600)+1600)%1600;
 const closes=s=>s>1600&&part(s)>=1090&&part(s)<=1210;
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
-function onPavedRoad(r){const t=part(r.s),shoulder=2.85*Math.min(smooth((t-180)/85),smooth((940-t)/75)),edge=-ROAD-shoulder,center=sharedRampCenter(r.s),connected=((t>=40&&t<465)||(t>=625&&t<1470))&&center+LANE*.5>=edge-.12,extra=connected?Math.max(0,edge-(center-LANE*.5)):0;return !r.stationary&&Math.abs(r.x)<=ROAD+shoulder+extra}
+function roadExtra(s){const t=part(s),shoulder=2.85*Math.min(smooth((t-180)/85),smooth((940-t)/75)),edge=-ROAD-shoulder,center=sharedRampCenter(s),connected=((t>=40&&t<465)||(t>=625&&t<1470))&&center+LANE*.5>=edge-.12;return shoulder+(connected?Math.max(0,edge-(center-LANE*.5)):0)}
+function onPavedRoad(r){return !r.stationary&&Math.abs(r.x)<=ROAD+roadExtra(r.s)}
 const closingAhead=(s,l)=>l===0&&[0,28,55,90].some(d=>closes(s+d));
 const lengthByModel={mini:3.05,fiesta:3.95,focus:4.35,estate:4.8,sport:4.55,zx:4.07,clio:3.75,synergy:4.45,galaxy:4.65,p406:4.6,mx5:3.95,mr2:4.17,tiguan:4.5,midget:3.5};
 export const MOTORWAY_BOT_PROFILES=Object.freeze([
- {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:47.5,reaction:.20,look:58},
- {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:51.8,reaction:.29,look:49},
- {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:45.8,reaction:.17,look:64}
+ {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:51.4,reaction:.13,look:76,aggression:.64},
+ {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:52.6,reaction:.18,look:65,aggression:.95},
+ {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:50.1,reaction:.12,look:82,aggression:.43}
 ]);
 export function createMotorwayBots(){
- return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0}));
+ return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,bump:0,pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
 }
 function dimensions(v){return [v.type==='lorry'?2.45:v.type==='van'?2.06:1.88,v.type==='lorry'?10.8:v.type==='van'?5.1:lengthByModel[v.modelId]||4.3]}
 export function motorwayOfflineLeader(racers){
@@ -37,6 +39,7 @@ function nearestInLane(bot,lane,rows){
  }
  return {front,gap,rear};
 }
+function laneSafeToMove(bot,lane,rows){if(lane<0||lane>2||closingAhead(bot.s,lane))return false;const g=nearestInLane(bot,lane,rows),closing=Math.max(0,bot.speed-(g.front?.speed??bot.speed));return g.rear>7&&g.gap>Math.max(18,closing*closing/24+12)}
 function laneValue(bot,lane,rows,others){
  if(closingAhead(bot.s,lane))return -1000;
  const g=nearestInLane(bot,lane,rows);
@@ -49,42 +52,72 @@ function laneValue(bot,lane,rows,others){
 }
 function crashed(bot,rows){
  if(closes(bot.s)&&bot.x<-LANE/2-bot.width*.10)return true;
- if(Math.abs(bot.x)+bot.width*.435>ROAD)return true;
+ if(bot.x-bot.width*.435<-ROAD-roadExtra(bot.s)||bot.x+bot.width*.435>ROAD)return true;
  return rows.some(r=>{let [w,len]=dimensions(r);return Math.abs(r.s-bot.s)<(len+bot.length)*.445&&Math.abs(r.x-bot.x)<(w+bot.width)*.455});
 }
-export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTraffic}={}){
+// Find a real moving race rival rather than drafting ordinary traffic.
+function racerTactics(b,rows,active,link,time){
+ const safe=l=>laneSafeToMove(b,l,rows)&&laneValue(b,l,rows,active)>-150;
+ const adjacent=[b.lane-1,b.lane+1].filter(safe);
+ if(link&&b.draftStrength>.37&&link.gap<22&&adjacent.length){
+  adjacent.sort((a,c)=>laneValue(b,c,rows,active)-laneValue(b,a,rows,active));
+  b.maneuver='pass';return adjacent[0];
+ }
+ // Seek a wake in an adjacent lane, then stay tucked behind until charged.
+ const candidate=active.filter(o=>o.id!==b.id&&!o.out&&o.speed>=20&&o.s-b.s>=10&&o.s-b.s<=42)
+  .sort((a,c)=>Math.abs(a.x-b.x)-Math.abs(c.x-b.x)||(a.s-b.s)-(c.s-b.s))[0];
+ if(candidate&&!link&&b.draftHold<.2){
+  const dest=clamp(Math.round(candidate.x/LANE)+1,0,2),lane=b.lane+Math.sign(dest-b.lane);
+  if(lane!==b.lane&&safe(lane)&&laneValue(b,lane,rows,active)>laneValue(b,b.lane,rows,active)-35){b.maneuver='draft';return lane}
+ }
+ // A nearby rival in the adjacent lane is a chance to lean on them. Only
+ // aggressive drivers choose the manoeuvre, and only if traffic leaves room.
+ if(time>=b.pressureAt&&b.aggression>=.6){
+  const rival=active.filter(o=>o.id!==b.id&&!o.out&&Math.abs(o.s-b.s)<4.0&&Math.abs(o.x-b.x)>1.5&&Math.abs(o.x-b.x)<4.5)
+   .sort((a,c)=>Math.abs(a.s-b.s)-Math.abs(c.s-b.s))[0];
+  if(rival){const lane=b.lane+Math.sign(rival.x-b.x),g=nearestInLane(b,lane,rows);
+   if(safe(lane)&&g.gap<100){b.pressureAt=time+3.1+(1-b.aggression)*2;b.maneuver='pressure';return lane}}
+ }
+ return b.lane;
+}
+export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTraffic,contacts=new Map(),onImpact=()=>{}}={}){
  const difficulty=clamp(time/180,0,1),active=[player,...bots].filter(r=>!r.out);
- const links=motorwayDraftLinks(active,true),passes=new Map();
+ const links=motorwayDraftLinks(active,true),passes=new Map(),moved=[];
  for(const b of bots){
   if(b.out)continue;
-  const rows=sample(seed,time,b.s,95,185,true,true),oldS=b.s;
+  const rows=sample(seed,time,b.s,95,185,true,true),oldS=b.s,link=links.find(l=>l.follower.id===b.id);
   const current=clamp(Math.round(b.x/LANE)+1,0,2),front=nearestInLane(b,b.lane,rows);
   b.decision-=dt;
   if(b.decision<=0&&Math.abs(b.x-LANES[b.lane])<.28){
-   b.decision=b.reaction;
+   b.decision=b.reaction;b.maneuver='cruise';
    if(front.gap<b.look+Math.max(0,b.speed-45)*.6||closingAhead(b.s,b.lane)){
-    const choices=[b.lane,b.lane-1,b.lane+1].filter(l=>l>=0&&l<3).sort((a,c)=>laneValue(b,c,rows,active)-laneValue(b,a,rows,active));
-    const chosen=choices[0];if(chosen!==undefined&&laneValue(b,chosen,rows,active)>laneValue(b,b.lane,rows,active)+5)b.lane=chosen;
-   }
+    const choices=[b.lane,b.lane-1,b.lane+1].filter(l=>l===b.lane||laneSafeToMove(b,l,rows)).sort((a,c)=>laneValue(b,c,rows,active)-laneValue(b,a,rows,active));
+    const chosen=choices[0];if(chosen!==undefined&&laneValue(b,chosen,rows,active)>laneValue(b,b.lane,rows,active)+5){b.lane=chosen;b.maneuver='traffic'}
+   }else b.lane=racerTactics(b,rows,active,link,time);
   }
   const steering=clamp((LANES[b.lane]-b.x)*2.5,-1,1);
   b.steer=mix(b.steer,steering*(5.7+difficulty*.45),1-Math.exp(-dt*12));
-  let target=b.pace+difficulty*11;
-  const laneFront=nearestInLane(b,current,rows);
-  // Braking distance plus a buffer lets the AI choose a safe gap rather than
-  // jumping sideways or driving through a traffic car.
-  const changing=Math.abs(b.x-LANES[b.lane])>.30;
+  const baseTarget=b.pace+difficulty*11;let target=baseTarget;
+  const laneFront=nearestInLane(b,current,rows),changing=Math.abs(b.x-LANES[b.lane])>.30;
   if(laneFront.front){
    const closing=Math.max(0,b.speed-laneFront.front.speed),brakingDistance=closing*closing/24+8;
-   if(laneFront.gap<brakingDistance+(changing?8:4))target=Math.min(target,Math.max(15,laneFront.front.speed+(laneFront.gap-10)*.18));
+   if(laneFront.gap<brakingDistance+(changing?24:17))target=Math.min(target,Math.max(15,laneFront.front.speed+(laneFront.gap-12)*.13));
   }
   if(closingAhead(b.s,current)&&b.lane===current)target=Math.min(target,24);
-  const link=links.find(l=>l.follower.id===b.id),braking=target<b.speed-1;
-  const draft=motorwayDraftStep(b.draftStrength,b.draftHold,link?.strength??0,dt,braking,true);
-  b.draftStrength=draft.strength;b.draftHold=draft.hold;
-  target+=motorwayDraftSpeed(b.draftStrength,braking,true);
+  // If a draft pass is blocked, back off the rival rather than ramming its
+  // rear every tick. Side-by-side contact remains an intentional tactic.
+  const racerAhead=active.filter(o=>o.id!==b.id&&!o.out&&o.s>b.s&&o.s-b.s<11&&Math.abs(o.x-b.x)<1.25).sort((a,c)=>a.s-c.s)[0];
+  if(racerAhead&&!changing&&b.maneuver!=='pass')target=Math.min(target,Math.max(19,racerAhead.speed+(racerAhead.s-b.s-7)*.38));
+  const braking=target<baseTarget-.1&&target<b.speed-1,draft=motorwayDraftStep(b.draftStrength,b.draftHold,link?.strength??0,dt,braking,true);
+  b.draftStrength=draft.strength;b.draftHold=draft.hold;target+=motorwayDraftSpeed(b.draftStrength,braking,true);
   b.speed+=clamp(target-b.speed,-12*dt,motorwayDraftAcceleration(b.draftStrength,true)*dt);
-  b.x+=b.steer*dt;b.s+=b.speed*dt;
+  b.bump=decayMotorwayBump(b.bump||0,dt);b.x+=(b.steer+b.bump)*dt;b.s+=b.speed*dt;
+  moved.push({b,oldS});
+ }
+ // The player and bots have all advanced to the same simulation timestamp.
+ // Separate and impart bumps first; traffic/edge checks then determine outs.
+ for(const impact of resolveMotorwayContacts([player,...bots],time,contacts))onImpact(impact);
+ for(const {b,oldS} of moved){
   const after=sample(seed,time,b.s,95,185,true,true);
   if(crashed(b,after)){b.out=true;b.finish=time;continue}
   let passed=0;
@@ -92,8 +125,6 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
    const [,len]=dimensions(r);
    if(b.seen.has(r.id)||r.s+len*.5>=b.s-b.length*.5)continue;
    b.seen.add(r.id);
-   // Ignore traffic already behind the starting grid or entering the sample
-   // window behind the bot. Award each genuine crossing only once.
    if(onPavedRoad(r)&&r.s+len*.5-r.speed*dt>=oldS-b.length*.5-.02)passed++;
   }
   b.passed+=passed;passes.set(b.id,passed);
