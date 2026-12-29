@@ -388,3 +388,9 @@ body.integrated-football #resultInfo{font-size:clamp(12px,1.55vw,17px);line-heig
 .lobbyPanel .member button.readyToggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .lobbyPanel .member button.readyToggle:disabled{opacity:.6}
 @media(max-width:780px) and (orientation:landscape){.lobbyPanel .member button.readyToggle{min-width:64px;min-height:31px}}
+
+/* Mirror the racing lobby's 1.5-second copy confirmation without shifting the header. */
+.roomCode #roomCodeCopyLabel{display:inline-block;min-width:10ch;text-align:center}
+.roomCode{transition:border-color .15s,box-shadow .15s}
+.roomCode.copied{border-color:#76f0ab;box-shadow:0 0 12px #5bff9377}
+.roomCode.copied #roomCodeCopyLabel,.roomCode.copied #roomCodeCopyIcon{color:#9affbd}

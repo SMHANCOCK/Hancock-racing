@@ -12,14 +12,14 @@ function save(k,v){try{localStorage.setItem(k,v)}catch{}}
 const roster=VEHICLE_ROSTER.filter(v=>FOOTBALL_CARS.includes(v.id));
 for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$(to).innerHTML=$(from).innerHTML;
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=roster.some(v=>v.id===read(carStore))?read(carStore):'fiesta';
-const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',screen='menu',mode='solo',cameraMode='chase',game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
+const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',screen='menu',mode='solo',cameraMode='chase',game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const integratedEntry=new URLSearchParams(location.search).get('integrated')==='1';
-const mainVersion='19064';
+const mainVersion='19065';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -226,7 +226,18 @@ async function connect(action){
 $('host').onclick=()=>connect('host');$('join').onclick=()=>connect('join');
 function formatCode(code){return code?code.slice(0,4)+'-'+code.slice(4):''}
 $('code').addEventListener('input',()=>{$('code').value=$('code').value.toUpperCase().replace(/[^A-Z0-9-]/g,'')});
-$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(formatCode(room.code));status('lobbyStatus','Room code copied.')}catch{status('lobbyStatus','Room code: '+formatCode(room.code))}};
+let copyReset=0;
+$('copyCode').onclick=async()=>{
+ const code=formatCode(room?.code);if(!code)return;
+ const button=$('copyCode'),label=$('roomCodeCopyLabel'),icon=$('roomCodeCopyIcon');
+ try{
+  if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
+  await navigator.clipboard.writeText(code);
+  if(room?.code&&formatCode(room.code)!==code)return;
+  clearTimeout(copyReset);label.textContent='COPIED!';icon.textContent='✓';button.classList.add('copied');button.setAttribute('aria-label','Room code copied '+code);
+  copyReset=setTimeout(()=>{label.textContent='COPY ROOM CODE';icon.textContent='▢';button.classList.remove('copied');button.setAttribute('aria-label','Copy room code '+formatCode(room?.code))},1500);
+ }catch{status('lobbyStatus','Share this code with family: '+code)}
+};
 function closeConnection(message=''){
  connectionGeneration++;transport?.close();transport=null;room=null;latest=older=null;game=null;pending=0;mode='solo';onlineBusy=false;busy(false);switchScreen('menu');if(message)status('homeStatus',message);
 }
@@ -247,7 +258,7 @@ function accept(s){
  if(integrated&&s?.footballProtocol!==FOOTBALL_PROTOCOL&&s?.mode==='online'&&s.phase==='lobby'){returnMainLobby(s);return}
  if(s?.footballProtocol!==FOOTBALL_PROTOCOL)throw Error('Wrong room type. Please create a Car Football room.');
  if(integrated&&s.integrated!==true)throw Error('The integrated football room could not be verified.');
- const oldRound=room?.round;room=s;you=s.you;errorCount=0;
+ const oldRound=room?.round;room=s;roomReceivedAt=performance.now();you=s.you;errorCount=0;
  if(s.phase==='lobby'){
   const changed=screen!=='lobby';if(changed){switchScreen('lobby');lobbyKey='';status('lobbyStatus','')}
   paintLobby();return;
@@ -458,7 +469,7 @@ function loop(now){
  arena.draw(replay||rendered,you,replay?'replay':cameraMode,now);
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){
-  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-lastReceiveAt))/1000));status('resultInfo',(integrated?'Returning everyone to team selection in ':'Returning to the lobby in ')+seconds+'s…');
+  const seconds=Math.max(0,Math.ceil((room.returnAt-room.serverTime-Math.max(0,now-roomReceivedAt))/1000));status('resultInfo',(integrated?'Returning everyone to team selection in ':'Returning to the lobby in ')+seconds+'s…');
  }
  requestAnimationFrame(loop);
 }

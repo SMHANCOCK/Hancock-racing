@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=7">
+<link rel="stylesheet" href="car-football.css?v=8">
 <!-- Before painting, integrated room handoff must not show the standalone menu. -->
 <style>html.football-handoff #menu{display:none!important}</style>
 <script>if(new URLSearchParams(location.search).get('integrated')==='1')document.documentElement.classList.add('football-handoff');</script>
@@ -54,7 +54,7 @@
 <section id="lobby" class="overlay iceScreen" hidden>
  <div class="iceCrest crest"><img data-football-logo alt="Hancock Racing Co."></div>
  <div class="panel lobbyPanel">
-  <header class="brand"><button id="leave" class="small dark back">‹ LEAVE</button><div class="lobbyTitle"><div class="subbrand">ONLINE FAMILY</div><h1><span class="footballIcon">⚽</span> FOOTBALL <em>LOBBY</em> <span class="footballIcon">⚽</span></h1></div><button id="copyCode" class="roomCode" aria-label="Copy room code"><span>ROOM CODE</span><b id="roomCode">––––</b><span class="copyIcon" aria-hidden="true">▢</span></button></header>
+  <header class="brand"><button id="leave" class="small dark back">‹ LEAVE</button><div class="lobbyTitle"><div class="subbrand">ONLINE FAMILY</div><h1><span class="footballIcon">⚽</span> FOOTBALL <em>LOBBY</em> <span class="footballIcon">⚽</span></h1></div><button id="copyCode" class="roomCode" aria-label="Copy room code"><span id="roomCodeCopyLabel" aria-live="polite">COPY ROOM CODE</span><b id="roomCode">––––</b><span id="roomCodeCopyIcon" class="copyIcon" aria-hidden="true">▢</span></button></header>
   <div class="lobbySettings"><label><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><input type="hidden" id="lobbyCar"><button type="button" id="lobbyCarButton" class="carSelect" aria-haspopup="dialog"><span id="lobbyCarButtonName" class="carChoiceName"></span><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label></div>
   <div class="teamGrid">
    <section class="teamPanel red"><header><h2>RED TEAM</h2><button data-team="red" class="dark">JOIN RED</button></header><div id="redTeam" class="teamRows"></div></section>
@@ -83,5 +83,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Automatically matches your red or blue team during the match.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=9"></script>
+<script type="module" src="car-football.js?v=10"></script>
 </body></html>
