@@ -1,0 +1,236 @@
+/* Heritage main menu only. The same original buttons, inputs, IDs and
+   listeners remain in place, with wide, artwork-led cards and safe scrolling. */
+@font-face {
+  font-family: 'Hancock Heritage';
+  src: url('menu-assets/BarlowCondensed-BoldItalic.woff') format('woff');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+#menu:not(.finished) #panel:has(> #menuHome:not([hidden])) {
+  --heritage-gap: clamp(6px,1.5vh,14px);
+  --heritage-padding: clamp(12px,2vw,34px);
+  --heritage-logo: clamp(35px,9vh,72px);
+  --heritage-ink: #242323;
+  --heritage-muted: #69645d;
+  --heritage-red: #b31827;
+  position:relative; isolation:isolate;
+  display:flex!important; flex-direction:column!important;
+  justify-content:center;
+  width:min(1516px,96vw)!important;
+  min-height:0;
+  color:var(--heritage-ink);
+  border:1px solid #b7b0a4!important;
+  border-top:clamp(4px,.8vh,7px) solid var(--heritage-red)!important;
+  border-radius:clamp(7px,1.2vw,12px)!important;
+  padding:clamp(8px,2.5vh,22px) var(--heritage-padding)!important;
+  background:linear-gradient(112deg,#e7e1d5,#f8f3e8 64%,#e1dbcf)!important;
+  box-shadow:0 14px 60px #0009!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  scrollbar-width:thin;
+}
+#menu:not(.finished) #panel:has(> #menuHome:not([hidden]))::before,
+#menu:not(.finished) #panel:has(> #menuHome:not([hidden]))::after {
+  content:none;
+}
+#menu:not(.finished) #panel:has(> #menuHome:not([hidden])) > .hancockLogo {
+  position:absolute; top:clamp(8px,2.5vh,22px); left:var(--heritage-padding);
+  width:var(--heritage-logo)!important;height:var(--heritage-logo)!important;
+  min-height:0;max-width:none!important;filter:none!important;
+  object-fit:contain;border-radius:50%;margin:0!important;
+}
+#menu:not(.finished) #panel #menuHome:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:'header header' 'profile garage' 'modes modes' 'times times';
+  gap:var(--heritage-gap);
+  width:100%;min-width:0;
+  text-align:left;
+}
+#menu:not(.finished) #panel #menuHome .heritageHeader {
+  grid-area:header;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-height:var(--heritage-logo);
+  padding-left:calc(var(--heritage-logo) + clamp(10px,1.1vw,18px));
+}
+#menu:not(.finished) #panel #menuHome .menuEyebrow {
+  display:flex;flex-direction:column;gap:3px;
+  min-width:0;margin:0;
+  text-align:left;letter-spacing:0;text-shadow:none;
+  color:var(--heritage-ink);line-height:1;
+}
+#menu:not(.finished) #panel #menuHome .heritageBrand {
+  font:700 clamp(8px,min(1.05vw,1.9vh),14px)/1.15 system-ui,sans-serif;
+  letter-spacing:.15em;color:var(--heritage-muted);
+}
+#menu:not(.finished) #panel #menuHome .menuEyebrow strong {
+  display:block;color:var(--heritage-ink);
+  font:italic 700 clamp(24px,min(4.1vw,7.3vh),58px)/.97 'Hancock Heritage','Arial Narrow',Arial,sans-serif;
+  white-space:nowrap;letter-spacing:0;
+}
+#menu:not(.finished) #panel #menuHome #menuRacerStatus {
+  display:flex;align-items:center;gap:8px;max-width:32%;
+  color:#28754c; font:800 clamp(9px,min(1.08vw,2.1vh),15px)/1.2 system-ui,sans-serif;
+  letter-spacing:.06em;text-align:right;
+}
+#menu:not(.finished) #panel #menuHome #menuRacerStatus::before {
+  content:'✓';display:grid;place-items:center;
+  border:1.5px solid currentColor;border-radius:50%;
+  flex:none;width:clamp(17px,3.6vh,27px);height:clamp(17px,3.6vh,27px);
+}
+#menu:not(.finished) #panel #menuHome .racerProfile,
+#menu:not(.finished) #panel #menuHome #garageOpen {
+  grid-area:profile;
+  display:flex!important;align-items:center;justify-content:space-between;
+  flex-wrap:nowrap!important; gap:clamp(5px,1.3vw,16px);
+  width:100%;min-width:0;
+  min-height:clamp(40px,8.5vh,62px)!important;
+  padding:clamp(4px,1vh,9px) clamp(8px,1.3vw,20px)!important;
+  margin:0!important;
+  border:1px solid #beb6a8!important;border-radius:5px!important;
+  background:#fffdf8!important;
+  color:var(--heritage-ink)!important;box-shadow:none!important;
+}
+#menu:not(.finished) #panel #menuHome #garageOpen {grid-area:garage;}
+#menu:not(.finished) #panel #menuHome .racerProfile label,
+#menu:not(.finished) #panel #menuHome #garageOpen span:first-child {
+  flex-shrink:0;
+  font:800 clamp(9px,min(1.05vw,2.1vh),14px)/1.2 system-ui,sans-serif;
+  color:var(--heritage-muted);letter-spacing:.085em;
+}
+#menu:not(.finished) #panel #menuHome .racerProfile input {
+  flex:1;width:0;min-width:0;max-width:none;
+  text-align:right;letter-spacing:0;
+  font:800 clamp(16px,min(1.6vw,3.2vh),23px)/1.2 system-ui,sans-serif;
+  padding:5px 2px!important;
+  border:1px solid transparent;border-radius:3px;
+  background:transparent;color:var(--heritage-ink);
+}
+#menu:not(.finished) #panel #menuHome :is(.racerProfile input,#garageOpen):focus-visible {
+  outline:2px solid var(--heritage-red);outline-offset:2px;
+}
+#menu:not(.finished) #panel #menuHome #garageOpen strong {
+  flex:1;min-width:0;
+  text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:800 clamp(13px,min(1.6vw,3.2vh),23px)/1.2 system-ui,sans-serif;
+  color:var(--heritage-ink);
+}
+#menu:not(.finished) #panel #menuHome #garageOpen span:last-child {
+  font-size:clamp(17px,3.5vh,26px);
+  color:var(--heritage-red);flex-shrink:0;
+}
+#menu:not(.finished) #panel #menuHome .modeGrid {
+  grid-area:modes;display:grid!important;align-items:stretch;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:var(--heritage-gap);
+}
+#menu:not(.finished) #panel #menuHome #race {--heritage-art:url('hancock-track-art/sunset-circuit.jpg');--heritage-index:'01';}
+#menu:not(.finished) #panel #menuHome #trial {--heritage-art:url('hancock-track-art/metro-grand-prix.jpg');--heritage-index:'02';}
+#menu:not(.finished) #panel #menuHome #motorwayMode {--heritage-art:url('hancock-track-art/motorway-sunset.webp');--heritage-index:'03';}
+#menu:not(.finished) #panel #menuHome #lanMode {--heritage-art:url('menu-assets/multiplayer.webp');--heritage-index:'04';}
+#menu:not(.finished) #panel #menuHome .modeGrid > .modeCard {
+  display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;
+  gap:clamp(3px,.6vh,7px);
+  position:relative;isolation:isolate;
+  width:100%;min-width:0;
+  min-height:clamp(88px,25.1vh,220px);
+  padding:clamp(7px,2vh,20px) clamp(10px,1.65vw,26px)!important;
+  color:#fffcf4!important;
+  text-decoration:none;text-align:left;cursor:pointer;touch-action:manipulation;
+  transform:none;
+  border:1px solid #252525!important;
+  border-left:clamp(3px,.45vw,7px) solid var(--heritage-red)!important;
+  border-radius:6px!important;
+  background:linear-gradient(90deg,#11171beF 0%,#11171bad 48%,#11171b30 100%),var(--heritage-art) center/cover no-repeat!important;
+  box-shadow:none!important;
+  overflow:hidden;
+}
+#menu:not(.finished) #panel #menuHome #motorwayMode {
+  border:2px solid var(--heritage-red)!important;
+  border-left:clamp(4px,.55vw,9px) solid var(--heritage-red)!important;
+}
+#menu:not(.finished) #panel #menuHome .modeCard::after {
+  content:var(--heritage-index);
+  position:absolute;right:clamp(6px,1vw,12px);top:clamp(6px,1.3vh,11px);
+  padding:3px 6px;border-radius:3px;line-height:1.2;
+  font:700 clamp(9px,1.8vh,13px)/1.2 system-ui,sans-serif;
+  color:#fff5e5;background:#12191de0;pointer-events:none;
+}
+#menu:not(.finished) #panel #menuHome .modeCard > * {transform:none;}
+#menu:not(.finished) #panel #menuHome .modeCard strong {
+  max-width:calc(100% - clamp(26px,3.4vw,48px));
+  margin:0;
+  font:italic 700 clamp(18px,min(3.1vw,5.7vh),44px)/.99 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;
+  letter-spacing:0;text-align:left;white-space:normal;
+  color:#fffcf4;text-shadow:0 2px 5px #0008;
+}
+#menu:not(.finished) #panel #menuHome #motorwayMode strong em {color:inherit;}
+#menu:not(.finished) #panel #menuHome .modeCard small {
+  display:block;min-height:0;max-width:calc(100% - 30px);
+  margin:0;white-space:normal;text-align:left;
+  color:#f5efe6;font:500 clamp(11px,min(1.1vw,2.4vh),17px)/1.2 system-ui,sans-serif;
+  text-shadow:0 1px 3px #000a;
+}
+#menu:not(.finished) #panel #menuHome #lanMode small {text-transform:lowercase;}
+#menu:not(.finished) #panel #menuHome #lanMode small::first-letter {text-transform:uppercase;}
+#menu:not(.finished) #panel #menuHome .modeCard .modeIcon {
+  position:absolute;right:clamp(8px,1.5vw,23px);bottom:clamp(7px,2vh,18px);
+  width:clamp(26px,6.1vh,45px);height:clamp(26px,6.1vh,45px);
+  padding:clamp(5px,1.2vh,9px);
+  border-radius:4px;background:#111a21df;color:#fff;
+}
+#menu:not(.finished) #panel #menuHome .modeCard .menuTrophy {color:#fff;}
+#menu:not(.finished) #panel #menuHome .modeCard .modeGo {
+  padding:0!important;
+  margin-top:clamp(3px,1.5vh,14px);
+  justify-content:flex-start;gap:4px;
+  font:800 clamp(10px,min(1.1vw,2.1vh),15px)/1.15 system-ui,sans-serif;
+  letter-spacing:.1em;
+  background:none;color:#ffd49b;box-shadow:none;
+}
+#menu:not(.finished) #panel #menuHome .modeCard:hover {filter:brightness(1.1);}
+#menu:not(.finished) #panel #menuHome .modeCard:focus-visible {outline:3px solid #dfae37;outline-offset:-4px;}
+#menu:not(.finished) #panel #menuHome .modeCard:active {transform:scale(.992);}
+#menu:not(.finished) #panel #menuHome #boardOpen {
+  grid-area:times;position:relative!important;inset:auto!important;
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;
+  width:100%;margin:0!important;
+  min-height:clamp(36px,6.5vh,49px);
+  padding:clamp(6px,1.3vh,11px) clamp(9px,1.3vw,20px)!important;
+  border-radius:5px!important;border:1px solid #b9b0a1!important;
+  background:#f1ede3!important;box-shadow:none!important;
+  color:var(--heritage-ink)!important;
+  font:800 clamp(12px,2.4vh,17px)/1.2 system-ui,sans-serif!important;
+  letter-spacing:.08em;white-space:nowrap;
+}
+#menu:not(.finished) #panel #menuHome #boardOpen::after {content:'→';margin-left:auto;font-size:1.5em;line-height:1;}
+#menu:not(.finished) #panel #menuHome #boardOpen:focus-visible {outline:2px solid var(--heritage-red);}
+@media (orientation:landscape) and (max-height:450px) {
+  #menu:not(.finished) #panel:has(> #menuHome:not([hidden])) {
+    --heritage-gap:clamp(4px,1.2vh,6px);
+    --heritage-logo:clamp(31px,10.4vh,44px);
+    padding:7px clamp(10px,2vw,20px)!important;
+  }
+  #menu:not(.finished) #panel:has(> #menuHome:not([hidden]))>.hancockLogo {top:7px;}
+  #menu:not(.finished) #panel #menuHome .modeGrid > .modeCard {min-height:clamp(77px,24vh,110px);}
+  #menu:not(.finished) #panel #menuHome .modeCard strong {font-size:clamp(17px,min(3.5vw,5.5vh),29px)!important;}
+  #menu:not(.finished) #panel #menuHome .modeCard .modeGo {margin-top:1px;}
+}
+@media (orientation:portrait) {
+  #menu:not(.finished) #panel #menuHome {grid-template-columns:minmax(0,1fr);grid-template-areas:'header' 'profile' 'garage' 'modes' 'times';}
+  #menu:not(.finished) #panel #menuHome .heritageHeader {min-height:var(--heritage-logo);align-items:flex-start;flex-direction:column;justify-content:center;}
+  #menu:not(.finished) #panel #menuHome #menuRacerStatus {max-width:100%;text-align:left;}
+  #menu:not(.finished) #panel #menuHome .menuEyebrow strong {white-space:normal;}
+  #menu:not(.finished) #panel #menuHome .modeGrid > .modeCard {min-height:120px;}
+  #menu:not(.finished) #panel #menuHome .modeCard strong {font-size:clamp(21px,5.3vw,32px)!important;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #menu:not(.finished) #panel #menuHome .modeCard {transition:none;}
+}
+#menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus {color:#836119;}
+#menu:not(.finished) #panel #menuHome:has(#menuRacerName:placeholder-shown) #menuRacerStatus::before {content:'!';}
