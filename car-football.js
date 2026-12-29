@@ -23,7 +23,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19070';
+const mainVersion='19071';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -84,6 +84,30 @@ async function requestLandscape(force=false){
 }
 portraitQuery.addEventListener?.('change',syncOrientation);
 window.addEventListener('resize',syncOrientation);
+// A match may enter native fullscreen or rotate the phone. Do not carry its
+// old horizontal scroll offset (or the result panel's scroll position) into
+// the next menu. The shared viewport adapter supplies balanced safe areas.
+function resetFootballMenuScroll(resetVertical=false){
+ const id=screen==='results'?'result':screen;
+ if(!['menu','lobby','result'].includes(id))return;
+ const overlay=$(id);if(!overlay||overlay.hidden)return;
+ const root=document.documentElement,body=document.body;
+ if(window.scrollX||root.scrollLeft||body.scrollLeft)window.scrollTo(0,resetVertical?0:window.scrollY||0);
+ root.scrollLeft=0;body.scrollLeft=0;
+ for(const el of [overlay,overlay.querySelector('.panel')]){
+  if(!el)continue;el.scrollLeft=0;if(resetVertical)el.scrollTop=0;
+ }
+}
+let footballLayoutFrame=0;
+function scheduleFootballMenuCenter(){
+ if(footballLayoutFrame)return;
+ footballLayoutFrame=requestAnimationFrame(()=>{footballLayoutFrame=0;resetFootballMenuScroll()});
+}
+window.addEventListener('resize',scheduleFootballMenuCenter,{passive:true});
+window.addEventListener('orientationchange',scheduleFootballMenuCenter,{passive:true});
+window.visualViewport?.addEventListener('resize',scheduleFootballMenuCenter,{passive:true});
+document.addEventListener('fullscreenchange',scheduleFootballMenuCenter);
+document.addEventListener('webkitfullscreenchange',scheduleFootballMenuCenter);
 $('landscapeBtn').onclick=()=>requestLandscape(true);
 $('rotateExit').onclick=()=>openExit();
 const thumbnails=new Map();
@@ -165,6 +189,7 @@ function switchScreen(next){
  if(next!=='match'){show('announcement',false);show('ballArrow',false)}
  if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;smoother.clear();soloPrevious=null;paused=false;exitOpen=false;show('exitDialog',false)}
  syncOrientation();
+ if(next!=='match'){resetFootballMenuScroll(true);scheduleFootballMenuCenter()}
 }
 function clearInput(){keys.clear();touch.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
 // Offline bot mode reuses the real team lobby and simulation. The local

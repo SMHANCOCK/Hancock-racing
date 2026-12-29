@@ -1,0 +1,16 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+const source=readFileSync('car-football.js','utf8'),stylesheet=readFileSync('heritage-football-menus.css','utf8'),html=readFileSync('car-football.html','utf8');
+assert.match(html,/data-hrc-page="football"/);assert.match(html,/mobile-layout\.js\?v=4/);
+assert.match(stylesheet,/--football-safe-x:max\(8px,var\(--hrc-safe-l.*var\(--hrc-safe-r/);
+assert.match(stylesheet,/width:min\(97vw,100%\)/);assert.match(stylesheet,/overflow-x:hidden;overflow-y:auto/);
+assert.match(source,/if\(next!=='match'\)\{resetFootballMenuScroll\(true\);scheduleFootballMenuCenter\(\)\}/);
+const panel={scrollLeft:56,scrollTop:64},lobby={hidden:false,scrollLeft:28,scrollTop:48,querySelector:()=>panel},result={hidden:false,scrollLeft:23,scrollTop:35,querySelector:()=>panel};
+const root={scrollLeft:35},body={scrollLeft:17},scrolls=[];let callback=null;
+const ctx={screen:'lobby',document:{documentElement:root,body},window:{scrollX:35,scrollY:12,scrollTo:(x,y)=>scrolls.push([x,y])},$:(id)=>({lobby,result}[id]),requestAnimationFrame:fn=>{callback=fn;return 1}};
+const f=source.slice(source.indexOf('function resetFootballMenuScroll('),source.indexOf("window.addEventListener('resize',scheduleFootballMenuCenter"));
+vm.createContext(ctx);vm.runInContext(f,ctx);
+ctx.resetFootballMenuScroll(true);assert.deepEqual(scrolls,[[0,0]]);assert.equal(root.scrollLeft,0);assert.equal(body.scrollLeft,0);assert.equal(lobby.scrollLeft,0);assert.equal(lobby.scrollTop,0);assert.equal(panel.scrollLeft,0);assert.equal(panel.scrollTop,0);
+ctx.screen='results';panel.scrollTop=40;ctx.resetFootballMenuScroll();assert.equal(result.scrollLeft,0);assert.equal(result.scrollTop,35);assert.equal(panel.scrollTop,40,'resize does not wipe vertical scroll');
+ctx.screen='match';panel.scrollLeft=20;ctx.resetFootballMenuScroll();assert.equal(panel.scrollLeft,20,'no active gameplay changes');
+ctx.screen='lobby';ctx.scheduleFootballMenuCenter();assert.ok(callback);callback();assert.equal(panel.scrollLeft,0);
+console.log('PASS symmetric viewport caps, no horizontal carry-over, result-to-lobby reset, viewport resize preserves vertical scroll and match untouched.');
