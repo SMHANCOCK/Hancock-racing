@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.m
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=31';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=12';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
-import {FootballCameraHeading,FrameQuality} from './football-view.js?v=1';
+import {FootballCameraHeading,FrameQuality} from './football-view.js?v=2';
 import {snowHitParticles,createSnowHitTexture,SNOW_HIT_PARTICLES,SNOW_HIT_MAX} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -269,9 +269,10 @@ export function createArena(container){
  let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
- function draw(state,you,mode,now){
+ function draw(state,you,mode,now,crowded=false){
   const frameDt=previousNow?(now-previousNow)/1000:1/60,dt=clamp(frameDt,0,.1);previousNow=now;
-  const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null)renderer.setPixelRatio(ratio);
+  const cap=quality.setCrowded(!!state&&crowded&&matchMedia('(pointer: coarse)').matches);
+  const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null||cap!==null)renderer.setPixelRatio(ratio??cap);
   syncGoalColours(state?.teamColours);
   if(!state){
    for(const v of cars.values())v.nameTag.visible=false;

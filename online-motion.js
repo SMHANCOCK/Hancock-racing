@@ -1,7 +1,15 @@
 import {sampleRaceVfx} from './circuit-vfx.js?v=1';
 // Online Family only: paced position updates, independent of request RTT.
 // Limit outstanding requests so a slow socket cannot accumulate stale poses.
-export function createRaceStream({send,onSnapshot,onError,interval=60,maxInFlight=6}){
+// Larger rooms carry more poses per response. Match the proven motorway
+// cadence without changing the responsive two-player mode. RTT backpressure
+// prevents queued, obsolete controls on congested mobile connections.
+export function multiplayerCadence(mode,players=2,rtt=0){
+ const crowded=players>=3,base=crowded?85:mode==='football'?40:60;
+ const interval=Math.max(base,Math.min(140,Math.round((Number.isFinite(rtt)?rtt:0)/2.5)));
+ return {interval,maxInFlight:crowded?3:mode==='football'?5:6};
+}
+export function createRaceStream({send,onSnapshot,onError,interval=60,maxInFlight=6,pacing}){
  let run=null;
  function stop(){if(!run)return;clearTimeout(run.timer);run=null}
  function start(){
@@ -9,8 +17,9 @@ export function createRaceStream({send,onSnapshot,onError,interval=60,maxInFligh
   const r={timer:0,inFlight:0,issued:0,accepted:0};run=r;
   function tick(){
    if(run!==r)return;
-   r.timer=setTimeout(tick,interval);
-   if(r.inFlight>=maxInFlight)return;
+   const limits=pacing?.()||{interval,maxInFlight};
+   r.timer=setTimeout(tick,limits.interval);
+   if(r.inFlight>=limits.maxInFlight)return;
    const seq=++r.issued;r.inFlight++;
    Promise.resolve().then(()=>run===r?send():null).then(snapshot=>{
     if(run!==r||!snapshot||seq<=r.accepted)return;

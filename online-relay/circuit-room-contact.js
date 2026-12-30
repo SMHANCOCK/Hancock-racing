@@ -19,6 +19,10 @@ export class CircuitRoomContacts{
  constructor(){this.reset()}
  reset(){this.sequence=0;this.cooldowns=new Map();this.history=new Map();this.pending=new Map();this.events=[]}
  read(now){this.events=this.events.filter(e=>now-e.at<=2500);return this.events}
+ // The individual driver's monotonic acknowledgement is already part of
+ // the wire protocol. Never resend acknowledged impacts or unrelated
+ // pairs in crowded rooms; physics and event retention remain shared.
+ forPlayer(now,id,ack=0){return this.read(now).filter(e=>e.id>ack&&e.effects.some(effect=>effect.id===id))}
  detect(players,t,round){
   this.read(t);const live=players.filter(p=>fresh(p,t));
   for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){

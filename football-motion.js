@@ -18,7 +18,7 @@ export function interpolateMatchPose(a,b,t,base=b){
 }
 export class SnapshotInterpolator{
  constructor(){this.clear()}
- clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.delay=4.5}
+ clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=4.5}
  push(s,now){
   let last=this.samples.at(-1);
   // Round changes are cleared by caller; stale snapshots cannot rewind.
@@ -29,7 +29,8 @@ export class SnapshotInterpolator{
    const spacing=(s.tick-last.tick)*1000/60;
    const variation=Math.min(120,Math.abs(now-this.arrival-spacing));
    this.jitter+=.18*(variation-this.jitter);
-   const wanted=clamp(4+this.jitter*.12,4,9);
+   this.gap+=.22*((s.tick-last.tick)-this.gap);
+   const wanted=clamp(Math.max(4,this.gap+1.5)+this.jitter*.12,4,14);
    this.delay+=(wanted>this.delay?.35:.08)*(wanted-this.delay);
   }
   this.samples.push(s);if(this.samples.length>24)this.samples.shift();
@@ -41,7 +42,7 @@ export class SnapshotInterpolator{
   const dt=clamp((now-this.lastTime)/1000,0,.15);this.lastTime=now;
   // Advance the render clock between snapshots; adaptive buffer absorbs
   // jitter while positions always remain within authoritative samples.
-  const elapsed=clamp((now-this.arrival)*.06,0,9);
+  const elapsed=clamp((now-this.arrival)*.06,0,Math.max(9,this.delay+this.gap));
   const target=b.tick+elapsed-this.delay;
   const speed=clamp(1+(target-this.tick)*.04,.84,1.16);
   this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
