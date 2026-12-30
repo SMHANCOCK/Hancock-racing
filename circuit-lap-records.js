@@ -35,3 +35,19 @@ export function createCircuitLapRecords({personal=Infinity,username='',ranked=fa
   }
  };
 }
+
+// Race-only fastest lap is separate from the shared account leaderboard.
+// A tie is not an exclusive fastest lap; unfinished laps never count.
+export function fastestRaceLap(own,rivals=[]){
+ if(!Number.isFinite(own)||own<=5000)return null;
+ return rivals.some(v=>Number.isFinite(v)&&v>5000&&v<=own)?null:own;
+}
+// Bots run the same race clock as the player. Only a new completed lap
+// counts, not a backwards/forwards collision across the finish line.
+export function updateBotLapTime(bot,seconds,target){
+ if(!Number.isFinite(seconds)||!(bot.lap>bot.timedLap)||bot.timedLap>=target+1)return false;
+ const ms=lapMilliseconds(seconds-bot.timedLapStart);
+ bot.timedLap=Math.min(bot.lap,target+1);bot.timedLapStart=seconds;
+ if(ms===null||ms>=bot.bestLapMs)return false;
+ bot.bestLapMs=ms;return true;
+}

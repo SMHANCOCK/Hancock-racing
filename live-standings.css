@@ -1,0 +1,33 @@
+/* Keyed, lightweight race position tower; absolute so road, controls and
+   top-header dimensions remain unchanged. Host page can override placement. */
+html body #hud .liveStandings:not([hidden]),
+html[data-hrc-page="motorway"] body #hud #onlineRivals.liveStandings:not([hidden]){
+ position:absolute!important;top:var(--standings-top,calc(env(safe-area-inset-top,0px) + 100px));left:var(--standings-left,calc(env(safe-area-inset-left,0px) + 7px));right:auto!important;
+ z-index:18;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:3px!important;
+ width:max-content!important;max-width:40vw!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;pointer-events:none;isolation:isolate;
+}
+html[data-hrc-page="motorway"] body #hud .hudUpper{position:relative}
+html[data-hrc-page="motorway"] body #hud #onlineRivals.liveStandings{--standings-top:calc(100% + 6px);--standings-left:calc(var(--hm-safe-l,env(safe-area-inset-left,0px)) + var(--hm-edge,7px))}
+html body #hud .liveStandings[hidden],html body #hud .liveStandingPoints[hidden]{display:none!important}
+html body #hud .liveStandingRow{
+ display:grid;grid-template-columns:clamp(15px,2.3vw,21px) clamp(29px,7vw,42px) clamp(31px,8vw,51px);gap:3px;align-items:center;
+ box-sizing:border-box;min-height:clamp(27px,4.4vh,35px);padding:2px 4px 2px 3px;border:1px solid #a6a4a077;border-left:3px solid #b01926;border-radius:5px;
+ background:rgba(24,31,39,.92);color:#fff8e9;box-shadow:0 2px 6px #0005;font:800 clamp(10px,2.7vw,13px)/1.1 system-ui,sans-serif;text-shadow:0 1px 1px #000;white-space:nowrap;
+}
+html body #hud .liveStandingRow.hasPoints{grid-template-columns:clamp(15px,2.3vw,21px) clamp(29px,7vw,42px) clamp(31px,8vw,51px) minmax(25px,auto)}
+html body #hud .liveStandingRank{font-size:1.05em;color:#ffd2a0;text-align:center;font-variant-numeric:tabular-nums}
+html body #hud .liveStandingInitials{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html body #hud .liveStandingCar{width:100%;height:auto;display:block;object-fit:contain;aspect-ratio:108/64}
+html body #hud .liveStandingPoints{color:#fff5dd;text-align:right;font-variant-numeric:tabular-nums}
+html body #hud .liveStandingRow.isYou{background:rgba(111,25,37,.96);border-color:#ffdbbd;border-left-color:#ff795f}
+html body #hud .liveStandingRow.isLeader:not(.isYou){border-left-color:#ffd19b}
+html body #hud .liveStandingRow.isOut{opacity:.53}
+@media(orientation:portrait) and (max-width:350px){
+ html body #hud .liveStandingRow{grid-template-columns:14px 27px 29px;padding:2px;gap:2px;font-size:10px;min-height:25px}
+ html body #hud .liveStandingRow.hasPoints{grid-template-columns:14px 27px 29px minmax(22px,auto)}
+}
+@media(orientation:landscape) and (max-height:430px){
+ html body #hud .liveStandingRow{min-height:24px;font-size:10px}
+ html body #hud .liveStandingCar{max-height:24px}
+}
+@media(prefers-reduced-motion:reduce){html body #hud .liveStandingRow{animation:none!important;transition:none!important}}

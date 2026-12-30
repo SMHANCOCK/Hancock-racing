@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createCircuitLapRecords,lapMilliseconds,LAP_CATEGORY} from './circuit-lap-records.js';
+import {createCircuitLapRecords,lapMilliseconds,LAP_CATEGORY,fastestRaceLap,updateBotLapTime} from './circuit-lap-records.js';
 const top=(username,value)=>[{username,value}];
 test('strict PB, shared world benchmark, confirmed record priority and ties',()=>{
  const s=createCircuitLapRecords({personal:62000,username:'Steve',ranked:true});s.setBoard(top('Josie',55000));
@@ -40,4 +40,32 @@ test('all circuit modes use the validated crossing; only solo lap submissions, o
  assert.match(index,/offset:slot\.offset\}\)/,'online retains personal best');
  assert.match(client,/game\.lapAward\?\.\(r\)/);
  assert.match(membership,/category:'circuit_best_lap',track:room\.track,value:p\.bestLap/);
+});
+
+
+test('purple box tracks exclusive race fastest lap and stops on a quicker rival or tie',()=>{
+ assert.equal(fastestRaceLap(Infinity,[60000]),null);
+ assert.equal(fastestRaceLap(60000,[61000,null]),60000);
+ assert.equal(fastestRaceLap(60000,[59999]),null);
+ assert.equal(fastestRaceLap(60000,[60000]),null);
+ assert.equal(fastestRaceLap(59000,[60000]),59000);
+});
+test('AI lap times use the race clock, reject duplicate contact recrossings and extra laps',()=>{
+ const bot={lap:1,timedLap:1,timedLapStart:0,bestLapMs:Infinity};
+ assert.equal(updateBotLapTime(bot,25,3),false);
+ bot.lap=2;assert.equal(updateBotLapTime(bot,62,3),true);assert.equal(bot.bestLapMs,62000);
+ bot.lap=1;assert.equal(updateBotLapTime(bot,62.1,3),false);
+ bot.lap=2;assert.equal(updateBotLapTime(bot,62.3,3),false);
+ bot.lap=3;assert.equal(updateBotLapTime(bot,120,3),true);assert.equal(bot.bestLapMs,58000);
+ bot.lap=4;assert.equal(updateBotLapTime(bot,180,3),false);
+ bot.lap=5;assert.equal(updateBotLapTime(bot,225,3),false);assert.equal(bot.bestLapMs,58000);
+});
+test('purple timing card is under the race stats, GP samples AI laps and online consumes relay snapshots',()=>{
+ const html=readFileSync('index.html','utf8'),client=readFileSync('garage-client.js','utf8');
+ assert.match(html,/id="circuitTimingBox"/);assert.match(html,/#circuitTimingBox\{position:absolute;right:0;top:calc\(100% \+ 7px\)/);
+ assert.match(html,/updateBotLapTime\(a,raceTime,raceLapTarget\(\)\)/);
+ assert.match(html,/raceLapTimes:r=>\{updateCircuitRivalLaps\(r.players.filter\(p=>p.id!==r.you\).map\(p=>p.bestLap\)\)/);
+ assert.match(client,/game.raceLapTimes\?\.\(r\)/);
+ assert.match(html,/showCircuitTiming\('PB',result.ms\)/);assert.match(html,/showCircuitTiming\('TR',result.ms,true\)/);
+ assert.match(html,/fastestRaceLap\(s.records.best,\[s.rivalBest\]\)/);
 });
