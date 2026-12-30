@@ -15,7 +15,7 @@ function harness(){const rooms=new Map();class Client extends MockSocket {
 const racer=(name,extra={})=>({mode:'online',name,car:'mx5',color:'#dd2222',...extra});
 const ready={ready:true,track:'sunset',laps:1};
 test('Worker health, path, origin and upgrade validation',async()=>{
- const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);const health=await r.json();assert.equal(health.service,'hancock-racing-relay');assert.equal(health.rosterVersion,8);assert.equal(health.footballDriveVersion,2);
+ const base='https://hancock-racing-relay.test.workers.dev';let r=await worker.fetch(new Request(base),{});assert.equal(r.status,200);const health=await r.json();assert.equal(health.service,'hancock-racing-relay');assert.equal(health.rosterVersion,9);assert.equal(health.footballDriveVersion,2);
  r=await worker.fetch(new Request(base+'/invalid'),{});assert.equal(r.status,404);r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH'),{});assert.equal(r.status,426);
  r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://other.test'}}),{});assert.equal(r.status,403);
  let selected;const ns={idFromName:c=>c,get:c=>{selected=c;return {fetch:()=>new Response('stub')}}};r=await worker.fetch(new Request(base+'/v1/rooms/ABCDEFGH',{headers:{Upgrade:'websocket',Origin:'https://smhancock.github.io'}}),{FAMILY_ROOMS:ns});assert.equal(selected,'ABCDEFGH');assert.equal(await r.text(),'stub');

@@ -1,3 +1,4 @@
+import {factorySilverFinish} from './vehicle-roster.js?v=27';
 import {currentAccount} from './account-client.js?v=3';
 import {METALLIC_PAINT_UNLOCK,validPaintFinish} from './metallic-paint.js?v=2';
 export function ownsMetallicPaint(){return currentAccount()?.unlocks?.includes(METALLIC_PAINT_UNLOCK)===true}
@@ -29,7 +30,8 @@ export function installPaintFinishControl(parent,getDraft,onChange){
  const layer=document.createElement('div');layer.className='cupLiveryLayer';layer.id='garagePaintFinishDialog';layer.hidden=true;
  layer.innerHTML='<section class="cupLiveryPanel" role="dialog" aria-modal="true" aria-labelledby="garageFinishTitle"><header class="cupLiveryHeader"><div><small>HANCOCK RACING CO. / GARAGE</small><h2 id="garageFinishTitle">Paint finish</h2></div><button type="button" class="cupLiveryClose" aria-label="Close paint finishes">×</button></header><div class="cupLiveryList" role="group" aria-label="Available paint finishes"></div><p class="cupLiveryHint">Finish changes your paint sheen, not its colour or livery. Saved when you confirm your car.</p></section>';
  picker.append(layer);const list=layer.querySelector('.cupLiveryList'),closeButton=layer.querySelector('.cupLiveryClose');let wasInert=false;
- function paintSwatch(el,id){el.dataset.finish=id;const c=getDraft()?.color;el.style.setProperty('--finish-paint',typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:'#80868e')}
+ function stockSilver(){const d=getDraft();return !!d&&factorySilverFinish(d.id,d.color,d)}
+ function paintSwatch(el,id){el.dataset.finish=id==='standard'&&stockSilver()?'metallic':id;const c=getDraft()?.color;el.style.setProperty('--finish-paint',typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:'#80868e')}
  function selected(){return ownedPaintFinish(getDraft()?.paintFinish)}
  function renderList(){
   const active=selected();list.replaceChildren();
@@ -37,15 +39,15 @@ export function installPaintFinishControl(parent,getDraft,onChange){
   for(const f of FINISHES){
    const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.paintFinish=f.id;row.disabled=!!f.unlock&&!ownsMetallicPaint();row.setAttribute('aria-pressed',String(f.id===active));
    const swatch=document.createElement('i');swatch.className='paintFinishSwatch';swatch.setAttribute('aria-hidden','true');paintSwatch(swatch,f.id);
-   const label=document.createElement('span'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=f.title;const account=currentAccount(),progress=account&&f.id==='metallic'&&row.disabled?' · '+Math.min(5,Math.max(0,Math.floor(account.onlineRacesCompleted||0)))+'/5 completed':'';
-   desc.textContent=row.disabled?'🔒 '+f.description+progress:f.id==='metallic'?'Unlocked · metallic sheen':f.description;label.append(title,desc);
+   const label=document.createElement('span'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=f.id==='standard'&&stockSilver()?'Factory silver':f.title;const account=currentAccount(),progress=account&&f.id==='metallic'&&row.disabled?' · '+Math.min(5,Math.max(0,Math.floor(account.onlineRacesCompleted||0)))+'/5 completed':'';
+   desc.textContent=row.disabled?'🔒 '+f.description+progress:f.id==='metallic'?'Unlocked · metallic sheen':stockSilver()?'Original Audi metallic silver · included':f.description;label.append(title,desc);
    const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=f.id===active?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
    row.onclick=()=>{if(row.disabled||!getDraft()||ownedPaintFinish(f.id)!==f.id)return;close();onChange(f.id);sync()};list.append(row);
   }
  }
  function close(restoreFocus=true){if(layer.hidden)return;layer.hidden=true;garagePanel.inert=wasInert;button.setAttribute('aria-expanded','false');if(restoreFocus&&!picker.hidden)button.focus({preventScroll:true})}
  function open(){if(picker.hidden||!getDraft())return;renderList();wasInert=garagePanel.inert;garagePanel.inert=true;layer.hidden=false;button.setAttribute('aria-expanded','true');(list.querySelector('[aria-pressed="true"]')||closeButton).focus({preventScroll:true})}
- function sync(){const active=selected();paintSwatch(button.querySelector('.paintFinishSwatch'),active);button.querySelector('[data-finish-current]').textContent=active==='metallic'?'Metallic':'Standard';
+ function sync(){const active=selected();paintSwatch(button.querySelector('.paintFinishSwatch'),active);button.querySelector('[data-finish-current]').textContent=active==='metallic'?'Metallic':stockSilver()?'Factory silver':'Standard';
   if(!layer.hidden){if(picker.hidden||!getDraft())close(false);else renderList()}
  }
  button.onclick=open;closeButton.onclick=()=>close();layer.addEventListener('pointerdown',e=>{if(e.target===layer)close()});

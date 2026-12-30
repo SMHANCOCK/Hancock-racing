@@ -2,16 +2,16 @@ import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=3';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=14';
-import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=26';
+import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=27';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=5';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=11';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=12';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=3';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=1';
-import {createArena,drawScorerCar} from './car-football-render.js?v=15';
-import {brandLogos,brandInfo} from './football-garage-badges.js?v=3';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=6';
+import {createArena,drawScorerCar} from './car-football-render.js?v=16';
+import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=7';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -31,7 +31,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19107';
+const mainVersion='19108';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -176,7 +176,7 @@ function closeGarage(commit=false,restoreFocus=true){
  garageDraft=garageOrigin=garageDrag=null;garageDirty=false;show('vehiclePicker',false);arena.clearGaragePreview?.();
  $('menu').inert=false;$('lobby').inert=false;
  if(commit){
-  footballSkin=skin;save('hancock-football-skin',skin);saveCupGarage({...prior,id,color:prior?.color||vehicleInfo(id).color,skin,paintFinish:prior?.paintFinish});
+  footballSkin=skin;save('hancock-football-skin',skin);saveCupGarage({...prior,id,color:prior?.id===id?prior?.color||vehicleInfo(id).color:vehicleInfo(id).color,skin,paintFinish:prior?.paintFinish});
   if(origin==='home'){setCarChoice('home',id,skin);save(carStore,id)}
   else if(screen==='lobby'){const me=room?.players.find(p=>p.id===you);if(me&&(me.car!==id||(me.skin||'')!==skin))request('loadout',{car:id,skin})}
  }
@@ -219,7 +219,7 @@ function paintSoloColours(){
 }
 function chooseTeam(team){soloTeam=team;for(const t of ['red','blue']){const el=$(t==='red'?'soloRed':'soloBlue');el.classList.toggle('chosen',t===team);el.setAttribute('aria-pressed',String(t===team))}paintSoloColours()}
 $('soloRed').onclick=()=>chooseTeam('red');$('soloBlue').onclick=()=>chooseTeam('blue');paintSoloColours();
-function profile(){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin,car),footballProtocol:FOOTBALL_PROTOCOL,footballTeamColourVersion:2,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
+function profile(){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin,car),footballProtocol:FOOTBALL_PROTOCOL,rosterVersion:9,footballTeamColourVersion:2,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
 function switchScreen(next){
  if(next!=='lobby')cupEventsViewer.close();
  if(screen!==next){closeGarage(false,false);clearInput();phaseKey='';screen=next}

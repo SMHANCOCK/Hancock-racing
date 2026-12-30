@@ -283,3 +283,13 @@ test('Mr Bean Mini exclusive livery at five unique online circuit last-place fin
   const otherLast=await recordRaceCompletion(upgraded.env,other.profile.id,'last-circuit-005',false,true);assert.equal(otherLast.onlineCircuitLastPlaces,1);
  }finally{f.close()}
 });
+test('Audi A1 is a standard saveable car with no metallic achievement bypass',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'AudiDriver');
+  const saved=await f.call('save',{token:r.token,profile:{car:'a1',color:'#aeb8c0',paintFinish:'standard'}});
+  assert.equal(saved.status,200);assert.equal(saved.profile.garage.car,'a1');assert.equal(saved.profile.garage.color,'#aeb8c0');assert.deepEqual(saved.profile.unlocks,[]);
+  const denied=await f.call('save',{token:r.token,profile:{car:'a1',color:'#d92727',paintFinish:'metallic'}});
+  assert.equal(denied.status,403);
+  assert.equal((await verifyAccount(f.env,r.token)).garage.paintFinish,'standard');
+ }finally{f.close()}
+});

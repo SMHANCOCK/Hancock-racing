@@ -1,5 +1,5 @@
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=26';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=27';
 import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=5';
 import {skinUnlockFor} from './champion-livery.js?v=3';
 
@@ -184,7 +184,7 @@ function profileDriverView(p){
  const paint=make('div','accountDriverPaint'),chips=make('span','accountDriverSwatches');
  const colours=[['Body',body]];if(id==='mini'){colours.push(['Roof',livery.roofColor]);if(livery.stripeColor!==livery.roofColor)colours.push(['Stripes',livery.stripeColor])}
  for(const [name,colour] of colours){const swatch=make('i','');swatch.style.backgroundColor=colour;swatch.title=name+' '+colour.toUpperCase();swatch.setAttribute('aria-label',swatch.title);chips.append(swatch)}
- paint.append(chips,make('span','',id==='mini'?'Body · Roof & stripes':livery.paintFinish==='metallic'?'Metallic paint':'Standard paint'));
+ paint.append(chips,make('span','',id==='mini'?'Body · Roof & stripes':livery.paintFinish==='metallic'?'Metallic paint':factorySilverFinish(id,body,livery)?'Factory metallic silver':'Standard paint'));
  const edit=button('EDIT FAVOURITE CAR','accountFavouriteEdit',editFavourite);edit.append(make('span','accountDriverArrow','›'));
  panel.append(top,favouriteAvatar(p),details,paint);
  if(livery.skin){const match=CAREER_ACHIEVEMENTS.find(a=>a.id===skinUnlockFor(livery.skin));if(match)panel.append(make('small','accountDriverSkin',match.name+' livery'))}

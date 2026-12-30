@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as THREE from './three.module.js';
+import {VEHICLE_ROSTER,MOTORWAY_VEHICLES,vehicleInfo,rawVehicleFaces,createVehicleVisual,factorySilverFinish} from './vehicle-roster.js';
+import {CIRCUIT_DIMS} from './circuit-contact.js';
+import {MOTORWAY_COLLISION_DIMS} from './online-relay/motorway-room-contact.js';
+import {FOOTBALL_CARS,createMatch,makeTeams} from './online-relay/football-engine.js';
+import {Room} from './online-relay/room-state.js';
+import {FootballRoom} from './online-relay/football-room.js';
+import {permittedCar} from './online-relay/account-membership.js';
+const id='a1',color=vehicleInfo(id).color;
+test('2016 five-door A1 reference-model bounds, wheelbase, body headlights and real mesh',()=>{
+ const v=vehicleInfo(id);
+ assert.equal(v.name,'Audi A1 Sportback (2016)');assert.equal(v.length,3.973);assert.equal(v.color,'#aeb8c0');assert.ok(v.thumb?.startsWith('data:image/svg+xml'));
+ assert.ok(VEHICLE_ROSTER.includes(v)&&MOTORWAY_VEHICLES.includes(v));
+ assert.deepEqual(VEHICLE_ROSTER.slice(-2).map(v=>v.id),['aygo','impreza'],'secret cards remain last');
+ const faces=rawVehicleFaces(id),p=faces.flatMap(f=>f.p);
+ const ext=i=>Math.max(...p.map(q=>q[i]))-Math.min(...p.map(q=>q[i]));
+ assert.ok(faces.length>4000&&faces.length<6500);
+ assert.ok(Math.abs(ext(0)-4.08)<.045&&Math.abs(ext(1)-1.422)<.015&&Math.abs(ext(2)-1.924)<.015);
+ const wheels=[...new Set(faces.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
+ assert.equal(wheels.length,4);assert.ok(Math.abs(Math.max(...wheels.map(w=>w[0]))-Math.min(...wheels.map(w=>w[0]))-2.469)<.001);
+ const mesh=createVehicleVisual(THREE,id);assert.ok(mesh.userData.triangleCount>7000&&mesh.userData.triangleCount<11500);
+ const size=mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+ for(const table of [CIRCUIT_DIMS,MOTORWAY_COLLISION_DIMS]){
+  assert.ok(Math.abs(table[id][0]-size.x)<.003);assert.ok(Math.abs(table[id][1]-size.z)<.003);
+ }
+});
+test('factory metallic silver is cosmetic stock paint; rewards and team colours unaffected',()=>{
+ const stock=rawVehicleFaces(id),red=rawVehicleFaces(id,'#c42128');
+ assert.ok(factorySilverFinish(id)&&factorySilverFinish(id,color,{paintFinish:'standard'}));
+ assert.ok(!factorySilverFinish(id,'#c42128')&&!factorySilverFinish('fiesta',color));
+ assert.ok(stock.filter(f=>f.metallicPaint).length>1000&&stock.every(f=>!f.group||!f.metallicPaint));
+ assert.ok(!red.some(f=>f.metallicPaint));
+ assert.ok(rawVehicleFaces(id,'#c42128',{paintFinish:'metallic'}).some(f=>f.metallicPaint));
+ const kit=rawVehicleFaces(id,color,{teamLivery:true,number:2,teamKitId:'england',paintFinish:'metallic'});
+ assert.ok(!kit.some(f=>f.metallicPaint),'football overrides factory finish');
+ assert.ok(kit.some(f=>f.footballNumber));
+ assert.equal(createVehicleVisual(THREE,id,color).userData.paintFinish,'metallic');
+ assert.equal(createVehicleVisual(THREE,id,'#c42128').userData.paintFinish,'standard');
+ assert.equal(permittedCar(id,null),id,'not a secret reward');
+});
+function lobby(track,secondVersion=9){
+ const r=new Room('AUDI1234',()=>1000,{track,laps:1,mode:'online',maxPlayers:2});
+ const d={name:'Host',car:id,color,rosterVersion:9,motorwayProtocol:2,footballHandoff:1};
+ r.register('h',d,true);r.register('g',{...d,name:'Guest',car:'mini',rosterVersion:secondVersion});
+ for(const k of ['h','g'])r.act(k,'ready',{ready:true,track,laps:1});
+ return r;
+}
+test('all online modes accept A1 and block starting with obsolete clients',()=>{
+ for(const track of ['sunset','london','cliff','motorway']){
+  assert.throws(()=>lobby(track,8).act('h','start'),/latest game link.*Audi A1/);
+  const r=lobby(track),s=r.act('h','start');assert.equal(s.players[0].car,id);assert.equal(s.players[0].rosterVersion,9);
+ }
+ assert.ok(FOOTBALL_CARS.includes(id));
+ const soccer=version=>FootballRoom.fromRacing(lobby('football',version));
+ for(const version of [8,9]){
+  const r=soccer(version);for(const k of ['h','g'])r.act(k,'ready',{ready:true});
+  if(version===8)assert.throws(()=>r.act('h','start'),/latest game link.*Audi A1/);
+  else{r.act('h','start');assert.equal(r.match.cars[0].car,id);assert.equal(r.match.cars[0].hl,1.82)}
+ }
+ assert.ok(createMatch(makeTeams([{id:'a',car:id,team:'red'}],1),{teamSize:1}).cars.some(c=>c.car===id));
+ for(const page of ['index.html','motorway-mayhem.html','football-garage-badges.js']){
+  const s=readFileSync(page,'utf8');assert.match(s,/a1:\['AUDI','A1 SPORTBACK \(2016\)','audi'\]/);assert.ok(s.includes('./garage-audi-badge.svg'));
+ }
+});
+test('continuous side window opening, correct dark trim and factory silver when choosing a different football car',()=>{
+ const faces=rawVehicleFaces(id);
+ const side=faces.filter(f=>['#3b5059','#30424e'].includes(f.c)&&f.p.every(p=>Math.abs(p[2])>.50&&p[1]>.882)&&f.p.every(p=>p[0]>=-1.65&&p[0]<=.89));
+ assert.ok(side.length>180);
+ for(const sign of [-1,1]){
+  const q=side.filter(f=>Math.sign(f.p[0][2])===sign).flatMap(f=>f.p);
+  assert.ok(Math.min(...q.map(p=>p[0]))<-1.52&&Math.max(...q.map(p=>p[0]))>.76);
+  assert.ok(Math.max(...q.map(p=>p[1]))<1.402,'roof remains painted');
+ }
+ const html=readFileSync('vehicle-roster.js','utf8');
+ assert.match(html,/const Bpost=v=>-\.276-\.046\*v,Cpost=v=>-1\.235\+\.145\*v/);
+ const football=readFileSync('car-football.js','utf8');
+ assert.match(football,/prior\?\.id===id\?prior\?\.color\|\|vehicleInfo\(id\)\.color:vehicleInfo\(id\)\.color/);
+});

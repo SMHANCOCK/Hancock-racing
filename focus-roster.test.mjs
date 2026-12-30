@@ -43,7 +43,7 @@ for(const R of [LAN,ONLINE]){
 const road=readFileSync('motorway-mayhem.html','utf8');assert.match(road,/const garageRoadModels=\[[^\]]*'focus'/);
 let count=0;for(let seed=1;seed<=20;seed++)for(let i=1;i<=30;i++)count+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='focus').length;
 assert.ok(count>10);
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=26'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=27'));
 // Rear pillar lights must reach above the beltline, and be mirrored.
 for(const col of ['#a92130','#d9e1e1','#da3544']){
  const lights=f.filter(q=>q.c===col&&q.p.every(([x,y,z])=>x< -1.3&&y>.9));
