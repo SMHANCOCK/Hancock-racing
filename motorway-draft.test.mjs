@@ -4,7 +4,7 @@ import {motorwayDraftLinks,motorwayDraftEase,motorwayDraftStep,motorwayDraftSpee
 import {Room} from './online-relay/room-state.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const old=readFileSync('motorway-mayhem.html','utf8');
-assert.ok(old.includes('draftHold=0;wakeLinks=[]'));assert.ok(old.includes('motorwayDraftAcceleration(draftStrength,enhancedDraft())'));
+assert.ok(old.includes('draftHold=0;catchup={engaged:false,boost:0,acceleration:0};wakeLinks=[]'));assert.ok(old.includes('motorwayDraftAcceleration(draftStrength,enhancedDraft())'));
 assert.ok(old.includes('motorwayDraftVersion===2'));
 assert.equal(motorwayDraftSpeed(1,false,false),3.1);
 assert.equal(motorwayDraftSpeed(1,false,true),14.5);

@@ -1,4 +1,4 @@
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=8';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=9';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?football=1';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,TEAM_COLOURS,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=6';
@@ -24,7 +24,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19092';
+const mainVersion='19093';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

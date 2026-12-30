@@ -109,3 +109,15 @@ test('strong draft is negotiated equally for all current clients, preserves lega
  assert.equal(snap.players.find(p=>p.id===snap.you).state.speed,78.1);
  }finally{h.cleanup()}
 });
+
+test('motorway catch-up is enabled only when everyone supports it',async()=>{
+ const h=harness();try{
+  const a=h.make(),old=h.make(),b=h.make();
+  const data={track:'motorway',laps:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayCatchupVersion:1,rosterVersion:8};
+  const host=await a.request('host',racer('Host',data));assert.equal(host.motorwayCatchup,false);
+  const mixed=await old.request('join',racer('Old guest',{...data,code:host.code,motorwayCatchupVersion:undefined}));assert.equal(mixed.motorwayCatchup,false);
+  await old.request('leave');const joined=await b.request('join',racer('Updated guest',{...data,code:host.code}));assert.equal(joined.motorwayCatchup,true);assert.ok(joined.players.every(p=>p.motorwayCatchupVersion===1));
+  for(const t of [a,b])await t.request('ready',{ready:true,track:'motorway',laps:1});
+  const start=await a.request('start');assert.equal(start.motorwayCatchup,true);
+ }finally{h.cleanup()}
+});

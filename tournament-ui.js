@@ -45,17 +45,17 @@ export function installTournamentStyles(){
  .hrc-tour-progress span{width:clamp(20px,4vw,70px);height:5px;border-radius:4px;background:#d8cfc0}
  .hrc-tour-progress span.done{background:#b6252a}
  .hrc-tour-grid{display:grid;gap:4px;min-width:0}
- .hrc-tour-row{display:grid;grid-template-columns:clamp(36px,6vw,55px) minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr);gap:clamp(4px,1vw,10px);align-items:center;min-height:clamp(32px,8vh,58px);background:#fffaf1;border:1px solid #d8cfc0;border-radius:5px;padding:4px clamp(4px,1vw,10px);font-size:clamp(11px,2.8vh,20px);font-weight:700;color:#29231f}
+ .hrc-tour-row{display:grid;grid-template-columns:clamp(48px,6vw,55px) minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr);gap:clamp(4px,1vw,10px);align-items:center;min-height:clamp(32px,8vh,58px);background:#fffaf1;border:1px solid #d8cfc0;border-radius:5px;padding:4px clamp(4px,1vw,10px);font-size:clamp(11px,2.8vh,20px);font-weight:700;color:#29231f}
  .hrc-tour-row.head{min-height:20px;background:transparent;border:0;padding-block:0;font-size:clamp(9px,1.8vh,12px);text-transform:uppercase;color:#67594b}
  .hrc-tour-row span:first-child,.hrc-tour-row b{text-align:center;font-variant-numeric:tabular-nums}
  .hrc-tour-row span:nth-child(2){overflow-wrap:anywhere}
- .hrc-tour-row .hrc-tour-rank{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+ .hrc-tour-row .hrc-tour-rank{display:flex;align-items:center;justify-content:center;position:relative;gap:0;white-space:nowrap}
  .hrc-tour-place{display:inline-grid;place-items:center;box-sizing:border-box;width:clamp(19px,5vh,32px);height:clamp(19px,5vh,32px);flex:none;border-radius:50%;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;border:1px solid transparent}
  .hrc-tour-place[data-rank="1"]{background:linear-gradient(155deg,#fff1ad 4%,#e4b23e 56%,#b87a1b);color:#513300;border-color:#a86b13;box-shadow:inset 0 1px 1px #fff9,0 1px 2px #36250724}
  .hrc-tour-place[data-rank="2"]{background:linear-gradient(155deg,#fff 4%,#c5cdd3 56%,#8c9ba6);color:#263740;border-color:#85949f;box-shadow:inset 0 1px 1px #fff9,0 1px 2px #26374024}
  .hrc-tour-place[data-rank="3"]{background:linear-gradient(155deg,#f5c39d 4%,#cb8350 56%,#94502c);color:#3c1c0e;border-color:#955126;box-shadow:inset 0 1px 1px #fff7,0 1px 2px #3c1c0e24}
- @media(orientation:portrait) and (max-width:650px){.hrc-tour-row{grid-template-columns:42px minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr)}.hrc-tour-place{width:23px;height:23px}}
- .hrc-tour-move{font-size:.57em;font-style:normal;font-weight:900;line-height:1}
+ @media(orientation:portrait) and (max-width:650px){.hrc-tour-row{grid-template-columns:56px minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr)}.hrc-tour-place{width:23px;height:23px}.hrc-tour-rank .hrc-tour-move{left:calc(50% + 12px);font-size:.49em}}
+ .hrc-tour-move{position:absolute;top:50%;left:calc(50% + clamp(9.5px,2.5vh,16px) + 2px);transform:translateY(-50%);font-size:.57em;font-style:normal;font-weight:900;line-height:1}
  .hrc-tour-move.up{color:#18834d}.hrc-tour-move.down{color:#b6252a}
  .hrc-tour-row.counting b:last-child{color:#a66b13}
  .hrc-tour-row.champ{background:#fff1c7;border-color:#c58b33}
@@ -89,6 +89,7 @@ export function installTournamentStyles(){
  .hrc-tour-select-footer button:disabled{opacity:.4}
  .hrc-tour-select-list{display:flex;gap:5px;flex-wrap:wrap;font-size:clamp(10px,2vh,13px);font-weight:700}
  .hrc-tour-select-list span{padding:4px 6px;background:#e3dace;border-radius:4px}
+ .hrc-map-group-title{grid-column:1/-1;margin:0!important;padding:0!important;font:800 clamp(10px,2.2vh,14px)/1.2 system-ui,sans-serif!important;letter-spacing:.1em;color:#766c5c!important;text-transform:uppercase!important;text-shadow:none!important}
  .hrc-tour-brand{display:flex;gap:8px;justify-content:flex-start;align-items:center;min-width:0;flex-wrap:wrap}
  .hrc-tour-brand img{width:clamp(35px,9vh,60px);height:clamp(35px,9vh,60px);object-fit:contain;flex:none}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option{grid-column:1/-1!important;display:grid!important;grid-template-columns:clamp(60px,15vh,100px) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 14px!important;padding:8px 12px!important;border:2px solid #b6252a!important;background:linear-gradient(90deg,rgba(20,15,22,.88),rgba(20,15,22,.68) 27%,rgba(20,15,22,.12) 75%),url('hancock-track-art/sunset-cup.webp') center 58%/cover no-repeat!important;color:#fffaf0!important;min-height:68px;text-align:left!important}

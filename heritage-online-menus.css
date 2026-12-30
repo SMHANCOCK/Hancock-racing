@@ -722,3 +722,77 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
 #lanDialog.heritageOnline:is(.lanLobbyScreen,.lanHostScreen) :is(.lanLobbyBrand,.lanJoinCarBadge)[data-brand=peugeot] {
   content:url('menu-assets/heritage-peugeot-badge.png');
 }
+
+/* Lobby settings uses the same five-map + cinematic Sunset Cup layout as the
+   initial host picker. Selection and race option drafts still apply atomically. */
+#lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings.lanLobbyMapPicker #lanLobbyConfig{
+ grid-template-columns:minmax(0,1.52fr) minmax(0,1fr)!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanSettingsCircuit{
+ display:grid!important;grid-template-rows:auto minmax(0,1fr)!important;gap:clamp(5px,1.2vh,12px)!important;
+ overflow:visible!important;min-width:0;
+}
+#lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(60px,1fr);
+ grid-template-rows:minmax(68px,1fr) minmax(68px,1fr) auto minmax(86px,1fr);gap:clamp(5px,.8vw,10px);min-width:0;min-height:0;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard{
+ position:relative;display:grid;grid-column:span 2;isolation:isolate;min-width:0;min-height:0;
+ grid-template-rows:minmax(0,1fr) auto;align-items:stretch;overflow:hidden;
+ background:#252725!important;border:1px solid #817b71!important;border-radius:6px!important;padding:0!important;
+ box-shadow:none!important;color:#fffaf0!important;text-align:left;cursor:pointer;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:is([data-track=motorway],[data-track=football]){grid-column:span 3}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard>img{
+ width:100%;height:100%;min-height:0;object-fit:cover;position:absolute;inset:0;z-index:-1;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:not(.lanLobbyCupCard)>strong{
+ grid-row:2;display:block;padding:clamp(5px,1.5vh,12px) clamp(5px,1vw,12px);
+ background:linear-gradient(0deg,#121316ec,#121316aa 65%,transparent);
+ color:#fffaf0;font:italic 700 clamp(14px,3vh,25px)/1.04 'Hancock Heritage','Arial Narrow',Arial,sans-serif;text-shadow:0 1px 4px #000b;overflow-wrap:normal;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard[aria-pressed=true]{
+ border:2px solid #b6252a!important;box-shadow:inset 0 0 0 1px #fff!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard[aria-pressed=true]::after{
+ content:'✓';position:absolute;right:4px;top:4px;width:clamp(16px,3.5vh,25px);height:clamp(16px,3.5vh,25px);display:grid;place-items:center;
+ background:#b6252a;color:white;border:1px solid #fff8;border-radius:4px;font:850 clamp(11px,2vh,16px)/1 system-ui,sans-serif;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard{
+ grid-column:1/-1;grid-template-columns:clamp(60px,16vh,108px) minmax(0,1fr);grid-template-rows:1fr;align-items:center;
+ gap:clamp(6px,1vw,14px);padding:clamp(5px,1.4vh,12px)!important;border:2px solid #b6252a!important;
+ background:linear-gradient(90deg,rgba(20,15,22,.88),rgba(20,15,22,.68) 27%,rgba(20,15,22,.12) 75%),url('hancock-track-art/sunset-cup.webp') center 58%/cover no-repeat!important;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard>img{
+ position:static;z-index:auto;width:100%;height:clamp(52px,13vh,90px);object-fit:contain;filter:drop-shadow(0 2px 6px #0009);
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard>span{min-width:0;display:grid;gap:3px}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard strong{
+ color:#fffaf0;font:italic 700 clamp(20px,4.2vh,38px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;text-shadow:0 2px 4px #0009;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard small{
+ color:#fff3db;font:650 clamp(9px,2vh,14px)/1.15 system-ui,sans-serif;text-shadow:0 1px 3px #0009;
+}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:disabled{opacity:.76;cursor:default}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:disabled[aria-pressed=true]{opacity:1}
+@media(orientation:landscape) and (max-height:480px){
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings.lanLobbyMapPicker .lanLobbySettingsPanel{height:auto!important;gap:5px!important;padding:7px 10px!important}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanSettingsCircuit{padding:6px!important}
+ #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices{grid-template-rows:repeat(2,minmax(58px,1fr)) auto minmax(65px,1fr);gap:4px}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard{grid-template-columns:55px minmax(0,1fr);padding:4px 7px!important}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard>img{height:51px}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:not(.lanLobbyCupCard)>strong{font-size:clamp(12px,3.4vh,16px);padding:5px}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanSettingsOptions{padding:6px!important;gap:4px!important}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanSettingsOption{min-height:44px;grid-template-columns:22px minmax(0,1fr) minmax(82px,1fr)!important;gap:4px!important}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices{grid-template-rows:repeat(2,minmax(50px,1fr)) auto minmax(58px,1fr)}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard>img{height:44px}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard strong{font-size:19px}
+}
+@media(orientation:portrait){
+ #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings.lanLobbyMapPicker #lanLobbyConfig{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;}
+ #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices{grid-template-rows:repeat(2,minmax(90px,1fr)) auto minmax(95px,1fr)}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:not(.lanLobbyCupCard)>strong{font-size:clamp(14px,4.2vw,21px)}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard{grid-template-columns:clamp(64px,20vw,95px) minmax(0,1fr)}
+}
