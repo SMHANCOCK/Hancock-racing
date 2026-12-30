@@ -20,3 +20,20 @@ test('selected Heritage Garage profile keeps real account state and the existing
 test('mystery cards use exact cloak art loaded as game assets',()=>{
  for(const file of ['mystery-car-01.webp','mystery-car-02.webp']){const bytes=readFileSync('menu-assets/'+file);assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP')}
 });
+
+test('mystery car studio whites blend into the card without a visible image panel',()=>{
+ const secret=readFileSync('secret-vehicle.js','utf8');
+ assert.match(secret,/isolation:isolate/);
+ assert.match(secret,/background:transparent!important;border-radius:0;mix-blend-mode:multiply;filter:brightness\(1\.015\)/);
+ assert.doesNotMatch(secret,/background:#fcfaf6/);
+});
+test('Mini paint stays in a single landscape toolbar and accessible trim inputs remain',()=>{
+ const garageCSS=readFileSync('heritage-garage-pause.css','utf8');
+ assert.match(garageCSS,/\.garagePaintRow\.garageUserPaint\{[\s\n]*display:flex;flex-wrap:nowrap/);
+ assert.match(garageCSS,/grid-template-areas:"label custom trim" "swatches swatches swatches" "rewards rewards rewards"/);
+ for(const f of ['index.html','motorway-mayhem.html']){
+  const page=readFileSync(f,'utf8');
+  assert.match(page,/garageRoofPaint/);assert.match(page,/garageStripePaint/);
+  assert.match(page,/heritage-garage-pause\.css\?v=4/);
+ }
+});

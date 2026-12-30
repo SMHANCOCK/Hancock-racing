@@ -21,14 +21,14 @@ function installMysteryStyle(doc){
  if(doc.getElementById('mysteryGarageStyles'))return;
  const css=doc.createElement('style');css.id='mysteryGarageStyles';
  css.textContent=`
- #vehiclePicker .carTile[data-mystery=true]{opacity:1!important;cursor:not-allowed;background:#f3eee3!important;border:1px dashed #8f8471!important;display:grid!important;grid-template-rows:minmax(24px,1fr) auto;align-items:center;justify-items:stretch;gap:2px}
+ #vehiclePicker .carTile[data-mystery=true]{opacity:1!important;cursor:not-allowed;background:#f3eee3!important;border:1px dashed #8f8471!important;display:grid!important;grid-template-rows:minmax(24px,1fr) auto;align-items:center;justify-items:stretch;gap:2px;isolation:isolate}
  #vehiclePicker .carTile[data-mystery=true] .garageThumb{display:none!important}
  #vehiclePicker .carTile:not([data-mystery=true]) .mysteryCarArt{display:none!important}
- #vehiclePicker .carTile[data-mystery=true] .mysteryCarArt{display:block!important;position:static!important;width:100%!important;height:100%!important;min-height:0;grid-row:1;align-self:stretch;max-height:100%;object-fit:contain;background:#fcfaf6;border-radius:4px;pointer-events:none;opacity:1!important;visibility:visible!important;mask-image:none!important}
- #vehiclePicker .carTile[data-mystery=true] span{color:#302c29!important;font-size:clamp(8px,1.75vh,12px);line-height:1.1;white-space:normal;font-style:normal;text-shadow:none!important}
- #vehiclePicker .carTile[data-mystery=true] small{display:block;color:#62564a!important;font-weight:600;font-size:clamp(7px,1.35vh,10px);line-height:1.1;white-space:normal;text-align:center}
+ #vehiclePicker .carTile[data-mystery=true] .mysteryCarArt{display:block!important;position:static!important;width:100%!important;height:100%!important;min-height:0;grid-row:1;align-self:stretch;max-height:100%;object-fit:contain;background:transparent!important;border-radius:0;mix-blend-mode:multiply;filter:brightness(1.015)!important;pointer-events:none;opacity:1!important;visibility:visible!important;mask-image:none!important}
+ #vehiclePicker .carTile[data-mystery=true] span{color:#302c29!important;font-size:clamp(8px,1.75vh,12px)!important;line-height:1.1!important;white-space:normal;text-transform:none!important;font-style:normal;text-shadow:none!important}
+ #vehiclePicker .carTile[data-mystery=true] small{display:block;color:#62564a!important;font-weight:600;font-size:clamp(7px,1.35vh,10px)!important;line-height:1.1!important;white-space:normal;text-transform:none!important;text-align:center}
  #vehiclePicker .carTile:not([data-mystery=true]) small.mysteryCondition{display:none}
- @media(orientation:portrait){#vehiclePicker .carTile[data-mystery=true] .mysteryCarArt{height:100%;width:100%;grid-row:1;min-height:0;object-fit:contain}#vehiclePicker .carTile[data-mystery=true] span{font-size:clamp(8px,2.1vw,12px)}}
+ @media(orientation:portrait){#vehiclePicker .carTile[data-mystery=true] .mysteryCarArt{height:100%;width:100%;grid-row:1;min-height:0;object-fit:contain}#vehiclePicker .carTile[data-mystery=true] span{font-size:clamp(8px,2.4vw,11px)!important}#vehiclePicker .carTile[data-mystery=true] small{font-size:clamp(7px,2.1vw,9px)!important}}
  `;doc.head.append(css);
 }
 export function mysteryCondition(id,account=currentAccount()){

@@ -1,6 +1,6 @@
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=26';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=4';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=5';
 import {skinUnlockFor} from './champion-livery.js?v=3';
 
 import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=3';
