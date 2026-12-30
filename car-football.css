@@ -77,7 +77,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 #youLabel,#connection{background:#111a26b8;border:1px solid #ffffff32;padding:5px 8px;border-radius:7px;max-width:180px}#connection{color:#ffe078}
 #minimap{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 45px);width:clamp(65px,13vw,115px);height:auto;opacity:.92;border-radius:7px;border:1px solid #ffffff90;box-shadow:0 2px 8px #0004}
 #announcement{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);text-align:center;min-width:220px;max-width:80vw;color:#fff;filter:drop-shadow(0 3px 4px #000a);display:flex;flex-direction:column;align-items:center;gap:4px}
-#announcement strong{font-size:clamp(34px,8vw,84px);font-style:italic;font-weight:1000;-webkit-text-stroke:1px #0005;line-height:1}
+#announcement strong{font-size:clamp(34px,8vw,84px);font-style:italic;font-weight:900;line-height:1}
 #announcement span{font-size:clamp(12px,2vw,20px);text-shadow:0 2px 4px #000b;background:#101821b0;padding:4px 10px;border-radius:8px;white-space:nowrap}
 #ballArrow{position:absolute;left:50%;top:90px;transform:translateX(-50%);padding:4px 9px;background:#122337bb;border:1px solid #ffffff65;border-radius:7px;font-size:11px}
 #driveControls{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:12px}
@@ -120,7 +120,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 .goalPlayer>div{min-width:0}
 .goalPlayer small{display:block;color:#d1ddea;font-size:clamp(10px,1.4vw,13px);font-weight:700;line-height:1.2}
 #announcement .announceCarCard{background:#142333ec;border:1px solid #fff6;border-radius:9px;padding:5px 12px;max-width:90vw;box-shadow:0 3px 15px #0003}
-#announcement #announceScorer{display:block;font-size:clamp(17px,3vw,29px);font-style:italic;line-height:1.1;-webkit-text-stroke:0;overflow-wrap:anywhere}
+#announcement #announceScorer{display:block;font-size:clamp(17px,3vw,29px);font-style:italic;line-height:1.1;-webkit-text-stroke:0;overflow-wrap:anywhere;text-shadow:0 4px 2px #000,0 0 12px #000b}
 @media(max-height:450px){.goalPlayer canvas{width:85px}.goalPlayer{gap:7px}.replayCard{width:min(375px,72vw)}}
 
 /* Lift-off drift meter: cyan target zone and red overheat zone. */
@@ -212,7 +212,10 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 #connection{font-size:clamp(9px,1vw,12px);padding:3px 6px;border-color:#85adcc;background:#0a263bcf}
 #minimap{right:var(--hud-side);top:calc(var(--hud-top) + clamp(32px,10.5vh,91px) + clamp(41px,8.7vh,73px) + 13px);width:clamp(63px,10vw,140px);max-height:33vh;object-fit:contain;border:2px solid #ddf8ff;border-radius:12px;box-shadow:0 4px 9px #001e40a0;background:#102c45}
 #announcement{top:46%;gap:7px;filter:none}
-#announcement strong{font-size:clamp(44px,12vh,108px);font-weight:1000;line-height:.95;text-shadow:0 4px 2px #000,0 0 12px #000b;-webkit-text-stroke:1.3px #071626}
+/* Mobile Chromium/WebKit can stroke every contour of synthetic bold italic glyphs,
+   leaving hairlines inside letters and countdown digits. Paint the fill once;
+   stacked shadows behind it give the same high-contrast outline without seams. */
+#announcement #announceMain{font-size:clamp(44px,12vh,108px);font-weight:900;line-height:1.02;-webkit-text-stroke:0;text-shadow:-1px -1px 0 #071626,0 -1.5px 0 #071626,1px -1px 0 #071626,-1.5px 0 0 #071626,1.5px 0 0 #071626,-1px 1px 0 #071626,0 1.5px 0 #071626,1px 1px 0 #071626,0 3px 2px #000,0 0 12px #0009;paint-order:normal}
 #announcement #announceSub{font-size:clamp(13px,3.2vh,32px);font-weight:1000;font-style:italic;color:#ffd72d;letter-spacing:.02em;background:#031c30ec;border:2px solid #ffcf27;border-radius:11px;padding:5px 13px;box-shadow:0 4px 8px #0005;text-shadow:0 2px 3px #000}
 #announcement .announceCarCard{box-shadow:0 3px 12px #0005}
 #ballArrow{top:calc(var(--hud-top) + clamp(32px,10.5vh,91px) + clamp(41px,8.7vh,73px) + 13px)}

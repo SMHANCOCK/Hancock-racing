@@ -1,8 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=25';
-import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=9';
+import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=10';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=1';
+import {snowHitParticles,createSnowHitTexture,SNOW_HIT_PARTICLES,SNOW_HIT_MAX} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -18,8 +19,49 @@ function snowTexture(){
  for(let i=0;i<180;i++){const x=r()*512,y=r()*512;const g=c.createRadialGradient(x,y,0,x,y,8+r()*38);g.addColorStop(0,'#a8becb20');g.addColorStop(1,'#a8becb00');c.fillStyle=g;c.fillRect(x-50,y-50,100,100)}
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,12);t.anisotropy=4;return t;
 }
-function boardTexture(){
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d');c.fillStyle='#151f2c';c.fillRect(0,0,512,128);c.fillStyle='#e82032';c.fillRect(0,0,512,11);c.fillRect(0,117,512,11);c.fillStyle='#fff';c.textAlign='center';c.font='italic 900 43px Arial';c.fillText('HANCOCK',256,61);c.font='bold 21px Arial';c.fillStyle='#e5eef5';c.fillText('RACING CO.',256,90);let t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;return t;
+// The same two branded image banners are used on the snow-topped WebGL
+// walls and on the overhead Canvas fallback. Slots follow the perimeter
+// clockwise, alternating from one continuous segment to the next.
+export const FOOTBALL_BOARD_ADS=Object.freeze([
+ {src:'menu-assets/football-board-hancock.webp',label:'HANCOCK RACING CO.',bg:'#171e28',accent:'#e82032'},
+ {src:'menu-assets/football-board-sunset-cup.webp',label:'SUNSET CUP',bg:'#302321',accent:'#e7b33e'}
+]);
+const boardImages=new Map();
+function boardImage(kind){
+ if(!boardImages.has(kind)){const img=new Image();img.src=FOOTBALL_BOARD_ADS[kind].src;boardImages.set(kind,img)}
+ return boardImages.get(kind);
+}
+function boardFallback(c,kind,w,h){
+ const ad=FOOTBALL_BOARD_ADS[kind];c.fillStyle=ad.bg;c.fillRect(0,0,w,h);
+ c.fillStyle=ad.accent;c.fillRect(0,0,w,h*.05);c.fillRect(0,h*.95,w,h*.05);
+ c.fillStyle='#fffaf0';c.textAlign='center';c.textBaseline='middle';c.font='italic 900 '+Math.max(4,h*.64)+'px Arial';c.fillText(ad.label,w*.5,h*.5,w*.96);
+}
+function boardTexture(kind){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;const c=canvas.getContext('2d');
+ const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+ const img=boardImage(kind),paint=()=>{if(img.complete&&img.naturalWidth)c.drawImage(img,0,0,canvas.width,canvas.height);else boardFallback(c,kind,canvas.width,canvas.height);t.needsUpdate=true};
+ paint();if(!img.complete)img.addEventListener('load',paint,{once:true});return t;
+}
+export function footballBoardSlots(){
+ const list=[],sideSteps=[],endSteps=[];
+ for(let z=-L+4;z<L;z+=8)sideSteps.push(z);
+ for(let x=G+4;x<W;x+=8)endSteps.push(x);
+ const add=(x,z,yaw)=>list.push({x,z,yaw,kind:list.length%FOOTBALL_BOARD_ADS.length});
+ // left side, far goal wing boards, right side, near goal wing boards.
+ for(const z of sideSteps)add(-W+.03,z,Math.PI/2);
+ for(const x of [...endSteps].reverse())add(-x,L-.04,Math.PI);
+ for(const x of endSteps)add(x,L-.04,Math.PI);
+ for(const z of [...sideSteps].reverse())add(W-.03,z,-Math.PI/2);
+ for(const x of [...endSteps].reverse())add(x,-L+.04,0);
+ for(const x of endSteps)add(-x,-L+.04,0);
+ return list;
+}
+function drawCanvasBoards(ctx,X,Z,scale){
+ for(const slot of footballBoardSlots()){
+  const x=X(slot.x-.88*Math.sin(slot.yaw)),z=Z(slot.z-.88*Math.cos(slot.yaw)),w=7.7*scale,h=1.68*scale,img=boardImage(slot.kind);
+  ctx.save();ctx.translate(x,z);ctx.rotate(-slot.yaw);ctx.translate(-w/2,-h/2);
+  if(img.complete&&img.naturalWidth)ctx.drawImage(img,0,0,w,h);else boardFallback(ctx,slot.kind,w,h);ctx.restore();
+ }
 }
 // A real truncated-icosahedron soccer pattern, gently projected to a sphere.
 function ballGeometry(){
@@ -107,17 +149,15 @@ export function createArena(container){
   plane(scene,goalMat,0,z+sign*D*.5,2*G,D,.014);
  }
  // Continuous low snow-topped perimeter boards, open at each goal mouth.
- const boardMat=new THREE.MeshStandardMaterial({map:boardTexture(),roughness:.84});
+ // Shared materials and one shared geometry, no added draw calls per slot.
+ const boardMats=FOOTBALL_BOARD_ADS.map((_,kind)=>new THREE.MeshBasicMaterial({map:boardTexture(kind)}));
+ const boardGeometry=new THREE.PlaneGeometry(7.7,1.02);
  const boardBase=material(0x354453),cap=material(0xf3f7fc);
  for(const x of [-W-.32,W+.32]){
   box(scene,boardBase,x,.62,0,.66,1.24,L*2+.3);box(scene,cap,x,1.27,0,.75,.22,L*2+.7);
-  for(let z=-L+4;z<L;z+=8){const a=mesh(scene,new THREE.PlaneGeometry(7.7,.88),boardMat,x-Math.sign(x)*.35,.64,z);a.rotation.y=-Math.sign(x)*Math.PI/2}
  }
- for(const z of [-L-.3,L+.3]){
-  for(const side of [-1,1]){const w=W-G;box(scene,boardBase,side*(G+w*.5),.62,z,w,1.24,.65);box(scene,cap,side*(G+w*.5),1.27,z,w+.1,.22,.75);
-   for(let x=G+4;x<W;x+=8){const m=mesh(scene,new THREE.PlaneGeometry(7.7,.88),boardMat,x*side,.64,z-Math.sign(z)*.34);m.rotation.y=z>0?Math.PI:0}
-  }
- }
+ for(const z of [-L-.3,L+.3])for(const side of [-1,1]){const w=W-G;box(scene,boardBase,side*(G+w*.5),.62,z,w,1.24,.65);box(scene,cap,side*(G+w*.5),1.27,z,w+.1,.22,.75)}
+ for(const slot of footballBoardSlots()){const board=mesh(scene,boardGeometry,boardMats[slot.kind],slot.x,.64,slot.z);board.rotation.y=slot.yaw}
  const rand=rng(999),pine1=material(0x385e66),pine2=material(0x477b78),trunk=material(0x594b46),mountMats=[material(0x7395af),material(0x8faec2),material(0x597e9b)],snowCap=material(0xe6eff4);
  // Snowy mountain ridge and scattered conifers beyond the arena.
  for(let i=0;i<17;i++){
@@ -183,6 +223,19 @@ export function createArena(container){
  const boostFX=new THREE.InstancedMesh(new THREE.BoxGeometry(.11,.10,.8),new THREE.MeshBasicMaterial({color:0x68e1ff,transparent:true,opacity:.88,depthWrite:false}),48);
  const snowFX=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.12,0),new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.68,depthWrite:false}),64);
  for(const fx of [boostFX,snowFX]){fx.count=0;fx.frustumCulled=false;fx.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(fx)}
+ const hitTexture=new THREE.CanvasTexture(createSnowHitTexture());
+ hitTexture.colorSpace=THREE.SRGBColorSpace;
+ const hitPool=Array.from({length:SNOW_HIT_PARTICLES*SNOW_HIT_MAX},()=>{
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:hitTexture,transparent:true,depthWrite:false,toneMapped:false}));
+  sprite.visible=false;scene.add(sprite);return sprite;
+ });
+ function drawBallHits(state,mode){
+  let used=0;
+  snowHitParticles(state,mode,(x,y,z,size,opacity)=>{
+   const p=hitPool[used++];p.visible=true;p.position.set(x,y,z);p.scale.set(size,size,1);p.material.opacity=opacity;
+  });
+  for(let i=used;i<hitPool.length;i++)hitPool[i].visible=false;
+ }
  function effects(state){
   let nb=0,ns=0;const tick=state.tick||0;
   for(const c of state.cars){
@@ -222,13 +275,13 @@ export function createArena(container){
   syncGoalColours(state?.teamColours);
   if(!state){
    for(const v of cars.values())v.nameTag.visible=false;
-   updateNets(null);boostFX.count=snowFX.count=0;
+   updateNets(null);boostFX.count=snowFX.count=0;drawBallHits(null,mode);
    const a=now*.000065;camera.position.set(54*Math.sin(a+.7),30,54*Math.cos(a+.7));camera.lookAt(0,0,0);
    ballGroup.position.set(0,R,0);bshadow.position.set(0,.038,0);renderer.render(scene,camera);return;
   }
   sync(state,you);
   if((state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'){trackCount=0;trackIndex=0;tracks.count=0;wheelPos.clear();initialized=false}prevTick=state.tick;previousPhase=state.phase;
-  updateNets(state.ball);effects(state);
+  updateNets(state.ball);effects(state);drawBallHits(state,mode);
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
   const showNames=footballNameTagsVisible(state,mode);
   for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames&&c.id!==you;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
@@ -313,11 +366,11 @@ export function createArena(container){
    canvas.getContext('2d').drawImage(src,(src.width-cw)/2,(src.height-ch)/2,cw,ch,0,0,canvas.width,canvas.height);return true;
   }catch(e){return false}finally{renderer.setClearAlpha(previousAlpha)}
  }
- return {draw,resize,garagePreview,clearGaragePreview,clear(){for(const c of cars.values())disposeCar(c);cars.clear();tracks.count=0;trackIndex=trackCount=0;wheelPos.clear();previousPhase='';updateNets(null);initialized=false},kind:'3D'};
+ return {draw,resize,garagePreview,clearGaragePreview,clear(){for(const c of cars.values())disposeCar(c);cars.clear();tracks.count=0;trackIndex=trackCount=0;wheelPos.clear();previousPhase='';updateNets(null);drawBallHits(null);initialized=false},kind:'3D'};
 }
 // Functional overhead fallback if a phone/browser cannot initialise WebGL.
 function createCanvasArena(container){
- const canvas=document.createElement('canvas');container.append(canvas);const ctx=canvas.getContext('2d'),labels=new Map();
+ const canvas=document.createElement('canvas');container.append(canvas);const ctx=canvas.getContext('2d'),labels=new Map(),hitTexture=createSnowHitTexture();
  function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=container.clientWidth*d;canvas.height=container.clientHeight*d}
  window.addEventListener('resize',resize);resize();
  function draw(s,you,mode,now){
@@ -330,8 +383,13 @@ function createCanvasArena(container){
   ctx.fillStyle='#94b2c9';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e6f0f6';ctx.fillRect(X(-W),Z(-L),W*2*scale,L*2*scale);
   ctx.lineWidth=Math.max(1,scale*.18);ctx.strokeStyle='#7596ad';ctx.strokeRect(X(-W),Z(-L),W*2*scale,L*2*scale);ctx.beginPath();ctx.moveTo(X(-W),Z(0));ctx.lineTo(X(W),Z(0));ctx.stroke();ctx.beginPath();ctx.arc(X(0),Z(0),8*scale,0,TAU);ctx.stroke();
   for(const d of [-1,1]){const col=teamColour(d===1?'blue':'red',s?.teamColours);ctx.fillStyle=col+'40';ctx.fillRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle=col;ctx.strokeRect(X(-G),Z(d*L),G*2*scale,d*D*scale);ctx.strokeStyle='#7596ad';ctx.strokeRect(X(-16),Z(d*L),32*scale,-d*12*scale)}
+  drawCanvasBoards(ctx,X,Z,scale);
   const b=s?.ball||{x:0,z:0};if(b.netBack>.01){const d=Math.sign(b.z);ctx.strokeStyle=teamColour(d>0?'blue':'red',s?.teamColours);ctx.lineWidth=Math.max(1,scale*.18);ctx.beginPath();ctx.moveTo(X(-G),Z(d*(L+D)));ctx.quadraticCurveTo(X(b.netX),Z(d*(L+D+2*b.netBack)),X(G),Z(d*(L+D)));ctx.stroke()}ctx.fillStyle='#17263766';ctx.beginPath();ctx.ellipse(X(b.x)+2,Z(b.z)+3,R*scale,R*scale*.78,0,0,TAU);ctx.fill();ctx.fillStyle='#f7f7fa';ctx.beginPath();ctx.arc(X(b.x),Z(b.z),R*scale,0,TAU);ctx.fill();ctx.strokeStyle='#18212b';ctx.stroke();ctx.fillStyle='#18212b';ctx.beginPath();for(let i=0;i<5;i++){const a=i*TAU/5-.5;ctx.lineTo(X(b.x)+Math.cos(a)*R*scale*.49,Z(b.z)+Math.sin(a)*R*scale*.49)}ctx.closePath();ctx.fill();
   for(const c of s?.cars||[]){ctx.save();ctx.translate(X(c.x),Z(c.z));ctx.rotate(-c.yaw);if(c.boost>0){ctx.fillStyle='#66e4ff';ctx.fillRect(-.77*scale,-4*scale,.18*scale,2*scale);ctx.fillRect(.59*scale,-4*scale,.18*scale,2*scale)}ctx.fillStyle='#17253655';ctx.fillRect(-.9*scale,-1.8*scale,2*scale,4*scale);const color=validTeamPaint(c.color,teamColour(c.team,s?.teamColours)),number=footballNumber(c.number,c.captain?1:2);ctx.fillStyle=color;ctx.fillRect(-.86*scale,-1.9*scale,1.72*scale,3.8*scale);ctx.fillStyle=FOOTBALL_WHITE;ctx.fillRect(-.34*scale,-1.9*scale,.68*scale,3.8*scale);ctx.fillRect(-.86*scale,-1.9*scale,1.72*scale,.38*scale);ctx.fillStyle='#283947';ctx.fillRect(-.7*scale,-.65*scale,1.4*scale,1.4*scale);ctx.fillStyle=FOOTBALL_WHITE;ctx.beginPath();ctx.arc(0,.03*scale,.47*scale,0,TAU);ctx.fill();ctx.fillStyle=FOOTBALL_INK;ctx.font='900 '+Math.max(5,.65*scale)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),0,.03*scale);ctx.fillStyle='#ffffcf';ctx.fillRect(-.68*scale,1.62*scale,.48*scale,.22*scale);ctx.fillRect(.2*scale,1.62*scale,.48*scale,.22*scale);if(c.id===you){ctx.strokeStyle='white';ctx.lineWidth=2;ctx.strokeRect(-1.02*scale,-2.08*scale,2.04*scale,4.16*scale)}ctx.restore()}
+  snowHitParticles(s,mode,(x,y,z,size,opacity)=>{
+   ctx.globalAlpha=opacity;const d=size*scale;
+   ctx.drawImage(hitTexture,X(x)-d/2,Z(z)-d/2,d,d);
+  });ctx.globalAlpha=1;
   if(footballNameTagsVisible(s,mode)){
    const ids=new Set(s.cars.map(c=>c.id));for(const id of labels.keys())if(!ids.has(id))labels.delete(id);
    const dp=canvas.width/Math.max(1,container.clientWidth),labelH=clamp(scale*1.0,13*dp,25*dp);

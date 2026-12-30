@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const css=readFileSync('car-football.css','utf8'),js=readFileSync('car-football.js','utf8');
+const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m=>m[1].includes('#announcement'));
+const headline=rules.filter(m=>m[1].includes('#announceMain')||m[1].trim()==='#announcement strong');
+assert.ok(headline.length>=2);
+for(const [,selector,body] of headline)for(const stroke of body.matchAll(/(?:-webkit-)?text-stroke(?:-width)?:\s*([^;}]+)/g))assert.match(stroke[1],/^0(?:px)?$/,'No painted glyph stroke in '+selector);
+assert.match(css,/#announcement #announceMain\{[^}]*text-shadow:[^}]*#071626[^}]*paint-order:normal/);
+assert.match(js,/title=visibleTeamName\(s\.goal\.team,choices\)\+' GOAL!'/);
+assert.match(js,/else if\(s.phase==='countdown'\)\{title=/);
+assert.match(js,/title='GO!'/);
+console.log('PASS goal, countdown and GO announcement share fill-only high-contrast headline; no glyph strokes.');

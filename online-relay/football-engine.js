@@ -29,6 +29,7 @@ export const FOOTBALL_PROTOCOL=1;
 export const GOAL_ANNOUNCE_SECONDS=1.4;
 export const GOAL_REPLAY_SECONDS=4.7;
 export const REPLAY_LOOKBACK_SECONDS=4;
+const BALL_HIT_COOLDOWN=12,BALL_HIT_LIVE_TICKS=42,BALL_HIT_HISTORY_MAX=96;
 const REPLAY_STRIDE=4, REPLAY_MAX_FRAMES=Math.ceil(REPLAY_LOOKBACK_SECONDS/STEP/REPLAY_STRIDE)+1;
 export const DURATIONS=[60,120,180,300];
 const TAU=2*Math.PI,clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n)),hyp=Math.hypot;
@@ -67,7 +68,7 @@ export function makeTeams(humans,teamSize=2,choices={}){
  return result;
 }
 function resetPositions(s){
- Object.assign(s.ball,freshBall());s.lastTouch=null;s.history=[];s.replay=null;s.goalFlight=null;
+ Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();s.history=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team).sort((a,b)=>a.number-b.number),d=direction(team);
   members.forEach((c,i)=>{
@@ -220,6 +221,13 @@ function carBall(s,c){
  b.x+=nx*penetration*.88;b.z+=nz*penetration*.88;c.x-=nx*penetration*.12;c.z-=nz*penetration*.12;
  const closing=dot(nx,nz,c.vx-b.vx,c.vz-b.vz);
  if(closing>0){
+  // Visual-only, authoritative contact point. Debounce both solver passes and
+  // sustained pushing; visual payload is a bounded recent event list.
+  if(closing>.75&&s.tick-(s.ballHitTicks.get(c.id)??-Infinity)>=BALL_HIT_COOLDOWN){
+   s.ballHitTicks.set(c.id,s.tick);
+   s.ballHits.push([s.tick,rounded(b.x-nx*r),rounded(b.z-nz*r),rounded(nx),rounded(nz),rounded(clamp(closing/18,.15,1))]);
+   if(s.ballHits.length>BALL_HIT_HISTORY_MAX)s.ballHits.shift();
+  }
   const impulse=closing*1.40;b.vx+=nx*impulse;b.vz+=nz*impulse;c.vx-=nx*impulse*.18;c.vz-=nz*impulse*.18;
   // Record a new meaningful touch rather than counting every contact tick.
   if(closing>1.0&&(s.lastTouch?.id!==c.id||s.tick-s.lastTouch.tick>30)){c.touches++;s.lastTouch={id:c.id,team:c.team,tick:s.tick}}
@@ -307,7 +315,7 @@ function score(s,team){
  recordReplayFrame(s,true);
  for(const c of s.cars){c.vx=c.vz=0;c.input=neutral();c.boost=0;c.drifting=false;c.charge=0;c.skid=0}
  const {flight,frames}=compileGoalFlight(s,team);
- s.goalFlight=flight;s.replay={tick:s.tick,carIds:s.cars.map(c=>c.id),frames};
+ s.goalFlight=flight;s.replay={tick:s.tick,carIds:s.cars.map(c=>c.id),frames,ballHits:s.ballHits.filter(h=>h[0]>=frames[0].tick-30)};
  s.phase='goal';s.phaseTime=GOAL_ANNOUNCE_SECONDS+GOAL_REPLAY_SECONDS;
 }
 function finishGoal(s){
@@ -333,7 +341,7 @@ export function sampleGoalReplay(state,replay,progress){
   const x=a.cars[k],y=b.cars[k];return {...c,x:mix(x[0],y[0]),z:mix(x[1],y[1]),yaw:angle(x[2],y[2]),skid:mix(x[3]||0,y[3]||0),charge:mix(x[4]||0,y[4]||0),boost:mix(x[5]||0,y[5]||0),drifting:!!(t<.5?x[6]:y[6]),overheat:mix(x[7]||0,y[7]||0)};
  });
  const ball={...state.ball};for(let j=0;j<ballFields.length;j++)ball[ballFields[j]]=mix(a.ball[j]||0,b.ball[j]||0);
- return {...state,tick,ball,cars,replayProgress:clamp(progress,0,1)};
+ return {...state,tick,ball,cars,ballHits:replay.ballHits||[],replayProgress:clamp(progress,0,1)};
 }
 function advanceClock(s,dt){
  s.remaining=Math.max(0,s.remaining-dt);
@@ -354,6 +362,7 @@ export function stepMatch(s,dt=STEP){
   }
   return s;
  }
+ while(s.ballHits.length&&s.tick-s.ballHits[0][0]>REPLAY_LOOKBACK_SECONDS/STEP+30)s.ballHits.shift();
  for(const c of s.cars)drive(c,c.bot?botInput(s,c):c.input,dt);
  // Two collision passes distribute contact forces and prevent interpenetration.
  for(let pass=0;pass<2;pass++){
@@ -375,5 +384,6 @@ export function stepMatch(s,dt=STEP){
 export function matchSnapshot(s,knownReplayTick=null){
  return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:s.phaseTime,remaining:s.remaining,duration:s.duration,overtime:s.overtime,tick:s.tick,
   score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:{...s.ball},
+  ballHits:s.ballHits.filter(h=>s.tick-h[0]<=BALL_HIT_LIVE_TICKS).slice(-8),
   cars:s.cars.map(({input,hl,hw,...c})=>({...c})),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }

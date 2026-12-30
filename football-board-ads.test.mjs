@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import vm from 'node:vm';
+import {FIELD} from './online-relay/football-engine.js';
+const src=readFileSync('car-football-render.js','utf8'),manifest=src.slice(src.indexOf('export const FOOTBALL_BOARD_ADS'),src.indexOf('const boardImages=')).replace('export const','const');
+const slots=src.slice(src.indexOf('export function footballBoardSlots'),src.indexOf('function drawCanvasBoards')).replace('export function','function');
+const ctx={L:FIELD.halfLength,W:FIELD.halfWidth,G:FIELD.goalHalf};vm.createContext(ctx);vm.runInContext(manifest+slots+';globalThis.qa={ads:FOOTBALL_BOARD_ADS,slots:footballBoardSlots()}',ctx);
+assert.equal(ctx.qa.ads.length,2);assert.equal(ctx.qa.slots.length,28);
+for(const ad of ctx.qa.ads)assert.ok(existsSync(ad.src),ad.src);
+assert.ok(ctx.qa.ads.some(a=>a.label==='HANCOCK RACING CO.'));
+assert.ok(ctx.qa.ads.some(a=>a.label==='SUNSET CUP'));
+ctx.qa.slots.forEach((b,i)=>{assert.equal(b.kind,i%2);assert.ok(Number.isFinite(b.x)&&Number.isFinite(b.z)&&Number.isFinite(b.yaw));if(Math.abs(b.z)>FIELD.halfLength-.1)assert.ok(Math.abs(b.x)-3.85>=FIELD.goalHalf-.001)});
+assert.match(src,/for\(const slot of footballBoardSlots\(\)\)/);
+assert.match(src,/drawCanvasBoards\(ctx,X,Z,scale\);/);
+console.log('PASS shared 28 advertising slots, alternating two official local assets, unobstructed goal mouths and Canvas fallback.');
