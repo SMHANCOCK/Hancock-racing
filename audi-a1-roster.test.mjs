@@ -17,11 +17,11 @@ test('2016 five-door A1 reference-model bounds, wheelbase, body headlights and r
  assert.deepEqual(VEHICLE_ROSTER.slice(-2).map(v=>v.id),['aygo','impreza'],'secret cards remain last');
  const faces=rawVehicleFaces(id),p=faces.flatMap(f=>f.p);
  const ext=i=>Math.max(...p.map(q=>q[i]))-Math.min(...p.map(q=>q[i]));
- assert.ok(faces.length>4000&&faces.length<6500);
+ assert.ok(faces.length>4000&&faces.length<7000);
  assert.ok(Math.abs(ext(0)-4.08)<.045&&Math.abs(ext(1)-1.422)<.015&&Math.abs(ext(2)-1.924)<.015);
  const wheels=[...new Set(faces.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
  assert.equal(wheels.length,4);assert.ok(Math.abs(Math.max(...wheels.map(w=>w[0]))-Math.min(...wheels.map(w=>w[0]))-2.469)<.001);
- const mesh=createVehicleVisual(THREE,id);assert.ok(mesh.userData.triangleCount>7000&&mesh.userData.triangleCount<12500);
+ const mesh=createVehicleVisual(THREE,id);assert.ok(mesh.userData.triangleCount>7000&&mesh.userData.triangleCount<14000);
  const size=mesh.geometry.boundingBox.getSize(new THREE.Vector3());
  for(const table of [CIRCUIT_DIMS,MOTORWAY_COLLISION_DIMS]){
   assert.ok(Math.abs(table[id][0]-size.x)<.003);assert.ok(Math.abs(table[id][1]-size.z)<.003);
@@ -92,7 +92,7 @@ test('Audi headlamp chambers, shoulder and side-skirt relief are model geometry'
 
 test('rear lamp side wedge, shaped hatch and connected twin exhausts',()=>{
  const text=readFileSync('vehicle-roster.js','utf8'),a=text.slice(text.indexOf('function buildAudiA1(){'),text.indexOf('// GC8 two-door WRC:'));
- assert.match(a,/const rearBand=\[\[-L,\.685,\.850\][\s\S]*\[-1\.688,\.887,\.895\]\]/);
+ assert.match(a,/const lampRearRows=/);assert.match(a,/const lampSideRows=/);assert.match(a,/function lampPoint\(/);
  assert.match(a,/const recess=\.043\*Math\.exp/);
  assert.match(a,/const back=ring\(-L\+\.145,ry\*\.87\),outer=ring\(outlet,ry\)/);
  const faces=rawVehicleFaces(id),p=faces.filter(f=>f.c==='#c4c9c4').flatMap(f=>f.p);
@@ -100,4 +100,22 @@ test('rear lamp side wedge, shaped hatch and connected twin exhausts',()=>{
  const tails=faces.filter(f=>f.c==='#89969a'&&f.p.every(q=>q[0]<-1.80&&q[1]<.26));
  assert.ok(tails.length>=40,'two actual exhaust tubes');
  assert.ok(Math.max(...tails.flatMap(f=>f.p).map(q=>q[0]))-Math.min(...tails.flatMap(f=>f.p).map(q=>q[0]))>.15);
+});
+
+test('rear photo details are integrated in the rear fascia geometry',()=>{
+ const text=readFileSync('vehicle-roster.js','utf8'),a=text.slice(text.indexOf('function buildAudiA1(){'),text.indexOf('// GC8 two-door WRC:'));
+ assert.match(a,/rearBadge\('A1'/);assert.match(a,/rearBadge\('TFSI'/);
+ assert.match(a,/rearFascia\(diffuser/);assert.match(a,/rearLine\(\[\[\.558,0\]/);
+ const faces=rawVehicleFaces(id);
+ assert.ok(faces.some(f=>f.c==='#e8c441'&&f.p.every(p=>p[0]<-1.8)), 'rear yellow registration plate');
+ const red=faces.filter(f=>['#8c202d','#932438','#ed4353','#d03444','#bf2635'].includes(f.c)&&f.p.every(p=>p[0]<-1.8));
+ assert.ok(red.length>10);
+ const vertices=red.flatMap(f=>f.p);assert.ok(Math.max(...vertices.map(p=>p[1]))-Math.min(...vertices.map(p=>p[1]))>.17);
+});
+
+test('tail lamp corner uses continuous surface; wheel arch is a real circular cutout',()=>{
+ const text=readFileSync('vehicle-roster.js','utf8'),a=text.slice(text.indexOf('function buildAudiA1(){'),text.indexOf('// GC8 two-door WRC:'));
+ assert.match(a,/const lampRows=\[\.\.\.lampRearRows,\.\.\.lampSideRows.slice\(1\)\]/);
+ assert.match(a,/p\[2\]\+=s\*\.021\*turn/);
+ assert.match(a,/archDistance/);assert.doesNotMatch(a,/for\(const a of axles\)line\(/);
 });

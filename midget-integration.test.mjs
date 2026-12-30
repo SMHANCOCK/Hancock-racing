@@ -8,7 +8,7 @@ const mg=vehicleInfo('midget');assert.equal(mg.id,'midget');assert.equal(mg.colo
 assert.ok(MOTORWAY_VEHICLES.some(v=>v.id==='midget'));assert.deepEqual(motorwaySelection('midget',mg.color),{id:'midget',color:mg.color});
 assert.equal(VEHICLE_ROSTER.filter(v=>v.id==='midget').length,1);assert.ok(rawVehicleFaces('midget').length>1000);
 for(const page of ['index.html','motorway-mayhem.html']){
- const s=readFileSync(page,'utf8');assert.ok(s.includes("midget:['MG','MIDGET 1500','mg']"));assert.ok(s.includes('./garage-mg-badge.png'));assert.ok(s.includes('vehicle-roster.js?v=29'));
+ const s=readFileSync(page,'utf8');assert.ok(s.includes("midget:['MG','MIDGET 1500','mg']"));assert.ok(s.includes('./garage-mg-badge.png'));assert.ok(s.includes('vehicle-roster.js?v=30'));
 }
 assert.match(readFileSync('motorway-mayhem.html','utf8'),/const garageRoadModels=\[[^\]]*'midget'/);
 let traffic=0;

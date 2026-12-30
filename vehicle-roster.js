@@ -3149,7 +3149,7 @@ function buildAudiA1(){
  const L=1.9865,W=.870,R=.313,axles=[-1.307,1.162],arch=R+.032;
  const dark='#192126',rubber='#21272a',glass='#3b5059',rearGlass='#30424e',chrome='#d4dcdf',silver='#b7c5ce';
  const lerp=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- const shell=[[-L,.867,.730],[-1.94,.895,.783],[-1.86,.924,.817],[-1.70,.944,.850],[-1.49,.942,.866],[-1.31,.934,.874],[-1.03,.925,.865],[-.73,.920,.856],[-.32,.914,.853],[.06,.909,.859],[.34,.899,.864],[.65,.877,.868],[.93,.854,.872],[1.16,.826,.874],[1.42,.794,.864],[1.65,.755,.843],[1.83,.744,.795],[L,.715,.784]];
+ const shell=[[-L,.867,.787],[-1.94,.895,.822],[-1.86,.924,.849],[-1.70,.944,.862],[-1.49,.942,.866],[-1.31,.934,.874],[-1.03,.925,.865],[-.73,.920,.856],[-.32,.914,.853],[.06,.909,.859],[.34,.899,.864],[.65,.877,.868],[.93,.854,.872],[1.16,.826,.874],[1.42,.794,.864],[1.65,.755,.843],[1.83,.744,.795],[L,.715,.784]];
  const top=x=>station(shell,x),hw=x=>station(shell,x,2);
  const uniq=a=>[...new Set(a.map(x=>clamp(x,-L,L).toFixed(5)))].map(Number).sort((a,b)=>a-b);
  function plan(x,y,z){
@@ -3160,26 +3160,36 @@ function buildAudiA1(){
   const recess=.043*Math.exp(-Math.pow((y-.61)/.15,2)),lip=.010*Math.exp(-Math.pow((y-.86)/.08,2));
   return x+t*(.124*q*q+.018*sm((y-.3)/.72)+recess-lip);
  }
- function bottom(x){let b=.182+.027*sm((Math.abs(x)-1.68)/.30);for(const a of axles){const dx=x-a;if(Math.abs(dx)<arch)b=Math.max(b,R+Math.sqrt(arch*arch-dx*dx))}return Math.min(b,top(x)-.047)}
+ const archDistance=x=>Math.min(...axles.map(a=>Math.abs(x-a)));
+ const archFade=x=>1-sm((archDistance(x)-arch)/.044);
+ function bottom(x){
+  let h=.182+.027*sm((Math.abs(x)-1.68)/.30);
+  const d=archDistance(x);
+  // Exact circular tire opening: at its tangent the lip stays on the
+  // circle, then returns to the sill over a narrow vertical side strip.
+  if(d<=arch+.000015)h=Math.max(h,R+Math.sqrt(Math.max(0,arch*arch-d*d)));
+  else if(d<arch+.018)h=lerp(R,h,sm((d-arch)/.018));
+  return Math.min(h,top(x)-.047);
+ }
  // Signature Audi shoulder ridge and scooped lower-door / side skirt.
  const doorSculpt=x=>sm((x+.96)/.25)*sm((.815-x)/.23);
  const shoulder=x=>{const b=bottom(x),h=top(x)-b;return Math.min(top(x)-.018,Math.max(top(x)-.054,b+.68*h))};
  const skirtCrease=x=>{const b=bottom(x),h=top(x)-b;return clamp(.365+.022*clamp((.80-x)/1.75,0,1),b+.24*h,b+.34*h)};
  function section(x){
-  const b=bottom(x),h=top(x)-b,z=hw(x),door=doorSculpt(x),sh=shoulder(x);
+  const b=bottom(x),h=top(x)-b,z=hw(x),door=doorSculpt(x),sh=shoulder(x),flare=archFade(x);
   const lo=clamp(sh-.022,b+.56*h,sh-.004),hi=clamp(sh+.014,sh+.004,b+h-.007);
-  return [[b,z*.873],[b+.10*h,z*.958],[b+.23*h,z*.976],
+  return [[b,z*lerp(.873,.974,flare)],[b+.10*h,z*lerp(.958,.989,flare)],[b+.23*h,z*lerp(.976,.995,flare)],
    [skirtCrease(x),z*(.982-.085*door)],[b+.375*h,z*(.997-.013*door)],
    [b+.51*h,z*(.99-.008*door)],[lo,z*.989],[sh,z*1.001],[hi,z*.967],[b+h,z*.900]];
  }
  function side(x,y,s,o=0){const sec=section(x),z=station(sec,clamp(y,sec[0][0],sec.at(-1)[0]));return [plan(x,y,s*z),y,s*(z+o)]}
  const deck=(x,u,s,o=0)=>{const z=s*hw(x)*.9*u,crown=lerp(.018,.046,sm((x+1.82)/.38)),y=top(x)+crown*(1-u*u)+o;return [plan(x,y,z),y,z]};
- const xs=uniq([...shell.map(p=>p[0]),...Array.from({length:26},(_,i)=>-L+2*L*i/25),...axles.flatMap(x=>Array.from({length:17},(_,i)=>x+arch*Math.cos(i*Math.PI/16)))]);
+ const xs=uniq([...shell.map(p=>p[0]),...Array.from({length:22},(_,i)=>-L+2*L*i/21),...axles.flatMap(x=>[...Array.from({length:19},(_,i)=>x+arch*Math.cos(i*Math.PI/18)),x-arch-.019,x-arch-.008,x+arch+.008,x+arch+.019])]);
  const sill=colorMix(paint,'#24323a',.23),crease=colorMix(paint,'#e2ebf1',.09),skirtShadow=colorMix(paint,'#384853',.14),shoulderShadow=colorMix(paint,'#35434c',.21),underside='#2b3337',seam=colorMix(paint,'#09151e',.58);
  for(let i=0;i<xs.length-1;i++){
   const a=xs[i],b=xs[i+1],A=section(a),B=section(b);
   for(const s of [-1,1]){
-   for(let j=0;j<A.length-1;j++)face([[a,A[j][0],A[j][1]],[b,B[j][0],B[j][1]],[b,B[j+1][0],B[j+1][1]],[a,A[j+1][0],A[j+1][1]]].map(([x,y,z])=>[plan(x,y,s*z),y,s*z]),j===0?sill:j===2&&doorSculpt((a+b)/2)>.3?skirtShadow:j===3&&doorSculpt((a+b)/2)>.3?crease:j===6?shoulderShadow:j===7?crease:paint);
+   for(let j=0;j<A.length-1;j++)face([[a,A[j][0],A[j][1]],[b,B[j][0],B[j][1]],[b,B[j+1][0],B[j+1][1]],[a,A[j+1][0],A[j+1][1]]].map(([x,y,z])=>[plan(x,y,s*z),y,s*z]),j===0?(archFade((a+b)/2)>.5?paint:sill):j===2&&doorSculpt((a+b)/2)>.3?skirtShadow:j===3&&doorSculpt((a+b)/2)>.3?crease:j===6?shoulderShadow:j===7?crease:paint);
    for(const [u,v] of [[0,.31],[.31,.64],[.64,.82],[.82,1]])face([deck(a,u,s),deck(b,u,s),deck(b,v,s),deck(a,v,s)],paint);
    face([side(a,A[0][0],s),side(b,B[0][0],s),[plan(b,B[0][0],0),B[0][0],0],[plan(a,A[0][0],0),A[0][0],0]],underside);
   }
@@ -3195,13 +3205,14 @@ function buildAudiA1(){
  const end=(s,y,z,o=.025)=>[plan(s*L,y,z)+s*o,y,z];
  function panel(s,pts,c,o=.028){
   const cy=pts.reduce((n,p)=>n+p[0],0)/pts.length,cz=pts.reduce((n,p)=>n+p[1],0)/pts.length,p=end(s,cy,cz,o);
-  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.09));for(let j=0;j<n;j++)face([p,end(s,lerp(a[0],b[0],j/n),lerp(a[1],b[1],j/n),o),end(s,lerp(a[0],b[0],(j+1)/n),lerp(a[1],b[1],(j+1)/n),o)],c)}
+  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.11));for(let j=0;j<n;j++)face([p,end(s,lerp(a[0],b[0],j/n),lerp(a[1],b[1],j/n),o),end(s,lerp(a[0],b[0],(j+1)/n),lerp(a[1],b[1],(j+1)/n),o)],c)}
  }
  const rect=(s,y,z,h,w,c,o=.039)=>panel(s,[[y-h/2,z-w/2],[y-h/2,z+w/2],[y+h/2,z+w/2],[y+h/2,z-w/2]],c,o);
  const inset=(p,h,w)=>{const cy=p.reduce((n,x)=>n+x[0],0)/p.length,cz=p.reduce((n,x)=>n+x[1],0)/p.length;return p.map(([a,b])=>[cy+(a-cy)*h,cz+(b-cz)*w])};
  function rings(s,y,z,scale=1,o=.059){
-  for(let k=0;k<4;k++)for(let i=0;i<28;i++){
-   const c=z+(k-1.5)*.060*scale,a=i*Math.PI*2/28,b=(i+1)*Math.PI*2/28,r=.040*scale,ri=r-.0065*scale;
+  for(let k=0;k<4;k++)for(let i=0;i<24;i++){
+   const c=z+(k-1.5)*.060*scale,a=i*Math.PI*2/24,b=(i+1)*Math.PI*2/24,r=.040*scale,ri=r-.0065*scale;
+   if(s===-1){const r0=r+.0017,ri0=ri-.0016;face([end(s,y+r0*Math.sin(a),c+r0*Math.cos(a),o-.003),end(s,y+r0*Math.sin(b),c+r0*Math.cos(b),o-.003),end(s,y+ri0*Math.sin(b),c+ri0*Math.cos(b),o-.003),end(s,y+ri0*Math.sin(a),c+ri0*Math.cos(a),o-.003)],'#68757b')}
    face([end(s,y+r*Math.sin(a),c+r*Math.cos(a),o),end(s,y+r*Math.sin(b),c+r*Math.cos(b),o),end(s,y+ri*Math.sin(b),c+ri*Math.cos(b),o),end(s,y+ri*Math.sin(a),c+ri*Math.cos(a),o)],chrome)
   }
  }
@@ -3289,56 +3300,99 @@ function buildAudiA1(){
    face([panePoint(pane,a,c,side),panePoint(pane,b,c,side),panePoint(pane,b,d,side),panePoint(pane,a,d,side)],pane.color);
   }
  }
- // Facelift rear hatch: wide swept trapezoidal lenses, short sharply
- // tapered outer wedges and black lower bumper with actual twin tailpipes.
- for(const s of [-1,1]){
-  const lens=[[.820,s*.342],[.858,s*.592],[.849,s*.675],[.668,s*.645],[.707,s*.433]];
-  panel(-1,lens,'#861d2b',.033);panel(-1,inset(lens,.93,.97),'#ba2638',.039);
-  const redBar=[[.807,s*.378],[.849,s*.589],[.834,s*.652],[.813,s*.649],[.828,s*.583],[.779,s*.402]];
-  panel(-1,redBar,'#ed4352',.044);
-  panel(-1,[[.746,s*.430],[.699,s*.638],[.735,s*.648],[.774,s*.447]],'#9f2634',.047);
-  // Narrow clear lower indicator strip divided by the hatch's lens detailing.
-  panel(-1,[[.727,s*.535],[.698,s*.638],[.723,s*.649],[.75,s*.548]],'#cbd0cc',.066);
-  panel(-1,[[.729,s*.605],[.711,s*.645],[.725,s*.648],[.741,s*.610]],'#c99963',.071);
-  // In side view the real lens is a small triangular corner at the very
-  // rear: a flat upper edge and one diagonal leading edge, not a long
-  // sweeping curved ribbon or raised red slab.
-  const rearBand=[[-L,.685,.850],[-1.947,.685,.864],[-1.87,.706,.877],[-1.78,.748,.891],[-1.688,.887,.895]];
-  const Q=(x,lo,hi,u,o=.022)=>side(x,lerp(lo,Math.min(hi,top(x)-.009),u),s,o);
-  const outer=u=>end(-1,lerp(.668,.849,u),s*lerp(.645,.675,u),.041);
-  const shade=j=>j===0?'#8f2432':j===1?'#bb2b3d':j===2?'#e04453':'#b32738';
-  const first=rearBand[0];
-  for(let j=0;j<4;j++)face([outer(j/4),Q(...first,j/4),Q(...first,(j+1)/4),outer((j+1)/4)],shade(j));
-  for(let i=0;i<rearBand.length-1;i++){
-   const A=rearBand[i],B=rearBand[i+1],steps=3;
+ // Rear elevation matched to the supplied straight-on photo: wider
+ // inward-tapering red lamp units, rounded tailgate shut line, separate
+ // bumper and wide charcoal insert with integrated reflectors.
+ function rearLine(pts,width,col,o=.027){
+  for(let i=0;i<pts.length-1;i++){
+   const A=pts[i],B=pts[i+1],dy=B[0]-A[0],dz=B[1]-A[1],l=Math.hypot(dy,dz)||1,ny=-dz/l*width/2,nz=dy/l*width/2;
+   panel(-1,[[A[0]+ny,A[1]+nz],[B[0]+ny,B[1]+nz],[B[0]-ny,B[1]-nz],[A[0]-ny,A[1]-nz]],col,o);
+  }
+ }
+ // Subdivide broad curved fascia panels in both directions so the
+ // bumper insert follows the surface instead of cutting across it.
+ function rearFascia(pts,c,o=.032){
+  const cy=pts.reduce((n,q)=>n+q[0],0)/pts.length,cz=pts.reduce((n,q)=>n+q[1],0)/pts.length;
+  const rad=(p,t)=>end(-1,lerp(cy,p[0],t),lerp(cz,p[1],t),o);
+  for(let i=0;i<pts.length;i++){
+   const a=pts[i],b=pts[(i+1)%pts.length],steps=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.12));
    for(let k=0;k<steps;k++){
-    const aa=A.map((v,j)=>lerp(v,B[j],k/steps)),bb=A.map((v,j)=>lerp(v,B[j],(k+1)/steps));
-    for(let j=0;j<4;j++)face([Q(...aa,j/4),Q(...bb,j/4),Q(...bb,(j+1)/4),Q(...aa,(j+1)/4)],shade(j));
+    const p=[lerp(a[0],b[0],k/steps),lerp(a[1],b[1],k/steps)],q=[lerp(a[0],b[0],(k+1)/steps),lerp(a[1],b[1],(k+1)/steps)];
+    face([end(-1,cy,cz,o),rad(p,.5),rad(q,.5)],c);
+    face([rad(p,.5),rad(p,1),rad(q,1),rad(q,.5)],c)
    }
   }
-  for(let i=0;i<2;i++)for(let k=0;k<3;k++){
-   const A=rearBand[i],B=rearBand[i+1],a=A.map((v,j)=>lerp(v,B[j],k/3)),b=A.map((v,j)=>lerp(v,B[j],(k+1)/3));
-   face([Q(...a,.16,.040),Q(...b,.16,.040),Q(...b,.24,.040),Q(...a,.24,.040)],'#c4c9c4');
-  }
-  // Lower bumper reflector, tucked into the charcoal diffuser and wrapping
-  // a few centimetres around the body corner.
-  rect(-1,.289,s*.555,.032,.178,'#a51f31',.032);
-  face([side(-L,.265,s,.022),side(-1.916,.283,s,.021),side(-1.916,.306,s,.019),side(-L,.297,s,.020)],'#a51f31');
-  const black=[[-L,.207,.292],[-1.928,.207,.279],[-1.867,.207,.232]];
-  for(let j=0;j<black.length-1;j++){const q=black[j],r=black[j+1];face([side(q[0],q[1],s,.012),side(r[0],r[1],s,.012),side(r[0],r[2],s,.013),side(q[0],q[2],s,.013)],'#283036')}
  }
- const diffuser=[[.307,-.582],[.307,.582],[.270,.657],[.208,.549],[.191,-.549],[.270,-.657]];
- panel(-1,diffuser,'#273036',.027);panel(-1,inset(diffuser,.77,.97),'#1d282d',.032);
- rect(-1,.653,0,.111,.416,'#263039',.023);rect(-1,.653,0,.090,.386,'#e8c441',.028);rings(-1,.809,0,.78,.042);
- // Tailgate shut line above the bumper, follow curved contour.
- curveLine(Array.from({length:26},(_,i)=>{const z=-.61+1.22*i/25;return end(-1,.552+.035*Math.abs(z)/.61,z,.022)}),.010,seam);
+ // One seamless tail-light surface runs from the inner tailgate tip,
+ // around the exact body corner and forward to the pointed side wedge.
+ // Shared positions at the corner eliminate separate, intersecting lamps.
+ const lampRearRows=[
+  {z:.355,lo:.793,hi:.807},{z:.424,lo:.693,hi:.821},
+  {z:.545,lo:.670,hi:.847},{z:.650,lo:.652,hi:.860},
+  {z:.724,lo:.651,hi:.852},{corner:true,lo:.651,hi:.850}
+ ];
+ const lampSideRows=[
+  {x:-L,lo:.651,hi:.850},{x:-1.947,lo:.661,hi:.864},
+  {x:-1.87,lo:.694,hi:.877},{x:-1.78,lo:.748,hi:.891},
+  {x:-1.688,lo:.887,hi:.895}
+ ];
+ const lampRows=[...lampRearRows,...lampSideRows.slice(1)];
+ function lampPoint(index,t,v,s){
+  const A=lampRows[index],B=lampRows[index+1],lo=lerp(A.lo,B.lo,t),hi=lerp(A.hi,B.hi,t),y=lerp(lo,hi,v);
+  if(index<lampRearRows.length-1){
+   const cornerZ=Math.abs(side(-L,y,s,0)[2]);
+   const za=A.corner?cornerZ:Math.min(A.z,cornerZ-.004),zb=B.corner?cornerZ:Math.min(B.z,cornerZ-.004);
+   const z=lerp(za,zb,t),turn=sm((index+t-(lampRearRows.length-3))/2);
+   // End-cap offsets smoothly rotate into a bisector at the same corner.
+   const p=end(-1,y,s*z,lerp(.037,.021,turn));p[2]+=s*.021*turn;return p;
+  }
+  const x=lerp(A.corner?-L:A.x,B.x,t),p=side(x,y,s,.021);
+  p[0]-=.021*sm((-x-1.78)/(L-1.78));return p;
+ }
+ const heights=[0,.09,.25,.34,.53,.67,.78,.88,1];
+ for(const s of [-1,1]){
+  for(let i=0;i<lampRows.length-1;i++){
+   const steps=3;
+   for(let k=0;k<steps;k++)for(let j=0;j<heights.length-1;j++){
+    const u=k/steps,w=(k+1)/steps,v=heights[j],q=heights[j+1],mid=i+(k+.5)/steps;
+    const lowerStrip=j===1&&mid>1.55&&mid<6.95;
+    const c=j===0||j===heights.length-2||mid<.12||mid>lampRows.length-1.15?'#8c202d':
+     lowerStrip?(mid>3.6&&mid<5.9?'#c09a68':'#c4c9c4'):
+     j===2?'#932438':j===5?'#ed4353':j===4?'#d03444':'#bf2635';
+    face([lampPoint(i,u,v,s),lampPoint(i,w,v,s),lampPoint(i,w,q,s),lampPoint(i,u,q,s)],c);
+   }
+  }
+  // Shape the curved tailgate aperture lower edge and its upturned sides.
+  rearLine([[.558,0],[.558,s*.40],[.565,s*.566],[.582,s*.663],[.62,s*.713],[.686,s*.732]],.009,seam,.032);
+  // Four subtle parking sensors, two per half of the bumper.
+  for(const z of [.28,.59])panel(-1,Array.from({length:16},(_,i)=>[.410+.014*Math.sin(i*Math.PI/8),s*z+.014*Math.cos(i*Math.PI/8)]),colorMix(paint,'#47535c',.32),.021);
+ }
+ const diffuser=[[.309,-.650],[.317,-.590],[.317,.590],[.309,.650],[.278,.714],[.211,.665],[.209,.590],[.209,-.590],[.211,-.665],[.278,-.714]];
+ rearFascia(diffuser,'#252d31',.029);rearFascia(inset(diffuser,.78,.97),'#192327',.034);
+ for(const s of [-1,1]){
+  const reflector=[[.305,s*.528],[.309,s*.658],[.292,s*.69],[.272,s*.661],[.277,s*.566]];
+  panel(-1,reflector,'#761923',.038);panel(-1,inset(reflector,.76,.91),'#cf2938',.043);
+
+ }
+ // Yellow plate in the recessed hatch centre, with understated chrome
+ // Audi/A1/TFSI badging. No real-world registration copied.
+ rect(-1,.649,0,.117,.532,'#263039',.024);rect(-1,.649,0,.097,.506,'#e8c441',.030);rings(-1,.813,0,.94,.049);
+ const glyphs={A:[[[0,0],[.5,1],[1,0]],[[.23,.43],[.77,.43]]],1:[[[.31,.71],[.61,1],[.61,0]],[[.22,0],[.92,0]]],T:[[[0,1],[1,1]],[[.5,1],[.5,0]]],F:[[[0,0],[0,1],[1,1]],[[0,.53],[.81,.53]]],S:[[[1,1],[.12,1],[0,.82],[.11,.56],[.85,.46],[1,.20],[.83,0],[0,0]]],I:[[[.32,1],[.68,1]],[[.5,1],[.5,0]],[[.32,0],[.68,0]]]};
+ function rearBadge(text,y,z,height){
+  let left=z-text.length*height*.28;
+  for(const char of text){
+   for(const path of glyphs[char]||[])rearLine(path.map(([x,v])=>[y+v*height,left+x*height*.54]),height*.085,'#e5eaec',.038);
+   left+=height*.68;
+  }
+ }
+ rearBadge('A1',.594,-.50,.039);rearBadge('TFSI',.594,.50,.030);
  // Brushed metal exhaust tubes physically run into the underbody, not
  // isolated flat discs. Round rims have dark inner caps at the outlet.
  for(const z of [-.40,-.28]){
   const outlet=-L-.04725,ry=.045,cy=.194,n=22;
   const ring=(x,r)=>Array.from({length:n},(_,i)=>[x,cy+r*Math.sin(i*Math.PI*2/n),z+r*Math.cos(i*Math.PI*2/n)]);
   const back=ring(-L+.145,ry*.87),outer=ring(outlet,ry),inner=ring(outlet-.0001,ry*.72);
-  for(let i=0;i<n;i++){const j=(i+1)%n;face([back[i],back[j],outer[j],outer[i]],'#89969a');face([outer[i],outer[j],inner[j],inner[i]],chrome)}
+  for(let i=0;i<n;i++){const j=(i+1)%n;face([back[i],back[j],outer[j],outer[i]],'#89969a');face([outer[i],outer[j],inner[j],inner[i]],'#747f82')}
   face(ring(outlet-.0002,ry*.71),'#11191d');
  }
  // Five distinct side doors traced over the curved shell and matching handles.
@@ -3353,7 +3407,6 @@ function buildAudiA1(){
   const skirtPts=Array.from({length:24},(_,i)=>{const x=lerp(.788,-.933,i/23);return [x,skirtCrease(x)+.019]});
   line(skirtPts,.008,crease,.013);
   for(const x of [-1.027,-.122]){const y=top(x)-.105;line([[x-.092,y],[x+.092,y]],.038,seam,.025);line([[x-.080,y+.008],[x+.080,y+.008]],.024,crease,.033)}
-  for(const a of axles)line(Array.from({length:23},(_,i)=>{const t=i*Math.PI/22;return [a+(arch+.017)*Math.cos(t),R+(arch+.017)*Math.sin(t)]}),.022,crease,.021);
   line([[-.96,.208],[-.33,.198],[.34,.20],[.83,.219]],.017,crease,.021);
   // Compact silver-capped mirrors on black bases, like the photograph.
   const mx=.70,my=.923;box(mx-.030,my-.030,s*.758,.104,.057,.13,dark);
@@ -3372,13 +3425,16 @@ function buildAudiA1(){
   // High-mounted brake light faces rearwards, concealed beneath the lip.
   face([lip(0,true,.006),lip(.35,true,.006),lip(.35,true,.016),lip(0,true,.016)].map(([x,y,z])=>[x-.008,y,z]),'#c3283a');
  }
- curveLine([rp(-1.70,.06,1,.020),rp(-1.64,.42,-1,.023),rp(-1.62,.58,-1,.020)],.014,dark);
+ // Rear wiper lies horizontally at the bottom of the hatch glass.
+ const wiperX=-1.741;
+ for(let i=0;i<12;i++){const u=.02+.70*i/12,v=.02+.70*(i+1)/12;face([rp(wiperX-.010,u,1,.018),rp(wiperX-.010,v,1,.018),rp(wiperX+.014,v,1,.020),rp(wiperX+.014,u,1,.020)],dark)}
+ face([rp(wiperX-.025,0,1,.025),rp(wiperX-.025,.11,1,.025),rp(wiperX+.035,.11,1,.025),rp(wiperX+.035,0,1,.025)],rubber);
 
  curveLine(Array.from({length:25},(_,i)=>{const t=i*Math.PI*2/24;return side(-1.61+.067*Math.cos(t),.822+.062*Math.sin(t),1,.022)}),.009,seam);
  // Wide five-spoke Audi alloys, shaped spokes and brake hubs. Standard
  // wheelGroup metadata keeps all four wheels animatable in football.
  for(const a of axles)for(const s of [-1,1]){
-  const z=s*.783,o=z+s*.097,N=30;wheelGroup={center:[a,R,o],s};
+  const z=s*.767,o=z+s*.097,N=30;wheelGroup={center:[a,R,o],s};
   const ring=(r,l)=>Array.from({length:N},(_,i)=>{const t=i*Math.PI*2/N;return[a+r*Math.cos(t),R+r*Math.sin(t),l]});
   loft([ring(R*.91,z-s*.093),ring(R,z-s*.068),ring(R,z+s*.069),ring(R*.90,o)],rubber,i=>i===1?'#171e22':'#2d3438');
   disc(a,R,o+s*.004,R*.75,'#c0cbd0',28);disc(a,R,o+s*.009,R*.68,'#2a3339',28);disc(a,R,o+s*.014,R*.50,'#555d61',24);

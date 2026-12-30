@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=29';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=30';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=12';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=1';
