@@ -383,7 +383,7 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19112');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19113');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
@@ -414,12 +414,12 @@ export function installLAN(game){
  }
  function renderResults(r){
    if(!$('lanResults')){
-    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>{if(cupResultsView.stage(state.room)==='event'){cupResultsView.reveal(state.room);renderResults(state.room)}else command(state.room?.tournament?'tournament-next':'continue')});
+    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanLapAward" class="circuitLapAward" hidden></span><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>{if(cupResultsView.stage(state.room)==='event'){cupResultsView.reveal(state.room);renderResults(state.room)}else command(state.room?.tournament?'tournament-next':'continue')});
    }
    const mine=r.players.find(p=>p.id===r.you),rank=mine?.finishPlace,t=r.tournament;
    dialog.style.setProperty('--rr-backdrop','url('+ (tracks[r.track]?.art||tracks.sunset.art)+')');
    setCupBadge($('lanSelectionLogo'),t,logoSrc);putText(dialog.querySelector('.lanKicker'),cupEventLabel(t)||'RACE COMPLETE');
-   const cupStage=cupResultsView.stage(r),tournamentResult=cupStage==='cup';putText($('lanTitle'),tournamentResult?'CUP STANDINGS':'RACE RESULTS');
+   const cupStage=cupResultsView.stage(r),tournamentResult=cupStage==='cup';game.lapAward?.(r);if(tournamentResult)$('lanLapAward').hidden=true;putText($('lanTitle'),tournamentResult?'CUP STANDINGS':'RACE RESULTS');
    const resultTable=$('lanResults').querySelector('.lanResultTable');resultTable.hidden=!!tournamentResult;resultTable.style.display=tournamentResult?'none':'';
    renderTournamentStandings($('lanTournamentResults'),tournamentResult?t:null,r.you,{key:'circuit',name:game.carName,fallback:id=>r.players.find(p=>p.id===id),draw:(canvas,v)=>{game.carCard?.(v.car,v.color,canvas,v);return !canvas.hidden&&!!canvas.dataset.rendered}});
    $('lanResultTitle').textContent=rank===1?'WINNER!':rank?(['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'):'RACE FINISHED';

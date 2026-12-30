@@ -3,8 +3,8 @@ import {accountToken,currentAccount} from './account-client.js?v=3';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 const BASE=ONLINE_SOCKET_ENDPOINT+'/v1/leaderboards',QUEUE='hancock-ranked-queue-account-1';
 export const RANKINGS=Object.freeze([
- ['circuit_best_lap','TIME TRIAL · FASTEST LAP','TIME',true],
- ['circuit_total','TIME TRIAL · FASTEST 3 LAPS','TIME',true],
+ ['circuit_best_lap','CIRCUIT · LAP TIME','TIME',true],
+ ['circuit_total','CIRCUIT · FASTEST 3 LAPS','TIME',true],
  ['motorway_solo','MOTORWAY · SOLO SURVIVAL','OVERTAKES',false],
  ['motorway_bots','MOTORWAY · AI RIVALS','POINTS',false],
  ['motorway_online','MOTORWAY · ONLINE','POINTS',false],

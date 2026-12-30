@@ -1,5 +1,5 @@
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
-import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=3';
+import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=14';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
@@ -31,7 +31,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19112';
+const mainVersion='19113';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

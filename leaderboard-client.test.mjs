@@ -15,7 +15,7 @@ globalThis.fetch=async(url,opts={})=>{
  }
  getRequests++;return Response.json({season:'account-1',entries:[],mine:{value:77,rank:120}});
 };
-const L=await import('./leaderboard-client.js?v=3');
+const L=await import('./leaderboard-client.js?v=4');
 test('guest read only, account-scoped run, persistent queue, rejected score not reported as saved, own rank beyond first 100',async()=>{
  assert.equal(L.newRankedRun(),null);assert.equal(await L.submitRankedScore(null,'motorway_solo',10),false);assert.equal(posts.length,0);
  assert.deepEqual(await L.fetchLeaderboard('motorway_solo'),[]);assert.match(L.rankedStatus(),/unranked/);
