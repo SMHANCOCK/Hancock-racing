@@ -15,9 +15,31 @@ test('Impreza is independently gated and existing Aygo award preserved',()=>{
  assert.equal(selectableVehicleId('impreza',roster,'fiesta',null),'fiesta');
  assert.equal(selectableVehicleId('impreza',roster,'fiesta',owner),'impreza');
 });
-test('tile is hidden, disabled, restored on ownership then hidden on logout',()=>{
- const tile={dataset:{vehicle:'impreza'},style:{removeProperty(prop){delete this[prop]}}};
- assert.equal(revealVehicleTile(tile,false,null),false);assert.equal(tile.hidden,true);assert.equal(tile.disabled,true);assert.equal(tile.style.display,'none');
- assert.equal(revealVehicleTile(tile,false,owner),true);assert.equal(tile.hidden,false);assert.equal(tile.disabled,false);assert.equal(tile.style.display,undefined);
- assert.equal(revealVehicleTile(tile,true,owner),false);assert.equal(revealVehicleTile(tile,false,null),false);
+test('locked mystery tiles remain visible and disabled; actual names restore only on achievement',()=>{
+ class El{
+  constructor(tag,doc){Object.assign(this,{tag,ownerDocument:doc,children:[],dataset:{},attrs:{},style:{removeProperty(p){delete this[p]}},_text:''})}
+  set textContent(t){this._text=t;this.children=[]}
+  get textContent(){return this._text+this.children.map(x=>x.textContent).join('')}
+  set title(v){this.attrs.title=v}get title(){return this.attrs.title}
+  append(x){this.children.push(x)}
+  insertBefore(x,y){this.children.splice(this.children.indexOf(y),0,x)}
+  querySelector(sel){return this.children.find(x=>x.tag===sel||('.'+x.className)===sel)||null}
+  getAttribute(k){return this.attrs[k]??null}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}
+ }
+ const doc={createElement:t=>new El(t,doc),getElementById:()=>null,head:{append(){}}};
+ for(const [id,award,name,art] of [['impreza','circuit-wins-10','Subaru Impreza','01'],['aygo','football-wins-5','Toyota Aygo','02']]){
+  const tile=new El('button',doc);tile.dataset.vehicle=id;
+  const label=new El('span',doc);label.textContent=name;tile.append(label);
+  assert.equal(revealVehicleTile(tile,false,null),false);
+  assert.equal(tile.hidden,false);assert.equal(tile.disabled,true);assert.equal(tile.style.display,undefined);
+  assert.match(label.textContent,/LOCKED.*Sign in/);assert.ok(!label.textContent.includes(name));assert.ok(!tile.getAttribute('aria-label').includes(name));
+  const img=tile.querySelector('.mysteryCarArt');assert.equal(img.src,'./menu-assets/mystery-car-'+art+'.webp');
+  assert.equal(revealVehicleTile(tile,false,{unlocks:[],onlineCircuitWins:4}),false);
+  assert.match(label.textContent,id==='impreza'?/4\/10 online circuit wins/:/5 online football wins/);
+  assert.equal(revealVehicleTile(tile,false,{unlocks:[award]}),true);
+  assert.equal(tile.hidden,false);assert.equal(tile.disabled,false);assert.equal(label.textContent,name);assert.equal(tile.dataset.mystery,undefined);
+  assert.equal(revealVehicleTile(tile,true,{unlocks:[award]}),false);assert.equal(tile.hidden,true);
+  assert.equal(revealVehicleTile(tile,false,null),false);assert.equal(tile.hidden,false);assert.equal(tile.disabled,true);
+  assert.equal(tile.querySelector('.mysteryCarArt'),img);assert.ok(!label.textContent.includes(name));
+ }
 });

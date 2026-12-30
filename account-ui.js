@@ -1,6 +1,6 @@
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=26';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=3';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=4';
 import {skinUnlockFor} from './champion-livery.js?v=3';
 
 import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=3';
@@ -127,7 +127,7 @@ function paintSwatch(label,value){
 // A compact render of the exact roster faces, including paint, roof and
 // earned livery geometry. Canvas avoids allocating another WebGL context.
 function favouritePreview(id,body,livery){
- const canvas=make('canvas','accountCarPreview');canvas.width=360;canvas.height=160;canvas.setAttribute('aria-label',vehicleInfo(id).name+' preview');
+ const canvas=make('canvas','accountCarPreview');canvas.width=600;canvas.height=340;canvas.setAttribute('aria-label',vehicleInfo(id).name+' preview');
  const ctx=canvas.getContext('2d');if(!ctx)return canvas;
  const key=id+'|'+body+'|'+vehicleLiveryKey(id,livery),cached=previewCache.get(key);
  if(cached){ctx.drawImage(cached,0,0);return canvas}
@@ -146,26 +146,59 @@ function favouritePreview(id,body,livery){
    drawn=true;
   }
  }
- if(drawn){const copy=canvas.cloneNode();copy.getContext('2d').drawImage(canvas,0,0);if(previewCache.size>=8)previewCache.delete(previewCache.keys().next().value);previewCache.set(key,copy)}
+ if(drawn){
+  // The garage renderer includes padding for a small tile. Tighten the occupied
+  // bounds for the new larger profile card without stretching the real model.
+  try{const w=canvas.width,h=canvas.height,pixels=ctx.getImageData(0,0,w,h).data;let l=w,t=h,r=-1,b=-1;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]>28){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y)}
+   if(r>=l&&b>=t){const sw=r-l+1,sh=b-t+1,scale=Math.min(w*.92/sw,h*.92/sh),crop=make('canvas','');crop.width=sw;crop.height=sh;crop.getContext('2d').drawImage(canvas,l,t,sw,sh,0,0,sw,sh);ctx.clearRect(0,0,w,h);ctx.drawImage(crop,(w-sw*scale)/2,(h-sh*scale)/2,sw*scale,sh*scale)}
+  }catch{}
+  const copy=canvas.cloneNode();copy.getContext('2d').drawImage(canvas,0,0);if(previewCache.size>=8)previewCache.delete(previewCache.keys().next().value);previewCache.set(key,copy)}
  else{ctx.fillStyle='#d6cabc';ctx.font='600 20px system-ui';ctx.textAlign='center';ctx.fillText(vehicleInfo(id).name,canvas.width/2,canvas.height/2)}
  return canvas;
 }
-function favouriteAvatar(p){
+function favouriteDetails(p){
  const saved=p.garage||{},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
  const body=validPaint(allowed?saved.color:null,car.color),livery=miniLivery(id,allowed?saved:{});
- if(!p.unlocks?.includes(skinUnlockFor(livery.skin))||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
- const avatar=button('','accountFavouriteAvatar',editFavourite);avatar.id='accountEditFavourite';
- avatar.setAttribute('aria-label','Edit favourite car: '+car.name);
+ if(!p.unlocks?.includes(skinUnlockFor(livery.skin))||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;
+ if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
+ return {id,car,body,livery};
+}
+function favouriteAvatar(p){
+ const {id,car,body,livery}=favouriteDetails(p),avatar=button('','accountFavouriteAvatar',editFavourite);
+ avatar.id='accountEditFavourite';avatar.setAttribute('aria-label','Edit favourite car: '+car.name);
  avatar.title=car.name+' · Tap to choose car, paint and livery';
  avatar.append(favouritePreview(id,body,livery));return avatar;
 }
+function profileDriverView(p){
+ const panel=make('section','accountProfileSummary accountDriverCard'),top=make('div','accountDriverTop'),identity=make('div','accountIdentity');
+ identity.append(make('small','','SIGNED IN AS'),make('strong','',p.username));
+ const status=make('span','accountStatusPill'+(accountStatus()==='online'?'':' isOffline'),accountStatus()==='online'?'ONLINE PROFILE':'OFFLINE · CACHED');top.append(identity,status);
+ const {id,car,body,livery}=favouriteDetails(p),details=make('div','accountFavouriteName');
+ details.append(make('small','','FAVOURITE CAR'),make('strong','',car.name));
+ const paint=make('div','accountDriverPaint'),chips=make('span','accountDriverSwatches');
+ const colours=[['Body',body]];if(id==='mini'){colours.push(['Roof',livery.roofColor]);if(livery.stripeColor!==livery.roofColor)colours.push(['Stripes',livery.stripeColor])}
+ for(const [name,colour] of colours){const swatch=make('i','');swatch.style.backgroundColor=colour;swatch.title=name+' '+colour.toUpperCase();swatch.setAttribute('aria-label',swatch.title);chips.append(swatch)}
+ paint.append(chips,make('span','',id==='mini'?'Body · Roof & stripes':livery.paintFinish==='metallic'?'Metallic paint':'Standard paint'));
+ const edit=button('EDIT FAVOURITE CAR','accountFavouriteEdit',editFavourite);edit.append(make('span','accountDriverArrow','›'));
+ panel.append(top,favouriteAvatar(p),details,paint);
+ if(livery.skin){const match=CAREER_ACHIEVEMENTS.find(a=>a.id===skinUnlockFor(livery.skin));if(match)panel.append(make('small','accountDriverSkin',match.name+' livery'))}
+ panel.append(edit);return panel;
+}
+const PROFILE_TRACK_ART={sunset:'sunset-circuit.jpg',london:'metro-grand-prix.jpg',cliff:'cliffhanger.jpg'};
 function careerHeading(title){return make('h3','accountSectionHeading',title)}
 function careerStatsView(p){
- const card=make('section','accountCareerPanel');card.id='accountCareerStats';card.dataset.accountId=p.id;card.append(careerHeading('CAREER STATISTICS'));
+ const card=make('section','accountCareerPanel accountProfileCareer');card.id='accountCareerStats';card.dataset.accountId=p.id;
+ const head=make('div','accountSectionTitle');head.append(careerHeading('CIRCUIT RECORDS'),make('small','accountSubheading','BEST LAP'));card.append(head);
  const laps=make('div','accountLapRecords');
- for(const track of CAREER_LAPS){const row=make('div','accountLapRow'),label=make('span','',track.name),value=make('b','accountCareerValue','…');value.dataset.stat='lap:'+track.key;row.append(label,value);laps.append(row)}
- card.append(make('small','accountSubheading','CIRCUIT BEST LAPS'),laps);
- const counters=make('div','accountCareerCounters');for(const item of CAREER_COUNTERS){const box=make('div','accountCareerCounter'),value=make('strong','accountCareerValue','…');value.dataset.stat=item.key;const label=make('span','',item.name+(item.detail?' · '+item.detail:''));box.append(value,label);counters.append(box)}const circuitWins=make('div','accountCareerCounter');circuitWins.append(make('strong','accountCareerValue',String(p.onlineCircuitWins||0)),make('span','','Online circuit wins'));counters.prepend(circuitWins);card.append(counters);
+ for(const track of CAREER_LAPS){const row=make('div','accountLapRow'),art=make('img','accountLapArt'),label=make('span','',track.name),value=make('b','accountCareerValue','…');art.src='hancock-track-art/'+PROFILE_TRACK_ART[track.key];art.alt='';value.dataset.stat='lap:'+track.key;row.append(art,label,value);laps.append(row)}
+ card.append(laps,careerHeading('CAREER STATS'));
+ const labels={football_online_goals:['Football goals','ONLINE'],football_online_wins:['Football wins','ONLINE'],motorway_solo:['Most overtakes','MOTORWAY · SOLO'],motorway_online:['Best points','MOTORWAY · ONLINE']};
+ const counters=make('div','accountCareerCounters');
+ const add=(value,name,detail)=>{const box=make('div','accountCareerCounter'),label=make('div','accountCareerCounterLabel');label.append(make('span','',name),make('small','',detail));box.append(value,label);counters.append(box)};
+ add(make('strong','accountCareerValue',String(p.onlineCircuitWins||0)),'Circuit wins','ONLINE');
+ for(const item of CAREER_COUNTERS){const value=make('strong','accountCareerValue','…');value.dataset.stat=item.key;const [name,detail]=labels[item.key]||[item.name,item.detail||''];add(value,name,detail)}
+ card.append(counters);
  const status=make('p','accountCareerStatus','Loading career records…');status.dataset.careerStatus='1';status.setAttribute('role','status');card.append(status);return card;
 }
 function fillCareerRecords(id,entry){
@@ -186,34 +219,37 @@ function loadCareer(p){
  careerPending.set(p.id,task);
 }
 function cupCabinetView(p){
- const card=make('section','accountCareerPanel accountCupCabinet');card.append(careerHeading('CUP WINS'));
- const earned=CUP_CABINET.map(c=>({...c,count:c.wins(p)})).filter(c=>c.count>0);
- if(!earned.length){card.append(note('Win a Cup to start your trophy cabinet.','accountCareerEmpty'));return card}
- const shelf=make('div','accountCupShelf');for(const c of earned){const item=make('div','accountCupItem'),icon=make('img','');icon.src=c.icon;icon.alt=c.name;
-  const details=make('div','');details.append(make('strong','',c.name),make('small','',c.count+' '+(c.count===1?'win':'wins')));item.append(icon,details);shelf.append(item)}card.append(shelf);return card;
+ const card=make('section','accountCupCabinet'),heading=make('div','accountSectionTitle'),cups=CUP_CABINET.map(c=>({...c,count:c.wins(p)}));
+ heading.append(careerHeading('TROPHY CABINET'),make('b','accountAchievementCount',String(cups.reduce((n,c)=>n+c.count,0))));card.append(heading);
+ const shelf=make('div','accountCupShelf');for(const c of cups){const item=make('div','accountCupItem'+(c.count?'':' isLocked')),icon=make('img','');icon.src=c.icon;icon.alt=c.name;
+  const details=make('div','');details.append(make('strong','',c.name),make('small','',c.count?'Cup champion':'Win the Cup to start your cabinet.'));
+  const count=make('span','accountCupCount',c.count+' '+(c.count===1?'WIN':'WINS'));item.append(icon,details,count);shelf.append(item)}card.append(shelf);return card;
 }
 function achievementsView(p){
- const card=make('section','accountCareerPanel accountAchievements');const heading=make('div','accountSectionTitle');heading.append(careerHeading('ACHIEVEMENTS UNLOCKED'));
+ const card=make('section','accountAchievements'),heading=make('div','accountSectionTitle');heading.append(careerHeading('ACHIEVEMENTS'));
  const earned=CAREER_ACHIEVEMENTS.filter(a=>p.unlocks?.includes(a.id));heading.append(make('b','accountAchievementCount',String(earned.length)));card.append(heading);
- if(!earned.length)card.append(note('Your earned achievements will appear here.','accountCareerEmpty'));
+ if(!earned.length){const empty=make('div','accountAchievementEmpty');empty.append(make('strong','','None unlocked yet'),note('Complete challenges online to earn new cars, liveries and finishes.','accountCareerEmpty'));card.append(empty)}
  const list=make('div','accountAchievementList');for(const a of earned){const item=make('div','accountAchievementItem'),icon=make('div','accountAchievementIcon '+a.preview);
   if(a.icon){const img=make('img','');img.src=a.icon;img.alt='';icon.append(img)}else if(a.preview==='number')icon.append(make('span','','10'));
   const details=make('div','');details.append(make('strong','',a.name),make('small','',a.description));item.append(icon,details);list.append(item)}if(earned.length)card.append(list);
- if(!p.unlocks?.includes('metallic-paint')){
-  const count=Math.min(5,p.onlineRacesCompleted||0),progress=make('div','accountNextReward'),info=make('div','');info.append(make('strong','','NEXT REWARD · METALLIC PAINT'),make('span','',count+' / 5 online races completed'));
-  const bar=make('progress','');bar.max=5;bar.value=count;bar.setAttribute('aria-label','Metallic paint progress');progress.append(info,bar);card.append(progress);
- }
  return card;
+}
+function nextRewardView(p){
+ if(p.unlocks?.includes('metallic-paint'))return null;
+ const count=Math.max(0,Math.min(5,p.onlineRacesCompleted||0)),reward=make('section','accountNextReward');
+ const row=make('div','accountRewardRow'),icon=make('div','accountRewardSwatch'),info=make('div','accountRewardInfo');
+ info.append(make('strong','','Metallic Paint'),make('small','','Complete 5 online races'));row.append(icon,info,make('b','accountRewardCount',count+'/5'));
+ const bar=make('progress','');bar.max=5;bar.value=count;bar.setAttribute('aria-label','Metallic paint progress');
+ const remaining=5-count;reward.append(make('h4','accountRewardHeading','NEXT REWARD'),row,bar,make('small','accountRewardRemaining',remaining?remaining+' MORE ONLINE '+(remaining===1?'RACE':'RACES')+' TO UNLOCK':'REWARD READY · SYNCING PROFILE'));
+ return reward;
 }
 function profileView(host){
  const p=currentAccount();if(!p){view='login';render();return}
  title('YOUR RACING PROFILE');
- const summary=make('div','accountProfileSummary'),identity=make('div','accountIdentity'),driver=make('div','accountDriverIdentity');
- identity.append(make('small','','SIGNED IN AS'),make('strong','',p.username));driver.append(favouriteAvatar(p),identity);
- const status=make('span','accountStatusPill'+(accountStatus()==='online'?'':' isOffline'),accountStatus()==='online'?'ONLINE PROFILE':'OFFLINE · CACHED');summary.append(driver,status);host.append(summary);
- const dashboard=make('div','accountCareerDashboard'),left=make('div','accountCareerColumn'),right=make('div','accountCareerColumn');
- left.append(careerStatsView(p));right.append(cupCabinetView(p),achievementsView(p));dashboard.append(left,right);host.append(dashboard);loadCareer(p);
- const actions=make('div','accountActions');
+ const dashboard=make('div','accountCareerDashboard accountHeritageDashboard'),awards=make('section','accountCareerPanel accountProfileAwards'),content=make('div','accountAwardsContent');
+ content.append(cupCabinetView(p),achievementsView(p));awards.append(content);const next=nextRewardView(p);if(next)awards.append(next);
+ dashboard.append(profileDriverView(p),careerStatsView(p),awards);host.append(dashboard);loadCareer(p);
+ const actions=make('div','accountActions accountProfileActions');
  actions.append(button('SIGN OUT','accountSecondary',async()=>{if(busy)return;busy=true;setNotice('Signing out…');const task=logoutAccount();busy=false;view='login';render();setNotice('Signed out. Guest racing is still available.');await task}),button('BACK TO RACING →','accountPrimary',closeDialog));host.append(actions);
 }
 function render(){
