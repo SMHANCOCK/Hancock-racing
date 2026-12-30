@@ -1,4 +1,4 @@
-import {accountToken,currentAccount} from './account-client.js';
+import {accountToken,currentAccount} from './account-client.js?v=2';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
  {key:'sunset',name:'Sunset Raceway'},
@@ -14,7 +14,10 @@ export const CAREER_COUNTERS=Object.freeze([
 export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0}]);
 export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'sunset-cup',name:'Sunset Cup Champion',description:'Won the Sunset Cup',preview:'sunset',icon:'menu-assets/sunset-cup-logo.svg?v=2'},
- {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'}
+ {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
+ {id:'football-25',name:'Football Team Kits',description:'Scored 25 online football goals',preview:'teamkits'},
+ {id:'football-wins-5',name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',icon:'menu-assets/aygo-unlock.webp'},
+ {id:'metallic-paint',name:'Metallic Paint',description:'Completed five online races',preview:'metallic'}
 ]);
 export function careerRecord(records,category,track=null){
  const entry=records?.find(r=>r?.category===category&&(r.track||null)===track);

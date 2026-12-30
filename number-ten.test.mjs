@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {MOTORWAY_VEHICLES,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js';
 import {validSkin,FOOTBALL_TEN_SKIN,LIVERY_SKINS} from './champion-livery.js';
-assert.deepEqual(LIVERY_SKINS,['sunset-cup','football-10']);assert.equal(validSkin('football-10'),FOOTBALL_TEN_SKIN);assert.equal(validSkin('FAKE'),'');
+assert(LIVERY_SKINS.includes('sunset-cup')&&LIVERY_SKINS.includes('football-10'));assert.equal(validSkin('football-10'),FOOTBALL_TEN_SKIN);assert.equal(validSkin('FAKE'),'');
 assert.equal(miniLivery('mini',{roofColor:'#4267a0',stripeColor:'#aa3300',skin:'football-10'}).skin,'football-10');
 assert.notEqual(vehicleLiveryKey('fiesta',{skin:'football-10'}),vehicleLiveryKey('fiesta',{skin:'sunset-cup'}));
 assert.equal(motorwaySelection('original','#123456',{skin:'football-10'}).skin,'football-10');

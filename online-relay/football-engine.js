@@ -1,7 +1,7 @@
 // Car Football: shared fixed-step match logic. Browser solo and relay use
 // this exact simulation; renderers are read-only. Units: metres/seconds.
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
-export const FOOTBALL_TEAM_PALETTE=Object.freeze({red:'#e82032',blue:'#196de3',yellow:'#f1c42b'});
+export const FOOTBALL_TEAM_PALETTE=Object.freeze({red:'#e82032',blue:'#196de3',yellow:'#f1c42b',england:'#ffffff',argentina:'#69b9e9'});
 // Compatibility for existing clients; internal side IDs are always red/blue.
 export const TEAM_COLOURS=Object.freeze({red:FOOTBALL_TEAM_PALETTE.red,blue:FOOTBALL_TEAM_PALETTE.blue});
 const validColour=c=>typeof c==='string'&&Object.hasOwn(FOOTBALL_TEAM_PALETTE,c);
@@ -46,7 +46,7 @@ const limit=(a,max)=>{const l=hyp(a.vx,a.vz);if(l>max){a.vx*=max/l;a.vz*=max/l}}
 const goalSign=t=>direction(t);
 const freshDrift=()=>({drifting:false,driftDirection:0,driftHold:0,driftTwist:0,charge:0,boost:0,overheat:0,liftWindow:0,wasGas:false,skid:0});
 const freshBall=()=>({x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
-const dimensions={fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
+const dimensions={aygo:[1.70,.77],fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
 export const FOOTBALL_CARS=Object.freeze(Object.keys(dimensions).filter(x=>x!=='mg'));
 function player(p,choices,number){
  const car=FOOTBALL_CARS.includes(p.car)?p.car:'fiesta',team=p.team==='blue'?'blue':'red',dim=dimensions[car];

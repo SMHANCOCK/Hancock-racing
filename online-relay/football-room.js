@@ -17,7 +17,7 @@ export class FootballRoom {
   const ordered=[...room.players].filter(([,p])=>!p.disconnected).sort((a,b)=>a[1].slot-b[1].slot);
   for(const [i,[key,source]] of ordered.entries()){
    f.racePlayers.set(key,{...source});
-   f.players.set(key,{id:source.id,name:source.name,footballTeamColourVersion:source.footballTeamColourVersion===1?1:0,accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+   f.players.set(key,{id:source.id,name:source.name,footballTeamColourVersion:[1,2].includes(source.footballTeamColourVersion)?source.footballTeamColourVersion:0,accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   }
   f.captains();return f;
  }
@@ -33,7 +33,8 @@ export class FootballRoom {
   const racing=new Room(this.code,this.clock,{...saved,maxPlayers:Math.max(saved.maxPlayers,entries.length),mode:'online'}).restorePlayers(entries,this.host,this.raceRound);
   racing.motorwayContactState.sequence=this.raceContactSequence;return racing;
  }
- teamColourSelection(){return this.players.size>0&&[...this.players.values()].every(p=>p.footballTeamColourVersion===1)}
+ teamColourSelection(){return this.players.size>0&&[...this.players.values()].every(p=>p.footballTeamColourVersion>=1)}
+ countryTeamKits(){return this.players.size>0&&[...this.players.values()].every(p=>p.footballTeamColourVersion>=2)}
  members(team){return [...this.players.values()].filter(p=>p.team===team&&!p.disconnected)}
  captains(random=false){
   for(const team of ['red','blue']){
@@ -54,14 +55,14 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,footballTeamColourVersion:d.footballTeamColourVersion===1?1:0,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
-  if(!this.teamColourSelection())this.teamColours={red:'red',blue:'blue'};
+  this.players.set(key,{id,name,footballTeamColourVersion:[1,2].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  if(!this.teamColourSelection()||!this.countryTeamKits()&&Object.values(this.teamColours).some(c=>['england','argentina'].includes(c)))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
  snapshot(key,knownReplayTick=null){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
-  return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
+  return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match:this.match?matchSnapshot(this.match,knownReplayTick):null};
@@ -110,7 +111,8 @@ export class FootballRoom {
   }else if(action==='team-colour'){
    if(!this.teamColourSelection())throw Error('Everyone needs the latest game to choose team colours.');
    if(!p.captain)throw Error('Only your team captain can change team colour.');
-   if(typeof d.color!=='string'||!Object.hasOwn(FOOTBALL_TEAM_PALETTE,d.color))throw Error('Choose red, blue or yellow.');
+   if(typeof d.color!=='string'||!Object.hasOwn(FOOTBALL_TEAM_PALETTE,d.color))throw Error('Choose a valid team kit.');
+   if(['england','argentina'].includes(d.color)&&!this.countryTeamKits())throw Error('Everyone needs the latest game to choose country kits.');
    const other=p.team==='red'?'blue':'red';
    if(d.color===this.teamColours[other])throw Error('The other team already uses that colour.');
    if(d.color!==this.teamColours[p.team]){this.teamColours[p.team]=d.color;this.resetReady()}
@@ -119,7 +121,7 @@ export class FootballRoom {
    p.ready=d.ready===true;
   }else if(action==='loadout'){
    if(!FOOTBALL_CARS.includes(d.car))throw Error('Choose a valid car.');
-   p.car=d.car;p.skin=['sunset-cup','football-10'].includes(d.skin)?d.skin:'';p.ready=false;
+   p.car=d.car;p.skin=['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'';p.ready=false;
   }else if(action==='config'){
    if(key!==this.host)throw Error('Only the host can change match settings.');
    const next=config({...d,teamSize:d.teamSize??this.teamSize,duration:d.duration??this.duration});

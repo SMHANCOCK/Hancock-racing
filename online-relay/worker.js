@@ -1,7 +1,7 @@
 import {Room,normalizeOnlineCode} from './room-state.js';
-import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,PASSWORD_KDF} from './accounts.js';
-import {LeaderboardStore,leaderboardRoute,recordOnlineResults} from './leaderboards.js';
-import {authenticatedRegistration,permittedSkin,completedOnlineEntries} from './account-membership.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,PASSWORD_KDF} from './accounts.js';
+import {LeaderboardStore,leaderboardRoute,recordOnlineResults,storedFootballAchievements} from './leaderboards.js';
+import {authenticatedRegistration,permittedCar,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedOnlineEntries} from './account-membership.js';
 export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
@@ -21,9 +21,20 @@ function err(message,type){const e=Error(message);e.type=type;return e}
 // The Free Workers plan enforces the account-wide usage ceiling at Cloudflare.
 export default {async fetch(request,env){
  const url=new URL(request.url);
- const account=await accountRoute(request,env);if(account)return account;
+ const account=await accountRoute(request,env);if(account){
+  if(account.ok&&env.LEADERBOARDS&&request.method==='POST'&&['/v1/accounts/profile','/v1/accounts/login','/v1/accounts/recover'].includes(url.pathname)){
+   try{
+    const data=await account.clone().json(),profile=data.profile;
+    if(profile?.id&&['football-10','football-25','football-wins-5'].some(k=>!profile.unlocks?.includes(k))){
+     for(const reward of await storedFootballAchievements(env,profile.id))if(!data.profile.unlocks.includes(reward)){const earned=await grantAchievement(env,profile.id,reward);if(earned)data.profile=earned}
+     return Response.json(data,{status:account.status,headers:account.headers});
+    }
+   }catch{} // A leaderboard outage must not prevent account access.
+  }
+  return account;
+ }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -33,7 +44,7 @@ export default {async fetch(request,env){
 }};
 
 export class FamilyRoom {
- constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set()}
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set();this.teamKitCandidates=new Set();this.aygoCandidates=new Set();this.raceCompletions=new Map()}
  fetch(request){
   const code=roomCode(new URL(request.url).pathname);
   if(!code||request.headers.get('Origin')!==ORIGIN||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'Invalid connection'},403);
@@ -79,11 +90,14 @@ export class FamilyRoom {
  }
  persistCompletedResults(){
   const room=this.room;if(!room)return;
+  this.persistRaceParticipations(room);
   const entries=this.env.LEADERBOARDS?completedOnlineEntries(room):[];
   if(entries.length){
    const id=this.idFor(this.roomIds,room)+':'+room.round;
    this.persist('scores:'+id,()=>recordOnlineResults(this.env,id,entries),recorded=>{
     for(const id of recorded?.achievementCandidates||[])this.achievementCandidates.add(id);
+    for(const id of recorded?.teamKitCandidates||[])this.teamKitCandidates.add(id);
+    for(const id of recorded?.aygoCandidates||[])this.aygoCandidates.add(id);
     this.persistAchievements();
    })
   }
@@ -101,24 +115,41 @@ export class FamilyRoom {
    });
   }
  }
+ // Each racer's own finish counts once; they do not need podium place
+ // or to wait for the other players. Motorway elimination is a finish.
+ persistRaceParticipations(room){
+  if(!this.env.ACCOUNTS)return;
+  const accounts=completedRaceAccounts(room);
+  if(accounts.length){
+   const eventId=this.idFor(this.roomIds,room)+':'+room.round;
+   for(const accountId of accounts){const id='participation:'+eventId+':'+accountId;if(!this.persistence.get(id)?.done&&!this.raceCompletions.has(id))this.raceCompletions.set(id,{accountId,eventId})}
+  }
+  for(const [id,entry] of this.raceCompletions){
+   this.persist(id,async()=>{const profile=await recordRaceCompletion(this.env,entry.accountId,entry.eventId);if(!profile)throw Error('Account unavailable');return profile},profile=>{
+    this.raceCompletions.delete(id);
+    if(profile.unlocks?.includes('metallic-paint'))this.applyAccountUnlock(entry.accountId,'metallic-paint',profile);
+    else for(const c of this.sockets.values())if(c.account?.id===entry.accountId)c.account={...c.account,onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0)};
+   });
+  }
+ }
  // Achievement candidates are read from the relay-owned cumulative
  // online leaderboard, not from a browser-provided score.
  persistAchievements(){
   if(!this.env.ACCOUNTS)return;
-  for(const id of this.achievementCandidates){
-   this.persist('achievement:'+id+':football-10',async()=>{const profile=await grantAchievement(this.env,id,'football-10');if(!profile)throw Error('Account unavailable');return profile},profile=>{
-    this.applyAccountUnlock(id,'football-10',profile);this.achievementCandidates.delete(id);
+  for(const [achievement,candidates] of [['football-10',this.achievementCandidates],['football-25',this.teamKitCandidates],['football-wins-5',this.aygoCandidates]])for(const id of candidates){
+   this.persist('achievement:'+id+':'+achievement,async()=>{const profile=await grantAchievement(this.env,id,achievement);if(!profile)throw Error('Account unavailable');return profile},profile=>{
+    this.applyAccountUnlock(id,achievement,profile);candidates.delete(id);
    });
   }
  }
  applyAccountUnlock(id,skin,profile){
   for(const c of this.sockets.values()){
    if(c.account?.id!==id)continue;
-   if(!c.account.unlocks?.includes(skin)){
+   for(const reward of new Set([...(profile.unlocks||[]),skin]))if(!c.account.unlocks?.includes(reward)){
     if(!this.accountNotices.has(id))this.accountNotices.set(id,new Set());
-    this.accountNotices.get(id).add(skin);
+    this.accountNotices.get(id).add(reward);
    }
-   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),skin])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0)};
+   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),skin])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0)};
   }
  }
  configureTournament(key,data){
@@ -178,7 +209,7 @@ export class FamilyRoom {
    this.ctx?.waitUntil?.(promise);return;
   }
   if(!c.joined)msg.data=authenticatedRegistration(msg.data,null);
-  else if(msg.action==='loadout')msg.data={...msg.data,skin:permittedSkin(msg.data.skin,c.account)};
+  else if(msg.action==='loadout')msg.data={...msg.data,car:permittedCar(msg.data.car,c.account),skin:permittedSkin(msg.data.skin,c.account),paintFinish:permittedPaintFinish(msg.data.paintFinish,c.account)};
   this.processMessage(ws,c,msg,now);
  }
  processMessage(ws,c,msg,now){

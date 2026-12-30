@@ -3,8 +3,13 @@ export const CHAMPION_SKIN='sunset-cup';
 export const CHAMPION_GOLD='#c69731';
 export const CHAMPION_INK='#202329';
 export const FOOTBALL_TEN_SKIN='football-10';
-export const LIVERY_SKINS=Object.freeze([CHAMPION_SKIN,FOOTBALL_TEN_SKIN]);
+export const FOOTBALL_KIT_UNLOCK='football-25';
+export const FOOTBALL_KIT_COLOURS=Object.freeze({'football-red-kit':'#e82032','football-blue-kit':'#196de3','football-yellow-kit':'#f1c42b','football-england-kit':'#ffffff','football-argentina-kit':'#69b9e9'});
+export const footballKitPaint=skin=>Object.hasOwn(FOOTBALL_KIT_COLOURS,skin)?FOOTBALL_KIT_COLOURS[skin]:null;
+export const footballKitStyle=skin=>footballKitPaint(skin)?skin.slice('football-'.length,-'-kit'.length):null;
+export const LIVERY_SKINS=Object.freeze([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...Object.keys(FOOTBALL_KIT_COLOURS)]);
 export const validSkin=value=>LIVERY_SKINS.includes(value)?value:'';
+export const skinUnlockFor=skin=>footballKitPaint(skin)?FOOTBALL_KIT_UNLOCK:validSkin(skin);
 const rgb=c=>/^#[0-9a-f]{6}$/i.test(c)?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null;
 function isBodyColour(col,body){
  const a=rgb(col),b=rgb(body);if(!a||!b)return false;

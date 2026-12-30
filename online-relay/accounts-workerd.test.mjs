@@ -8,13 +8,14 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Miniflare} from 'miniflare';
 const here=dirname(fileURLToPath(import.meta.url));
-const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement} from './accounts.js';
+const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion} from './accounts.js';
  export {AccountStore};
  export default {async fetch(request,env){
   const result=await accountRoute(request,env);if(result)return result;
   const path=new URL(request.url).pathname,data=await request.json();
   if(path==='/test-only-grant')return Response.json(await grantCupReward(env,data.accountId,data.resultId));
   if(path==='/test-only-achievement')return Response.json(await grantAchievement(env,data.accountId,data.achievementId));
+  if(path==='/test-only-race')return Response.json(await recordRaceCompletion(env,data.accountId,data.eventId));
   if(path==='/test-only-verify')return Response.json(await verifyAccount(env,data.token));
   return new Response(null,{status:404});
  }};`;
@@ -34,7 +35,7 @@ async function call(mf,path,data,origin='https://smhancock.github.io'){
  const res=await mf.dispatchFetch('https://accounts.test/'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.55'},body:JSON.stringify(data)});
  return {status:res.status,body:await res.json()};
 }
-test('actual workerd/SQLite: PBKDF2 600k, persistent accounts and sessions across restart, atomic reward and recovery',async()=>{
+test('actual workerd/SQLite: scrypt, persistent accounts and sessions across restart, atomic reward and recovery',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'hancock-account-workerd-'));let mf=instance(dir);
  try{
   const a=await call(mf,'v1/accounts/register',{username:'WorkerdDriver',password:pw,remember:true});assert.equal(a.status,201);assert.ok(a.body.token);assert.ok(a.body.recoveryCode);
@@ -48,17 +49,34 @@ test('actual workerd/SQLite: PBKDF2 600k, persistent accounts and sessions acros
   const lockedFootball=await call(mf,'v1/accounts/save',{token,profile:{skin:'football-10'}});assert.equal(lockedFootball.status,403);
   const achievements=await Promise.all([call(mf,'test-only-achievement',achievement),call(mf,'test-only-achievement',achievement)]);assert.ok(achievements.every(x=>x.body.unlocks.includes('football-10')&&x.body.cupWins===1));
   const footballSkin=await call(mf,'v1/accounts/save',{token,profile:{skin:'football-10'}});assert.equal(footballSkin.body.profile.garage.skin,'football-10');
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{paintFinish:'metallic'}})).status,403);
+  for(let i=1;i<=4;i++){const result=await call(mf,'test-only-race',{accountId:profile.id,eventId:'workerd-race-00'+i});assert.equal(result.body.onlineRacesCompleted,i);assert.ok(!result.body.unlocks.includes('metallic-paint'))}
+  const race={accountId:profile.id,eventId:'workerd-race-005'};
+  const raceAwards=await Promise.all([call(mf,'test-only-race',race),call(mf,'test-only-race',race)]);assert.ok(raceAwards.every(x=>x.body.onlineRacesCompleted===5&&x.body.unlocks.includes('metallic-paint')));
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{paintFinish:'metallic'}})).body.profile.garage.paintFinish,'metallic');
+  const teamKit={accountId:profile.id,achievementId:'football-25'};
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{skin:'football-yellow-kit'}})).status,403);
+  const teamKitGrants=await Promise.all([call(mf,'test-only-achievement',teamKit),call(mf,'test-only-achievement',teamKit)]);
+  assert.ok(teamKitGrants.every(x=>x.body.unlocks.includes('football-25')));
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{skin:'football-yellow-kit'}})).body.profile.garage.skin,'football-yellow-kit');
+  const aygoGrant={accountId:profile.id,achievementId:'football-wins-5'};
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{car:'aygo'}})).status,403);
+  assert.ok((await call(mf,'test-only-achievement',aygoGrant)).body.unlocks.includes('football-wins-5'));
+  assert.equal((await call(mf,'v1/accounts/save',{token,profile:{car:'aygo'}})).body.profile.garage.car,'aygo');
   await mf.dispose();mf=instance(dir);
-  const restored=await call(mf,'v1/accounts/profile',{token});assert.equal(restored.status,200);assert.equal(restored.body.profile.cupWins,1);assert.equal(restored.body.profile.garage.car,'mini');assert.deepEqual(restored.body.profile.unlocks,['sunset-cup','football-10']);assert.equal(restored.body.profile.garage.skin,'football-10');
-  const duplicate=await call(mf,'test-only-grant',reward);assert.equal(duplicate.body.cupWins,1);const duplicateAchievement=await call(mf,'test-only-achievement',achievement);assert.deepEqual(duplicateAchievement.body.unlocks,['sunset-cup','football-10']);
+  const restored=await call(mf,'v1/accounts/profile',{token});assert.equal(restored.status,200);assert.equal(restored.body.profile.cupWins,1);assert.equal(restored.body.profile.garage.car,'aygo');assert.deepEqual(restored.body.profile.unlocks,['sunset-cup','football-10','football-25','football-wins-5','metallic-paint']);assert.equal(restored.body.profile.garage.skin,'football-yellow-kit');
+  assert.equal(restored.body.profile.onlineRacesCompleted,5);assert.equal(restored.body.profile.garage.paintFinish,'metallic');
+  assert.equal((await call(mf,'test-only-race',race)).body.onlineRacesCompleted,5);
+  const duplicate=await call(mf,'test-only-grant',reward);assert.equal(duplicate.body.cupWins,1);const duplicateAchievement=await call(mf,'test-only-achievement',achievement);assert.deepEqual(duplicateAchievement.body.unlocks,['sunset-cup','football-10','football-25','football-wins-5','metallic-paint']);
   const unlocked=await call(mf,'v1/accounts/save',{token,profile:{skin:'sunset-cup'}});assert.equal(unlocked.body.profile.garage.skin,'sunset-cup');
-  const recovery=await call(mf,'v1/accounts/recover',{username:'WORKERDDRIVER',recoveryCode,password:newPw,remember:true});assert.equal(recovery.status,200);assert.notEqual(recovery.body.recoveryCode,recoveryCode);
+  const recovery=await call(mf,'v1/accounts/recover',{username:'WORKERDDRIVER',recoveryCode,password:newPw,remember:true});assert.equal(recovery.status,200);assert.notEqual(recovery.body.recoveryCode,recoveryCode);assert.equal(recovery.body.profile.onlineRacesCompleted,5);assert.equal(recovery.body.profile.garage.paintFinish,'metallic');assert.equal(recovery.body.profile.garage.car,'aygo');
   for(const old of [token,signIn.body.token])assert.equal((await call(mf,'test-only-verify',{token:old})).body,null);
   assert.equal((await call(mf,'v1/accounts/recover',{username:'WorkerdDriver',recoveryCode,password:pw})).status,401);
   assert.equal((await call(mf,'v1/accounts/login',{username:'WorkerdDriver',password:pw})).status,401);
-  const fresh=await call(mf,'v1/accounts/login',{username:'WorkerdDriver',password:newPw});assert.equal(fresh.status,200);assert.equal(fresh.body.profile.garage.skin,'sunset-cup');
+  const fresh=await call(mf,'v1/accounts/login',{username:'WorkerdDriver',password:newPw});assert.equal(fresh.status,200);assert.equal(fresh.body.profile.garage.skin,'sunset-cup');assert.equal(fresh.body.profile.garage.paintFinish,'metallic');
   const invalidOrigin=await call(mf,'v1/accounts/profile',{token:fresh.body.token},'https://evil.test');assert.equal(invalidOrigin.status,403);
   const forbidden=await call(mf,'v1/accounts/grant',reward);assert.equal(forbidden.status,404);assert.equal((await call(mf,'v1/accounts/grant-achievement',achievement)).status,404);
+  assert.equal((await call(mf,'v1/accounts/record-race-completion',race)).status,404);
   console.log('PASS actual workerd KDF, durable persistence, reward idempotency, recovery revocation, origin gate.');
  }finally{await mf.dispose();rmSync(dir,{recursive:true,force:true})}
 });

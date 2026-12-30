@@ -58,3 +58,18 @@ test('legacy join disables custom team colours and returns to compatible default
  r.drop('old');assert.equal(r.snapshot('a').teamColourSelection,true);
  r.act('a','team-colour',{color:'yellow'});assert.equal(r.snapshot('b').teamColours.red,'yellow');
 });
+
+test('country kits require every player to support version 2 and remain unique in the match',()=>{
+ const r=new FootballRoom('TESTKIT2',()=>1000),modern=n=>({...player(n),footballTeamColourVersion:2});
+ r.register('a',modern('A'),true);r.register('b',modern('B'));
+ assert.equal(r.snapshot('a').countryTeamKits,true);
+ r.act('a','team-colour',{color:'england'});r.act('b','team-colour',{color:'argentina'});
+ assert.equal(r.snapshot('a').players[0].color,'#ffffff');assert.equal(r.snapshot('a').players[1].color,'#69b9e9');
+ assert.throws(()=>r.act('b','team-colour',{color:'england'}),/already/);
+ r.register('old',player('Old'));assert.equal(r.snapshot('a').countryTeamKits,false);
+ assert.deepEqual(r.snapshot('a').teamColours,{red:'red',blue:'blue'});assert.throws(()=>r.act('a','team-colour',{color:'england'}),/latest game/);
+ r.drop('old');r.act('a','team-colour',{color:'england'});r.act('b','team-colour',{color:'argentina'});
+ r.act('a','ready',{ready:true});r.act('b','ready',{ready:true});const started=r.act('a','start');
+ assert.deepEqual(started.match.teamColours,{red:'england',blue:'argentina'});
+ assert.ok(started.match.cars.every(c=>c.color===(c.team==='red'?'#ffffff':'#69b9e9')));
+});

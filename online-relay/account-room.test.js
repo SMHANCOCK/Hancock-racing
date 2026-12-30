@@ -4,14 +4,15 @@ import {createSocketTransport} from '../online-socket.js';
 const TOKEN='A'.repeat(43),ID='00000000-0000-4000-8000-000000000001';
 const profile={id:ID,username:'ChampionQA',unlocks:[],cupWins:0,garage:{}};
 function harness(){
- const rooms=new Map(),grants=[],scores=[],achievements=[];
+ const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set();
  const binding=fn=>({idFromName:x=>x,get:()=>({fetch:async(request,init)=>{const r=typeof request==='string'?new Request(request,init):request;return fn(new URL(r.url).pathname,await r.json())}})});
  const env={ACCOUNTS:binding((path,d)=>{
   if(path==='/verify')return Response.json(d.token===TOKEN?{ok:true,profile}:{ok:false},{status:d.token===TOKEN?200:401});
   if(path==='/grant'){assert.equal(d.accountId,ID);grants.push(d.cupResultId);return Response.json({ok:true,profile:{...profile,unlocks:['sunset-cup'],cupWins:1}})}
-  if(path==='/grant-achievement'){assert.equal(d.accountId,ID);assert.equal(d.achievementId,'football-10');achievements.push(d.achievementId);return Response.json({ok:true,profile:{...profile,unlocks:['football-10']}})}
+  if(path==='/grant-achievement'){assert.equal(d.accountId,ID);assert.ok(['football-10','football-25','football-wins-5'].includes(d.achievementId));achievements.push(d.achievementId);return Response.json({ok:true,profile:{...profile,unlocks:[...achievements]}})}
+  if(path==='/record-race-completion'){assert.equal(d.accountId,ID);completions.add(d.eventId);return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,unlocks:completions.size>=5?['metallic-paint']:[]}})}
   throw Error(path)
- }),LEADERBOARDS:binding((path,d)=>{assert.equal(path,'/record');scores.push(d);return Response.json({ok:true,recorded:d.entries.length,achievementCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=10)?[ID]:[]})})};
+ }),LEADERBOARDS:binding((path,d)=>{assert.equal(path,'/record');scores.push(d);return Response.json({ok:true,recorded:d.entries.length,achievementCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=10)?[ID]:[],teamKitCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=25)?[ID]:[],aygoCandidates:d.entries.some(e=>e.category==='football_online_wins')&&scores.flatMap(x=>x.entries).filter(e=>e.category==='football_online_wins').length>=5?[ID]:[]})})};
  class Socket{
   constructor(){this.readyState=0;this.listeners=new Map()}
   addEventListener(e,f){const a=this.listeners.get(e)||[];a.push(f);this.listeners.set(e,a)}
@@ -22,7 +23,7 @@ function harness(){
  class Client extends Socket{
   constructor(url){super();const code=new URL(url).pathname.split('/').pop();let room=rooms.get(code);if(!room){room=new FamilyRoom({},env);rooms.set(code,room)}const server=new Socket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
  }
- return{rooms,grants,scores,achievements,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
+ return{rooms,grants,scores,achievements,completions,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
 }
 const basic={mode:'online',name:'Spoofed',car:'mini',color:'#ff3333',track:'sunset',laps:1,tournamentProtocol:1,footballHandoff:1,motorwayProtocol:2,rosterVersion:8,skin:'sunset-cup',accountId:ID,accountUsername:'Spoofed'};
 const pose={x:0,y:0,z:0,yaw:0,roll:0,progress:1,finished:true,bestLap:1000};
@@ -63,5 +64,60 @@ test('online football achievement is server granted after cumulative qualificati
   assert.equal(h.achievements.length,1);assert.ok(h.scores[0].entries.some(e=>e.category==='football_online_goals'&&e.value===10));assert.equal(h.scores.length,1);
   now+=13000;await a.request('poll');const load=await a.request('loadout',{car:'mini',skin:'football-10'});assert.equal(load.players.find(p=>p.id===load.you).skin,'football-10');
   const denied=await b.request('loadout',{car:'mini',skin:'football-10'});assert.equal(denied.players.find(p=>p.id===denied.you).skin,'');assert.equal(h.achievements.length,1);
+ }finally{h.cleanup()}
+});
+
+test('25 goal kit achievement is server granted after cumulative qualification; notification private and new skin accepted',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const first=await a.request('host',{...basic,track:'football',accountToken:TOKEN});
+  await b.request('join',{...basic,code:first.code,name:'Guest'});const server=h.rooms.get(first.code);
+  for(const c of [a,b])await c.request('ready',{ready:true,track:'football',laps:1});await a.request('start');
+  for(const c of [a,b])await c.request('ready',{ready:true});await a.request('start');
+  const room=server.room,me=room.match.cars.find(c=>c.id===first.you);me.goals=25;room.match.score[me.team]=25;let now=Date.now()+100;room.clock=()=>now;room.lastTick=now-50;room.match.remaining=.001;room.match.phase='play';
+  await a.request('poll');await new Promise(r=>setTimeout(r,10));
+  const done=await a.request('poll');assert.equal(done.phase,'results');assert.deepEqual(new Set(done.accountUnlocks),new Set(['football-10','football-25']));assert.equal((await b.request('poll')).accountUnlocks,undefined);
+  assert.equal(h.achievements.length,2);assert.ok(h.scores[0].entries.some(e=>e.category==='football_online_goals'&&e.value===25));assert.equal(h.scores.length,1);
+  now+=13000;await a.request('poll');const load=await a.request('loadout',{car:'mini',skin:'football-red-kit'});assert.equal(load.players.find(p=>p.id===load.you).skin,'football-red-kit');
+  const denied=await b.request('loadout',{car:'mini',skin:'football-red-kit'});assert.equal(denied.players.find(p=>p.id===denied.you).skin,'');assert.equal(h.achievements.length,2);
+ }finally{h.cleanup()}
+});
+
+test('five actual completed online races unlock metallic paint without wins; no extra count on repeated polls or football',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const host=await a.request('host',{...basic,accountToken:TOKEN,paintFinish:'metallic'});assert.equal(host.players[0].paintFinish,'standard');
+  await b.request('join',{...basic,code:host.code,name:'Guest'});
+  const server=h.rooms.get(host.code);let clock;
+  for(let i=0;i<5;i++){
+   for(const c of [a,b])await c.request('ready',{ready:true,track:'sunset',laps:1});const start=await a.request('start');clock=start.startAt+1000;server.room.clock=()=>clock;
+   // Guest wins every race; authenticated racer finishes second.
+   await b.request('poll',{round:start.round,state:pose});clock+=1000;await a.request('poll',{round:start.round,state:pose});
+   await new Promise(r=>setTimeout(r,5));const done=await a.request('poll');await a.request('poll');
+   assert.equal(h.completions.size,i+1);assert.equal(done.players.find(p=>p.id===done.you).finishPlace,2);
+   assert.equal(done.accountUnlocks?.includes('metallic-paint')||false,i===4);
+   for(const c of [a,b])await c.request('continue');
+  }
+  const paint=await a.request('loadout',{car:'mini',color:'#dd2222',paintFinish:'metallic'});assert.equal(paint.players.find(p=>p.id===paint.you).paintFinish,'metallic');
+  const guest=await b.request('loadout',{car:'mini',color:'#dd2222',paintFinish:'metallic'});assert.equal(guest.players.find(p=>p.id===guest.you).paintFinish,'standard');
+  assert.equal((await b.request('poll')).accountUnlocks,undefined);
+ }finally{h.cleanup()}
+});
+
+test('five relay-confirmed online football wins unlock secret Aygo privately; guest cannot select',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const first=await a.request('host',{...basic,car:'aygo',track:'football',accountToken:TOKEN});
+  assert.equal(first.players.find(p=>p.id===first.you).car,'mx5');
+  await b.request('join',{...basic,car:'aygo',code:first.code,name:'Guest'});const server=h.rooms.get(first.code);
+  for(const c of [a,b])await c.request('ready',{ready:true,track:'football',laps:1});await a.request('start');
+  let now=Date.now();server.room.clock=()=>now;
+  for(let i=0;i<5;i++){
+   for(const c of [a,b])await c.request('ready',{ready:true});await a.request('start');
+   const room=server.room,me=room.match.cars.find(c=>c.id===first.you);room.match.score[me.team]=1;me.goals=1;now+=100;room.lastTick=now-50;room.match.remaining=.001;room.match.phase='play';
+   await a.request('poll');await new Promise(r=>setTimeout(r,10));const done=await a.request('poll');assert.equal(done.phase,'results');
+   assert.equal(done.accountUnlocks?.includes('football-wins-5')||false,i===4);assert.equal((await b.request('poll')).accountUnlocks,undefined);
+   now+=13000;await a.request('poll');
+  }
+  const pick=await a.request('loadout',{car:'aygo'});assert.equal(pick.players.find(p=>p.id===pick.you).car,'aygo');
+  const deny=await b.request('loadout',{car:'aygo'});assert.equal(deny.players.find(p=>p.id===deny.you).car,'mx5');
+  assert.equal(h.achievements.filter(x=>x==='football-wins-5').length,1);
  }finally{h.cleanup()}
 });

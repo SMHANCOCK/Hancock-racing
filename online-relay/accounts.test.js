@@ -1,12 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,PASSWORD_ITERATIONS} from './accounts.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,PASSWORD_ITERATIONS} from './accounts.js';
 const origin='https://smhancock.github.io',base='https://relay.test';
 const pw='correct horse battery 92',nextPw='a different password 39';
 const digest=s=>createHash('sha256').update(s).digest('hex');
-function fixture(){
- const db=new DatabaseSync(':memory:');
+function fixture(db=new DatabaseSync(':memory:')){
  const storage={sql:{exec(q,...a){const st=db.prepare(q);if(/^(?:SELECT|PRAGMA)\b/i.test(q.trim()))return {toArray:()=>st.all(...a)};const r=st.run(...a);return {rowsWritten:r.changes,toArray:()=>[]}}},transactionSync(f){db.exec('BEGIN');try{const result=f();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}};
  const store=new AccountStore({storage},{});
  const env={ACCOUNTS:{idFromName:n=>n,get:()=>({fetch:r=>store.fetch(r)})}};
@@ -18,7 +17,7 @@ function fixture(){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['cupWins','garage','id','unlocks','username'];
+const userKeys=['cupWins','garage','id','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -62,7 +61,7 @@ test('garage validation, authenticated persist, server-only idempotent reward, l
   assert.equal((await f.call('save',{token,profile:{car:'bogus',color:'#ffffff'}})).status,400);
   assert.equal((await f.call('save',{token,profile:{color:'red'}})).status,400);
   const changed=await f.call('save',{token,profile:{car:'mini',color:'#ABCDEF',roofColor:'#123456',stripeColor:'#FEDCBA',skin:''}});
-  assert.deepEqual(changed.profile.garage,{car:'mini',color:'#abcdef',roofColor:'#123456',stripeColor:'#fedcba',skin:'default'});
+  assert.deepEqual(changed.profile.garage,{car:'mini',color:'#abcdef',roofColor:'#123456',stripeColor:'#fedcba',skin:'default',paintFinish:'standard'});
   assert.equal((await f.call('grant',{accountId:id,cupResultId:'cup-result-0001'})).status,404);
   const award=await grantCupReward(f.env,id,'cup-result-0001');assert.equal(award.cupWins,1);assert.deepEqual(award.unlocks,['sunset-cup']);
   const again=await Promise.all([grantCupReward(f.env,id,'cup-result-0001'),grantCupReward(f.env,id,'cup-result-0001')]);assert.ok(again.every(x=>x.cupWins===1));
@@ -131,5 +130,99 @@ test('football 10-goal achievement is trusted-server-only, idempotent, account-s
   assert.equal((await f.call('save',{token,profile:{skin:'sunset-cup'}})).profile.garage.skin,'sunset-cup');
   assert.equal((await f.call('save',{token,profile:{skin:''}})).profile.garage.skin,'default');
   assert.deepEqual((await verifyAccount(f.env,other.token)).unlocks,[]);assert.equal((await f.call('save',{token:other.token,profile:{skin:'football-10'}})).status,403);
+ }finally{f.close()}
+});
+
+test('metallic paint at fifth completed race only, unique retry, account isolation, recovery and anti-forgery',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'Finisher'),other=await register(f,'OtherFinisher'),{token}=r,id=r.profile.id;
+  assert.equal(r.profile.onlineRacesCompleted,0);assert.equal(r.profile.garage.paintFinish,'standard');
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'metallic'}})).status,403);
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'gold'}})).status,400);
+  assert.equal((await f.call('save',{token,profile:{onlineRacesCompleted:5}})).status,400);
+  assert.equal((await f.call('record-race-completion',{accountId:id,eventId:'race-completion-001'})).status,404);
+  await assert.rejects(grantAchievement(f.env,id,'metallic-paint'),/Invalid achievement identity/);
+  await assert.rejects(recordRaceCompletion(f.env,id,'invalid id'),/Invalid race completion identity/);
+  assert.equal(await recordRaceCompletion(f.env,'00000000-0000-0000-0000-000000000000','race-completion-001'),null);
+  for(let i=1;i<=4;i++){
+   const p=await recordRaceCompletion(f.env,id,'race-completion-00'+i);assert.equal(p.onlineRacesCompleted,i);assert.ok(!p.unlocks.includes('metallic-paint'));
+  }
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'metallic'}})).status,403);
+  const duplicates=await Promise.all([recordRaceCompletion(f.env,id,'race-completion-005'),recordRaceCompletion(f.env,id,'race-completion-005')]);
+  assert.ok(duplicates.every(p=>p.onlineRacesCompleted===5&&p.unlocks.includes('metallic-paint')));
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM account_race_completions').get().n,5);
+  const otherResult=await recordRaceCompletion(f.env,other.profile.id,'race-completion-005');assert.equal(otherResult.onlineRacesCompleted,1);assert.ok(!otherResult.unlocks.includes('metallic-paint'));
+  assert.equal((await recordRaceCompletion(f.env,id,'race-completion-006')).onlineRacesCompleted,6);
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'metallic'}})).profile.garage.paintFinish,'metallic');
+  assert.equal((await f.call('save',{token,profile:{skin:'metallic-paint'}})).status,400);
+  const recovery=await f.call('recover',{username:'Finisher',recoveryCode:r.recoveryCode,password:nextPw});
+  assert.equal(recovery.profile.garage.paintFinish,'metallic');assert.equal(recovery.profile.onlineRacesCompleted,6);
+  const login=await f.call('login',{username:'Finisher',password:nextPw});assert.equal(login.profile.onlineRacesCompleted,6);assert.equal(login.profile.garage.paintFinish,'metallic');
+  assert.equal((await f.call('save',{token:login.token,profile:{paintFinish:'standard'}})).profile.garage.paintFinish,'standard');
+  assert.equal((await verifyAccount(f.env,other.token)).onlineRacesCompleted,1);
+ }finally{f.close()}
+});
+
+test('additive metallic migrations restore existing scrypt account, sessions and earned legacy rewards',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'ExistingDriver');await grantCupReward(f.env,r.profile.id,'legacy-cup-001');await grantAchievement(f.env,r.profile.id,'football-10');
+  await f.call('save',{token:r.token,profile:{skin:'football-10',car:'mini',color:'#234567'}});
+  f.db.exec('ALTER TABLE accounts DROP COLUMN online_races_completed; ALTER TABLE accounts DROP COLUMN paint_finish; DROP TABLE account_race_completions;');
+  const upgraded=fixture(f.db),p=await verifyAccount(upgraded.env,r.token);
+  assert.equal(p.onlineRacesCompleted,0);assert.equal(p.garage.paintFinish,'standard');assert.equal(p.garage.skin,'football-10');assert.deepEqual(p.unlocks,['sunset-cup','football-10']);assert.equal(p.garage.color,'#234567');
+  assert.equal((await upgraded.call('login',{username:'ExistingDriver',password:pw})).status,200);
+  assert.equal((await recordRaceCompletion(upgraded.env,r.profile.id,'new-race-001')).onlineRacesCompleted,1);
+  const reopened=fixture(f.db);assert.equal((await verifyAccount(reopened.env,r.token)).onlineRacesCompleted,1);
+ }finally{f.close()}
+});
+
+test('25-goal unlock allows exact three team kits, persists with football-10 and metallic through recovery, no public grants',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'TeamKits'),other=await register(f,'OtherTeamKits'),{token}=r,id=r.profile.id;
+  const kits=['football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'];
+  for(const skin of kits)assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
+  await grantAchievement(f.env,id,'football-10');
+  for(const skin of kits)assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
+  for(let i=0;i<5;i++)await recordRaceCompletion(f.env,id,'team-kit-race-00'+i);
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'metallic',skin:'football-10'}})).status,200);
+  assert.equal((await f.call('grant-achievement',{accountId:id,achievementId:'football-25'})).status,404);
+  await assert.rejects(grantAchievement(f.env,id,'football-red-kit'),/Invalid achievement identity/);
+  const earned=await Promise.all([grantAchievement(f.env,id,'football-25'),grantAchievement(f.env,id,'football-25')]);
+  assert.ok(earned.every(p=>p.unlocks.join(',')==='football-10,football-25,metallic-paint'));
+  assert.equal(f.db.prepare("SELECT count(*) AS n FROM account_achievements WHERE achievement_id='football-25'").get().n,1);
+  for(const skin of kits){const saved=await f.call('save',{token,profile:{skin}});assert.equal(saved.status,200);assert.equal(saved.profile.garage.skin,skin);assert.equal(saved.profile.garage.paintFinish,'metallic')}
+  assert.equal((await f.call('save',{token,profile:{skin:'football-25'}})).status,400);
+  assert.equal((await f.call('save',{token:other.token,profile:{skin:kits[0]}})).status,403);
+  const recovery=await f.call('recover',{username:'TeamKits',recoveryCode:r.recoveryCode,password:nextPw});
+  assert.equal(recovery.profile.garage.skin,kits.at(-1));assert.equal(recovery.profile.garage.paintFinish,'metallic');assert.equal(await verifyAccount(f.env,token),null);
+  const login=await f.call('login',{username:'TeamKits',password:nextPw});
+  assert.equal(login.profile.garage.skin,kits.at(-1));assert.equal(login.profile.onlineRacesCompleted,5);
+  f.db.prepare('UPDATE account_sessions SET expires_at=? WHERE token_hash=?').run(Date.now()-1,digest(login.token));
+  assert.equal(await verifyAccount(f.env,login.token),null);
+  assert.equal((await f.call('save',{token:login.token,profile:{skin:kits[0]}})).status,401);
+  assert.equal((await verifyAccount(f.env,recovery.token)).garage.skin,kits.at(-1));
+ }finally{f.close()}
+});
+
+test('five online football wins entitlement gates Aygo exactly, remains account-specific and survives recovery',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'AygoWinner'),other=await register(f,'OtherAygo'),{token}=r,id=r.profile.id;
+  assert.equal((await f.call('save',{token,profile:{car:'aygo'}})).status,403);
+  await grantAchievement(f.env,id,'football-25');
+  assert.equal((await f.call('save',{token,profile:{car:'aygo'}})).status,403);
+  assert.equal((await f.call('grant-achievement',{accountId:id,achievementId:'football-wins-5'})).status,404);
+  await assert.rejects(grantAchievement(f.env,id,'aygo'),/Invalid achievement identity/);
+  const awards=await Promise.all([grantAchievement(f.env,id,'football-wins-5'),grantAchievement(f.env,id,'football-wins-5')]);
+  assert.ok(awards.every(p=>p.unlocks.includes('football-wins-5')));
+  assert.equal(f.db.prepare("SELECT count(*) AS n FROM account_achievements WHERE achievement_id='football-wins-5'").get().n,1);
+  assert.equal((await f.call('save',{token,profile:{car:'aygo',skin:'football-yellow-kit'}})).profile.garage.car,'aygo');
+  assert.equal((await f.call('save',{token:other.token,profile:{car:'aygo'}})).status,403);
+  f.db.prepare('UPDATE accounts SET car=? WHERE id=?').run('aygo',other.profile.id);
+  assert.equal((await verifyAccount(f.env,other.token)).garage.car,'mx5');
+  const recovery=await f.call('recover',{username:'AygoWinner',recoveryCode:r.recoveryCode,password:nextPw});
+  assert.equal(recovery.profile.garage.car,'aygo');assert.equal(recovery.profile.garage.skin,'football-yellow-kit');
+  assert.equal((await verifyAccount(f.env,recovery.token)).garage.car,'aygo');assert.equal(await verifyAccount(f.env,token),null);
+  const login=await f.call('login',{username:'AygoWinner',password:nextPw});assert.equal(login.profile.garage.car,'aygo');
+  for(const car of ['mini','mx5','aygo'])assert.equal((await f.call('save',{token:login.token,profile:{car}})).profile.garage.car,car);
  }finally{f.close()}
 });

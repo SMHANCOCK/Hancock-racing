@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {authenticatedRegistration,permittedSkin,completedOnlineEntries} from './account-membership.js';
+import {authenticatedRegistration,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedOnlineEntries} from './account-membership.js';
 import {Room} from './room-state.js';import {FootballRoom} from './football-room.js';
 const data={name:'Pretender',car:'fiesta',color:'#ff2222',skin:'sunset-cup',accountId:'victim',accountUsername:'victim',unlocks:['sunset-cup'],accountToken:'fake',footballHandoff:1,tournamentProtocol:1};
 test('unverified identity fields and exclusive skin are stripped; verified account owns identity',()=>{
@@ -20,4 +20,12 @@ test('completed relay results are account-linked and exclude guests and bots',()
  const football={players,kind:'football',phase:'results',match:{winner:'red',cars:[{id:'a',goals:2},{id:'b',goals:1},{id:'c',goals:1,bot:true}]}};
  assert.deepEqual(completedOnlineEntries(football).map(e=>[e.category,e.value]),[['football_online_goals',2],['football_online_wins',1]]);
  assert.deepEqual(completedOnlineEntries({...football,phase:'match'}),[]);
+});
+
+test('metallic qualification requires an authenticated finish in an actual online race',()=>{
+ assert.equal(permittedPaintFinish('metallic',{unlocks:['metallic-paint']}),'metallic');assert.equal(permittedPaintFinish('metallic',{unlocks:['sunset-cup']}),'standard');
+ const players=new Map([['a',{accountId:'a',finish:1000}],['b',{accountId:'b',finish:null}],['c',{accountId:'c',finish:1000,disconnected:true}],['guest',{finish:1000}]]);
+ assert.deepEqual(completedRaceAccounts({track:'sunset',phase:'race',players}),['a']);
+ assert.deepEqual(completedRaceAccounts({track:'motorway',phase:'race',players}),['a']);
+ assert.deepEqual(completedRaceAccounts({kind:'football',track:'football',phase:'results',players}),[]);
 });

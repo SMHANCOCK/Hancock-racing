@@ -2,14 +2,14 @@
    secret is ever retained in storage, state, events, URLs or console logs. */
 const ENDPOINT='https://hancock-racing-relay.stevemhanco.workers.dev/v1/accounts/';
 const KEY='hancock-racing.account.v1';
-const GARAGE_FIELDS=['car','color','roofColor','stripeColor','skin'];
+const GARAGE_FIELDS=['car','color','roofColor','stripeColor','skin','paintFinish'];
 const clone=value=>value?JSON.parse(JSON.stringify(value)):null;
 const readStore=(kind)=>{try{const raw=globalThis[kind]?.getItem(KEY);if(!raw)return null;const entry=JSON.parse(raw);return typeof entry?.token==='string'&&entry.token&&entry.profile?.id&&entry.profile?.username?entry:null}catch{return null}};
 const writeStore=(kind,value)=>{try{const storage=globalThis[kind];if(value)storage?.setItem(KEY,JSON.stringify(value));else storage?.removeItem(KEY)}catch{/* private mode or storage disabled: keep in memory */}};
 const normalizeProfile=p=>{
  if(!p||typeof p.id!=='string'||typeof p.username!=='string'||!p.id||!p.username)throw new Error('The account service returned an incomplete profile.');
  const garage={};for(const k of GARAGE_FIELDS)if(typeof p.garage?.[k]==='string')garage[k]=p.garage[k];
- return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,garage};
+ return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,onlineRacesCompleted:Number.isFinite(p.onlineRacesCompleted)?Math.max(0,Math.floor(p.onlineRacesCompleted)):0,garage};
 };
 let entry=null,storageKind=null,status='guest',revision=0,profileRevision=0,refreshPending=null,saveQueue=Promise.resolve();
 function readCached(){

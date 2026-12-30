@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=24';
-import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=8';
-import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=25';
+import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=9';
+import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

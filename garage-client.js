@@ -1,6 +1,6 @@
-import {syncRoomAccountRewards} from './account-rewards-ui.js';
-import {accountToken,currentAccount} from './account-client.js';
-import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=10';
+import {syncRoomAccountRewards} from './account-rewards-ui.js?v=2';
+import {accountToken,currentAccount} from './account-client.js?v=2';
+import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=11';
 import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=8';
 import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose} from './online-motion.js?v=2';
@@ -87,7 +87,7 @@ export function installLAN(game){
   try{
    if(lobby&&state.room?.players.find(p=>p.id===state.room.you)?.ready){if(!await command('ready',{ready:false}))return;if(epoch!==state.epoch||state.active)return;}
    const roadOnly=specialTrack(lobby?state.room?.track:state.view==='HOST GAME'?hostSettings.track:null)||(lobby?state.room?.tournament?.events:isTournament()?hostSettings.tournamentEvents:[])?.some(e=>specialTrack(e.track));const pick=await game.chooseCar(roadOnly);if(!pick)return;
-   if(lobby){if(epoch!==state.epoch||!state.connected||state.room.phase!=='lobby')return;await command('loadout',{car:pick.id,color:pick.color,roofColor:pick.roofColor,stripeColor:pick.stripeColor,skin:pick.skin||''})}
+   if(lobby){if(epoch!==state.epoch||!state.connected||state.room.phase!=='lobby')return;await command('loadout',{car:pick.id,color:pick.color,roofColor:pick.roofColor,stripeColor:pick.stripeColor,skin:pick.skin||'',paintFinish:pick.paintFinish||'standard'})}
    else if(!state.connected)game.setCar(pick.id,pick.color,pick);
   }finally{state.editing=false;if(state.connected&&state.room?.phase==='lobby')updateLobby(state.room);else refreshCarRow()}
  }
@@ -165,7 +165,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,rosterVersion:8,footballHandoff:shared?1:0,footballTeamColourVersion:1,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
+   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,rosterVersion:8,footballHandoff:shared?1:0,footballTeamColourVersion:2,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
    // A late join to the same private room code may land directly in the
    // football team lobby. Keep the already-open shell connection intact.
    if(r.integrated===true&&r.footballProtocol===1){
@@ -261,7 +261,7 @@ export function installLAN(game){
     const own=p.id===r.you;row.classList.toggle('isHost',p.host);row.classList.toggle('isYou',own);
     putText(row.querySelector('.lanLobbyPlace'),slot+1);putText(row.querySelector('.lanLobbyName'),p.name);
     putText(row.querySelector('.lanLobbyHostTag'),p.host?' (HOST)':own?' (YOU)':'');
-    const signature=p.car+'|'+p.color+'|'+(p.roofColor||'')+'|'+(p.stripeColor||'')+'|'+(p.skin||'');
+    const signature=p.car+'|'+p.color+'|'+(p.roofColor||'')+'|'+(p.stripeColor||'')+'|'+(p.skin||'')+'|'+(p.paintFinish||'standard');
     if(row.dataset.loadout!==signature){
      const card=game.carCard?.(p.car,p.color,row.querySelector('canvas'),p),badge=row.querySelector('.lanLobbyBrand');
      if(card){badge.src=card.logo;badge.alt=card.manufacturer;badge.dataset.brand=card.brand;row.querySelector('.lanLobbyModel').textContent=card.model}
@@ -370,13 +370,13 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','42');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','43');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','30-19096');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','30-19097');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}

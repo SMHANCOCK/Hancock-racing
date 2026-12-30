@@ -214,3 +214,15 @@
  #hancockAccountDialog[data-view="profile"] .accountLapRow{padding:2px 1px}
  #hancockAccountDialog[data-view="profile"] .accountCareerCounter{padding:3px 5px}
 }
+#hancockAccountDialog .accountAchievementIcon.metallic{background:linear-gradient(145deg,#3b5162,#a7bfd0 37%,#f0f5fa 47%,#819aaa 58%,#263b4b);border:1px solid #718594;box-shadow:inset 0 1px 3px #fff9}
+#hancockAccountDialog .accountNextReward{display:grid;gap:5px;padding:5px 6px;border:1px dashed #bfb4a3;border-radius:5px;background:#f0eade}
+#hancockAccountDialog .accountNextReward>div{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+#hancockAccountDialog .accountNextReward strong{font:800 10px/1.15 system-ui;color:#6c6154}
+#hancockAccountDialog .accountNextReward span{font:700 10px/1.15 system-ui;color:#a51f2b}
+#hancockAccountDialog .accountNextReward progress{width:100%;height:7px;accent-color:#b31827}
+
+#hancockAccountDialog .accountAchievementIcon.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#fff 60% 80%,#69b9e9 80%);position:relative;overflow:hidden}
+#hancockAccountDialog .accountAchievementIcon.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:10px;transform:rotate(-24deg)}
+
+#hancockAccountDialog .accountAchievementIcon.aygo{background:linear-gradient(145deg,#192f52,#3283d1);color:#fff;font:900 italic 11px/1 system-ui;letter-spacing:.05em}
+

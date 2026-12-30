@@ -423,7 +423,7 @@ body.football-playing #driveControls [data-drive]{-webkit-appearance:none;appear
 #lobby .teamPanel header>button[data-team]{flex:none}
 .teamCaptainColours{display:flex;align-items:center;justify-content:center;gap:clamp(3px,.4vw,6px);min-width:0;flex:none}
 .teamCaptainColours[hidden]{display:none!important}
-#lobby .teamCaptainColours::before{content:'COLOUR';font:800 clamp(8px,1vw,12px)/1 system-ui,sans-serif;letter-spacing:.03em;color:white}
+#lobby .teamCaptainColours::before{content:'TEAM KIT';font:800 clamp(8px,1vw,12px)/1 system-ui,sans-serif;letter-spacing:.03em;color:white}
 #lobby .teamPanel[data-colour=yellow] .teamCaptainColours::before{color:#242526}
 #lobby .teamColourSwatch,#menu .teamColourSwatch{
  appearance:none;display:grid;place-items:center;position:relative;flex:none;
@@ -470,4 +470,30 @@ body.football-playing #driveControls [data-drive]{-webkit-appearance:none;appear
  #lobby .teamCaptainColours::before{display:none}
  #lobby .teamColourSwatch,#menu .teamColourSwatch{width:clamp(25px,7vw,33px);height:34px}
  #lobby .member{grid-template-columns:24px 62px minmax(0,1fr) auto!important}
+}
+
+/* Country kit choices are flags, not just solid paint swatches. */
+#lobby .teamColourSwatch[data-team-colour=england],#menu .teamColourSwatch[data-team-colour=england]{
+ background:linear-gradient(90deg,transparent 41%,#d01832 41% 59%,transparent 59%),linear-gradient(0deg,#fffdf1 39%,#d01832 39% 61%,#fffdf1 61%)!important;color:#242526!important;border-color:#a7a29a!important
+}
+#lobby .teamColourSwatch[data-team-colour=argentina],#menu .teamColourSwatch[data-team-colour=argentina]{
+ background:linear-gradient(0deg,#69b9e9 0 33%,#fffdf1 33% 67%,#69b9e9 67%)!important;color:#242526!important;border-color:#7196b0!important
+}
+:is(#lobby,#menu) .teamColourSwatch:is([data-team-colour=england],[data-team-colour=argentina]):is([aria-pressed=true],:disabled)::after{
+ background:#fffef0d9;border-radius:50%;width:1.15em;height:1.15em;display:grid;place-items:center;color:#222
+}
+#lobby .teamPanel:is([data-colour=england],[data-colour=argentina]) h2,
+#lobby .teamPanel:is([data-colour=england],[data-colour=argentina]) .teamCaptainColours::before,
+#lobby .teamPanel:is([data-colour=england],[data-colour=argentina]) .teamNumberBadge.captainNumber{color:#242526!important;text-shadow:none!important}
+.scoreboard .score:is([data-colour=england],[data-colour=argentina]),
+.scoreboard .score:is([data-colour=england],[data-colour=argentina]) :is(span,strong),
+#result .finalScore>div:is([data-colour=england],[data-colour=argentina]),
+#result .finalScore>div:is([data-colour=england],[data-colour=argentina]) :is(span,strong),
+#menu .previewScores>div:is([data-colour=england],[data-colour=argentina]),
+#menu button.team:is([data-colour=england],[data-colour=argentina]){color:#192129!important;text-shadow:none!important}
+@media(orientation:landscape) and (max-width:790px){
+ #lobby .teamPanel header:has(.teamCaptainColours:not([hidden])){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ #lobby .teamPanel header:has(.teamCaptainColours:not([hidden])) h2{grid-column:1;grid-row:1}
+ #lobby .teamPanel header:has(.teamCaptainColours:not([hidden]))>button[data-team]{grid-column:2;grid-row:1}
+ #lobby .teamPanel header:has(.teamCaptainColours:not([hidden])) .teamCaptainColours{grid-column:1/-1;grid-row:2;justify-content:flex-start}
 }

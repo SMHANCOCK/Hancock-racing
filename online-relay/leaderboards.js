@@ -66,19 +66,26 @@ export async function leaderboardRoute(request,env){
    const decoder=new TextDecoder();let raw='',size=0;
    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();throw Error('Score submission too large.')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
    const d=JSON.parse(raw);if(!validKey(d.runId,100))throw Error('Invalid run ID.');
+   if(d.car==='aygo'&&!account.unlocks?.includes('football-wins-5'))return response({error:'Win five online football matches to unlock the Toyota Aygo.'},403);
    eventId='client:'+d.runId;
    entry=normalized({accountId:account.id,username:account.username,category:d.category,track:d.track,value:d.value,car:d.car},false);
   }catch(e){return response({error:e.message||'Invalid score.'},400)}
-  try{const r=await invoke(env,'record',{eventId,entries:[entry],server:false});const {achievementCandidates,...publicResult}=await r.json();return response(publicResult,r.status)}
+  try{const r=await invoke(env,'record',{eventId,entries:[entry],server:false});const {achievementCandidates,teamKitCandidates,aygoCandidates,...publicResult}=await r.json();return response(publicResult,r.status)}
   catch{return response({error:'Score service unavailable. Try again.'},503)}
  }
  return response({error:'Method not allowed.'},405);
 }
 // Call this ONLY with validated account identity and authoritative room scores.
 // Same event ID, account, category and circuit is safe to retry after timeout.
+// Reconcile achievements against authoritative persisted totals on login/profile.
+export async function storedFootballAchievements(env,accountId){
+ const r=await invoke(env,'career?'+new URLSearchParams({accountId}));if(!r.ok)throw Error('Career statistics unavailable');
+ const {records}=await r.json(),total=key=>records?.find(x=>x.category===key)?.value||0;
+ const result=[],goals=total('football_online_goals');if(goals>=10)result.push('football-10');if(goals>=25)result.push('football-25');if(total('football_online_wins')>=5)result.push('football-wins-5');return result;
+}
 export async function recordOnlineResults(env,eventId,entries){
  if(!validKey(eventId,150)||!Array.isArray(entries)||entries.length>24)throw Error('Invalid result event.');
- if(!entries.length)return {ok:true,recorded:0,achievementCandidates:[]};
+ if(!entries.length)return {ok:true,recorded:0,achievementCandidates:[],teamKitCandidates:[],aygoCandidates:[]};
  const valid=entries.map(e=>normalized(e,true));
  const r=await invoke(env,'record',{eventId:'server:'+eventId,entries:valid,server:true});
  const data=await r.json();if(!r.ok)throw Error(data.error||'Could not record results.');return data;
@@ -114,7 +121,7 @@ export class LeaderboardStore{
     const {eventId,entries,server}=await request.json();
     if(!validKey(eventId,170)||!Array.isArray(entries)||entries.length>24||typeof server!=='boolean')throw Error('Invalid result event.');
     const valid=entries.map(e=>normalized(e,server));let recorded=0;
-    const achievementCandidates=[];
+    const achievementCandidates=[],teamKitCandidates=[],aygoCandidates=[];
     this.ctx.storage.transactionSync(()=>{
      for(const e of valid){
       if([...this.sql.exec('SELECT 1 FROM events WHERE event_id=? AND account_id=? AND category=? AND track=?',eventId,e.accountId,e.category,e.track)].length)continue;
@@ -142,10 +149,17 @@ export class LeaderboardStore{
       for(const id of new Set(valid.filter(e=>e.category==='football_online_goals').map(e=>e.accountId))){
        const total=[...this.sql.exec("SELECT value FROM scores WHERE account_id=? AND category='football_online_goals' AND track=''",id)][0]?.value||0;
        if(total>=10)achievementCandidates.push(id);
+       if(total>=25)teamKitCandidates.push(id);
+      }
+      // Five real online match wins unlock the Aygo. Neither individual
+      // goals nor offline wins can grant this reward. Re-read on retry.
+      for(const id of new Set(valid.filter(e=>e.category==='football_online_wins').map(e=>e.accountId))){
+       const total=[...this.sql.exec("SELECT value FROM scores WHERE account_id=? AND category='football_online_wins' AND track=''",id)][0]?.value||0;
+       if(total>=5)aygoCandidates.push(id);
       }
      }
     });
-    return response({ok:true,recorded,season:SEASON,...(server?{achievementCandidates}:{})});
+    return response({ok:true,recorded,season:SEASON,...(server?{achievementCandidates,teamKitCandidates,aygoCandidates}:{})});
    }
    return response({error:'Not found.'},404);
   }catch(e){return response({error:e.message||'Leaderboard unavailable.'},e.status||400)}

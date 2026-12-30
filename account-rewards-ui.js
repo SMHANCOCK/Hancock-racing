@@ -1,8 +1,11 @@
-import {currentAccount,refreshAccount} from './account-client.js';
+import {currentAccount,refreshAccount} from './account-client.js?v=2';
 
 export const REWARD_DETAILS=Object.freeze({
  'sunset-cup':{name:'Sunset',description:'Won the Sunset Cup',preview:'sunset'},
- 'football-10':{name:'Number 10',description:'Scored 10 online football goals',preview:'number'}
+ 'football-10':{name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
+ 'football-25':{name:'Football Team Kits',description:'Scored 25 online football goals',preview:'teamkits',heading:'LIVERIES UNLOCKED'},
+ 'football-wins-5':{name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',heading:'SECRET CAR UNLOCKED'},
+ 'metallic-paint':{name:'Metallic Paint',description:'Completed five online races',preview:'metallic',heading:'PAINT UNLOCKED'}
 });
 const seen=new Set(),pending=new Map(),queue=[];
 let showing=false,sequence=0;
@@ -15,6 +18,10 @@ function install(){
  .accountRewardToast .rewardToastDescription{color:#62564a;font:650 11px/1.2 system-ui,sans-serif}
  .rewardToastPreview{height:58px;border:1px solid #aa915f;border-radius:6px;box-shadow:inset 0 1px 3px #fff5;display:grid;place-items:center}
  .rewardToastPreview.sunset{background:linear-gradient(90deg,#d69d32 0 28%,#25262a 28% 40%,#e5b54a 40% 60%,#25262a 60% 72%,#d69d32 72%)}
+ .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#fff 60% 80%,#69b9e9 80%);position:relative;overflow:hidden}
+ .rewardToastPreview.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:14px;transform:rotate(-24deg);box-shadow:0 0 3px #0003}
+ .rewardToastPreview.aygo{background: url("menu-assets/aygo-unlock.webp") center/contain no-repeat,linear-gradient(145deg,#e7eff2,#738ea0);border-color:#56778b}
+ .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
  .rewardToastPreview.number{background:linear-gradient(135deg,#243f52,#44677e)}
  .rewardToastPreview.number span{display:grid;place-items:center;background:white;color:#1f2428;font:900 italic 21px/1 system-ui,sans-serif;width:41px;height:41px;border-radius:50%;border:2px solid #e6e1d7}
  .accountRewardToast button{align-self:start;border:0!important;background:transparent!important;color:#6b5c4b!important;padding:2px!important;min-width:24px;min-height:24px;box-shadow:none!important;font:900 18px/1 system-ui}
@@ -30,7 +37,7 @@ function next(){
  const toast=el('aside','accountRewardToast');toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');
  const preview=el('div','rewardToastPreview '+data.preview);preview.setAttribute('aria-label',data.name+' livery preview');
  if(data.preview==='number')preview.append(el('span','','10'));
- const text=el('div','');text.append(el('small','','LIVERY UNLOCKED'),el('strong','',data.name),el('div','rewardToastDescription',data.description+' · Added to your garage'));
+ const text=el('div','');text.append(el('small','',data.heading||'LIVERY UNLOCKED'),el('strong','',data.name),el('div','rewardToastDescription',data.description+' · Added to your garage'));
  const close=el('button','','×');close.type='button';close.setAttribute('aria-label','Dismiss reward notification');
  toast.append(preview,text,close);document.body.append(toast);
  const dismiss=()=>{if(id!==sequence||!showing)return;toast.remove();showing=false;setTimeout(next,170)};

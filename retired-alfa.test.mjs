@@ -4,7 +4,7 @@ import {VEHICLE_ROSTER,MOTORWAY_VEHICLES,motorwaySelection,vehicleInfo,rawVehicl
 import {Room as LAN} from './garage-transport.js';
 import {Room as ONLINE} from './online-relay/room-state.js';
 import {sampleSharedTraffic} from './motorway-shared.js';
-assert.equal(VEHICLE_ROSTER.length,15);assert.equal(MOTORWAY_VEHICLES.length,14);
+assert.equal(VEHICLE_ROSTER.length,16);assert.equal(MOTORWAY_VEHICLES.length,15);
 assert.equal(VEHICLE_ROSTER.some(v=>v.id==='alfa'),false);
 assert.equal(rawVehicleFaces('alfa').length,0);
 assert.equal(vehicleInfo('alfa').id,'original');

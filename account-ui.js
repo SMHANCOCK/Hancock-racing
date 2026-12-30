@@ -1,7 +1,9 @@
-import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=24';
+import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=2';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=25';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=2';
+import {skinUnlockFor} from './champion-livery.js?v=2';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=2';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);
@@ -149,9 +151,9 @@ function favouritePreview(id,body,livery){
  return canvas;
 }
 function favouriteAvatar(p){
- const saved=p.garage||{},id=VEHICLE_ROSTER.some(v=>v.id===saved.car)?saved.car:'mx5',car=vehicleInfo(id);
- const body=validPaint(saved.color,car.color),livery=miniLivery(id,saved);
- if(!p.unlocks?.includes(livery.skin))delete livery.skin;
+ const saved=p.garage||{},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
+ const body=validPaint(allowed?saved.color:null,car.color),livery=miniLivery(id,allowed?saved:{});
+ if(!p.unlocks?.includes(skinUnlockFor(livery.skin)))delete livery.skin;if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
  const avatar=button('','accountFavouriteAvatar',editFavourite);avatar.id='accountEditFavourite';
  avatar.setAttribute('aria-label','Edit favourite car: '+car.name);
  avatar.title=car.name+' · Tap to choose car, paint and livery';
@@ -193,10 +195,15 @@ function cupCabinetView(p){
 function achievementsView(p){
  const card=make('section','accountCareerPanel accountAchievements');const heading=make('div','accountSectionTitle');heading.append(careerHeading('ACHIEVEMENTS UNLOCKED'));
  const earned=CAREER_ACHIEVEMENTS.filter(a=>p.unlocks?.includes(a.id));heading.append(make('b','accountAchievementCount',String(earned.length)));card.append(heading);
- if(!earned.length){card.append(note('Your earned achievements will appear here.','accountCareerEmpty'));return card}
+ if(!earned.length)card.append(note('Your earned achievements will appear here.','accountCareerEmpty'));
  const list=make('div','accountAchievementList');for(const a of earned){const item=make('div','accountAchievementItem'),icon=make('div','accountAchievementIcon '+a.preview);
   if(a.icon){const img=make('img','');img.src=a.icon;img.alt='';icon.append(img)}else if(a.preview==='number')icon.append(make('span','','10'));
-  const details=make('div','');details.append(make('strong','',a.name),make('small','',a.description));item.append(icon,details);list.append(item)}card.append(list);return card;
+  const details=make('div','');details.append(make('strong','',a.name),make('small','',a.description));item.append(icon,details);list.append(item)}if(earned.length)card.append(list);
+ if(!p.unlocks?.includes('metallic-paint')){
+  const count=Math.min(5,p.onlineRacesCompleted||0),progress=make('div','accountNextReward'),info=make('div','');info.append(make('strong','','NEXT REWARD · METALLIC PAINT'),make('span','',count+' / 5 online races completed'));
+  const bar=make('progress','');bar.max=5;bar.value=count;bar.setAttribute('aria-label','Metallic paint progress');progress.append(info,bar);card.append(progress);
+ }
+ return card;
 }
 function profileView(host){
  const p=currentAccount();if(!p){view='login';render();return}
