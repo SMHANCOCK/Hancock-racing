@@ -18,4 +18,4 @@ assert.match(game,/botLeader=stepMotorwayBots\(bots,local,runSeed,runTime,dt,/);
 assert.match(game,/motorwayOfflinePassPoints\(1,'you',botLeader\)/);
 assert.match(game,/const draftEnabled=\(\)=>botRace\|\|bonusEnabled\(\)/);
 assert.match(game,/if\(botRace\)\{finishBotRace\(reason\);return\}/);assert.match(game,/Final AI race standings/);
-assert.match(game,/BOT_STORAGE='hancock-motorway-ai-board-v1'/);assert.doesNotMatch(game,/\$\('portraitReturn'\)/);
+assert.match(game,/rankingLocalKey\('motorway:'/);assert.doesNotMatch(game,/hancock-motorway-ai-board-v1/);assert.doesNotMatch(game,/\$\('portraitReturn'\)/);

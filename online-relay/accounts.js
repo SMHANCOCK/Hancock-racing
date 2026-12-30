@@ -1,0 +1,298 @@
+// Persistent account authority for Hancock Racing. No email, no external
+// identity provider, and no plaintext passwords, tokens or recovery codes.
+const GAME_ORIGIN='https://smhancock.github.io';
+const ACCOUNT_OBJECT='hancock-accounts-v1';
+const API_PREFIX='/v1/accounts/';
+const PUBLIC_ACTIONS=new Set(['register','login','recover','profile','save','logout']);
+const ACHIEVEMENTS=new Set(['football-10']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget']);
+const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
+const WINDOW=15*60*1000,MAX_BODY=4096,MAX_ACCOUNTS=5000;
+export const PASSWORD_ITERATIONS=600000;
+const DEFAULT_GARAGE=Object.freeze({car:'mx5',color:'#c42128',roofColor:'#ffffff',stripeColor:'#ffffff',skin:'default'});
+const utf8=new TextEncoder();
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+const randomBytes=n=>crypto.getRandomValues(new Uint8Array(n));
+const randomHex=n=>hex(randomBytes(n));
+const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const sha256=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(s))));
+const opaqueToken=()=>b64url(randomBytes(32));
+const recoveryToken=()=>b64url(randomBytes(24));
+const validToken=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{43}$/.test(t);
+const validRecovery=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{32}$/.test(t);
+const validAccountId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
+const validResultId=id=>typeof id==='string'&&id.length>=8&&id.length<=180&&/^[A-Za-z0-9:_-]+$/.test(id);
+const color=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c);
+class AccountError extends Error{constructor(message,status=400){super(message);this.status=status}}
+const fail=(message,status=400)=>{throw new AccountError(message,status)};
+function username(value){
+ if(typeof value!=='string')fail('Choose a username with 3–24 letters, numbers, underscores or hyphens.');
+ const display=value.trim();
+ if(!/^[A-Za-z0-9_-]{3,24}$/.test(display))fail('Choose a username with 3–24 letters, numbers, underscores or hyphens.');
+ return {display,key:display.toLowerCase()};
+}
+function password(value,strict=true){
+ if(typeof value!=='string'||value.length<10||value.length>128){
+  if(strict)fail('Choose a password of 10–128 characters.');
+  fail('Incorrect username or password.',401);
+ }
+ return value;
+}
+async function passwordHash(value,salt){
+ const material=await crypto.subtle.importKey('raw',utf8.encode(value),{name:'PBKDF2'},false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf8.encode(salt),iterations:PASSWORD_ITERATIONS},material,256);
+ return hex(new Uint8Array(bits));
+}
+// Hashes are fixed-size, and comparison never stops on a mismatching byte.
+// Workerd's native timing-safe primitive is preferred when available.
+function equalHash(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||a.length!==64||b.length!==64)return false;
+ const x=utf8.encode(a),y=utf8.encode(b);
+ if(typeof crypto.subtle.timingSafeEqual==='function')return crypto.subtle.timingSafeEqual(x,y);
+ let diff=0;for(let i=0;i<64;i++)diff|=x[i]^y[i];return diff===0;
+}
+const response=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
+const cors=Object.freeze({'access-control-allow-origin':GAME_ORIGIN,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'Content-Type','access-control-max-age':'600','vary':'Origin'});
+function accountFailure(e){
+ return e instanceof AccountError?response({ok:false,error:e.message},e.status,e.status===429?{'retry-after':'900'}:{}):response({ok:false,error:'Account service is temporarily unavailable. Please try again.'},503);
+}
+async function readBody(req){
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))fail('Send a JSON request.',415);
+ const declared=Number(req.headers.get('content-length'));if(declared>MAX_BODY)fail('Account request is too large.',413);
+ const reader=req.body?.getReader();if(!reader)fail('Send a JSON request.');
+ let size=0;const chunks=[];
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BODY){await reader.cancel();fail('Account request is too large.',413)}chunks.push(value)}
+ }finally{reader.releaseLock()}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength}
+ try{const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(!value||typeof value!=='object'||Array.isArray(value))fail('Send a JSON object.');return value}
+ catch(e){if(e instanceof AccountError)throw e;fail('Invalid JSON request.')}
+}
+function stub(env){
+ if(!env?.ACCOUNTS)throw Error('Accounts binding missing');
+ return env.ACCOUNTS.get(env.ACCOUNTS.idFromName(ACCOUNT_OBJECT));
+}
+async function internal(env,action,data,ip='internal'){
+ return stub(env).fetch(new Request('https://accounts.internal/'+action,{method:'POST',headers:{'content-type':'application/json','x-account-ip':ip},body:JSON.stringify(data)}));
+}
+function corsResponse(r){
+ const headers=new Headers(r.headers);for(const [k,v] of Object.entries(cors))headers.set(k,v);
+ return new Response(r.body,{status:r.status,headers});
+}
+// Explicit route whitelist: internal verification and reward operations are
+// not admitted through the public Worker router.
+export async function accountRoute(request,env){
+ const url=new URL(request.url);if(!url.pathname.startsWith(API_PREFIX))return null;
+ if(request.headers.get('Origin')!==GAME_ORIGIN)return response({ok:false,error:'Use the Hancock Racing game to access accounts.'},403);
+ const action=url.pathname.slice(API_PREFIX.length);
+ if(!PUBLIC_ACTIONS.has(action)||url.search)return corsResponse(response({ok:false,error:'Account action not found.'},404));
+ if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'cache-control':'no-store'}});
+ if(request.method!=='POST')return corsResponse(response({ok:false,error:'Use POST for account requests.'},405,{'allow':'POST, OPTIONS'}));
+ try{
+  const data=await readBody(request),ip=(request.headers.get('CF-Connecting-IP')||'unknown').slice(0,96);
+  return corsResponse(await internal(env,action,data,ip));
+ }catch(e){return corsResponse(accountFailure(e))}
+}
+export async function verifyAccount(env,token){
+ if(!validToken(token))return null;
+ try{const r=await internal(env,'verify',{token});const data=await r.json();return r.ok&&data.ok?data.profile:null}catch{return null}
+}
+// Server-only, idempotent reward grant. A transient authority failure is
+// thrown to the caller, which can retry the same result ID safely.
+export async function grantCupReward(env,accountId,cupResultId){
+ if(!validAccountId(accountId)||!validResultId(cupResultId))throw Error('Invalid cup reward identity');
+ const r=await internal(env,'grant',{accountId,cupResultId});const data=await r.json();
+ if(r.status===404)return null;
+ if(!r.ok||!data.ok)throw Error(data.error||'Cup reward unavailable');
+ return data.profile;
+}
+
+// Server-only achievement grant. The trusted game authority decides when an
+// achievement was earned; clients cannot invoke this internal action.
+export async function grantAchievement(env,accountId,achievementId){
+ if(!validAccountId(accountId)||!ACHIEVEMENTS.has(achievementId))throw Error('Invalid achievement identity');
+ const r=await internal(env,'grant-achievement',{accountId,achievementId}),data=await r.json();
+ if(r.status===404)return null;
+ if(!r.ok||!data.ok)throw Error(data.error||'Achievement unavailable');
+ return data.profile;
+}
+
+export class AccountStore{
+ constructor(ctx,env){
+  this.ctx=ctx;this.sql=ctx.storage.sql;
+  this.sql.exec('CREATE TABLE IF NOT EXISTS account_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  this.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (
+   id TEXT PRIMARY KEY, username_key TEXT NOT NULL UNIQUE, username TEXT NOT NULL,
+   salt TEXT NOT NULL, password_hash TEXT NOT NULL, recovery_hash TEXT NOT NULL,
+   credential_version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL,
+   car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
+   roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
+   skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0
+  )`);
+  this.sql.exec(`CREATE TABLE IF NOT EXISTS account_sessions (
+   token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+  )`);
+  this.sql.exec('CREATE INDEX IF NOT EXISTS account_sessions_owner ON account_sessions(account_id,created_at)');
+  this.sql.exec('CREATE INDEX IF NOT EXISTS account_sessions_expiry ON account_sessions(expires_at)');
+  this.sql.exec(`CREATE TABLE IF NOT EXISTS account_rewards (
+   account_id TEXT NOT NULL, result_id TEXT NOT NULL, awarded_at INTEGER NOT NULL,
+   PRIMARY KEY(account_id,result_id)
+  )`);
+  this.sql.exec(`CREATE TABLE IF NOT EXISTS account_achievements (
+   account_id TEXT NOT NULL, achievement_id TEXT NOT NULL, awarded_at INTEGER NOT NULL,
+   PRIMARY KEY(account_id,achievement_id)
+  )`);
+  this.sql.exec('CREATE TABLE IF NOT EXISTS account_rates (k TEXT PRIMARY KEY, bucket INTEGER NOT NULL, attempts INTEGER NOT NULL)');
+  this.sql.exec('CREATE INDEX IF NOT EXISTS account_rates_bucket ON account_rates(bucket)');
+  this.sql.exec('INSERT OR IGNORE INTO account_meta(k,v) VALUES(?,?)','rate-secret',randomHex(32));
+  this.rateSecret=this.one('SELECT v FROM account_meta WHERE k=?','rate-secret').v;
+ }
+ one(q,...a){return this.sql.exec(q,...a).toArray()[0]??null}
+ transaction(f){return this.ctx.storage.transactionSync(f)}
+ async rateKey(kind,value){
+  const key=await crypto.subtle.importKey('raw',utf8.encode(this.rateSecret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,utf8.encode(kind+'\0'+value))));
+ }
+ async rate(ip,name=null){
+  const credential=name!==null,bucket=Math.floor(Date.now()/WINDOW);
+  // A keyed hash makes persisted CF IP rate-limit identifiers non-reversible
+  // without the per-store random secret. A global ceiling bounds even a
+  // distributed stream of invented usernames and IP addresses.
+  const keys=credential?[
+   ['global-credential',300],[await this.rateKey('credential-ip',ip),30],[await this.rateKey('credential-name',name),6]
+  ]:[['global-session',3000],[await this.rateKey('session-ip',ip),300]];
+  const ok=this.transaction(()=>{
+   this.sql.exec('DELETE FROM account_rates WHERE k IN (SELECT k FROM account_rates WHERE bucket<? LIMIT 200)',bucket-1);
+   for(const [k,limit] of keys){const row=this.one('SELECT bucket,attempts FROM account_rates WHERE k=?',k);if(row?.bucket===bucket&&row.attempts>=limit)return false}
+   for(const [k] of keys)this.sql.exec(`INSERT INTO account_rates(k,bucket,attempts) VALUES(?,?,1)
+    ON CONFLICT(k) DO UPDATE SET attempts=CASE WHEN account_rates.bucket=excluded.bucket THEN account_rates.attempts+1 ELSE 1 END,bucket=excluded.bucket`,k,bucket);
+   return true;
+  });
+  if(!ok)fail('Too many account attempts. Please wait 15 minutes and try again.',429);
+ }
+ profile(row){
+  if(!row)return null;
+  const cupWins=Number(row.cup_wins)||0;
+  const unlocks=cupWins>0?['sunset-cup']:[];
+  for(const earned of this.sql.exec('SELECT achievement_id FROM account_achievements WHERE account_id=? ORDER BY achievement_id',row.id).toArray()){
+   if(ACHIEVEMENTS.has(earned.achievement_id))unlocks.push(earned.achievement_id);
+  }
+  return {id:row.id,username:row.username,unlocks,cupWins,garage:{
+   car:CARS.has(row.car)?row.car:DEFAULT_GARAGE.car,color:color(row.color)?row.color:DEFAULT_GARAGE.color,
+   roofColor:color(row.roof_color)?row.roof_color:DEFAULT_GARAGE.roofColor,stripeColor:color(row.stripe_color)?row.stripe_color:DEFAULT_GARAGE.stripeColor,
+   skin:unlocks.includes(row.skin)?row.skin:'default'
+  }};
+ }
+ byId(id){return this.one('SELECT * FROM accounts WHERE id=?',id)}
+ byName(key){return this.one('SELECT * FROM accounts WHERE username_key=?',key)}
+ bySession(hash,now=Date.now()){
+  return this.one('SELECT a.* FROM account_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>?',hash,now);
+ }
+ async sessionToken(remember){const token=opaqueToken();return {token,hash:await sha256(token),ttl:remember===true?SESSION_REMEMBER:SESSION_SHORT}}
+ addSession(id,session,now){
+  this.sql.exec('DELETE FROM account_sessions WHERE token_hash IN (SELECT token_hash FROM account_sessions WHERE expires_at<=? LIMIT 200)',now);
+  this.sql.exec('DELETE FROM account_sessions WHERE token_hash IN (SELECT token_hash FROM account_sessions WHERE account_id=? ORDER BY created_at DESC,token_hash DESC LIMIT -1 OFFSET ?)',id,MAX_SESSIONS-1);
+  this.sql.exec('INSERT INTO account_sessions(token_hash,account_id,created_at,expires_at) VALUES(?,?,?,?)',session.hash,id,now,now+session.ttl);
+ }
+ async register(d,ip){
+  const u=username(d.username),pw=password(d.password);
+  await this.rate(ip,u.key);
+  if(this.byName(u.key))fail('That username is already in use.',409);
+  const id=crypto.randomUUID(),salt=randomHex(16),recoveryCode=recoveryToken();
+  const [hash,recoveryHash,session]=await Promise.all([passwordHash(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
+  const profile=this.transaction(()=>{
+   if(this.byName(u.key))fail('That username is already in use.',409);
+   if(this.one('SELECT count(*) AS n FROM accounts').n>=MAX_ACCOUNTS)fail('Account registration is temporarily full.',503);
+   const now=Date.now();
+   this.sql.exec('INSERT INTO accounts(id,username_key,username,salt,password_hash,recovery_hash,created_at) VALUES(?,?,?,?,?,?,?)',id,u.key,u.display,salt,hash,recoveryHash,now);
+   this.addSession(id,session,now);return this.profile(this.byId(id));
+  });
+  return {ok:true,token:session.token,profile,recoveryCode};
+ }
+ async login(d,ip){
+  // Invalid identifiers take the same generic path as a missing account.
+  let u;try{u=username(d.username)}catch{u={key:'invalid:username'}}
+  await this.rate(ip,u.key);
+  const pw=password(d.password,false);
+  const row=this.byName(u.key);
+  const hash=await passwordHash(pw,row?.salt||this.rateSecret.slice(0,32));
+  if(!row||!equalHash(row.password_hash,hash))fail('Incorrect username or password.',401);
+  const session=await this.sessionToken(d.remember);
+  const profile=this.transaction(()=>{
+   const current=this.byId(row.id);
+   if(!current||current.credential_version!==row.credential_version||!equalHash(current.password_hash,hash))fail('Incorrect username or password.',401);
+   this.addSession(row.id,session,Date.now());return this.profile(current);
+  });
+  return {ok:true,token:session.token,profile};
+ }
+ async recover(d,ip){
+  let u;try{u=username(d.username)}catch{u={key:'invalid:username'}}
+  await this.rate(ip,u.key);
+  const pw=password(d.password);
+  const supplied=typeof d.recoveryCode==='string'?d.recoveryCode.trim():'';
+  if(!validRecovery(supplied))fail('Incorrect username or recovery code.',401);
+  const row=this.byName(u.key),recoveryHash=await sha256(supplied);
+  if(!row||!equalHash(row.recovery_hash,recoveryHash))fail('Incorrect username or recovery code.',401);
+  const salt=randomHex(16),recoveryCode=recoveryToken();
+  const [hash,nextRecoveryHash,session]=await Promise.all([passwordHash(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
+  const profile=this.transaction(()=>{
+   const current=this.byId(row.id);
+   if(!current||current.credential_version!==row.credential_version||!equalHash(current.recovery_hash,recoveryHash))fail('Incorrect username or recovery code.',401);
+   this.sql.exec('UPDATE accounts SET salt=?,password_hash=?,recovery_hash=?,credential_version=credential_version+1 WHERE id=?',salt,hash,nextRecoveryHash,row.id);
+   this.sql.exec('DELETE FROM account_sessions WHERE account_id=?',row.id);
+   this.addSession(row.id,session,Date.now());return this.profile(this.byId(row.id));
+  });
+  return {ok:true,token:session.token,profile,recoveryCode};
+ }
+ async authenticated(d,action){
+  if(!validToken(d.token))fail('Sign in to continue.',401);
+  const hash=await sha256(d.token);
+  if(action==='profile'||action==='verify'){const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);return {ok:true,profile:this.profile(row)}}
+  if(action==='logout'){this.sql.exec('DELETE FROM account_sessions WHERE token_hash=?',hash);return {ok:true}}
+  const data=d.profile;if(!data||typeof data!=='object'||Array.isArray(data))fail('Choose valid garage settings.');
+  const fields=new Set(['car','color','roofColor','stripeColor','skin']);
+  if(Object.keys(data).some(k=>!fields.has(k)))fail('Only garage settings can be saved.');
+  return this.transaction(()=>{
+   const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);
+   const profile=this.profile(row),current=profile.garage,g={...current,...data};
+   if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard','sunset-cup'].includes(g.skin)&&!ACHIEVEMENTS.has(g.skin)))fail('Choose valid garage settings.');
+   if(g.skin==='sunset-cup'&&!profile.unlocks.includes(g.skin))fail('Win the Sunset Cup to unlock that skin.',403);
+   if(ACHIEVEMENTS.has(g.skin)&&!profile.unlocks.includes(g.skin))fail('Earn the football achievement to unlock that skin.',403);
+   this.sql.exec('UPDATE accounts SET car=?,color=?,roof_color=?,stripe_color=?,skin=? WHERE id=?',g.car,g.color.toLowerCase(),g.roofColor.toLowerCase(),g.stripeColor.toLowerCase(),profile.unlocks.includes(g.skin)?g.skin:'default',row.id);
+   return {ok:true,profile:this.profile(this.byId(row.id))};
+  });
+ }
+ grant(d){
+  if(!validAccountId(d.accountId)||!validResultId(d.cupResultId))fail('Invalid cup reward identity.');
+  return this.transaction(()=>{
+   const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
+   if(!this.one('SELECT 1 AS found FROM account_rewards WHERE account_id=? AND result_id=?',d.accountId,d.cupResultId)){
+    this.sql.exec('INSERT INTO account_rewards(account_id,result_id,awarded_at) VALUES(?,?,?)',d.accountId,d.cupResultId,Date.now());
+    this.sql.exec('UPDATE accounts SET cup_wins=cup_wins+1 WHERE id=?',d.accountId);
+   }
+   return {ok:true,profile:this.profile(this.byId(d.accountId))};
+  });
+ }
+ grantAchievement(d){
+  if(!validAccountId(d.accountId)||!ACHIEVEMENTS.has(d.achievementId))fail('Invalid achievement identity.');
+  return this.transaction(()=>{
+   const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
+   this.sql.exec('INSERT OR IGNORE INTO account_achievements(account_id,achievement_id,awarded_at) VALUES(?,?,?)',d.accountId,d.achievementId,Date.now());
+   return {ok:true,profile:this.profile(row)};
+  });
+ }
+ async fetch(req){
+  try{
+   if(req.method!=='POST')fail('Account request must use POST.',405);
+   const action=new URL(req.url).pathname.slice(1),d=await readBody(req),ip=(req.headers.get('x-account-ip')||'unknown').slice(0,96);
+   if(action==='register')return response(await this.register(d,ip),201);
+   if(action==='login')return response(await this.login(d,ip));
+   if(action==='recover')return response(await this.recover(d,ip));
+   if(action==='grant')return response(this.grant(d));
+   if(action==='grant-achievement')return response(this.grantAchievement(d));
+   if(action==='verify')return response(await this.authenticated(d,action));
+   if(['profile','save','logout'].includes(action)){await this.rate(ip);return response(await this.authenticated(d,action))}
+   fail('Account action not found.',404);
+  }catch(e){return accountFailure(e)}
+ }
+}

@@ -1,0 +1,115 @@
+import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,validSkin} from './champion-livery.js';
+import {currentAccount,saveAccountProfile} from './account-client.js';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=23';
+export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
+export function ownedSkin(value){const skin=validSkin(value);return skin&&currentAccount()?.unlocks?.includes(skin)===true?skin:''}
+export function ownedLivery(id,source={}){const result=miniLivery(id,source);delete result.skin;const skin=ownedSkin(source?.skin);return skin?{...result,skin}:result}
+export function accountGarage(){
+ const a=currentAccount();if(!a)return null;
+ const p=a.garage??a.profile??a,car=p.car??a.car;
+ if(!VEHICLE_ROSTER.some(v=>v.id===car))return null;
+ return {id:car,color:validPaint(p.color??a.color,vehicleInfo(car).color),...ownedLivery(car,{...a,...p}),skin:ownedSkin(p.skin??a.skin)};
+}
+const GUEST='hancock-guest-garage-v1';
+function guestSelection(){try{const p=JSON.parse(localStorage.getItem(GUEST)||'null');return p&&VEHICLE_ROSTER.some(v=>v.id===p.id)?{...p,skin:''}:null}catch{return null}}
+export function rememberGuestGarage(p){if(currentAccount()||!p?.id)return;try{localStorage.setItem(GUEST,JSON.stringify({...p,skin:''}))}catch{}}
+export function saveCupGarage(p){
+ if(!p?.id)return;
+ if(!currentAccount()){rememberGuestGarage(p);return}
+ const l=ownedLivery(p.id,p);
+ try{Promise.resolve(saveAccountProfile({car:p.id,color:p.color,...l,skin:ownedSkin(p.skin)})).catch(e=>console.warn('Garage profile save failed',e))}catch(e){console.warn('Garage profile save failed',e)}
+}
+// Apply only when not racing. A logout restores the guest selection; an
+// account refresh with an identical profile does not reset a deliberate draft.
+export function watchCupAccount({get,apply,available,refresh=()=>{}}){
+ let accountSeen=false,last='',pending=false;
+ if(!guestSelection()){const p=get();if(p?.id)try{localStorage.setItem(GUEST,JSON.stringify({...p,skin:''}))}catch{}}
+ function sync(force=false){
+  const a=currentAccount(),p=a?accountGarage():guestSelection();
+  const signature=JSON.stringify([!!a,a?.id??a?.accountId??a?.username??a?.email??'',p,a?.unlocks??[]]);
+  if(!force&&signature===last&&!pending)return;
+  if(a&&!accountSeen&&!guestSelection())rememberGuestGarage(get());
+  if(a)accountSeen=true;
+  if(!available()){pending=true;return}
+  last=signature;pending=false;if(p)apply(p);else{const cur=get();if(cur?.skin)apply({...cur,skin:''})}
+  refresh();
+ }
+ window.addEventListener('hancock-account-changed',()=>sync());return sync;
+}
+// Add new reward designs here; the garage control and list are data-driven.
+export const GARAGE_LIVERIES=Object.freeze([
+ Object.freeze({id:'',title:'Standard',description:'Original paint',swatch:'standard'}),
+ Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',swatch:'sunset',unlock:CHAMPION_SKIN}),
+ Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
+]);
+const availableLiveries=()=>GARAGE_LIVERIES.filter(l=>!l.unlock||currentAccount()?.unlocks?.includes(l.unlock)===true);
+let cssAdded=false;
+export function installCupSkinControl(parent,getDraft,onChange){
+ if(!cssAdded){cssAdded=true;const css=document.createElement('style');css.textContent=`
+ #vehiclePicker .cupSkinChoice{display:flex;justify-content:flex-end;align-items:center;min-width:0;max-width:100%;box-sizing:border-box;margin-inline-start:auto;flex:0 1 auto}
+ #vehiclePicker .cupSkinChoice .cupLiveryOpen{display:flex;align-items:center;gap:8px;padding:5px 12px;min-height:44px;min-width:118px;box-sizing:border-box;border:1px solid #948b7c;border-radius:6px;background:#24292e;color:#fff8e8;font:800 clamp(10px,1.7vh,14px)/1.1 system-ui,sans-serif;white-space:nowrap;box-shadow:none}
+ #vehiclePicker .cupLiveryOpen>span{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+ #vehiclePicker .cupLiveryOpen small{font:600 clamp(9px,1.4vh,12px)/1.1 system-ui,sans-serif;color:#e8d7ad;text-transform:none}
+ #vehiclePicker .cupLiveryOpen .cupLiveryChevron{font-size:22px;line-height:1;flex:0 0 auto;margin-inline-start:auto;color:#e6c46f}
+ #vehiclePicker .cupLiveryOpen:focus-visible,#vehiclePicker .cupLiveryLayer button:focus-visible{outline:3px solid #be102b;outline-offset:2px}
+ #vehiclePicker .cupLiverySwatch{display:block;flex:none;width:30px;height:25px;border:1px solid #a99d83;border-radius:4px;box-shadow:inset 0 1px 3px #ffffff38;background:linear-gradient(145deg,#e5dfd3,#827b73)}
+ #vehiclePicker .cupLiverySwatch[data-design="standard"]{background:linear-gradient(145deg,#fff5 0%,transparent 48%),var(--base-paint,#9a9da1)}
+ #vehiclePicker .cupLiverySwatch[data-design="number10"]{display:grid;place-items:center;background:linear-gradient(145deg,#fff4,transparent),var(--base-paint,#2f4052)}
+ #vehiclePicker .cupLiverySwatch[data-design="number10"]::after{content:'10';display:grid;place-items:center;width:75%;max-width:32px;aspect-ratio:1;border-radius:50%;background:#fffdf2;color:#15191e;font:900 clamp(10px,2vh,16px)/1 Arial,sans-serif}
+ #vehiclePicker .cupLiverySwatch[data-design="sunset"]{background:linear-gradient(90deg,#c69731 0 23%,#ffe6a0 23% 25%,#202329 25% 40%,#ffe6a0 40% 42%,#c69731 42% 58%,#ffe6a0 58% 60%,#202329 60% 75%,#ffe6a0 75% 77%,#c69731 77%)}
+ #vehiclePicker .cupLiveryLayer[hidden]{display:none!important}
+ #vehiclePicker .cupLiveryLayer{position:absolute;inset:0;z-index:99;display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));box-sizing:border-box;background:#10151bc9;overscroll-behavior:contain}
+ #vehiclePicker .cupLiveryPanel{display:flex;flex-direction:column;box-sizing:border-box;width:min(100%,520px);max-height:min(90dvh,620px);overflow:auto;background:#f5f0e4;color:#252525;border:1px solid #b8b0a1;border-top:5px solid #b8102c;border-radius:9px;padding:clamp(12px,2.5vh,22px);box-shadow:0 16px 42px #0008;gap:clamp(8px,1.5vh,14px);text-align:left}
+ #vehiclePicker .cupLiveryHeader{display:flex;justify-content:space-between;align-items:center;gap:10px}
+ #vehiclePicker .cupLiveryHeader small{display:block;color:#6f6456;font:800 10px/1.15 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+ #vehiclePicker .cupLiveryHeader h2{margin:3px 0 0;font:italic 700 clamp(26px,5vh,36px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:#24292e;text-transform:uppercase;letter-spacing:0}
+ #vehiclePicker .cupLiveryClose{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:1px solid #b6ad9d;border-radius:5px;background:#fffaf0;color:#26282c;font:bold 23px/1 system-ui,sans-serif;box-shadow:none}
+ #vehiclePicker .cupLiveryList{display:grid;gap:8px;margin:0;padding:0}
+ #vehiclePicker .cupLiveryItem{width:100%;min-height:65px;display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:1px solid #c0b8a8;border-radius:6px;background:#fffaf0;color:#252525;padding:8px 10px;box-sizing:border-box;box-shadow:none;white-space:normal;font:700 14px/1.2 system-ui,sans-serif}
+ #vehiclePicker .cupLiveryItem[aria-pressed=true]{border:2px solid #b8102c;background:#fffbf2;padding:7px 9px}
+ #vehiclePicker .cupLiveryItem .cupLiverySwatch{width:68px;height:44px}
+ #vehiclePicker .cupLiveryItem>span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+ #vehiclePicker .cupLiveryItem strong{font:800 clamp(15px,2.2vh,18px)/1.1 system-ui,sans-serif;color:#202329;text-transform:none}
+ #vehiclePicker .cupLiveryItem small{font:600 clamp(10px,1.6vh,13px)/1.3 system-ui,sans-serif;color:#6a6258;text-transform:none}
+ #vehiclePicker .cupLiveryItem .cupLiveryCheck{display:grid;place-items:center;min-width:30px;min-height:30px;color:#b8102c;font:800 20px/1 system-ui,sans-serif}
+ #vehiclePicker .cupLiveryLocked{margin:0;padding:9px 10px;border-radius:5px;background:#e8e2d5;color:#665b4d;font:700 12px/1.35 system-ui,sans-serif}
+ #vehiclePicker .cupLiveryHint{margin:0;color:#685f51;font:600 11px/1.3 system-ui,sans-serif}
+ @media(orientation:portrait){#vehiclePicker .cupSkinChoice{flex:1 0 100%;grid-column:1/-1;width:100%;justify-content:flex-end}#vehiclePicker .cupLiveryOpen{min-width:140px}}
+ @media(max-height:430px){#vehiclePicker .cupLiveryPanel{max-height:94dvh;gap:7px;padding:9px 12px}#vehiclePicker .cupLiveryItem{min-height:54px;padding:5px 8px}#vehiclePicker .cupLiveryItem[aria-pressed=true]{padding:4px 7px}#vehiclePicker .cupLiveryItem .cupLiverySwatch{height:36px}#vehiclePicker .cupLiveryHint{font-size:10px}}
+ `;document.head.append(css)}
+ const picker=parent.closest('#vehiclePicker'),garagePanel=parent.closest('.garagePanel');
+ const box=document.createElement('div');box.className='cupSkinChoice';
+ const button=document.createElement('button');button.type='button';button.id='garageCupSkin';button.className='cupLiveryOpen';
+ button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','garageLiveryDialog');button.setAttribute('aria-expanded','false');
+ button.innerHTML='<i class="cupLiverySwatch" aria-hidden="true"></i><span><b>LIVERY</b><small data-livery-current>Standard</small></span><i class="cupLiveryChevron" aria-hidden="true">›</i>';
+ box.append(button);parent.append(box);
+ const layer=document.createElement('div');layer.className='cupLiveryLayer';layer.id='garageLiveryDialog';layer.hidden=true;
+ layer.innerHTML='<section class="cupLiveryPanel" role="dialog" aria-modal="true" aria-labelledby="garageLiveryTitle"><header class="cupLiveryHeader"><div><small>HANCOCK RACING CO. / GARAGE</small><h2 id="garageLiveryTitle">Choose livery</h2></div><button type="button" class="cupLiveryClose" aria-label="Close liveries">×</button></header><div class="cupLiveryList" role="group" aria-label="Available liveries"></div><p class="cupLiveryLocked" hidden>🔒 Earn achievements to unlock more liveries: win the Sunset Cup or score 10 online football goals.</p><p class="cupLiveryHint">Your selection will be saved when you confirm your car.</p></section>';
+ picker.append(layer);const list=layer.querySelector('.cupLiveryList'),closeButton=layer.querySelector('.cupLiveryClose');let wasInert=false;
+ function activeDesign(){const skin=ownedSkin(getDraft()?.skin);return availableLiveries().find(l=>l.id===skin)||GARAGE_LIVERIES[0]}
+ function paintSwatch(el,l){el.dataset.design=l.swatch;const color=getDraft()?.color;el.style.setProperty('--base-paint',typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)?color:'#858b91')}
+ function renderList(){
+  const active=activeDesign(),designs=availableLiveries();list.replaceChildren();
+  for(const l of designs){
+   const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.livery=l.id;
+   row.setAttribute('aria-pressed',String(l.id===active.id));
+   const swatch=document.createElement('i');swatch.className='cupLiverySwatch';swatch.setAttribute('aria-hidden','true');paintSwatch(swatch,l);
+   const label=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small');name.textContent=l.title;description.textContent=l.description;label.append(name,description);
+   const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=l.id===active.id?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
+   row.onclick=()=>{if(!getDraft()||!availableLiveries().some(v=>v.id===l.id))return;close();onChange(l.id);sync()};list.append(row);
+  }
+  layer.querySelector('.cupLiveryLocked').hidden=designs.some(l=>!!l.unlock);
+ }
+ function close(restoreFocus=true){if(layer.hidden)return;layer.hidden=true;garagePanel.inert=wasInert;button.setAttribute('aria-expanded','false');if(restoreFocus&&!picker.hidden)button.focus({preventScroll:true})}
+ function open(){if(picker.hidden||!getDraft())return;renderList();wasInert=garagePanel.inert;garagePanel.inert=true;layer.hidden=false;button.setAttribute('aria-expanded','true');(list.querySelector('[aria-pressed="true"]')||closeButton).focus({preventScroll:true})}
+ function sync(){const active=activeDesign();paintSwatch(button.querySelector('.cupLiverySwatch'),active);button.querySelector('[data-livery-current]').textContent=active.title;
+  if(!layer.hidden){if(picker.hidden||!getDraft())close(false);else renderList()}
+ }
+ button.onclick=open;closeButton.onclick=()=>close();layer.addEventListener('pointerdown',e=>{if(e.target===layer)close()});
+ window.addEventListener('keydown',e=>{if(layer.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}else if(e.key==='Tab'){
+  const controls=[closeButton,...list.querySelectorAll('button')],index=controls.indexOf(document.activeElement);
+  if((!e.shiftKey&&index===controls.length-1)||(e.shiftKey&&index<=0)){e.preventDefault();controls[e.shiftKey?controls.length-1:0].focus()}
+ }},true);
+ const observer=new MutationObserver(()=>{if(picker.hidden)close(false)});observer.observe(picker,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('hancock-account-changed',sync);sync();return {sync};
+}

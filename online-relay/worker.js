@@ -1,4 +1,8 @@
 import {Room,normalizeOnlineCode} from './room-state.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement} from './accounts.js';
+import {LeaderboardStore,leaderboardRoute,recordOnlineResults} from './leaderboards.js';
+import {authenticatedRegistration,permittedSkin,completedOnlineEntries} from './account-membership.js';
+export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
 
@@ -17,7 +21,9 @@ function err(message,type){const e=Error(message);e.type=type;return e}
 // The Free Workers plan enforces the account-wide usage ceiling at Cloudflare.
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4});
+ const account=await accountRoute(request,env);if(account)return account;
+ const board=await leaderboardRoute(request,env);if(board)return board;
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,leaderboardVersion:env.LEADERBOARDS?1:0});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -27,7 +33,7 @@ export default {async fetch(request,env){
 }};
 
 export class FamilyRoom {
- constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null}
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set()}
  fetch(request){
   const code=roomCode(new URL(request.url).pathname);
   if(!code||request.headers.get('Origin')!==ORIGIN||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'Invalid connection'},403);
@@ -38,7 +44,7 @@ export class FamilyRoom {
   return new Response(null,{status:101,webSocket:client});
  }
  attach(ws,code){
-  const now=Date.now(),client={code,key:crypto.randomUUID(),joined:false,last:now,bucketAt:now,count:0,lastId:0};
+  const now=Date.now(),client={code,key:crypto.randomUUID(),joined:false,last:now,bucketAt:now,count:0,lastId:0,account:null,authenticating:false};
   this.sockets.set(ws,client);
   ws.addEventListener('message',event=>this.message(ws,event.data));
   ws.addEventListener('close',()=>this.drop(ws));ws.addEventListener('error',()=>this.drop(ws));
@@ -48,8 +54,72 @@ export class FamilyRoom {
  // regular racing and football simulations, sockets and finish rules stay unchanged.
  tournamentSnapshot(result){
   if(this.tournament&&this.room&&result?.players)this.tournament.record(this.room);
-  if(result?.players&&this.tournament)return {...result,tournament:this.tournament.snapshot(this.room)};
+  this.persistCompletedResults();
+  if(result?.players){
+   const me=[...this.room.players.values()].find(p=>p.id===result.you);
+   const notices=me?.accountId?this.accountNotices.get(me.accountId):null;
+   if(notices?.size)result={...result,accountUnlocks:[...notices]};
+   if(this.tournament){
+    const tournament=this.tournament.snapshot(this.room),reward=this.cupRewards.get(this.tournament)?.get(result.you);
+    if(reward)tournament.reward=reward;
+    return {...result,tournament};
+   }
+  }
   return result;
+ }
+ // Persist only completed, relay-scored events, once per unique round.
+ // No storage writes during physics frames. Failed writes can retry on the
+ // next poll; the authority also deduplicates operation IDs across repeats.
+ idFor(ids,obj){if(!ids.has(obj))ids.set(obj,crypto.randomUUID());return ids.get(obj)}
+ persist(id,work,done){
+  const old=this.persistence.get(id);if(old?.done||old?.pending||old?.retryAt>Date.now())return;
+  const state={pending:true,done:false,retryAt:0};this.persistence.set(id,state);
+  const promise=Promise.resolve().then(work).then(value=>{state.pending=false;state.done=true;done?.(value)},()=>{state.pending=false;state.retryAt=Date.now()+1500});
+  this.ctx?.waitUntil?.(promise);
+ }
+ persistCompletedResults(){
+  const room=this.room;if(!room)return;
+  const entries=this.env.LEADERBOARDS?completedOnlineEntries(room):[];
+  if(entries.length){
+   const id=this.idFor(this.roomIds,room)+':'+room.round;
+   this.persist('scores:'+id,()=>recordOnlineResults(this.env,id,entries),recorded=>{
+    for(const id of recorded?.achievementCandidates||[])this.achievementCandidates.add(id);
+    this.persistAchievements();
+   })
+  }
+  this.persistAchievements();
+  const cup=this.tournament;
+  if(!this.env.ACCOUNTS||!cup||cup.phase!=='complete'||cup.reason||cup.results.length!==cup.events.length)return;
+  const ranking=cup.snapshot(room),winners=new Set(ranking.winners),cupId=this.idFor(this.cupIds,cup);
+  if(!this.cupRewards.has(cup))this.cupRewards.set(cup,new Map());
+  for(const p of room.players.values()){
+   if(!p.accountId||p.disconnected||!winners.has(p.id))continue;
+   const id='cup:'+cupId+':'+p.accountId;
+   this.persist(id,async()=>{const saved=await grantCupReward(this.env,p.accountId,cupId);if(!saved)throw Error('Account unavailable');return saved},reward=>{
+    this.cupRewards.get(cup).set(p.id,{skin:'sunset-cup',unlocked:true});
+    this.applyAccountUnlock(p.accountId,'sunset-cup',reward);
+   });
+  }
+ }
+ // Achievement candidates are read from the relay-owned cumulative
+ // online leaderboard, not from a browser-provided score.
+ persistAchievements(){
+  if(!this.env.ACCOUNTS)return;
+  for(const id of this.achievementCandidates){
+   this.persist('achievement:'+id+':football-10',async()=>{const profile=await grantAchievement(this.env,id,'football-10');if(!profile)throw Error('Account unavailable');return profile},profile=>{
+    this.applyAccountUnlock(id,'football-10',profile);this.achievementCandidates.delete(id);
+   });
+  }
+ }
+ applyAccountUnlock(id,skin,profile){
+  for(const c of this.sockets.values()){
+   if(c.account?.id!==id)continue;
+   if(!c.account.unlocks?.includes(skin)){
+    if(!this.accountNotices.has(id))this.accountNotices.set(id,new Set());
+    this.accountNotices.get(id).add(skin);
+   }
+   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),skin])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0)};
+  }
  }
  configureTournament(key,data){
   if(this.room.kind==='football'||this.room.phase!=='lobby'||this.tournament?.locked)throw Error('Tournament events can only be chosen before the first event.');
@@ -82,7 +152,7 @@ export class FamilyRoom {
   // disconnect cannot trigger Room.advance's standard automatic return.
   if(this.tournament?.result&&this.room.kind!=='football'&&this.room.phase==='race')p.disconnected=true;
   else this.room.drop(key);
-  if(this.tournament){this.tournament.record(this.room);this.tournament.ensureEnough(this.room)}
+  if(this.tournament){this.tournament.record(this.room);this.tournament.ensureEnough(this.room)}this.persistCompletedResults()
  }
  message(ws,raw){
   const c=this.sockets.get(ws);if(!c)return;
@@ -92,7 +162,27 @@ export class FamilyRoom {
   if(typeof raw!=='string'||raw.length>4096){closeSocket(ws,4003,'Invalid game packet');this.drop(ws);return}
   let msg;try{msg=JSON.parse(raw)}catch{closeSocket(ws,4003,'Invalid game packet');this.drop(ws);return}
   if(!msg||!Number.isSafeInteger(msg.id)||msg.id<=c.lastId||typeof msg.action!=='string'||!msg.data||typeof msg.data!=='object'||Array.isArray(msg.data)){closeSocket(ws,4003,'Invalid game packet');this.drop(ws);return}
-  c.lastId=msg.id;c.last=now;let result;
+  c.lastId=msg.id;c.last=now;
+  if(c.authenticating){send(ws,{id:msg.id,error:'Signing in. Please wait.',type:'account-pending'});return}
+  if(!c.joined&&['host','join'].includes(msg.action)&&msg.data.accountToken){
+   c.authenticating=true;
+   const promise=(async()=>{
+    try{
+     const account=await verifyAccount(this.env,msg.data.accountToken);
+     if(!account)throw Error('Your account session expired. Sign in again or play as a guest.');
+     if(!this.sockets.has(ws))return;
+     if([...this.sockets.values()].some(other=>other!==c&&other.joined&&other.account?.id===account.id))throw Error('This account is already in this room.');
+     c.account=account;c.authenticating=false;msg.data=authenticatedRegistration(msg.data,account);this.processMessage(ws,c,msg,Date.now());
+    }catch(e){if(this.sockets.has(ws)){send(ws,{id:msg.id,error:String(e.message||'Unable to verify account.').slice(0,220),type:'account-error'});this.drop(ws);closeSocket(ws,4003,'Could not verify account')}}
+   })();
+   this.ctx?.waitUntil?.(promise);return;
+  }
+  if(!c.joined)msg.data=authenticatedRegistration(msg.data,null);
+  else if(msg.action==='loadout')msg.data={...msg.data,skin:permittedSkin(msg.data.skin,c.account)};
+  this.processMessage(ws,c,msg,now);
+ }
+ processMessage(ws,c,msg,now){
+  let result;
   try{
    if(now-this.createdAt>=MAX_ROOM_MS&&this.room){this.finish('Room timed out after two hours. Create a new room.');return}
    if(!c.joined){

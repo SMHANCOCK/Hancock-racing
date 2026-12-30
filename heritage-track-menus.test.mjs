@@ -13,11 +13,11 @@ assert.match(css,/data-track=football.*data-track=motorway.*grid-column:span 3/)
 assert.match(css,/td:nth-child\(4\).*display:table-cell!important/);
 assert.match(css,/orientation:portrait/);assert.match(css,/min-height:44px/);
 const slice=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
-assert.match(slice(html,'async function boardRefresh(){','function boardStartRun(){'),/fetch\(/,'Leaderboard still fetches rankings');
+assert.match(slice(html,'async function boardRefresh(){','function boardStartRun(){'),/fetchLeaderboard\(/,'Leaderboard fetches account rankings');
 assert.match(slice(garage,' function renderResults(r){',' function formatRaceTime('),/lanContinue/,'Online result continue retained');
 let posted=[],refreshes=0,started=[],returned=0;
 const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,classList:{add(){},toggle(){}},style:{},textContent:id==='position'?'1 / 4':''});return nodes.get(id)};
-const ctx={document:{getElementById:el,body:{classList:{add(){}}}},$ :el,window:{parent:{postMessage:m=>posted.push(m)}},location:{origin:'https://example.invalid'},selectedMenuMode:null,refreshGarageButton:()=>refreshes++,pauseLogoSrc:'data:image/webp;base64,test',ACTIVE_TRACK:'cliff',boardRefresh:()=>refreshes++,mode:'race',raceTime:167.38,player:{best:54.26},running:true,localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{removeItem(){}},format:n=>String(n),start:m=>started.push(m),clearTouchControls(){},clearCircuitVfxFlags(){},resetCircuitVfx(){},returnToHome(){returned++},paused:false,starting:false,lan:{finish(){throw Error('wrong path')}}};
+const ctx={rankingLocalKey:k=>k,document:{getElementById:el,body:{classList:{add(){}}}},$ :el,window:{parent:{postMessage:m=>posted.push(m)}},location:{origin:'https://example.invalid'},selectedMenuMode:null,refreshGarageButton:()=>refreshes++,pauseLogoSrc:'data:image/webp;base64,test',ACTIVE_TRACK:'cliff',boardRefresh:()=>refreshes++,mode:'race',raceTime:167.38,player:{best:54.26},running:true,localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{removeItem(){}},format:n=>String(n),start:m=>started.push(m),clearTouchControls(){},clearCircuitVfxFlags(){},resetCircuitVfx(){},returnToHome(){returned++},paused:false,starting:false,lan:{finish(){throw Error('wrong path')}}};
 vm.createContext(ctx);
 vm.runInContext(slice(html,'function showMapMenu(m)','document.getElementById(\'mapBack\').onclick')+'\n'+slice(html,'function openBoard()','\n')+'\n'+slice(html,'function finish(){','function input(){'),ctx);
 ctx.showMapMenu('race');assert.equal(el('modeHeading').textContent,'GRAND PRIX');assert.equal(el('mapMenu').hidden,false);assert.equal(el('menuHome').hidden,true);

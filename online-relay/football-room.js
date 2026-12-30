@@ -17,7 +17,7 @@ export class FootballRoom {
   const ordered=[...room.players].filter(([,p])=>!p.disconnected).sort((a,b)=>a[1].slot-b[1].slot);
   for(const [i,[key,source]] of ordered.entries()){
    f.racePlayers.set(key,{...source});
-   f.players.set(key,{id:source.id,name:source.name,car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+   f.players.set(key,{id:source.id,name:source.name,accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   }
   f.captains(true);return f;
  }
@@ -53,14 +53,14 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  this.players.set(key,{id,name,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   if(host)this.host=key;this.captains(true);this.resetReady();return this.snapshot(key);
  }
  snapshot(key,knownReplayTick=null){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   return {footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
-   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
+   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match:this.match?matchSnapshot(this.match,knownReplayTick):null};
  }
  toLobby(){
@@ -109,7 +109,7 @@ export class FootballRoom {
    p.ready=d.ready===true;
   }else if(action==='loadout'){
    if(!FOOTBALL_CARS.includes(d.car))throw Error('Choose a valid car.');
-   p.car=d.car;p.ready=false;
+   p.car=d.car;p.skin=['sunset-cup','football-10'].includes(d.skin)?d.skin:'';p.ready=false;
   }else if(action==='config'){
    if(key!==this.host)throw Error('Only the host can change match settings.');
    const next=config({...d,teamSize:d.teamSize??this.teamSize,duration:d.duration??this.duration});

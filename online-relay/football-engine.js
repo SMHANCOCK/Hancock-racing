@@ -37,7 +37,7 @@ const dimensions={fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.1
 export const FOOTBALL_CARS=Object.freeze(Object.keys(dimensions).filter(x=>x!=='mg'));
 function player(p){
  const car=FOOTBALL_CARS.includes(p.car)?p.car:'fiesta',team=p.team==='blue'?'blue':'red',dim=dimensions[car];
- return {id:String(p.id),name:String(p.name||'Racer').slice(0,24),car,team,bot:!!p.bot,captain:!!p.captain,
+ return {id:String(p.id),name:String(p.name||'Racer').slice(0,24),car,team,skin:['sunset-cup','football-10'].includes(p.skin)?p.skin:'',bot:!!p.bot,captain:!!p.captain,
   x:0,z:0,yaw:0,vx:0,vz:0,hl:dim[0],hw:dim[1],input:neutral(),goals:0,touches:0,...freshDrift()};
 }
 export function makeTeams(humans,teamSize=2){
@@ -283,7 +283,7 @@ function score(s,team){
  const p=s.cars.find(c=>c.id===s.lastTouch?.id);
  const ownGoal=!!p&&p.team!==team;
  if(p&&!ownGoal)p.goals++;
- s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,ownGoal,tick:s.tick};
+ s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,scorerSkin:p?.skin||'',ownGoal,tick:s.tick};
  recordReplayFrame(s,true);
  for(const c of s.cars){c.vx=c.vz=0;c.input=neutral();c.boost=0;c.drifting=false;c.charge=0;c.skid=0}
  const {flight,frames}=compileGoalFlight(s,team);

@@ -1,0 +1,80 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {AccountStore,accountRoute} from './accounts.js';
+import {LeaderboardStore,leaderboardRoute,recordOnlineResults} from './leaderboards.js';
+const origin='https://smhancock.github.io',url='https://relay.test/v1/leaderboards';
+function storage(db=new DatabaseSync(':memory:')){
+ const sql={exec(q,...args){const stmt=db.prepare(q);let rows;if(stmt.columns().length)rows=stmt.all(...args);else{stmt.run(...args);rows=[]}rows.toArray=()=>rows;return rows}};
+ return {db,ctx:{storage:{sql,transactionSync(fn){db.exec('BEGIN');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}}};
+}
+const a=storage(),b=storage(),env={};let leader=new LeaderboardStore(b.ctx,env),accounts=new AccountStore(a.ctx,env);
+const binding=store=>({idFromName:n=>n,get:n=>({fetch:(req,init)=>store().fetch(typeof req==='string'?new Request(req,init):req)})});
+env.LEADERBOARDS=binding(()=>leader);env.ACCOUNTS=binding(()=>accounts);
+async function register(username){
+ const r=await accountRoute(new Request('https://relay.test/v1/accounts/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({username,password:'StrongPass123!',remember:true})}),env);
+ assert.equal(r.status,201);return r.json();
+}
+async function post(token,body,source=origin){
+ const r=await leaderboardRoute(new Request(url+'/score',{method:'POST',headers:{Origin:source,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}),env);return {status:r.status,...await r.json()};
+}
+async function list(category,track){
+ const r=await leaderboardRoute(new Request(url+'?'+new URLSearchParams({category,...(track?{track}:{})})),env);assert.equal(r.status,200,await r.clone().text());return (await r.json()).entries;
+}
+test('fresh persistent season, real registered account, guest read-only, verified identity, score directions, separate tracks, offline and online',async()=>{
+ assert.deepEqual(await list('circuit_best_lap','sunset'),[]);
+ const A=await register('Steve'),B=await register('Josie');
+ assert.equal((await post(null,{category:'motorway_solo',value:10,runId:'x'})).status,401);
+ assert.equal((await post(A.token,{category:'motorway_solo',value:10,runId:'x'},'https://untrusted.test')).status,403);
+ assert.equal((await post(A.token,{category:'football_online_wins',value:1,runId:'x'})).status,400);
+ assert.equal((await post(A.token,{category:'motorway_online',value:5,runId:'x'})).status,400);
+ assert.equal((await post(A.token,{category:'circuit_best_lap',track:'sunset',value:500,runId:'x'})).status,400);
+ assert.equal((await post(A.token,{category:'circuit_best_lap',track:'bogus',value:5000,runId:'x'})).status,400);
+ assert.equal((await post(A.token,{category:'motorway_solo',value:100,runId:'a1',username:'Forged',accountId:B.profile.id})).status,200);
+ assert.equal((await post(A.token,{category:'motorway_solo',value:50,runId:'a2'})).recorded,0);
+ assert.equal((await post(B.token,{category:'motorway_solo',value:120,runId:'b1'})).status,200);
+ let rows=await list('motorway_solo');assert.deepEqual(rows.map(r=>[r.username,r.value]),[['Josie',120],['Steve',100]]);assert.ok(rows.every(r=>!('accountId'in r)&&!('token'in r)));
+ assert.deepEqual(await list('motorway_online'),[]);
+ await post(A.token,{category:'motorway_bots',value:12.5,runId:'a3'});assert.equal((await list('motorway_bots'))[0].value,12.5);
+ await post(A.token,{category:'circuit_best_lap',track:'sunset',value:12000,runId:'a4'});
+ await post(A.token,{category:'circuit_best_lap',track:'sunset',value:11000,runId:'a5'});
+ await post(B.token,{category:'circuit_best_lap',track:'sunset',value:10500,runId:'b2'});
+ assert.deepEqual((await list('circuit_best_lap','sunset')).map(r=>r.value),[10500,11000]);assert.deepEqual(await list('circuit_best_lap','london'),[]);
+ const entry=(p,category,value,track)=>({accountId:p.profile.id,username:p.profile.username,category,value,...(track?{track}:{})});
+ const event=[entry(A,'football_online_goals',2),entry(A,'football_online_wins',1),entry(B,'football_online_goals',3),entry(B,'motorway_online',10.5),entry(A,'circuit_best_lap',10000,'sunset')];
+ assert.equal((await recordOnlineResults(env,'room-ABC-round-1',event)).recorded,5);
+ assert.equal((await recordOnlineResults(env,'room-ABC-round-1',event)).recorded,0);
+ await recordOnlineResults(env,'room-ABC-round-2',[entry(A,'football_online_goals',4),entry(A,'football_online_wins',1)]);
+ assert.equal((await list('football_online_goals'))[0].value,6);assert.equal((await list('football_online_wins'))[0].value,2);
+ assert.equal((await list('motorway_online'))[0].value,10.5);assert.equal((await list('circuit_best_lap','sunset'))[0].value,10000);
+ await post(A.token,{category:'football_solo_wins',value:1,runId:'solo1'});assert.equal((await list('football_solo_wins'))[0].value,1);
+ assert.equal((await list('football_online_wins'))[0].value,2);
+ // Only server-authoritative online goals qualify, at exactly ten.
+ assert.deepEqual((await recordOnlineResults(env,'achievement-pre',[entry(A,'football_online_goals',3)])).achievementCandidates,[]);
+ const reached=[entry(A,'football_online_goals',1),entry(B,'football_online_goals',1)];
+ const award=await recordOnlineResults(env,'achievement-threshold',reached);
+ assert.deepEqual(award.achievementCandidates,[A.profile.id]);assert.equal(award.recorded,2);
+ const repeated=await recordOnlineResults(env,'achievement-threshold',reached);
+ assert.equal(repeated.recorded,0);assert.deepEqual(repeated.achievementCandidates,[A.profile.id]);
+ assert.equal((await list('football_online_goals'))[0].value,10);
+ assert.deepEqual((await recordOnlineResults(env,'achievement-win-only',[entry(A,'football_online_wins',1)])).achievementCandidates,[]);
+ const publicSolo=await post(B.token,{category:'football_solo_goals',value:100,runId:'offline-lots'});
+ assert.equal(publicSolo.status,200);assert.equal(Object.hasOwn(publicSolo,'achievementCandidates'),false);
+ const publicBoard=await leaderboardRoute(new Request(url+'?category=football_online_goals'),env);
+ const publicData=await publicBoard.json();assert.equal(Object.hasOwn(publicData,'achievementCandidates'),false);assert.ok(publicData.entries.every(e=>!Object.hasOwn(e,'accountId')));
+ // The private self-record route is independent of the public top 100.
+ for(let i=0;i<110;i++)b.db.prepare('INSERT INTO scores VALUES (?,?,?,?,?,?,?)').run('extra-'+i,'motorway_solo','','Racer '+i,200+i,null,Date.now());
+ assert.equal((await list('motorway_solo')).length,100);
+ const ownURL=url+'?category=motorway_solo&mine=1';
+ assert.equal((await leaderboardRoute(new Request(ownURL),env)).status,401);
+ const own=await leaderboardRoute(new Request(ownURL,{headers:{Authorization:'Bearer '+A.token}}),env);
+ assert.equal(own.status,200);const ownData=await own.json();assert.equal(ownData.mine.value,100);assert.equal(ownData.mine.rank,112);assert.equal(ownData.mine.username,'Steve');
+ // Eviction/reinstantiation over the same SQLite storage cannot erase rankings.
+ leader=new LeaderboardStore(b.ctx,env);assert.equal((await list('football_online_goals'))[0].value,10);
+ assert.deepEqual((await recordOnlineResults(env,'achievement-threshold',reached)).achievementCandidates,[A.profile.id]);
+ assert.equal((await recordOnlineResults(env,'room-ABC-round-1',event)).recorded,0);
+ const countBefore=b.db.prepare("SELECT count(*) n FROM events WHERE account_id=?").get(A.profile.id).n;
+ for(let i=0;i<32;i++)await post(A.token,{category:'motorway_solo',value:1,runId:'old-'+i});
+ assert.equal(b.db.prepare("SELECT count(*) n FROM events WHERE account_id=?").get(A.profile.id).n,countBefore);
+ assert.equal((await post(A.token,{category:'motorway_solo',value:1,runId:'throttle'})).status,429);
+ assert.equal((await (await leaderboardRoute(new Request(ownURL,{headers:{Authorization:'Bearer '+A.token}}),env)).json()).mine.value,100);
+});

@@ -74,6 +74,8 @@ export function installTournamentStyles(){
  .hrc-tournament:has(.hrc-tour-awards) .hrc-tour-row b:last-child{white-space:nowrap;font-size:clamp(11px,3.2vw,18px)}
  @media(orientation:landscape) and (max-height:450px){.hrc-tour-award{padding:2px 4px}.hrc-tour-award img{height:clamp(58px,20vh,90px)}.hrc-tour-award figcaption strong{font-size:12px}}
  @media(orientation:portrait) and (max-width:430px){.hrc-tour-awards{gap:4px}.hrc-tour-award img{height:clamp(76px,12vh,110px)}.hrc-tour-award figcaption strong{font-size:12px}}
+ .hrc-tour-reward{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #c89a47;border-radius:5px;background:linear-gradient(100deg,#fff3c4,#f7e2a0);font:800 clamp(10px,2.2vh,15px)/1.2 system-ui;color:#563717}
+ .hrc-tour-reward img{width:clamp(24px,6vh,42px);height:clamp(24px,6vh,42px);object-fit:contain}
  .hrc-tour-note{font-size:clamp(10px,2vh,13px);font-weight:650;color:#67594b}
  .hrc-tour-select{display:grid;gap:8px;color:#27221c}
  .hrc-tour-select p{margin:0;color:#50463b!important;text-shadow:none!important;font-size:clamp(11px,2.4vh,15px);font-weight:640}
@@ -184,7 +186,7 @@ function animateTournamentTable(container,table,standings,previous,rows,heading,
 export function renderTournamentStandings(container,t,you){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
- container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;animatedStandings.delete(container);return false}
+ container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;delete container.dataset.rewardSynced;animatedStandings.delete(container);return false}
  installTournamentStyles();
  // Repainting only on a changed standings snapshot avoids flicker and extra DOM work.
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
@@ -198,6 +200,13 @@ export function renderTournamentStandings(container,t,you){
  row.append(el('span','',completed+' / '+total+' EVENTS COMPLETE'+(latest?' · '+tournamentMapName(latest.track||latest):'')));
  const progress=el('div','hrc-tour-progress');for(let i=0;i<total;i++)progress.append(el('span',i<completed?'done':''));progress.setAttribute('aria-label',completed+' of '+total+' events completed');row.append(progress);box.append(row);
  const trophies=renderTournamentAwards(t,you);if(trophies)box.append(trophies);
+ if(finished&&t.reward?.skin==='sunset-cup'&&t.reward.unlocked){
+  const reward=el('div','hrc-tour-reward'),badge=el('img');badge.src=SUNSET_CUP_BADGE;badge.alt='';
+  reward.append(badge,el('span','','SUNSET CUP CHAMPION LIVERY UNLOCKED · Available in your garage'));box.append(reward);
+  // A confirmed server award refreshes the locally displayed profile. Not
+  // a client-created unlock; the account authority is the source of truth.
+  if(container.dataset.rewardSynced!==String(t.completed)+':'+you){container.dataset.rewardSynced=String(t.completed)+':'+you;import('./account-client.js').then(m=>m.refreshAccount()).catch(()=>{})}
+ }
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
  const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
  box.append(table);const next=t.events[completed];

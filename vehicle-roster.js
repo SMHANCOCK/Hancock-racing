@@ -1,3 +1,4 @@
+import {CHAMPION_GOLD,CHAMPION_SKIN,FOOTBALL_TEN_SKIN,validSkin,applyChampionStripes,applyNumberTenRoundels} from './champion-livery.js';
 // Hancock Racing Co. — blueprint-guided original vehicle roster.
 // Source: our reviewed garage model geometry. No third-party models or textures.
 const defs=[
@@ -3187,13 +3188,13 @@ export const VEHICLE_ROSTER=Object.freeze([
 export const MOTORWAY_VEHICLES=Object.freeze(VEHICLE_ROSTER.filter(v=>v.id!=='original'));
 export function vehicleInfo(id){return VEHICLE_ROSTER.find(d=>d.id===id)||VEHICLE_ROSTER[0]}
 export function validPaint(value,fallback){return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:fallback}
-export function miniLivery(id,source={}){return id==='mini'?{roofColor:validPaint(source?.roofColor,'#ffffff'),stripeColor:validPaint(source?.stripeColor,'#ffffff')}:{};}
-export function vehicleLiveryKey(id,source){const l=miniLivery(id,source);return id==='mini'?l.roofColor+'|'+l.stripeColor:'';}
-export function motorwaySelection(id,colour,livery){const car=MOTORWAY_VEHICLES.find(v=>v.id===id)||vehicleInfo('fiesta');return {id:car.id,color:car.id===id?validPaint(colour,car.color):car.color,...miniLivery(car.id,car.id===id?livery:undefined)};}
+export function miniLivery(id,source={}){const result=id==='mini'?{roofColor:validPaint(source?.roofColor,'#ffffff'),stripeColor:validPaint(source?.stripeColor,'#ffffff')}:{};const skin=validSkin(source?.skin);if(skin)result.skin=skin;return result;}
+export function vehicleLiveryKey(id,source){const l=miniLivery(id,source);return (id==='mini'?l.roofColor+'|'+l.stripeColor:'')+(l.skin?'|'+l.skin+(source?.teamSkin?'|team':''):'');}
+export function motorwaySelection(id,colour,livery){const car=MOTORWAY_VEHICLES.find(v=>v.id===id)||vehicleInfo('fiesta');return {id:car.id,color:car.id===id?validPaint(colour,car.color):car.color,...miniLivery(car.id,car.id===id?livery:{skin:livery?.skin})};}
 export function rawVehicleFaces(id,colour,livery){
  const i=defs.findIndex(d=>d.style===id);if(i<0)return [];
- idx=i;paint=validPaint(colour,defs[i].col);mesh=[];wheelGroup=null;if(id==='tiguan')buildTiguan();else if(id==='sport')buildMondeoSport();else if(id==='estate')buildMondeoEstate();else if(id==='galaxy')buildGalaxy();else if(id==='focus')buildFocusMk2();else if(id==='p406')buildPeugeot406();else if(id==='fiesta')buildFiesta();else if(id==='zx')buildCitroenZX();else if(id==='synergy')buildSynergie();else if(id==='midget')buildMidget();else if(Object.hasOwn(earlyClassicBlueprints,id))buildEarlyClassic(defs[i],livery);else build();
- return mesh;
+ idx=i;const skin=validSkin(livery?.skin),champion=skin===CHAMPION_SKIN,team=!!livery?.teamSkin;paint=champion&&!team?CHAMPION_GOLD:validPaint(colour,defs[i].col);if(champion&&id==='mini')livery={...livery,roofColor:paint,stripeColor:paint};mesh=[];wheelGroup=null;if(id==='tiguan')buildTiguan();else if(id==='sport')buildMondeoSport();else if(id==='estate')buildMondeoEstate();else if(id==='galaxy')buildGalaxy();else if(id==='focus')buildFocusMk2();else if(id==='p406')buildPeugeot406();else if(id==='fiesta')buildFiesta();else if(id==='zx')buildCitroenZX();else if(id==='synergy')buildSynergie();else if(id==='midget')buildMidget();else if(Object.hasOwn(earlyClassicBlueprints,id))buildEarlyClassic(defs[i],livery);else build();
+ return champion?applyChampionStripes(mesh,defs[i].w,paint,team):skin===FOOTBALL_TEN_SKIN?applyNumberTenRoundels(mesh,defs[i]):mesh;
 }
 export function createVehicleVisual(THREE,id,colour,livery){
  const faces=rawVehicleFaces(id,colour,livery);if(!faces.length)return null;

@@ -43,5 +43,5 @@ for(const R of [LAN,ONLINE]){
 const road=readFileSync('motorway-mayhem.html','utf8');assert.match(road,/const garageRoadModels=\[[^\]]*'sport'/);
 let count=0;for(let seed=1;seed<=20;seed++)for(let i=1;i<=30;i++)count+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='sport').length;
 assert.ok(count>10);
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=22'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=23'));
 console.log('PASS Mondeo TX Sport reference proportions, mirrored paint, details, garage, LAN/online and traffic.',{triangles:model.userData.triangleCount,trafficSamples:count});

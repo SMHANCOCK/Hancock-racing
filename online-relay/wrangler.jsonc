@@ -5,7 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "durable_objects": {
-    "bindings": [{ "name": "FAMILY_ROOMS", "class_name": "FamilyRoom" }]
+    "bindings": [{ "name": "FAMILY_ROOMS", "class_name": "FamilyRoom" }, { "name": "ACCOUNTS", "class_name": "AccountStore" }, { "name": "LEADERBOARDS", "class_name": "LeaderboardStore" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyRoom"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyRoom"] }, { "tag": "v2", "new_sqlite_classes": ["AccountStore", "LeaderboardStore"] }]
 }
