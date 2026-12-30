@@ -7,7 +7,7 @@
 <script>{const params=new URLSearchParams(location.search);if(params.get('integrated')==='1')document.documentElement.classList.add('football-handoff');else if(params.get('offline')==='1')document.documentElement.classList.add('football-offline');}</script>
 <link rel="stylesheet" href="heritage-garage-pause.css?v=3">
 <script defer src="mobile-layout.js?v=4"></script>
-</head><body>
+<link rel="manifest" href="hancock.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="menu-assets/app-icons/hrc-192.png"><link rel="apple-touch-icon" href="menu-assets/app-icons/hrc-192.png"><script defer src="pwa-register.js"></script></head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
 <div id="hud" hidden>
  <div class="matchCrest crest"><img data-football-logo alt="Hancock Racing Co."></div>
@@ -88,5 +88,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=47"></script>
+<script type="module" src="car-football.js?v=48"></script>
 </body></html>
