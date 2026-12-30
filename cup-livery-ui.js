@@ -42,11 +42,12 @@ export function watchCupAccount({get,apply,available,refresh=()=>{}}){
 // Add new reward designs here; the garage control and list are data-driven.
 export const GARAGE_LIVERIES=Object.freeze([
  Object.freeze({id:'',title:'Standard',description:'Original paint',swatch:'standard'}),
- Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',swatch:'sunset',unlock:CHAMPION_SKIN}),
- Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
- ...['red','blue','yellow','england','argentina'].map(color=>Object.freeze({id:'football-'+color+'-kit',title:color==='england'?'England':color==='argentina'?'Argentina':'Football '+color[0].toUpperCase()+color.slice(1),description:'Scored 25 online football goals',swatch:'football-'+color,unlock:FOOTBALL_KIT_UNLOCK})),
+ Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',requirement:'Win the Sunset Cup to unlock',swatch:'sunset',unlock:CHAMPION_SKIN}),
+ Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',requirement:'Score 10 online football goals to unlock',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
+ ...['red','blue','yellow','england','argentina'].map(color=>Object.freeze({id:'football-'+color+'-kit',title:color==='england'?'England':color==='argentina'?'Argentina':'Football '+color[0].toUpperCase()+color.slice(1),description:'Scored 25 online football goals',requirement:'Score 25 online football goals to unlock',swatch:'football-'+color,unlock:FOOTBALL_KIT_UNLOCK})),
 ]);
-const availableLiveries=()=>GARAGE_LIVERIES.filter(l=>!l.unlock||currentAccount()?.unlocks?.includes(l.unlock)===true);
+const liveryUnlocked=l=>!l.unlock||currentAccount()?.unlocks?.includes(l.unlock)===true;
+const availableLiveries=()=>GARAGE_LIVERIES.filter(liveryUnlocked);
 let cssAdded=false;
 export function installCupSkinControl(parent,getDraft,onChange){
  if(!cssAdded){cssAdded=true;const css=document.createElement('style');css.textContent=`
@@ -83,10 +84,15 @@ export function installCupSkinControl(parent,getDraft,onChange){
  #vehiclePicker .cupLiveryItem strong{font:800 clamp(15px,2.2vh,18px)/1.1 system-ui,sans-serif;color:#202329;text-transform:none}
  #vehiclePicker .cupLiveryItem small{font:600 clamp(10px,1.6vh,13px)/1.3 system-ui,sans-serif;color:#6a6258;text-transform:none}
  #vehiclePicker .cupLiveryItem .cupLiveryCheck{display:grid;place-items:center;min-width:30px;min-height:30px;color:#b8102c;font:800 20px/1 system-ui,sans-serif}
- #vehiclePicker .cupLiveryLocked{margin:0;padding:9px 10px;border-radius:5px;background:#e8e2d5;color:#665b4d;font:700 12px/1.35 system-ui,sans-serif}
+ #vehiclePicker #garageLiveryDialog .cupLiveryPanel{max-height:min(100%,90dvh,620px);overflow:hidden;min-height:0}
+ #vehiclePicker #garageLiveryDialog .cupLiveryHeader,#vehiclePicker #garageLiveryDialog .cupLiveryHint{flex:none}
+ #vehiclePicker #garageLiveryDialog .cupLiveryList{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;padding:3px 5px 3px 3px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#857d70 #e8e2d5;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+ #vehiclePicker #garageLiveryDialog .cupLiveryItem:disabled{opacity:.77;cursor:not-allowed;background:#eae5da;color:#665e53}
+ #vehiclePicker #garageLiveryDialog .cupLiveryItem:disabled .cupLiverySwatch{opacity:.76}
+ #vehiclePicker #garageLiveryDialog .cupLiveryItem:disabled .cupLiveryCheck{color:#71695c;font-size:15px}
  #vehiclePicker .cupLiveryHint{margin:0;color:#685f51;font:600 11px/1.3 system-ui,sans-serif}
  @media(orientation:portrait){#vehiclePicker .cupSkinChoice{flex:1 0 100%;grid-column:1/-1;width:100%;justify-content:flex-end}#vehiclePicker .cupLiveryOpen{min-width:140px}}
- @media(max-height:430px){#vehiclePicker .cupLiveryPanel{max-height:94dvh;gap:7px;padding:9px 12px}#vehiclePicker .cupLiveryItem{min-height:54px;padding:5px 8px}#vehiclePicker .cupLiveryItem[aria-pressed=true]{padding:4px 7px}#vehiclePicker .cupLiveryItem .cupLiverySwatch{height:36px}#vehiclePicker .cupLiveryHint{font-size:10px}}
+ @media(max-height:430px){#vehiclePicker .cupLiveryPanel{max-height:94dvh;gap:7px;padding:9px 12px}#vehiclePicker .cupLiveryItem{min-height:54px;padding:5px 8px}#vehiclePicker .cupLiveryItem[aria-pressed=true]{padding:4px 7px}#vehiclePicker .cupLiveryItem .cupLiverySwatch{height:36px}#vehiclePicker .cupLiveryHint{font-size:10px}#vehiclePicker #garageLiveryDialog .cupLiveryPanel{max-height:min(100%,94dvh);gap:5px}#vehiclePicker #garageLiveryDialog .cupLiveryList{gap:5px}}
  `;document.head.append(css)}
  const picker=parent.closest('#vehiclePicker'),garagePanel=parent.closest('.garagePanel');
  const box=document.createElement('div');box.className='cupSkinChoice';
@@ -95,30 +101,31 @@ export function installCupSkinControl(parent,getDraft,onChange){
  button.innerHTML='<i class="cupLiverySwatch" aria-hidden="true"></i><span><b>LIVERY</b><small data-livery-current>Standard</small></span><i class="cupLiveryChevron" aria-hidden="true">›</i>';
  box.append(button);parent.append(box);
  const layer=document.createElement('div');layer.className='cupLiveryLayer';layer.id='garageLiveryDialog';layer.hidden=true;
- layer.innerHTML='<section class="cupLiveryPanel" role="dialog" aria-modal="true" aria-labelledby="garageLiveryTitle"><header class="cupLiveryHeader"><div><small>HANCOCK RACING CO. / GARAGE</small><h2 id="garageLiveryTitle">Choose livery</h2></div><button type="button" class="cupLiveryClose" aria-label="Close liveries">×</button></header><div class="cupLiveryList" role="group" aria-label="Available liveries"></div><p class="cupLiveryLocked" hidden>🔒 Earn achievements to unlock more liveries: win the Sunset Cup, score 10 online football goals, or score 25 to unlock the Football and country team kits.</p><p class="cupLiveryHint">Your selection will be saved when you confirm your car.</p></section>';
+ layer.innerHTML='<section class="cupLiveryPanel" role="dialog" aria-modal="true" aria-labelledby="garageLiveryTitle"><header class="cupLiveryHeader"><div><small>HANCOCK RACING CO. / GARAGE</small><h2 id="garageLiveryTitle">Choose livery</h2></div><button type="button" class="cupLiveryClose" aria-label="Close liveries">×</button></header><div class="cupLiveryList" role="group" aria-label="All liveries and unlock requirements"></div><p class="cupLiveryHint">Your selection will be saved when you confirm your car.</p></section>';
  picker.append(layer);const list=layer.querySelector('.cupLiveryList'),closeButton=layer.querySelector('.cupLiveryClose');let wasInert=false;
  function activeDesign(){const skin=ownedSkin(getDraft()?.skin);return availableLiveries().find(l=>l.id===skin)||GARAGE_LIVERIES[0]}
  function paintSwatch(el,l){el.dataset.design=l.swatch;const color=getDraft()?.color;el.style.setProperty('--base-paint',typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)?color:'#858b91')}
  function renderList(){
-  const active=activeDesign(),designs=availableLiveries();list.replaceChildren();
-  for(const l of designs){
-   const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.livery=l.id;
+  const active=activeDesign(),scroll=list.scrollTop,focused=document.activeElement?.dataset?.livery;list.replaceChildren();
+  for(const l of GARAGE_LIVERIES){
+   const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.livery=l.id;row.disabled=!liveryUnlocked(l);
    row.setAttribute('aria-pressed',String(l.id===active.id));
    const swatch=document.createElement('i');swatch.className='cupLiverySwatch';swatch.setAttribute('aria-hidden','true');paintSwatch(swatch,l);
-   const label=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small');name.textContent=l.title;description.textContent=l.description;label.append(name,description);
-   const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=l.id===active.id?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
-   row.onclick=()=>{if(!getDraft()||!availableLiveries().some(v=>v.id===l.id))return;close();onChange(l.id);sync()};list.append(row);
+   const label=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small');name.textContent=l.title;description.textContent=row.disabled?l.requirement:l.description;label.append(name,description);
+   const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=row.disabled?'🔒':l.id===active.id?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
+   row.onclick=()=>{if(row.disabled||!getDraft()||!liveryUnlocked(l))return;close();onChange(l.id);sync()};list.append(row);
   }
-  layer.querySelector('.cupLiveryLocked').hidden=designs.some(l=>!!l.unlock);
+  list.scrollTop=scroll;
+  if(focused!==undefined){const next=[...list.querySelectorAll('button:not(:disabled)')].find(row=>row.dataset.livery===focused);(next||closeButton).focus({preventScroll:true})}
  }
  function close(restoreFocus=true){if(layer.hidden)return;layer.hidden=true;garagePanel.inert=wasInert;button.setAttribute('aria-expanded','false');if(restoreFocus&&!picker.hidden)button.focus({preventScroll:true})}
- function open(){if(picker.hidden||!getDraft())return;renderList();wasInert=garagePanel.inert;garagePanel.inert=true;layer.hidden=false;button.setAttribute('aria-expanded','true');(list.querySelector('[aria-pressed="true"]')||closeButton).focus({preventScroll:true})}
+ function open(){if(picker.hidden||!getDraft())return;renderList();wasInert=garagePanel.inert;garagePanel.inert=true;layer.hidden=false;button.setAttribute('aria-expanded','true');const selected=list.querySelector('[aria-pressed="true"]');list.scrollTop=0;if(selected){list.scrollTop=Math.max(0,selected.offsetTop-list.offsetTop-list.clientHeight+selected.offsetHeight+4);selected.focus({preventScroll:true})}else closeButton.focus({preventScroll:true})}
  function sync(){const active=activeDesign();paintSwatch(button.querySelector('.cupLiverySwatch'),active);button.querySelector('[data-livery-current]').textContent=active.title;
   if(!layer.hidden){if(picker.hidden||!getDraft())close(false);else renderList()}
  }
  button.onclick=open;closeButton.onclick=()=>close();layer.addEventListener('pointerdown',e=>{if(e.target===layer)close()});
  window.addEventListener('keydown',e=>{if(layer.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}else if(e.key==='Tab'){
-  const controls=[closeButton,...list.querySelectorAll('button')],index=controls.indexOf(document.activeElement);
+  const controls=[closeButton,...list.querySelectorAll('button:not(:disabled)')],index=controls.indexOf(document.activeElement);
   if((!e.shiftKey&&index===controls.length-1)||(e.shiftKey&&index<=0)){e.preventDefault();controls[e.shiftKey?controls.length-1:0].focus()}
  }},true);
  const observer=new MutationObserver(()=>{if(picker.hidden)close(false)});observer.observe(picker,{attributes:true,attributeFilter:['hidden']});

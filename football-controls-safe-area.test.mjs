@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const css=readFileSync('car-football.css','utf8');
+const symmetric=[...css.matchAll(/--drive-side:([^;]+);/g)].map(m=>m[1]);
+assert.equal(symmetric.length,2);
+assert.ok(symmetric.every(s=>s.includes('env(safe-area-inset-left)')&&s.includes('env(safe-area-inset-right)')));
+assert.match(css,/#driveControls\{left:var\(--drive-side\);right:var\(--drive-side\);bottom:var\(--drive-bottom\)/);
+assert.match(css,/\.driveGroup,\.driveGroup:first-child\{gap:var\(--drive-gap\)\}/);
+assert.match(css,/width:var\(--drive-width\);min-width:var\(--drive-width\)/);
+assert.match(css,/#driftHud\{position:fixed;bottom:max\([^;]+var\(--drive-bottom\)\);left:50%;transform:translateX\(-50%\);width:min\(42vw,690px,max\(0px,calc\(100vw - 2 \* var\(--drive-side\) - 4 \* var\(--drive-width\) - 2 \* var\(--drive-gap\) - 2 \* var\(--drive-clearance\)\)\)\)/);
+console.log('PASS mirrored safe-area controls, uniform gaps and centered drift bar bounded by available space.');

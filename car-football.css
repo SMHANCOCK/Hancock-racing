@@ -221,13 +221,16 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 #ballArrow{top:calc(var(--hud-top) + clamp(32px,10.5vh,91px) + clamp(41px,8.7vh,73px) + 13px)}
 .replayTag{top:calc(var(--hud-top) + clamp(32px,10.5vh,91px) + clamp(41px,8.7vh,73px) + 13px)}
 /* Exact circuit HUD dimensions and four-button layout (v19.061). */
-#driveControls{left:max(clamp(14px,2.4vw,40px),env(safe-area-inset-left));right:max(clamp(14px,2.4vw,40px),env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));gap:0;justify-content:space-between;z-index:35}
-.driveGroup{gap:clamp(16px,2.2vw,34px)}.driveGroup:first-child{gap:clamp(22px,2.8vw,45px)}
-.driveGroup button,.pedals button[data-drive=reverse],.pedals button[data-drive=gas]{width:clamp(58px,7.2vw,106px);min-width:clamp(58px,7.2vw,106px);height:clamp(56px,11vh,90px);aspect-ratio:auto;flex-shrink:0;padding:0 5px;border:3px solid #e7f0ff;border-radius:16px;transform:skew(-7deg);background:linear-gradient(145deg,#26313b,#070b12);box-shadow:0 0 0 2px #fb253e,0 0 13px #f62b43aa,0 7px 10px #000a;font-size:clamp(27px,3.3vw,49px);font-weight:1000;font-style:italic;line-height:1.12;transition:filter .06s linear,background .06s linear}
+/* Match both control groups to the larger landscape cutout. A notch on
+   either edge must not push just one group towards the centre. */
+:root{--drive-side:max(clamp(14px,2.4vw,40px),env(safe-area-inset-left),env(safe-area-inset-right));--drive-bottom:max(12px,env(safe-area-inset-bottom));--drive-width:clamp(58px,7.2vw,106px);--drive-gap:clamp(16px,2.2vw,34px);--drive-clearance:16px}
+#driveControls{left:var(--drive-side);right:var(--drive-side);bottom:var(--drive-bottom);gap:0;justify-content:space-between;z-index:35}
+.driveGroup,.driveGroup:first-child{gap:var(--drive-gap)}
+.driveGroup button,.pedals button[data-drive=reverse],.pedals button[data-drive=gas]{width:var(--drive-width);min-width:var(--drive-width);height:clamp(56px,11vh,90px);aspect-ratio:auto;flex-shrink:0;padding:0 5px;border:3px solid #e7f0ff;border-radius:16px;transform:skew(-7deg);background:linear-gradient(145deg,#26313b,#070b12);box-shadow:0 0 0 2px #fb253e,0 0 13px #f62b43aa,0 7px 10px #000a;font-size:clamp(27px,3.3vw,49px);font-weight:1000;font-style:italic;line-height:1.12;transition:filter .06s linear,background .06s linear}
 .pedals button[data-drive=reverse]{background:linear-gradient(#f0243d,#860012);font-size:clamp(10px,1.1vw,16px);box-shadow:0 0 0 2px #ff3249,0 0 16px #fa263e,0 7px 10px #000a}
 .pedals button[data-drive=gas]{background:linear-gradient(#05db49,#00651f);border-color:#f1fff3;font-size:clamp(16px,2vw,27px);box-shadow:0 0 0 2px #00ff56,0 0 16px #00eb4a,0 7px 10px #000a}
 .driveGroup button.active,.pedals button.active{filter:brightness(1.4);transform:skew(-7deg) scale(.97)}
-#driftHud{position:fixed;bottom:clamp(15px,3vh,30px);left:50%;transform:translateX(-50%);width:min(42vw,690px);padding:0;box-shadow:none;border:none;border-radius:0;background:none;pointer-events:none;text-align:center;z-index:25}
+#driftHud{position:fixed;bottom:max(clamp(15px,3vh,30px),var(--drive-bottom));left:50%;transform:translateX(-50%);width:min(42vw,690px,max(0px,calc(100vw - 2 * var(--drive-side) - 4 * var(--drive-width) - 2 * var(--drive-gap) - 2 * var(--drive-clearance))));padding:0;box-shadow:none;border:none;border-radius:0;background:none;pointer-events:none;text-align:center;z-index:25}
 #driftLabel{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);margin:0;font-size:clamp(10px,1.6vw,18px);font-weight:1000;color:#fff;font-style:italic;text-shadow:0 2px 4px #000,0 0 6px #001727;white-space:nowrap}
 .driftTrack{position:relative;height:clamp(18px,3vh,29px);overflow:hidden;border:3px solid #f4faff;border-radius:25px;background:linear-gradient(#111d2b,#03070d);box-shadow:0 0 0 5px #10131be8,0 0 0 7px #ff263d,0 0 18px 9px #fa213e99,0 8px 15px #000c}
 #driftFill{height:100%;position:relative;z-index:1;width:0;transform:none;background:linear-gradient(#fff4a9,#ffce4a 50%,#e58a1e);box-shadow:0 0 13px #ffcf35;transition:width 60ms linear}
@@ -246,10 +249,8 @@ label{display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:u
 .rotateNotice h1{font-size:29px}.rotateNotice p{font-size:16px;color:#cbe1f3}.rotateNotice .primary{background:linear-gradient(#ffe96b,#f5b900);color:#071321;border-color:#fff4ab}.rotateNotice .dark{justify-self:center}
 #exitDialog{z-index:110}
 @media(max-width:800px),(pointer:coarse){
- #driveControls{left:max(clamp(10px,1.8vw,20px),env(safe-area-inset-left));right:max(clamp(10px,1.8vw,20px),env(safe-area-inset-right));bottom:max(9px,env(safe-area-inset-bottom))}
- .driveGroup{gap:clamp(11px,2vw,22px)}.driveGroup:first-child{gap:clamp(15px,2.5vw,25px)}
- .driveGroup button,.pedals button[data-drive=reverse],.pedals button[data-drive=gas]{width:clamp(49px,8vw,70px);min-width:clamp(49px,8vw,70px);height:clamp(49px,12vh,68px)}
- #driftHud{width:42vw}
+ :root{--drive-side:max(clamp(10px,1.8vw,20px),env(safe-area-inset-left),env(safe-area-inset-right));--drive-bottom:max(9px,env(safe-area-inset-bottom));--drive-width:clamp(49px,8vw,70px);--drive-gap:clamp(11px,2vw,22px)}
+ .driveGroup button,.pedals button[data-drive=reverse],.pedals button[data-drive=gas]{height:clamp(49px,12vh,68px)}
 }
 @media(orientation:landscape) and (max-height:470px){
  .iceScreen{padding:5px max(8px,env(safe-area-inset-left),env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom));gap:3px}
