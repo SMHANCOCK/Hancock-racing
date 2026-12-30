@@ -1,5 +1,5 @@
 // Account-season leaderboards. No access to legacy Google Sheets/local scores.
-import {accountToken,currentAccount} from './account-client.js?v=2';
+import {accountToken,currentAccount} from './account-client.js?v=3';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 const BASE=ONLINE_SOCKET_ENDPOINT+'/v1/leaderboards',QUEUE='hancock-ranked-queue-account-1';
 export const RANKINGS=Object.freeze([

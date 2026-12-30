@@ -17,7 +17,7 @@ function fixture(db=new DatabaseSync(':memory:')){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['cupWins','garage','id','onlineRacesCompleted','unlocks','username'];
+const userKeys=['cupWins','garage','id','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -224,5 +224,62 @@ test('five online football wins entitlement gates Aygo exactly, remains account-
   assert.equal((await verifyAccount(f.env,recovery.token)).garage.car,'aygo');assert.equal(await verifyAccount(f.env,token),null);
   const login=await f.call('login',{username:'AygoWinner',password:nextPw});assert.equal(login.profile.garage.car,'aygo');
   for(const car of ['mini','mx5','aygo'])assert.equal((await f.call('save',{token:login.token,profile:{car}})).profile.garage.car,car);
+ }finally{f.close()}
+});
+
+test('Impreza requires ten distinct trusted circuit wins; previous completed races and duplicate retries cannot count',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'CircuitKing'),other=await register(f,'OtherCircuit'),{token}=r,id=r.profile.id;
+  await recordRaceCompletion(f.env,id,'prior-race-001');await grantAchievement(f.env,id,'football-wins-5');
+  f.db.exec('ALTER TABLE accounts DROP COLUMN online_circuit_wins;');
+  const upgraded=fixture(f.db),p=await verifyAccount(upgraded.env,token);
+  assert.equal(p.onlineCircuitWins,0);assert.equal(p.onlineRacesCompleted,1);assert.ok(p.unlocks.includes('football-wins-5'));
+  assert.equal((await upgraded.call('save',{token,profile:{car:'impreza'}})).status,403);
+  await assert.rejects(grantAchievement(upgraded.env,id,'circuit-wins-10'),/Invalid achievement identity/);
+  assert.equal((await upgraded.call('record-race-completion',{accountId:id,eventId:'forged-race-001',wonCircuit:true})).status,404);
+  assert.equal((await upgraded.call('save',{token,profile:{onlineCircuitWins:10}})).status,400);
+  assert.equal((await recordRaceCompletion(upgraded.env,id,'prior-race-001',true)).onlineCircuitWins,0);
+  for(let i=0;i<9;i++){const p=await recordRaceCompletion(upgraded.env,id,'circuit-win-00'+i,true);assert.equal(p.onlineCircuitWins,i+1);assert.ok(!p.unlocks.includes('circuit-wins-10'))}
+  const nonWin=await recordRaceCompletion(upgraded.env,id,'motorway-win-01',false);assert.equal(nonWin.onlineCircuitWins,9);
+  assert.equal((await recordRaceCompletion(upgraded.env,id,'nonbool-win-01','true')).onlineCircuitWins,9);
+  assert.equal((await upgraded.call('save',{token,profile:{car:'impreza'}})).status,403);
+  const awards=await Promise.all([recordRaceCompletion(upgraded.env,id,'circuit-win-010',true),recordRaceCompletion(upgraded.env,id,'circuit-win-010',true)]);
+  assert.ok(awards.every(p=>p.onlineCircuitWins===10&&p.onlineRacesCompleted===13&&p.unlocks.includes('circuit-wins-10')&&p.unlocks.includes('metallic-paint')));
+  assert.equal((await upgraded.call('save',{token,profile:{car:'impreza'}})).profile.garage.car,'impreza');
+  assert.equal((await upgraded.call('save',{token:other.token,profile:{car:'impreza'}})).status,403);
+  const otherProgress=await recordRaceCompletion(upgraded.env,other.profile.id,'circuit-win-010',true);assert.equal(otherProgress.onlineCircuitWins,1);
+  const recovery=await upgraded.call('recover',{username:'CircuitKing',recoveryCode:r.recoveryCode,password:nextPw});assert.equal(recovery.profile.garage.car,'impreza');assert.equal(recovery.profile.onlineCircuitWins,10);
+  assert.equal((await upgraded.call('login',{username:'CircuitKing',password:nextPw})).profile.garage.car,'impreza');
+ }finally{f.close()}
+});
+
+test('Mr Bean Mini exclusive livery at five unique online circuit last-place finishes, never wins or other finishes',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'BeanFan'),other=await register(f,'OtherBean'),id=r.profile.id,{token}=r;
+  await recordRaceCompletion(f.env,id,'before-bean-001',true);
+  f.db.exec('ALTER TABLE accounts DROP COLUMN online_circuit_last_places;');
+  const upgraded=fixture(f.db);
+  assert.equal((await verifyAccount(upgraded.env,token)).onlineCircuitLastPlaces,0);
+  assert.equal((await verifyAccount(upgraded.env,token)).onlineCircuitWins,1);
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mini',skin:'mr-bean-mini'}})).status,403);
+  await assert.rejects(recordRaceCompletion(upgraded.env,id,'bad-win-last-01',true,true),/Invalid race completion identity/);
+  await assert.rejects(grantAchievement(upgraded.env,id,'mr-bean-mini'),/Invalid achievement identity/);
+  assert.equal((await upgraded.call('record-race-completion',{accountId:id,eventId:'fake-last-001',lastCircuit:true})).status,404);
+  assert.equal((await upgraded.call('save',{token,profile:{onlineCircuitLastPlaces:5}})).status,400);
+  assert.equal((await recordRaceCompletion(upgraded.env,id,'before-bean-001',false,true)).onlineCircuitLastPlaces,0);
+  assert.equal((await recordRaceCompletion(upgraded.env,id,'other-mode-001',false,'true')).onlineCircuitLastPlaces,0);
+  for(let i=1;i<=4;i++){const p=await recordRaceCompletion(upgraded.env,id,'last-circuit-00'+i,false,true);assert.equal(p.onlineCircuitLastPlaces,i);assert.ok(!p.unlocks.includes('mr-bean-mini'))}
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mini',skin:'mr-bean-mini'}})).status,403);
+  const same=await Promise.all([recordRaceCompletion(upgraded.env,id,'last-circuit-005',false,true),recordRaceCompletion(upgraded.env,id,'last-circuit-005',false,true)]);
+  assert.ok(same.every(p=>p.onlineCircuitLastPlaces===5&&p.onlineCircuitWins===1&&p.onlineRacesCompleted===7&&p.unlocks.includes('mr-bean-mini')));
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mx5',skin:'mr-bean-mini'}})).status,403);
+  assert.equal((await upgraded.call('save',{token:other.token,profile:{car:'mini',skin:'mr-bean-mini'}})).status,403);
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mini',skin:'mr-bean-mini'}})).profile.garage.skin,'mr-bean-mini');
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mx5'}})).profile.garage.skin,'default');
+  f.db.prepare('UPDATE accounts SET skin=? WHERE id=?').run('mr-bean-mini',id);assert.equal((await verifyAccount(upgraded.env,token)).garage.skin,'default');
+  assert.equal((await upgraded.call('save',{token,profile:{car:'mini',skin:'mr-bean-mini'}})).profile.garage.skin,'mr-bean-mini');
+  const recovered=await upgraded.call('recover',{username:'BeanFan',recoveryCode:r.recoveryCode,password:nextPw});
+  assert.equal(recovered.profile.garage.skin,'mr-bean-mini');assert.equal(recovered.profile.onlineCircuitLastPlaces,5);
+  const otherLast=await recordRaceCompletion(upgraded.env,other.profile.id,'last-circuit-005',false,true);assert.equal(otherLast.onlineCircuitLastPlaces,1);
  }finally{f.close()}
 });

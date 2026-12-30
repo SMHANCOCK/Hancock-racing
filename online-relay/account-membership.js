@@ -2,22 +2,31 @@
 export const CHAMPION_SKIN='sunset-cup';
 export const FOOTBALL_TEN_SKIN='football-10';
 export const TEAM_KIT_SKINS=new Set(["football-red-kit","football-blue-kit","football-yellow-kit","football-england-kit","football-argentina-kit"]);
-export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS]);
-export function permittedSkin(requested,account){
+export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS,"mr-bean-mini"]);
+export function permittedSkin(requested,account,car){
+ if(requested==="mr-bean-mini"&&car!=="mini")return "";
  return REWARD_SKINS.has(requested)&&account?.unlocks?.includes(TEAM_KIT_SKINS.has(requested)?"football-25":requested)?requested:'';
 }
 export const AYGO_UNLOCK='football-wins-5';
-export const permittedCar=(requested,account)=>requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK)?'mx5':requested;
+export const IMPREZA_UNLOCK='circuit-wins-10';
+export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK)))?'mx5':requested;
 export function permittedPaintFinish(requested,account){return requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
 export function completedRaceAccounts(room){
- if(!room||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','motorway'].includes(room.track))return [];
+ if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','motorway'].includes(room.track))return [];
  return [...room.players.values()].filter(p=>p.accountId&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>p.accountId);
+}
+// Circuit positions come from the relay, never a browser reward flag.
+export function completedRaceParticipations(room){
+ const completed=new Set(completedRaceAccounts(room));if(!completed.size)return [];
+ const racers=[...room.players.values()],circuit=['sunset','london','cliff'].includes(room.track);
+ const allFinished=racers.length>=2&&racers.every(p=>!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish));
+ return racers.filter(p=>completed.has(p.accountId)&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>({accountId:p.accountId,wonCircuit:circuit&&p.finishPlace===1,lastCircuit:circuit&&allFinished&&p.finishPlace===racers.length}));
 }
 export function authenticatedRegistration(data,account){
  const clean={...data};
- for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','registered','profile','skin','paintFinish','onlineRacesCompleted'])delete clean[k];
+ for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','registered','profile','skin','paintFinish','onlineRacesCompleted','onlineCircuitWins','onlineCircuitLastPlaces','wonCircuit','lastCircuit'])delete clean[k];
  if(account){clean.name=account.username;clean.accountId=account.id;clean.accountUsername=account.username;}
- clean.car=permittedCar(data.car,account);clean.skin=permittedSkin(data.skin,account);clean.paintFinish=permittedPaintFinish(data.paintFinish,account);
+ clean.car=permittedCar(data.car,account);clean.skin=permittedSkin(data.skin,account,clean.car);clean.paintFinish=permittedPaintFinish(data.paintFinish,account);
  return clean;
 }
 export function completedOnlineEntries(room){

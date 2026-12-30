@@ -1,17 +1,17 @@
-import {syncRoomAccountRewards} from './account-rewards-ui.js?v=2';
-import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=2';
-import {accountToken,currentAccount} from './account-client.js?v=2';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=11';
-import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=25';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=2';
+import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
+import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=3';
+import {accountToken,currentAccount} from './account-client.js?v=3';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=12';
+import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=26';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=3';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=10';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=11';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=3';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=1';
-import {createArena,drawScorerCar} from './car-football-render.js?v=14';
-import {brandLogos,brandInfo} from './football-garage-badges.js?v=2';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=3';
+import {createArena,drawScorerCar} from './car-football-render.js?v=15';
+import {brandLogos,brandInfo} from './football-garage-badges.js?v=3';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=4';
 const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
@@ -19,7 +19,7 @@ function save(k,v){try{localStorage.setItem(k,v)}catch{}}
 const roster=VEHICLE_ROSTER.filter(v=>FOOTBALL_CARS.includes(v.id));
 for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$(to).innerHTML=$(from).innerHTML;
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=selectableVehicleId(read(carStore),roster,'fiesta');
-let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'));
+let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'),accountGarage()?.id||$('car').value);
 const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
@@ -30,7 +30,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19099';
+const mainVersion='19100';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -134,7 +134,7 @@ setCarChoice('home',$('car').value);
 // Classic circuit garage: preview the real vehicle geometry without touching
 // the team-colour rules. A draft selection is only sent after confirmation.
 let garageDraft=null,garageDraftSkin='',garageOrigin=null,garageYaw=.95,garageDrag=null,garageDirty=false,garageBuilt=false;
-const footballCupControl=installCupSkinControl($('vehiclePicker').querySelector('.garagePaintRow'),()=>garageDraft?{skin:garageDraftSkin}:null,skin=>{garageDraftSkin=skin;syncGarage()});
+const footballCupControl=installCupSkinControl($('vehiclePicker').querySelector('.garagePaintRow'),()=>garageDraft?{id:garageDraft,skin:garageDraftSkin}:null,skin=>{garageDraftSkin=skin;syncGarage()});
 function openGarage(origin){
  if(screen!==(origin==='home'?'menu':'lobby')||garageDraft)return;
  const id=selectableVehicleId(origin==='home'?$('car').value:room?.players.find(p=>p.id===you)?.car,roster,'fiesta');
@@ -149,12 +149,12 @@ function openGarage(origin){
    $('garageGrid').append(button);revealVehicleTile(button);
   }
  }
- garageDraft=id;garageDraftSkin=ownedSkin(origin==='home'?footballSkin:room?.players.find(p=>p.id===you)?.skin);garageOrigin=origin;garageYaw=.95;garageDrag=null;$('vehiclePicker').classList.toggle('footballTeamGarage',origin==='lobby');
+ garageDraft=id;garageDraftSkin=ownedSkin(origin==='home'?footballSkin:room?.players.find(p=>p.id===you)?.skin,id);garageOrigin=origin;garageYaw=.95;garageDrag=null;$('vehiclePicker').classList.toggle('footballTeamGarage',origin==='lobby');
  $('menu').inert=true;$('lobby').inert=true;show('vehiclePicker',true);syncGarage();
  $('garageGrid').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});$('garageDone').focus({preventScroll:true});
 }
 function syncGarage(){
- if(!garageDraft)return;garageDraft=selectableVehicleId(garageDraft,roster,'fiesta');garageDraftSkin=ownedSkin(garageDraftSkin);footballCupControl.sync();
+ if(!garageDraft)return;garageDraft=selectableVehicleId(garageDraft,roster,'fiesta');garageDraftSkin=ownedSkin(garageDraftSkin,garageDraft);footballCupControl.sync();
  for(const b of $('garageGrid').children){const visible=revealVehicleTile(b);b.setAttribute('aria-pressed',String(b.dataset.vehicle===garageDraft));const thumb=b.querySelector('canvas');if(visible&&thumb&&!thumb.dataset.previewed){paintCar(thumb,b.dataset.vehicle);thumb.dataset.previewed='1'}}
  const v=vehicleInfo(garageDraft),brand=brandInfo[v.id]||[v.name,'',null];
  $('garageManufacturer').textContent=brand[0];$('garageModelName').textContent=brand[1]||v.name;
@@ -171,7 +171,7 @@ function drawGarage(){
 }
 function closeGarage(commit=false,restoreFocus=true){
  if(!garageDraft)return;
- const id=selectableVehicleId(garageDraft,roster,'fiesta'),origin=garageOrigin,prior=garagePreference(),skin=ownedSkin(origin==='lobby'?(prior?.skin??footballSkin):garageDraftSkin);garageDraftSkin='';
+ const id=selectableVehicleId(garageDraft,roster,'fiesta'),origin=garageOrigin,prior=garagePreference(),skin=ownedSkin(origin==='lobby'?(prior?.skin??footballSkin):garageDraftSkin,id);garageDraftSkin='';
  garageDraft=garageOrigin=garageDrag=null;garageDirty=false;show('vehiclePicker',false);arena.clearGaragePreview?.();
  $('menu').inert=false;$('lobby').inert=false;
  if(commit){
@@ -181,7 +181,7 @@ function closeGarage(commit=false,restoreFocus=true){
  }
  if(restoreFocus)$(origin==='home'?'homeCarButton':'lobbyCarButton').focus({preventScroll:true});
 }
-const syncFootballAccount=watchCupAccount({get:()=>({id:$('car').value,color:vehicleInfo($('car').value).color,skin:footballSkin}),apply:p=>{footballSkin=ownedSkin(p.skin);if(FOOTBALL_CARS.includes(p.id)&&canSelectVehicle(p.id))setCarChoice('home',p.id,footballSkin);else setCarChoice('home',$('car').value,footballSkin);if(room?.offline&&screen==='lobby'){const me=room.players[0];me.car=selectableVehicleId(p.id,roster,'fiesta');me.skin=footballSkin;me.ready=false;lobbyKey='';paintLobby()}},available:()=>!garageDraft&&(screen==='menu'||(screen==='lobby'&&room?.offline))});syncFootballAccount(true);window.addEventListener('hancock-account-changed',()=>{if(garageDraft)syncGarage()});
+const syncFootballAccount=watchCupAccount({get:()=>({id:$('car').value,color:vehicleInfo($('car').value).color,skin:footballSkin}),apply:p=>{footballSkin=ownedSkin(p.skin,p.id);if(FOOTBALL_CARS.includes(p.id)&&canSelectVehicle(p.id))setCarChoice('home',p.id,footballSkin);else setCarChoice('home',$('car').value,footballSkin);if(room?.offline&&screen==='lobby'){const me=room.players[0];me.car=selectableVehicleId(p.id,roster,'fiesta');me.skin=footballSkin;me.ready=false;lobbyKey='';paintLobby()}},available:()=>!garageDraft&&(screen==='menu'||(screen==='lobby'&&room?.offline))});syncFootballAccount(true);window.addEventListener('hancock-account-changed',()=>{if(garageDraft)syncGarage()});
 $('homeCarButton').onclick=()=>{syncFootballAccount();openGarage('home')};$('lobbyCarButton').onclick=()=>openGarage('lobby');
 $('garageCancel').onclick=()=>closeGarage();$('garageDone').onclick=()=>closeGarage(true);
 const garageCanvas=$('garagePreviewCanvas');
@@ -218,7 +218,7 @@ function paintSoloColours(){
 }
 function chooseTeam(team){soloTeam=team;for(const t of ['red','blue']){const el=$(t==='red'?'soloRed':'soloBlue');el.classList.toggle('chosen',t===team);el.setAttribute('aria-pressed',String(t===team))}paintSoloColours()}
 $('soloRed').onclick=()=>chooseTeam('red');$('soloBlue').onclick=()=>chooseTeam('blue');paintSoloColours();
-function profile(){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin),footballProtocol:FOOTBALL_PROTOCOL,footballTeamColourVersion:2,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
+function profile(){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin,car),footballProtocol:FOOTBALL_PROTOCOL,footballTeamColourVersion:2,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
 function switchScreen(next){
  if(screen!==next){closeGarage(false,false);clearInput();phaseKey='';screen=next}
  show('menu',next==='menu');show('lobby',next==='lobby');show('hud',next==='match'||next==='results');show('result',next==='results');
@@ -236,7 +236,7 @@ function enterOfflineLobby(initial=false){
   const savedOfflineCar=read('hancock-football-offline-car');
   const car=selectableVehicleId(FOOTBALL_CARS.includes(mainCar)&&canSelectVehicle(mainCar)?mainCar:FOOTBALL_CARS.includes(savedOfflineCar)&&canSelectVehicle(savedOfflineCar)?savedOfflineCar:$('car').value,roster,'fiesta');
   const name=currentAccount()?.username||$('name').value.trim().slice(0,24)||'RACER';
-  you='local';mode='solo';room={offline:true,phase:'lobby',host:true,you,teamColourSelection:true,countryTeamKits:true,teamColours:normaliseTeamColours(soloTeamColours),duration:+$('duration').value,teamSize:+$('teamSize').value,players:[{id:you,name,car,skin:ownedSkin(accountGarage()?.skin||footballSkin),team:soloTeam,ready:false,captain:true,bot:false}]};
+  you='local';mode='solo';room={offline:true,phase:'lobby',host:true,you,teamColourSelection:true,countryTeamKits:true,teamColours:normaliseTeamColours(soloTeamColours),duration:+$('duration').value,teamSize:+$('teamSize').value,players:[{id:you,name,car,skin:ownedSkin(accountGarage()?.skin||footballSkin,car),team:soloTeam,ready:false,captain:true,bot:false}]};
   document.body.classList.add('offline-football');$('footballLobbyKicker').textContent='HANCOCK RACING CO. / OFFLINE BOT MATCH';
  }else if(room?.offline){room.phase='lobby';room.players[0].ready=false}
  else return;
@@ -248,7 +248,7 @@ function offlineAction(action,data={}){
  if(action==='ready')me.ready=data.ready===true;
  else if(action==='loadout'){
   if(!FOOTBALL_CARS.includes(data.car)||!canSelectVehicle(data.car))return;
-  if(me.car!==data.car||(me.skin||'')!==ownedSkin(data.skin)){me.car=data.car;me.skin=ownedSkin(data.skin);me.ready=false;save('hancock-football-offline-car',me.car)}
+  if(me.car!==data.car||(me.skin||'')!==ownedSkin(data.skin,data.car)){me.car=data.car;me.skin=ownedSkin(data.skin,data.car);me.ready=false;save('hancock-football-offline-car',me.car)}
  }else if(action==='team'){
   if(!['red','blue'].includes(data.team)||me.team===data.team)return;
   me.team=data.team;me.ready=false;
@@ -261,7 +261,7 @@ function offlineAction(action,data={}){
   if(room.teamSize!==data.teamSize||room.duration!==data.duration){room.teamSize=data.teamSize;room.duration=data.duration;me.ready=false}
  }else if(action==='start'){
   if(!me.ready)return;
-  newSolo({name:me.name,car:me.car,skin:ownedSkin(me.skin),teamSize:room.teamSize,duration:room.duration,teamColours:room.teamColours},me.team);
+  newSolo({name:me.name,car:me.car,skin:ownedSkin(me.skin,me.car),teamSize:room.teamSize,duration:room.duration,teamColours:room.teamColours},me.team);
   if(game)room.phase='match';
   return;
  }else return;
@@ -283,7 +283,7 @@ function offlineResults(now){
 let footballRankRun=null;
 function newSolo(localProfile=null,team=soloTeam){
  try{
-  const p=localProfile||profile();mode='solo';you='local';footballRankRun=newRankedRun();const teamColours=normaliseTeamColours(p.teamColours);game=createMatch(makeTeams([{id:you,name:p.name,car:selectableVehicleId(p.car,roster,'fiesta'),skin:ownedSkin(p.skin),team,captain:true}],p.teamSize,teamColours),{...p,teamColours});
+  const p=localProfile||profile();mode='solo';you='local';footballRankRun=newRankedRun();const teamColours=normaliseTeamColours(p.teamColours);game=createMatch(makeTeams([{id:you,name:p.name,car:selectableVehicleId(p.car,roster,'fiesta'),skin:ownedSkin(p.skin,selectableVehicleId(p.car,roster,'fiesta')),team,captain:true}],p.teamSize,teamColours),{...p,teamColours});
   arena.clear();soloPrevious=null;cachedReplay=null;goalCardKey='';setReplayUI(false);acc=0;paused=false;cameraMode=DEFAULT_CAMERA;syncCamButton();resultShown=false;goalEvent=null;goalFlashUntil=0;switchScreen('match');status('homeStatus','');show('connection',false);
  }catch(e){status('homeStatus',e.message)}
 }

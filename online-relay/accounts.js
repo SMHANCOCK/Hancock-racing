@@ -8,12 +8,12 @@ const PUBLIC_ACTIONS=new Set(['register','login','recover','profile','save','log
 const ACHIEVEMENTS=new Set(['football-10','football-25','football-wins-5']);
 const SKIN_ENTITLEMENTS=new Map([
  ['sunset-cup','sunset-cup'],['football-10','football-10'],
- ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['football-england-kit','football-25'],['football-argentina-kit','football-25']
+ ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],['football-england-kit','football-25'],['football-argentina-kit','football-25']
 ]);
-const skinUnlocked=(skin,unlocks)=>SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
-const METALLIC_UNLOCK_RACES=5;
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo']);
-const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5']]);
+const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
+const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5;
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza']);
+const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10']]);
 const carUnlocked=(car,unlocks)=>CARS.has(car)&&(!CAR_ENTITLEMENTS.has(car)||unlocks.includes(CAR_ENTITLEMENTS.get(car)));
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
 const WINDOW=15*60*1000,MAX_BODY=4096,MAX_ACCOUNTS=5000;
@@ -137,9 +137,9 @@ export async function grantAchievement(env,accountId,achievementId){
 }
 
 // Only authoritative completed online race events may call this service.
-export async function recordRaceCompletion(env,accountId,eventId){
- if(!validAccountId(accountId)||!validResultId(eventId))throw Error('Invalid race completion identity');
- const r=await internal(env,'record-race-completion',{accountId,eventId}),data=await r.json();
+export async function recordRaceCompletion(env,accountId,eventId,wonCircuit=false,lastCircuit=false){
+ if(!validAccountId(accountId)||!validResultId(eventId)||wonCircuit===true&&lastCircuit===true)throw Error('Invalid race completion identity');
+ const r=await internal(env,'record-race-completion',{accountId,eventId,wonCircuit:wonCircuit===true,lastCircuit:lastCircuit===true}),data=await r.json();
  if(r.status===404)return null;
  if(!r.ok||!data.ok)throw Error(data.error||'Race completion unavailable');
  return data.profile;
@@ -156,7 +156,7 @@ export class AccountStore{
    car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
    roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
    skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0,
-   online_races_completed INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
+   online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
   )`);
   // Existing rows were 600k PBKDF2. Keep their exact algorithm identified
   // and update it only after successful proof of the existing password.
@@ -165,6 +165,8 @@ export class AccountStore{
    this.sql.exec("ALTER TABLE accounts ADD COLUMN password_kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000-v1'");
   }
   if(!columns.has('online_races_completed'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_races_completed INTEGER NOT NULL DEFAULT 0');
+  if(!columns.has('online_circuit_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_wins INTEGER NOT NULL DEFAULT 0');
+  if(!columns.has('online_circuit_last_places'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_last_places INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('paint_finish'))this.sql.exec("ALTER TABLE accounts ADD COLUMN paint_finish TEXT NOT NULL DEFAULT 'standard'");
   this.sql.exec(`CREATE TABLE IF NOT EXISTS account_race_completions (
    account_id TEXT NOT NULL, event_id TEXT NOT NULL, completed_at INTEGER NOT NULL,
@@ -229,10 +231,14 @@ export class AccountStore{
   }
   const onlineRacesCompleted=Number(row.online_races_completed)||0;
   if(onlineRacesCompleted>=METALLIC_UNLOCK_RACES)unlocks.push('metallic-paint');
-  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,garage:{
+  const onlineCircuitWins=Number(row.online_circuit_wins)||0;
+  if(onlineCircuitWins>=CIRCUIT_UNLOCK_WINS)unlocks.push('circuit-wins-10');
+  const onlineCircuitLastPlaces=Number(row.online_circuit_last_places)||0;
+  if(onlineCircuitLastPlaces>=BEAN_UNLOCK_LASTS)unlocks.push('mr-bean-mini');
+  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,onlineCircuitLastPlaces,garage:{
    car:carUnlocked(row.car,unlocks)?row.car:DEFAULT_GARAGE.car,color:color(row.color)?row.color:DEFAULT_GARAGE.color,
    roofColor:color(row.roof_color)?row.roof_color:DEFAULT_GARAGE.roofColor,stripeColor:color(row.stripe_color)?row.stripe_color:DEFAULT_GARAGE.stripeColor,
-   skin:skinUnlocked(row.skin,unlocks)?row.skin:'default',
+   skin:skinUnlocked(row.skin,unlocks,row.car)?row.skin:'default',
    paintFinish:row.paint_finish==='metallic'&&unlocks.includes('metallic-paint')?'metallic':'standard'
   }};
  }
@@ -312,13 +318,16 @@ export class AccountStore{
   return this.transaction(()=>{
    const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);
    const profile=this.profile(row),current=profile.garage,g={...current,...data};
+   if(g.car!=='mini'&&g.skin==='mr-bean-mini'&&!Object.hasOwn(data,'skin'))g.skin='default';
    if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard'].includes(g.skin)&&!SKIN_ENTITLEMENTS.has(g.skin)))fail('Choose valid garage settings.');
-   if(!carUnlocked(g.car,profile.unlocks))fail('Win five online football matches to unlock the Toyota Aygo.',403);
+   if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
    if(!['standard','metallic'].includes(g.paintFinish))fail('Choose a valid paint finish.');
    if(g.paintFinish==='metallic'&&!profile.unlocks.includes('metallic-paint'))fail('Complete five online races to unlock metallic paint.',403);
    if(g.skin==='sunset-cup'&&!profile.unlocks.includes(g.skin))fail('Win the Sunset Cup to unlock that skin.',403);
-   if(SKIN_ENTITLEMENTS.has(g.skin)&&!skinUnlocked(g.skin,profile.unlocks))fail(SKIN_ENTITLEMENTS.get(g.skin)==='football-25'?'Score 25 online football goals to unlock team kits.':'Earn the football achievement to unlock that skin.',403);
-   this.sql.exec('UPDATE accounts SET car=?,color=?,roof_color=?,stripe_color=?,skin=?,paint_finish=? WHERE id=?',g.car,g.color.toLowerCase(),g.roofColor.toLowerCase(),g.stripeColor.toLowerCase(),skinUnlocked(g.skin,profile.unlocks)?g.skin:'default',g.paintFinish,row.id);
+   if(g.skin==='mr-bean-mini'&&g.car!=='mini')fail('The Mr Bean livery can only be used on the Mini.',403);
+   if(g.skin==='mr-bean-mini'&&!profile.unlocks.includes('mr-bean-mini'))fail('Finish last in five online circuit races to unlock the Mr Bean livery.',403);
+   if(SKIN_ENTITLEMENTS.has(g.skin)&&!skinUnlocked(g.skin,profile.unlocks,g.car))fail(SKIN_ENTITLEMENTS.get(g.skin)==='football-25'?'Score 25 online football goals to unlock team kits.':'Earn the football achievement to unlock that skin.',403);
+   this.sql.exec('UPDATE accounts SET car=?,color=?,roof_color=?,stripe_color=?,skin=?,paint_finish=? WHERE id=?',g.car,g.color.toLowerCase(),g.roofColor.toLowerCase(),g.stripeColor.toLowerCase(),skinUnlocked(g.skin,profile.unlocks,g.car)?g.skin:'default',g.paintFinish,row.id);
    return {ok:true,profile:this.profile(this.byId(row.id))};
   });
  }
@@ -342,12 +351,12 @@ export class AccountStore{
   });
  }
  recordRaceCompletion(d){
-  if(!validAccountId(d.accountId)||!validResultId(d.eventId))fail('Invalid race completion identity.');
+  if(!validAccountId(d.accountId)||!validResultId(d.eventId)||d.wonCircuit===true&&d.lastCircuit===true)fail('Invalid race completion identity.');
   return this.transaction(()=>{
    const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
    if(!this.one('SELECT 1 AS found FROM account_race_completions WHERE account_id=? AND event_id=?',d.accountId,d.eventId)){
     this.sql.exec('INSERT INTO account_race_completions(account_id,event_id,completed_at) VALUES(?,?,?)',d.accountId,d.eventId,Date.now());
-    this.sql.exec('UPDATE accounts SET online_races_completed=online_races_completed+1 WHERE id=?',d.accountId);
+    this.sql.exec('UPDATE accounts SET online_races_completed=online_races_completed+1,online_circuit_wins=online_circuit_wins+?,online_circuit_last_places=online_circuit_last_places+? WHERE id=?',d.wonCircuit===true?1:0,d.lastCircuit===true?1:0,d.accountId);
    }
    return {ok:true,profile:this.profile(this.byId(d.accountId))};
   });

@@ -1,10 +1,12 @@
-import {currentAccount,refreshAccount} from './account-client.js?v=2';
+import {currentAccount,refreshAccount} from './account-client.js?v=3';
 
 export const REWARD_DETAILS=Object.freeze({
  'sunset-cup':{name:'Sunset',description:'Won the Sunset Cup',preview:'sunset'},
  'football-10':{name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
  'football-25':{name:'Football Team Kits',description:'Scored 25 online football goals',preview:'teamkits',heading:'LIVERIES UNLOCKED'},
  'football-wins-5':{name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',heading:'SECRET CAR UNLOCKED'},
+ 'circuit-wins-10':{name:'Legend',description:'Subaru Impreza WRC · Won ten online circuit races',preview:'impreza',heading:'SECRET CAR UNLOCKED'},
+ 'mr-bean-mini':{name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',heading:'LIVERY UNLOCKED'},
  'metallic-paint':{name:'Metallic Paint',description:'Completed five online races',preview:'metallic',heading:'PAINT UNLOCKED'}
 });
 const seen=new Set(),pending=new Map(),queue=[];
@@ -21,6 +23,8 @@ function install(){
  .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#fff 60% 80%,#69b9e9 80%);position:relative;overflow:hidden}
  .rewardToastPreview.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:14px;transform:rotate(-24deg);box-shadow:0 0 3px #0003}
  .rewardToastPreview.aygo{background: url("menu-assets/aygo-unlock.webp") center/contain no-repeat,linear-gradient(145deg,#e7eff2,#738ea0);border-color:#56778b}
+ .rewardToastPreview.impreza{background:url('menu-assets/impreza-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#e7eff2,#7390a6);border-color:#56778b}
+ .rewardToastPreview.bean{background:url('menu-assets/mr-bean-mini-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f9f7eb,#b5bd9f);border-color:#959b72}
  .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
  .rewardToastPreview.number{background:linear-gradient(135deg,#243f52,#44677e)}
  .rewardToastPreview.number span{display:grid;place-items:center;background:white;color:#1f2428;font:900 italic 21px/1 system-ui,sans-serif;width:41px;height:41px;border-radius:50%;border:2px solid #e6e1d7}

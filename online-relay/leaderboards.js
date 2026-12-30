@@ -66,6 +66,7 @@ export async function leaderboardRoute(request,env){
    const decoder=new TextDecoder();let raw='',size=0;
    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();throw Error('Score submission too large.')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
    const d=JSON.parse(raw);if(!validKey(d.runId,100))throw Error('Invalid run ID.');
+   if(d.car==='impreza'&&!account.unlocks?.includes('circuit-wins-10'))return response({error:'Win ten online circuit races to unlock the Subaru Impreza.'},403);
    if(d.car==='aygo'&&!account.unlocks?.includes('football-wins-5'))return response({error:'Win five online football matches to unlock the Toyota Aygo.'},403);
    eventId='client:'+d.runId;
    entry=normalized({accountId:account.id,username:account.username,category:d.category,track:d.track,value:d.value,car:d.car},false);

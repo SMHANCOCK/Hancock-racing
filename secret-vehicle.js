@@ -1,7 +1,7 @@
 // Secret models remain in the shared mesh roster for authorised remote
 // competitors. Only a local chooser / favourite is gated by account awards.
-import {currentAccount} from './account-client.js?v=2';
-export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5'});
+import {currentAccount} from './account-client.js?v=3';
+export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10'});
 export function canSelectVehicle(id,account=currentAccount()){
  return !Object.hasOwn(SECRET_VEHICLES,id)||account?.unlocks?.includes(SECRET_VEHICLES[id])===true;
 }

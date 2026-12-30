@@ -1,7 +1,7 @@
 import {Room,normalizeOnlineCode} from './room-state.js';
 import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,PASSWORD_KDF} from './accounts.js';
 import {LeaderboardStore,leaderboardRoute,recordOnlineResults,storedFootballAchievements} from './leaderboards.js';
-import {authenticatedRegistration,permittedCar,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedOnlineEntries} from './account-membership.js';
+import {authenticatedRegistration,permittedCar,permittedSkin,permittedPaintFinish,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
 export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
@@ -34,7 +34,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -119,16 +119,15 @@ export class FamilyRoom {
  // or to wait for the other players. Motorway elimination is a finish.
  persistRaceParticipations(room){
   if(!this.env.ACCOUNTS)return;
-  const accounts=completedRaceAccounts(room);
+  const accounts=completedRaceParticipations(room);
   if(accounts.length){
    const eventId=this.idFor(this.roomIds,room)+':'+room.round;
-   for(const accountId of accounts){const id='participation:'+eventId+':'+accountId;if(!this.persistence.get(id)?.done&&!this.raceCompletions.has(id))this.raceCompletions.set(id,{accountId,eventId})}
+   for(const entry of accounts){const id='participation:'+eventId+':'+entry.accountId;if(!this.persistence.get(id)?.done&&!this.raceCompletions.has(id))this.raceCompletions.set(id,{...entry,eventId})}
   }
   for(const [id,entry] of this.raceCompletions){
-   this.persist(id,async()=>{const profile=await recordRaceCompletion(this.env,entry.accountId,entry.eventId);if(!profile)throw Error('Account unavailable');return profile},profile=>{
+   this.persist(id,async()=>{const profile=await recordRaceCompletion(this.env,entry.accountId,entry.eventId,entry.wonCircuit,entry.lastCircuit);if(!profile)throw Error('Account unavailable');return profile},profile=>{
     this.raceCompletions.delete(id);
-    if(profile.unlocks?.includes('metallic-paint'))this.applyAccountUnlock(entry.accountId,'metallic-paint',profile);
-    else for(const c of this.sockets.values())if(c.account?.id===entry.accountId)c.account={...c.account,onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0)};
+    this.applyAccountUnlock(entry.accountId,null,profile);
    });
   }
  }
@@ -145,11 +144,11 @@ export class FamilyRoom {
  applyAccountUnlock(id,skin,profile){
   for(const c of this.sockets.values()){
    if(c.account?.id!==id)continue;
-   for(const reward of new Set([...(profile.unlocks||[]),skin]))if(!c.account.unlocks?.includes(reward)){
+   for(const reward of new Set([...(profile.unlocks||[]),...(skin?[skin]:[])]))if(!c.account.unlocks?.includes(reward)){
     if(!this.accountNotices.has(id))this.accountNotices.set(id,new Set());
     this.accountNotices.get(id).add(reward);
    }
-   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),skin])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0)};
+   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),...(skin?[skin]:[])])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0),onlineCircuitWins:Math.max(c.account.onlineCircuitWins||0,profile.onlineCircuitWins||0),onlineCircuitLastPlaces:Math.max(c.account.onlineCircuitLastPlaces||0,profile.onlineCircuitLastPlaces||0)};
   }
  }
  configureTournament(key,data){
@@ -209,7 +208,7 @@ export class FamilyRoom {
    this.ctx?.waitUntil?.(promise);return;
   }
   if(!c.joined)msg.data=authenticatedRegistration(msg.data,null);
-  else if(msg.action==='loadout')msg.data={...msg.data,car:permittedCar(msg.data.car,c.account),skin:permittedSkin(msg.data.skin,c.account),paintFinish:permittedPaintFinish(msg.data.paintFinish,c.account)};
+  else if(msg.action==='loadout')msg.data={...msg.data,car:permittedCar(msg.data.car,c.account),skin:permittedSkin(msg.data.skin,c.account,permittedCar(msg.data.car,c.account)),paintFinish:permittedPaintFinish(msg.data.paintFinish,c.account)};
   this.processMessage(ws,c,msg,now);
  }
  processMessage(ws,c,msg,now){

@@ -4,13 +4,13 @@ import {createSocketTransport} from '../online-socket.js';
 const TOKEN='A'.repeat(43),ID='00000000-0000-4000-8000-000000000001';
 const profile={id:ID,username:'ChampionQA',unlocks:[],cupWins:0,garage:{}};
 function harness(){
- const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set();
+ const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set(),wins=new Set(),lasts=new Set();
  const binding=fn=>({idFromName:x=>x,get:()=>({fetch:async(request,init)=>{const r=typeof request==='string'?new Request(request,init):request;return fn(new URL(r.url).pathname,await r.json())}})});
  const env={ACCOUNTS:binding((path,d)=>{
   if(path==='/verify')return Response.json(d.token===TOKEN?{ok:true,profile}:{ok:false},{status:d.token===TOKEN?200:401});
   if(path==='/grant'){assert.equal(d.accountId,ID);grants.push(d.cupResultId);return Response.json({ok:true,profile:{...profile,unlocks:['sunset-cup'],cupWins:1}})}
   if(path==='/grant-achievement'){assert.equal(d.accountId,ID);assert.ok(['football-10','football-25','football-wins-5'].includes(d.achievementId));achievements.push(d.achievementId);return Response.json({ok:true,profile:{...profile,unlocks:[...achievements]}})}
-  if(path==='/record-race-completion'){assert.equal(d.accountId,ID);completions.add(d.eventId);return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,unlocks:completions.size>=5?['metallic-paint']:[]}})}
+  if(path==='/record-race-completion'){assert.equal(d.accountId,ID);if(!completions.has(d.eventId)){assert.ok(!(d.wonCircuit&&d.lastCircuit));if(d.wonCircuit===true)wins.add(d.eventId);if(d.lastCircuit===true)lasts.add(d.eventId);completions.add(d.eventId)}return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,onlineCircuitWins:wins.size,onlineCircuitLastPlaces:lasts.size,unlocks:[...(completions.size>=5?['metallic-paint']:[]),...(wins.size>=10?['circuit-wins-10']:[]),...(lasts.size>=5?['mr-bean-mini']:[])]}})}
   throw Error(path)
  }),LEADERBOARDS:binding((path,d)=>{assert.equal(path,'/record');scores.push(d);return Response.json({ok:true,recorded:d.entries.length,achievementCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=10)?[ID]:[],teamKitCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=25)?[ID]:[],aygoCandidates:d.entries.some(e=>e.category==='football_online_wins')&&scores.flatMap(x=>x.entries).filter(e=>e.category==='football_online_wins').length>=5?[ID]:[]})})};
  class Socket{
@@ -23,7 +23,7 @@ function harness(){
  class Client extends Socket{
   constructor(url){super();const code=new URL(url).pathname.split('/').pop();let room=rooms.get(code);if(!room){room=new FamilyRoom({},env);rooms.set(code,room)}const server=new Socket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
  }
- return{rooms,grants,scores,achievements,completions,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
+ return{rooms,grants,scores,achievements,completions,wins,lasts,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
 }
 const basic={mode:'online',name:'Spoofed',car:'mini',color:'#ff3333',track:'sunset',laps:1,tournamentProtocol:1,footballHandoff:1,motorwayProtocol:2,rosterVersion:8,skin:'sunset-cup',accountId:ID,accountUsername:'Spoofed'};
 const pose={x:0,y:0,z:0,yaw:0,roll:0,progress:1,finished:true,bestLap:1000};
@@ -119,5 +119,27 @@ test('five relay-confirmed online football wins unlock secret Aygo privately; gu
   const pick=await a.request('loadout',{car:'aygo'});assert.equal(pick.players.find(p=>p.id===pick.you).car,'aygo');
   const deny=await b.request('loadout',{car:'aygo'});assert.equal(deny.players.find(p=>p.id===deny.you).car,'mx5');
   assert.equal(h.achievements.filter(x=>x==='football-wins-5').length,1);
+ }finally{h.cleanup()}
+});
+
+test('ten online circuit wins and five genuine last-place finishes unlock only the earned car and exclusive livery',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),host=await a.request('host',{...basic,car:'impreza',accountToken:TOKEN,skin:'mr-bean-mini'});
+  assert.equal(host.players[0].car,'mx5');assert.equal(host.players[0].skin,'');
+  await b.request('join',{...basic,car:'impreza',code:host.code,name:'Guest'});const server=h.rooms.get(host.code);let clock;
+  for(let i=0;i<15;i++){
+   for(const c of server.sockets.values()){c.bucketAt=Date.now()-1100;c.count=0}
+   for(const c of [a,b])await c.request('ready',{ready:true,track:'sunset',laps:1});
+   const start=await a.request('start');clock=start.startAt+1000;server.room.clock=()=>clock;
+   const order=i<10?[a,b]:[b,a];await order[0].request('poll',{round:start.round,state:pose});clock+=1000;await order[1].request('poll',{round:start.round,state:pose});
+   await new Promise(r=>setTimeout(r,5));const done=await a.request('poll');await a.request('poll');
+   assert.equal(h.wins.size,Math.min(i+1,10));assert.equal(h.lasts.size,Math.max(i-9,0));assert.equal(h.completions.size,i+1);
+   assert.equal(done.accountUnlocks?.includes('circuit-wins-10')||false,i>=9);
+   assert.equal(done.accountUnlocks?.includes('mr-bean-mini')||false,i===14);
+   for(const c of [a,b])await c.request('continue');
+  }
+  const p=await a.request('loadout',{car:'impreza',color:'#1543a4',skin:'mr-bean-mini'});assert.equal(p.players.find(q=>q.id===p.you).car,'impreza');assert.equal(p.players.find(q=>q.id===p.you).skin,'');
+  const bean=await a.request('loadout',{car:'mini',color:'#eeed1a',skin:'mr-bean-mini'});assert.equal(bean.players.find(p=>p.id===bean.you).skin,'mr-bean-mini');
+  const deny=await b.request('loadout',{car:'impreza',color:'#eedd22',skin:'mr-bean-mini'});assert.equal(deny.players.find(p=>p.id===deny.you).car,'mx5');assert.equal(deny.players.find(p=>p.id===deny.you).skin,'');
  }finally{h.cleanup()}
 });

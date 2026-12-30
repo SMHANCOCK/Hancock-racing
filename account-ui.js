@@ -1,9 +1,9 @@
-import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=2';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=25';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=2';
-import {skinUnlockFor} from './champion-livery.js?v=2';
+import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=26';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=3';
+import {skinUnlockFor} from './champion-livery.js?v=3';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=2';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=3';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);
@@ -153,7 +153,7 @@ function favouritePreview(id,body,livery){
 function favouriteAvatar(p){
  const saved=p.garage||{},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
  const body=validPaint(allowed?saved.color:null,car.color),livery=miniLivery(id,allowed?saved:{});
- if(!p.unlocks?.includes(skinUnlockFor(livery.skin)))delete livery.skin;if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
+ if(!p.unlocks?.includes(skinUnlockFor(livery.skin))||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
  const avatar=button('','accountFavouriteAvatar',editFavourite);avatar.id='accountEditFavourite';
  avatar.setAttribute('aria-label','Edit favourite car: '+car.name);
  avatar.title=car.name+' · Tap to choose car, paint and livery';
@@ -165,7 +165,7 @@ function careerStatsView(p){
  const laps=make('div','accountLapRecords');
  for(const track of CAREER_LAPS){const row=make('div','accountLapRow'),label=make('span','',track.name),value=make('b','accountCareerValue','…');value.dataset.stat='lap:'+track.key;row.append(label,value);laps.append(row)}
  card.append(make('small','accountSubheading','CIRCUIT BEST LAPS'),laps);
- const counters=make('div','accountCareerCounters');for(const item of CAREER_COUNTERS){const box=make('div','accountCareerCounter'),value=make('strong','accountCareerValue','…');value.dataset.stat=item.key;const label=make('span','',item.name+(item.detail?' · '+item.detail:''));box.append(value,label);counters.append(box)}card.append(counters);
+ const counters=make('div','accountCareerCounters');for(const item of CAREER_COUNTERS){const box=make('div','accountCareerCounter'),value=make('strong','accountCareerValue','…');value.dataset.stat=item.key;const label=make('span','',item.name+(item.detail?' · '+item.detail:''));box.append(value,label);counters.append(box)}const circuitWins=make('div','accountCareerCounter');circuitWins.append(make('strong','accountCareerValue',String(p.onlineCircuitWins||0)),make('span','','Online circuit wins'));counters.prepend(circuitWins);card.append(counters);
  const status=make('p','accountCareerStatus','Loading career records…');status.dataset.careerStatus='1';status.setAttribute('role','status');card.append(status);return card;
 }
 function fillCareerRecords(id,entry){

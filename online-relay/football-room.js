@@ -55,7 +55,7 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,footballTeamColourVersion:[1,2].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  this.players.set(key,{id,name,footballTeamColourVersion:[1,2].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:d.car==='mini'&&d.skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   if(!this.teamColourSelection()||!this.countryTeamKits()&&Object.values(this.teamColours).some(c=>['england','argentina'].includes(c)))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
@@ -121,7 +121,7 @@ export class FootballRoom {
    p.ready=d.ready===true;
   }else if(action==='loadout'){
    if(!FOOTBALL_CARS.includes(d.car))throw Error('Choose a valid car.');
-   p.car=d.car;p.skin=['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'';p.ready=false;
+   p.car=d.car;p.skin=d.car==='mini'&&d.skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'';p.ready=false;
   }else if(action==='config'){
    if(key!==this.host)throw Error('Only the host can change match settings.');
    const next=config({...d,teamSize:d.teamSize??this.teamSize,duration:d.duration??this.duration});

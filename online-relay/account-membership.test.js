@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {authenticatedRegistration,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedOnlineEntries} from './account-membership.js';
+import {authenticatedRegistration,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
 import {Room} from './room-state.js';import {FootballRoom} from './football-room.js';
 const data={name:'Pretender',car:'fiesta',color:'#ff2222',skin:'sunset-cup',accountId:'victim',accountUsername:'victim',unlocks:['sunset-cup'],accountToken:'fake',footballHandoff:1,tournamentProtocol:1};
 test('unverified identity fields and exclusive skin are stripped; verified account owns identity',()=>{
@@ -28,4 +28,16 @@ test('metallic qualification requires an authenticated finish in an actual onlin
  assert.deepEqual(completedRaceAccounts({track:'sunset',phase:'race',players}),['a']);
  assert.deepEqual(completedRaceAccounts({track:'motorway',phase:'race',players}),['a']);
  assert.deepEqual(completedRaceAccounts({kind:'football',track:'football',phase:'results',players}),[]);
+});
+
+test('only circuit winners and classified last-place finishers qualify; disconnects, motorway and offline excluded',()=>{
+ const a={accountId:'a',finish:1000,finishPlace:1},b={accountId:'b',finish:2000,finishPlace:2},players=new Map([['a',a],['b',b]]);
+ const room={track:'sunset',phase:'race',mode:'online',players};
+ assert.deepEqual(completedRaceParticipations(room),[{accountId:'a',wonCircuit:true,lastCircuit:false},{accountId:'b',wonCircuit:false,lastCircuit:true}]);
+ assert.deepEqual(completedRaceParticipations({...room,track:'motorway'}),[{accountId:'a',wonCircuit:false,lastCircuit:false},{accountId:'b',wonCircuit:false,lastCircuit:false}]);
+ assert.deepEqual(completedRaceParticipations({...room,mode:'lan'}),[]);
+ assert.deepEqual(completedRaceParticipations({...room,kind:'football'}),[]);
+ b.disconnected=true;assert.deepEqual(completedRaceParticipations(room),[{accountId:'a',wonCircuit:true,lastCircuit:false}]);
+ a.finishPlace=2;assert.deepEqual(completedRaceParticipations(room),[{accountId:'a',wonCircuit:false,lastCircuit:false}]);
+ assert.equal(permittedSkin('mr-bean-mini',{unlocks:['mr-bean-mini']},'mini'),'mr-bean-mini');assert.equal(permittedSkin('mr-bean-mini',{unlocks:['mr-bean-mini']},'mx5'),'');
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,vehicleInfo,rawVehicleFaces,createVehicleVisual,motorwaySelection} from './vehicle-roster.js';
 const info=vehicleInfo('aygo');assert.equal(info.name,'Toyota Aygo Mk1 (2005)');assert.equal(info.color,'#4284c5');assert.ok(info.thumb);assert.equal(info.length,3.405);
-assert.equal(VEHICLE_ROSTER.at(-1).id,'aygo');
+assert.ok(VEHICLE_ROSTER.some(v=>v.id==='aygo'));
 const body=rawVehicleFaces('aygo',info.color),tris=body.reduce((n,f)=>n+f.p.length-2,0);
 assert.ok(tris>4000&&tris<8500);assert.ok(body.every(f=>f.p.every(p=>p.length===3&&p.every(Number.isFinite))));
 const bounds=[0,1,2].map(i=>[Math.min(...body.flatMap(f=>f.p.map(p=>p[i]))),Math.max(...body.flatMap(f=>f.p.map(p=>p[i])))]);
