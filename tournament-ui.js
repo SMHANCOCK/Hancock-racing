@@ -45,11 +45,16 @@ export function installTournamentStyles(){
  .hrc-tour-progress span{width:clamp(20px,4vw,70px);height:5px;border-radius:4px;background:#d8cfc0}
  .hrc-tour-progress span.done{background:#b6252a}
  .hrc-tour-grid{display:grid;gap:4px;min-width:0}
- .hrc-tour-row{display:grid;grid-template-columns:clamp(28px,6vw,55px) minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr);gap:clamp(4px,1vw,10px);align-items:center;min-height:clamp(32px,8vh,58px);background:#fffaf1;border:1px solid #d8cfc0;border-radius:5px;padding:4px clamp(4px,1vw,10px);font-size:clamp(11px,2.8vh,20px);font-weight:700;color:#29231f}
+ .hrc-tour-row{display:grid;grid-template-columns:clamp(36px,6vw,55px) minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr);gap:clamp(4px,1vw,10px);align-items:center;min-height:clamp(32px,8vh,58px);background:#fffaf1;border:1px solid #d8cfc0;border-radius:5px;padding:4px clamp(4px,1vw,10px);font-size:clamp(11px,2.8vh,20px);font-weight:700;color:#29231f}
  .hrc-tour-row.head{min-height:20px;background:transparent;border:0;padding-block:0;font-size:clamp(9px,1.8vh,12px);text-transform:uppercase;color:#67594b}
  .hrc-tour-row span:first-child,.hrc-tour-row b{text-align:center;font-variant-numeric:tabular-nums}
  .hrc-tour-row span:nth-child(2){overflow-wrap:anywhere}
  .hrc-tour-row .hrc-tour-rank{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+ .hrc-tour-place{display:inline-grid;place-items:center;box-sizing:border-box;width:clamp(19px,5vh,32px);height:clamp(19px,5vh,32px);flex:none;border-radius:50%;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;border:1px solid transparent}
+ .hrc-tour-place[data-rank="1"]{background:linear-gradient(155deg,#fff1ad 4%,#e4b23e 56%,#b87a1b);color:#513300;border-color:#a86b13;box-shadow:inset 0 1px 1px #fff9,0 1px 2px #36250724}
+ .hrc-tour-place[data-rank="2"]{background:linear-gradient(155deg,#fff 4%,#c5cdd3 56%,#8c9ba6);color:#263740;border-color:#85949f;box-shadow:inset 0 1px 1px #fff9,0 1px 2px #26374024}
+ .hrc-tour-place[data-rank="3"]{background:linear-gradient(155deg,#f5c39d 4%,#cb8350 56%,#94502c);color:#3c1c0e;border-color:#955126;box-shadow:inset 0 1px 1px #fff7,0 1px 2px #3c1c0e24}
+ @media(orientation:portrait) and (max-width:650px){.hrc-tour-row{grid-template-columns:42px minmax(0,1fr) minmax(64px,.42fr) minmax(55px,.34fr)}.hrc-tour-place{width:23px;height:23px}}
  .hrc-tour-move{font-size:.57em;font-style:normal;font-weight:900;line-height:1}
  .hrc-tour-move.up{color:#18834d}.hrc-tour-move.down{color:#b6252a}
  .hrc-tour-row.counting b:last-child{color:#a66b13}
@@ -130,6 +135,11 @@ export function previousTournamentStandings(t){
  for(const p of rows){if(p.withdrawn){p.rank=null;continue}place++;if(p.points!==prev){rank=place;prev=p.points}p.rank=rank}
  return rows;
 }
+function setTournamentPlace(rankCell,rank){
+ const badge=el('span','hrc-tour-place',rank??'—');
+ badge.dataset.rank=String(rank??'');
+ rankCell.replaceChildren(badge);
+}
 const animatedStandings=new WeakMap();
 function animateTournamentTable(container,table,standings,previous,rows,heading,finalHeading,trophies){
  const oldById=new Map(previous.map(p=>[p.id,p]));
@@ -139,7 +149,7 @@ function animateTournamentTable(container,table,standings,previous,rows,heading,
  heading.textContent=heading.dataset.countHeading;
  if(trophies)trophies.style.visibility='hidden';
  for(const p of previous){
-  const r=rows.get(p.id);r.firstChild.textContent=p.rank??'—';r.lastChild.textContent=p.points+' PTS';
+  const r=rows.get(p.id);setTournamentPlace(r.firstChild,p.rank);r.lastChild.textContent=p.points+' PTS';
   r.classList.add('counting');r.classList.remove('champ');table.append(r);
  }
  const start=performance.now();
@@ -160,7 +170,7 @@ function animateTournamentTable(container,table,standings,previous,rows,heading,
    const r=rows.get(p.id),old=oldById.get(p.id),offset=offsets.get(p.id);
    r.classList.remove('counting');r.lastChild.textContent=(p.points??0)+' PTS';
    if(offset)r.animate([{transform:'translateY('+offset+'px)',zIndex:2},{transform:'translateY(0)',zIndex:1}],{duration:650,easing:'cubic-bezier(.22,.8,.26,1)'});
-   r.firstChild.textContent=p.rank??'—';
+   setTournamentPlace(r.firstChild,p.rank);
    if(Number.isInteger(old.rank)&&Number.isInteger(p.rank)&&old.rank!==p.rank){
     const delta=old.rank-p.rank,move=el('i','hrc-tour-move '+(delta>0?'up':'down'),(delta>0?'▲':'▼')+Math.abs(delta));
     move.setAttribute('aria-label',(delta>0?'Up ':'Down ')+Math.abs(delta)+' places');r.firstChild.append(move);
@@ -188,7 +198,7 @@ export function renderTournamentStandings(container,t,you){
  const progress=el('div','hrc-tour-progress');for(let i=0;i<total;i++)progress.append(el('span',i<completed?'done':''));progress.setAttribute('aria-label',completed+' of '+total+' events completed');row.append(progress);box.append(row);
  const trophies=renderTournamentAwards(t,you);if(trophies)box.append(trophies);
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
- const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank',p.rank??'—'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));table.append(r)}
+ const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
  box.append(table);const next=t.events[completed];
  box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
  container.replaceChildren(box);
