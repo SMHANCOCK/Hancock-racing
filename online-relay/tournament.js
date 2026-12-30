@@ -1,5 +1,6 @@
 // Server-owned mixed-event standings. This state lives with the relay room
 // and survives racing/football view changes; clients never submit points.
+import {teamColour} from './football-engine.js';
 const TRACKS=new Set(['sunset','london','cliff','motorway','football']);
 const PLACES=[10,6,3,1];
 export const TOURNAMENT_PROTOCOL=1,TOURNAMENT_EVENT_RESULTS_MS=7000,TOURNAMENT_STANDINGS_HOLD_MS=5000,TOURNAMENT_RESULT_HOLD_MS=TOURNAMENT_EVENT_RESULTS_MS+TOURNAMENT_STANDINGS_HOLD_MS;
@@ -22,6 +23,18 @@ export function requireTournamentPlayers(players,events){
 }
 const active=room=>[...room.players.values()].filter(p=>!p.disconnected);
 const placementPoints=rank=>PLACES[rank-1]??0;
+// Only the event's public cosmetic loadout belongs on the standings.
+// In particular do not spread room players (account credentials, socket
+// metadata, and simulation poses are not part of a standings row).
+function tournamentVehicle(room,p){
+ if(room?.kind==='football'){
+  const actual=room.match?.cars?.find(c=>c.id===p.id),car=actual?.car||p.car;
+  if(typeof car!=='string')return null;
+  return {car,color:actual?.color||teamColour(p.team,room.teamColours),teamLivery:true,team:p.team,number:actual?.number??1,teamKitId:room.match?.teamColours?.[p.team]||room.teamColours?.[p.team]||p.team};
+ }
+ if(typeof p.car!=='string')return null;
+ return {car:p.car,color:p.color,...(p.car==='mini'?{roofColor:p.roofColor,stripeColor:p.stripeColor}:{}),skin:p.skin||'',paintFinish:p.paintFinish||'standard'};
+}
 export class TournamentSeries{
  constructor(events){this.events=tournamentEvents(events);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.standingsAt=0;this.nextAt=0;this.reason=null}
  get locked(){return this.phase!=='setup'}
@@ -30,7 +43,7 @@ export class TournamentSeries{
  begin(room){
   if(this.phase==='setup'){
    const players=active(room);requireTournamentPlayers(players,this.events);
-   for(const p of players)this.members.set(p.id,{id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null});
+   for(const p of players)this.members.set(p.id,{id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null,vehicle:tournamentVehicle(room,p)});
   }
   if(this.phase==='setup'||this.phase==='ready')this.phase='event';
  }
@@ -62,6 +75,7 @@ export class TournamentSeries{
    const place=placements.find(x=>x.id===p.id)||{id:p.id,rank:null,points:0};
    if(!placements.some(x=>x.id===p.id))placements.push(place);
    p.lastPoints=place.points;p.lastRank=place.rank;p.points+=place.points;
+   const actual=participants.find(r=>r.id===p.id);if(actual){const vehicle=tournamentVehicle(room,actual);if(vehicle)p.vehicle=vehicle}
   }
   placements.sort((a,b)=>(a.rank??999)-(b.rank??999)||a.id.localeCompare(b.id));
   this.results.push({index:this.index,track:this.current.track,placements,...(football?{winnerTeam,score:{...room.match.score}}:{})});
@@ -69,7 +83,7 @@ export class TournamentSeries{
   this.ensureEnough(room);return true;
  }
  standings(room){
-  const rows=this.locked?[...this.members.values()]:active(room).map(p=>({id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null}));
+  const rows=this.locked?[...this.members.values()]:active(room).map(p=>({id:p.id,name:p.name,points:0,withdrawn:false,lastPoints:0,lastRank:null,vehicle:tournamentVehicle(room,p)}));
   const sorted=rows.map(p=>({...p})).sort((a,b)=>Number(a.withdrawn)-Number(b.withdrawn)||b.points-a.points||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   let place=0,prev=null,rank=0;
   for(const p of sorted){if(p.withdrawn){p.rank=null;continue}place++;if(p.points!==prev){rank=place;prev=p.points}p.rank=rank}

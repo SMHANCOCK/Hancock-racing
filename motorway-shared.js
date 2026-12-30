@@ -95,7 +95,11 @@ export function predictMotorwayPose(p,elapsed,maxLead=.48){
 export function smoothMotorwayPose(current,next,dt){
  if(!current||Math.abs(current.s-next.s)>45||Math.abs(current.x-next.x)>10)return {...next};
  const a=1-Math.exp(-Math.max(0,dt)*12);
- return {s:mix(current.s,next.s,a),x:mix(current.x,next.x,a),speed:mix(current.speed,next.speed,a),steer:mix(current.steer,next.steer,a)};
+ // Advance the displayed car at its velocity before easing the error.
+ // Otherwise a 60 m/s car visually trails its actual collision box by ~5 m.
+ const step=Math.max(0,dt);
+ const advance=(from,to,velocity)=>from+Math.sign(to-from)*Math.min(Math.abs(to-from),Math.max(0,Math.sign(to-from)*velocity*step));
+ return {s:mix(advance(current.s,next.s,current.speed),next.s,a),x:mix(advance(current.x,next.x,current.steer),next.x,a),speed:mix(current.speed,next.speed,a),steer:mix(current.steer,next.steer,a)};
 }
 
 // A draft is a narrow wake behind another moving racer, not adjacent traffic.

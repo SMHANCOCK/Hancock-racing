@@ -127,3 +127,34 @@ test('football first event pre-match withdrawal ends a zero-event tournament wit
   const back=await a.request('tournament-next');assert.equal(back.phase,'lobby');assert.equal(back.tournament,undefined);assert.equal(back.code,first.code);
  }finally{h.cleanup()}
 });
+
+test('Cup standings carry actual latest event car, public cosmetics only, football team appearance, withdrawn last appearance',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),c=h.make(),clients=[a,b,c];
+  const first=await a.request('host',profile('Steve',{track:'sunset',laps:1,car:'mini',color:'#228844',roofColor:'#ffffff',stripeColor:'#333333',footballTeamColourVersion:2,tournamentEvents:[{track:'sunset',laps:1},'football','motorway']})),code=first.code;
+  const bj=await b.request('join',profile('Josie',{code,car:'focus',color:'#aabbcc',footballTeamColourVersion:2}));
+  const cj=await c.request('join',profile('Edith',{code,car:'estate',color:'#113355',footballTeamColourVersion:2}));
+  const assertVehicle=(s,id,expected)=>{const row=s.tournament.standings.find(p=>p.id===id);for(const [k,v] of Object.entries(expected))assert.deepEqual(row.vehicle[k],v,k);assert.ok(!Object.hasOwn(row.vehicle,'accountId')&&!Object.hasOwn(row.vehicle,'state')&&!Object.hasOwn(row.vehicle,'accountUsername'));return row.vehicle};
+  assertVehicle(await a.request('poll'),first.you,{car:'mini',color:'#228844',roofColor:'#ffffff',stripeColor:'#333333'});
+  let r=await finishCircuit(h,code,clients,[0,1,2],await readyStart(clients,'sunset',1));
+  assertVehicle(r.s,bj.you,{car:'focus',color:'#aabbcc'});const old=assertVehicle(r.s,cj.you,{car:'estate',color:'#113355'});
+  r.jump(13000);await a.request('tournament-next');
+  let s=await readyStart(clients,'football',1);assert.equal(s.integrated,true);
+  await a.request('loadout',{car:'mr2'});const redCaptain=s.players.find(p=>p.team==='red'&&p.captain);await (redCaptain.id===first.you?a:c).request('team-colour',{color:'england'});
+  // Players 0 and 2 are red; after changing car/team kit, real football
+  // model and shirt number must be recorded rather than the old road paint.
+  for(const client of clients)await client.request('ready',{ready:true});
+  s=await a.request('start');const football=h.rooms.get(code).room;
+  let now=Date.now()+50;football.clock=()=>now;football.lastTick=now-50;football.match.phase='play';football.match.score.red=2;football.match.score.blue=1;football.match.remaining=.001;
+  s=await a.request('poll');assert.equal(s.tournament.completed,2);
+  const actual=s.match.cars.find(p=>p.id===first.you);assertVehicle(s,first.you,{car:'mr2',color:actual.color,teamLivery:true,team:'red',teamKitId:'england',number:actual.number});
+  assert.equal(actual.color,'#ffffff');const lastThird=assertVehicle(s,cj.you,{teamLivery:true});
+  now+=13000;s=await a.request('tournament-next');assert.equal(s.track,'motorway');
+  await c.request('leave');await a.request('loadout',{car:'fiesta',color:'#b49922'});let started=await readyStart([a,b],'motorway',1);
+  const road=h.rooms.get(code).room;let ms=started.startAt+1000;road.clock=()=>ms;
+  for(const [i,client] of [a,b].entries()){ms+=100;s=await client.request('poll',{round:started.round,state:{score:3+i,elapsed:ms-started.startAt,distance:30*i,offset:i*2,speed:45,steer:0,finished:true}})}
+  assert.equal(s.tournament.finished,true);assertVehicle(s,first.you,{car:'fiesta',color:'#b49922',teamLivery:undefined});
+  assert.deepEqual(s.tournament.standings.find(p=>p.id===cj.you).vehicle,lastThird,'withdrawn final row retains last actual appearance');
+  assert.equal(s.tournament.standings.find(p=>p.id===cj.you).withdrawn,true);
+ }finally{h.cleanup()}
+});

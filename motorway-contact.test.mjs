@@ -26,3 +26,17 @@ assert.match(game,/playerBump=decayMotorwayBump/);assert.match(game,/distance=lo
 const defender=racer('you',-.4,100,0,50),aggressor=racer('ai',.9,100,-5.7,50);
 const inverse=resolveMotorwayContacts([defender,aggressor],3,new Map())[0];
 assert.equal(inverse.attacker,'ai');assert.equal(inverse.victim,'you');assert.ok(defender.x<-.7&&defender.bump<0&&defender.stun>.2&&aggressor.speed<defender.speed-2,'AI initiating a shove loses speed too');
+import {motorwayContactBounds,motorwayContactEntry,solidMotorwayRenderPose} from './motorway-contact.js';
+// High-speed swept contact uses the original entrance direction even once
+// the faster car's centre has passed the other.
+const trailing=racer('a',0,50,0,85),leading=racer('b',0,55.5,0,25);
+const crossed={...trailing,s:58.5},front={...leading,s:58};
+const entry=motorwayContactEntry(trailing,leading,crossed,front);
+assert.deepEqual([entry.axis,entry.normal],['s',1]);
+const visual=solidMotorwayRenderPose(crossed,front,{local:trailing,remote:leading});
+assert.ok(visual.s-crossed.s>=4,'no visible pass through on a stale packet');
+const event=resolveMotorwayContacts([crossed,front],1,new Map(),entry)[0];
+assert.equal(event.attacker,'a');assert.ok(front.s-crossed.s>=motorwayContactBounds(crossed,front).s);assert.ok(crossed.speed<front.speed,'rear impact transfers enough momentum to stop ramming straight through');
+const sideA=racer('a',0,55,6,50),sideB=racer('b',1.2,55,0,50);
+resolveMotorwayContacts([sideA,sideB],1,new Map());
+assert.ok(sideB.x-sideA.x>=1.8);assert.ok(sideB.bump>=4);assert.ok(sideA.speed<45);

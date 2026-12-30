@@ -8,11 +8,11 @@ for(const id of ['menuHome','menuRacerName','menuRacerStatus','garageOpen','gara
 }
 assert.match(home,/<label for="menuRacerName">/);
 assert.match(home,/<span id="menuRacerStatus" role="status">/);
-assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=30-19101" target="_top">/);
+assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=31-19102" target="_top">/);
 assert.match(html,/heritage-menu\.css\?v=4/);
 assert.match(css,/#menu:not\(\.finished\) #panel:has\(> #menuHome:not\(\[hidden\]\)\)/);
 assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
-assert.match(home,/<a class="modeCard" id="footballMode" href="car-football\.html\?v=47&amp;offline=1" target="_top">/);
+assert.match(home,/<a class="modeCard" id="footballMode" href="car-football\.html\?v=48&amp;offline=1" target="_top">/);
 assert.equal((home.match(/class="modeCard"/g)||[]).length,5);
 assert.match(css,/#footballMode/);
 assert.match(css,/@media \(orientation:portrait\)/);

@@ -56,3 +56,7 @@ poll(0,{...pose,elapsed:990,distance:1});assert.equal(room.players.get('0').stat
 poll(0,{...pose,distance:60,elapsed:1500,finished:true});poll(0,{...pose,distance:90,elapsed:1800,score:100});
 assert.equal(room.players.get('0').state.score,1);assert.equal(room.players.get('0').state.distance,60);assert.equal(room.returnAt,0);
 console.log('PASS shared traffic seed/time/camera invariance, density, models, indicator variety, bounded prediction, old build guard and frozen finish position.');
+// Keep rendered cars current even at 130mph: smoothing must not make a
+// steady racer trail five metres behind its collision bounds.
+let motion={s:100,x:0,speed:60,steer:2};
+for(let i=1;i<=120;i++){const t=i/60;motion=smoothMotorwayPose(motion,{s:100+60*t,x:2*t,speed:60,steer:2},1/60);assert.ok(Math.abs(motion.s-100-60*t)<.01);assert.ok(Math.abs(motion.x-2*t)<.01)}

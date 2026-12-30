@@ -129,3 +129,17 @@ test('motorway capability, event sequence and same peer identities survive integ
   assert.equal(s.motorwayContactEvents.length,1);assert.ok(s.motorwayContactEvents[0].id>oldId);assert.equal(s.motorwayContactEvents[0].round,start.round);
  }finally{h.cleanup()}
 });
+test('solid protocol restores separation after a swept crossing, and acknowledged persistent contact separates without extra penalty',async()=>{
+ const h=harness();try{
+  const x=await create(h);for(const p of x.room.players.values())p.motorwayContactVersion=2;
+  await x.poll(0,{distance:50,offset:0,speed:85,contactAck:0});
+  await x.poll(1,{distance:55.5,offset:0,speed:25,contactAck:0});
+  x.advance(100);let s=await x.poll(0,{distance:58.5,offset:0,speed:85,contactAck:0});
+  const e=s.motorwayContactEvents[0],a=e.effects[0],b=e.effects[1];
+  assert.equal(e.kind,'impact');assert.ok(a.dv<-24&&b.dv>0);assert.ok(58+b.ds-(58.5+a.ds)>3.59);assert.ok(85+a.dv<25+b.dv);
+  x.advance(100);await x.poll(0,{distance:60,offset:0,speed:35,contactAck:0});s=await x.poll(1,{distance:61,offset:0,speed:35,contactAck:0});
+  assert.equal(s.motorwayContactEvents.length,1,'unacknowledged raw samples do not cause repeated impulses');
+  x.advance(100);await x.poll(0,{distance:65,offset:0,speed:35,contactAck:e.id});s=await x.poll(1,{distance:65.8,offset:0,speed:35,contactAck:e.id});
+  const second=s.motorwayContactEvents.at(-1);assert.equal(second.kind,'separation');assert.ok(second.effects.every(v=>v.dv===0));assert.equal(s.players[0].state.contactAck,e.id);
+ }finally{h.cleanup()}
+});

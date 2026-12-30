@@ -18,7 +18,7 @@ function profile(d){
 // Shared player construction also makes integrated football joins safely
 // returnable to a racing lobby without changing the player's identity.
 export function createRacePlayer(d,slot,now,id=randomId()){
- return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:d.car==='mini'&&d.skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'',paintFinish:d.paintFinish==='metallic'?'metallic':'standard',motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:d.motorwayContactVersion===1?1:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,contactPose:null,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+ return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:d.car==='mini'&&d.skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'].includes(d.skin)?d.skin:'',paintFinish:d.paintFinish==='metallic'?'metallic':'standard',motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,contactPose:null,rosterVersion:[7,8].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null;this.motorwayContactState=new MotorwayRoomContacts()}
@@ -46,7 +46,7 @@ export class Room {
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
   return {code:this.code,mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayContacts:this.motorwayContacts(),motorwayCatchup:this.motorwayCatchup(),motorwayContactEvents:this.motorwayContacts()?this.motorwayContactState.read(this.clock()):[],motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),skin:p.skin||'',paintFinish:p.paintFinish||'standard',registered:!!p.accountId,slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,motorwayContactVersion:p.motorwayContactVersion??0,motorwayCatchupVersion:p.motorwayCatchupVersion??0,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,footballTeamColourVersion:p.footballTeamColourVersion??0,tournamentProtocol:p.tournamentProtocol??0,ready:p.ready,state:p.state,finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers};
  }
- motorwayContacts(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayContactVersion===1)}
+ motorwayContacts(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayContactVersion>=1)}
  motorwayCatchup(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayCatchupVersion===1)}
  motorwayDraftVersion(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayDraftVersion===2)?2:1}
  motorwayBonus(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayBonusVersion===1)}
@@ -108,10 +108,11 @@ export class Room {
       if(!Number.isFinite(s[k])||s[k]<lo||s[k]>hi)throw Error('Invalid motorway position.');
       pose[k]=s[k];
      }
-     if(p.motorwayContactVersion===1){
+     if(p.motorwayContactVersion>=1){
       if(s.bump!==undefined&&(!Number.isFinite(s.bump)||s.bump<-6||s.bump>6))throw Error('Invalid motorway contact bump.');
       if(s.braking!==undefined&&typeof s.braking!=='boolean')throw Error('Invalid motorway braking state.');
       pose.bump=s.bump??0;pose.braking=s.braking===true;
+      if(p.motorwayContactVersion===2&&Number.isSafeInteger(s.contactAck)&&s.contactAck>=0&&s.contactAck<=this.motorwayContactState.sequence)pose.contactAck=Math.max(old?.contactAck??0,s.contactAck);
      }
      // WebSocket packets are ordered but retain the most recent pose even if
      // a clock adjustment makes a later packet's elapsed timestamp older.
@@ -124,7 +125,7 @@ export class Room {
      p.state.score+=delta*multiplier;
      if(s.finished===true){p.finish=elapsed;p.contactPose=null;p.bestLap=null;this.advance(t)}
      else if(this.motorwayContacts()&&(!p.contactPose||elapsed>p.contactPose.elapsed)&&(!old||elapsed>old.elapsed)){
-      p.contactPose={elapsed,distance:pose.distance,offset:pose.offset,speed:pose.speed,steer:pose.steer,bump:pose.bump??0,sampleAt:t};
+      p.contactPose={elapsed,distance:pose.distance,offset:pose.offset,speed:pose.speed,steer:pose.steer,bump:pose.bump??0,contactAck:pose.contactAck,sampleAt:t};
       this.motorwayContactState.detect([...this.players.values()],t,t-this.startAt,this.round);
      }
     }else{

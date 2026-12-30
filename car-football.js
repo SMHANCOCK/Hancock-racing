@@ -1,7 +1,7 @@
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=3';
 import {accountToken,currentAccount} from './account-client.js?v=3';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=13';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=14';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=26';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=3';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
@@ -31,7 +31,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19101';
+const mainVersion='19102';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -514,7 +514,7 @@ function paintLobby(){
  $('start').disabled=offlineEntry?!me.ready:!!s.tournament?.finished||returnRequested||!s.host||s.players.length<2||s.players.some(p=>!p.ready)||!balanced;
  $('start').textContent=s.host?'START MATCH ›':'WAITING FOR HOST';
  if(offlineEntry)status('lobbyStatus',me.ready?'Ready for kick-off.':'Choose your team, mark yourself ready, then start. Bots fill all other slots.');
- else if(s.tournament?.finished){renderTournamentStandings($('footballTournamentLobby'),s.tournament,s.you);status('lobbyStatus','Tournament ended early because too few racers remain.');}
+ else if(s.tournament?.finished){renderTournamentStandings($('footballTournamentLobby'),s.tournament,s.you,footballCupPreview(s));status('lobbyStatus','Tournament ended early because too few racers remain.');}
  else if(!balanced&&s.players.length>=2)status('lobbyStatus','Move players so each team has at least one human and no more than '+s.teamSize+'.');
  else if(s.players.length<2)status('lobbyStatus','Share the room code with another player.');
  else if($('lobbyStatus').textContent.startsWith('Move players')||$('lobbyStatus').textContent.startsWith('Share the room'))status('lobbyStatus','');
@@ -543,6 +543,7 @@ function showResults(s){
  status('resultInfo',mode==='online'?'Returning to the lobby automatically…':s.overtime?'Golden goal / extra time':'Full time');
 }
 const footballCupResults=createCupResultsView();
+function footballCupPreview(s){return {key:'football',name:id=>vehicleInfo(id).name,fallback:id=>{const p=s.players.find(p=>p.id===id);return p&&{car:p.car,color:p.color,team:p.team,teamLivery:true,number:p.number,teamKitId:s.teamColours?.[p.team]}},draw:(canvas,v)=>drawScorerCar(canvas,v.car,v.teamLivery?v.team:null,v.teamLivery?null:v.color,-.99,1,v)}}
 function advanceFootballTournament(){
  if(!room?.tournament||returnRequested||transitioning)return;
  if(screen==='results'&&footballCupResults.stage(room)==='event'){footballCupResults.reveal(room);paintResultReturn(room);return}
@@ -559,7 +560,7 @@ function paintFootballTournamentResult(s){
   show('rematch',false);$('rematch').disabled=true;show('resultBack',true);$('resultBack').disabled=false;$('resultBack').textContent='VIEW CUP STANDINGS ›';
   status('resultInfo','Full time · Cup standings in '+footballCupResults.seconds(s)+'s');return true;
  }
- renderTournamentStandings($('footballTournamentStandings'),t,s.you);show('resultPlayers',false);show('resultProgress',false);
+ renderTournamentStandings($('footballTournamentStandings'),t,s.you,footballCupPreview(s));show('resultPlayers',false);show('resultProgress',false);
  show('rematch',false);$('rematch').disabled=true;show('resultBack',s.host);
  const seconds=Math.max(0,Math.ceil((t.nextAt-s.serverTime-Math.max(0,performance.now()-roomReceivedAt))/1000));
  $('resultBack').disabled=returnRequested||seconds>0;$('resultBack').textContent=returnRequested?'RETURNING…':t.finished?'FINISH TOURNAMENT':'NEXT EVENT ›';

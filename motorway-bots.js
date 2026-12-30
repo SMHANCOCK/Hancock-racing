@@ -1,7 +1,7 @@
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
-import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=10';
-import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=2';
+import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=11';
+import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=3';
 const LANE=3.55, LANES=[-LANE,0,LANE], ROAD=LANE*1.5;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const part=s=>((s%1600)+1600)%1600;
@@ -177,7 +177,7 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   b.draftStrength=draft.strength;b.draftHold=draft.hold;target=Math.min(81,target+motorwayDraftSpeed(b.draftStrength,braking,true));
   const acceleration=braking?10:15.8+b.aggression*3.3+(attacking?2.2:0)+Math.max(0,b.draftStrength)*3.6;
   b.targetSpeed=target;b.pedal=braking?'brake':target>b.speed+.2?'gas':'hold';
-  b.speed+=clamp(target-b.speed,-17*dt,acceleration*dt);
+  b.speed+=clamp(target-b.speed,-17*dt,acceleration*dt*(b.stun>0?.35:1));
   b.bump=decayMotorwayBump(b.bump||0,dt);b.x+=(b.steer+b.bump)*dt;b.s+=b.speed*dt;
   moved.push({b,oldS});
  }

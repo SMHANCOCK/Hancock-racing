@@ -49,6 +49,15 @@ export function installTournamentStyles(){
  .hrc-tour-row.head{min-height:20px;background:transparent;border:0;padding-block:0;font-size:clamp(9px,1.8vh,12px);text-transform:uppercase;color:#67594b}
  .hrc-tour-row span:first-child,.hrc-tour-row b{text-align:center;font-variant-numeric:tabular-nums}
  .hrc-tour-row span:nth-child(2){overflow-wrap:anywhere}
+ .hrc-tour-driver{display:flex;align-items:center;gap:clamp(3px,1vw,9px);min-width:0;text-align:left;}
+ .hrc-tour-car{display:block;flex:0 0 auto;width:clamp(60px,10vw,118px);height:clamp(32px,6.2vh,62px);object-fit:contain;min-width:0;background:transparent!important;border:0!important;box-shadow:none!important}
+ .hrc-tour-car[hidden]{display:none!important}
+ .hrc-tour-driver-info{display:grid;gap:2px;min-width:0;text-align:left;}
+ .hrc-tour-driver-info strong{font:inherit;color:inherit;overflow-wrap:anywhere;line-height:1.12;text-align:left}
+ .hrc-tour-driver-info small{font-size:.65em;font-weight:650;line-height:1.12;color:#706356;overflow-wrap:anywhere;text-align:left}
+ @media(orientation:portrait) and (max-width:650px){.hrc-tour-car{width:clamp(48px,14vw,78px);height:clamp(27px,7vw,41px)}}
+ @media(orientation:portrait) and (max-width:430px){.hrc-tour-driver{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;justify-items:start}.hrc-tour-driver-info small{display:none}.hrc-tour-car{width:clamp(54px,19vw,84px);height:clamp(30px,9vw,45px)}}
+ @media(orientation:landscape) and (max-height:450px){.hrc-tour-car{width:clamp(60px,10vw,96px);height:clamp(28px,8vh,44px)}}
  .hrc-tour-row .hrc-tour-rank{display:flex;align-items:center;justify-content:center;position:relative;gap:0;white-space:nowrap}
  .hrc-tour-place{display:inline-grid;place-items:center;box-sizing:border-box;width:clamp(19px,5vh,32px);height:clamp(19px,5vh,32px);flex:none;border-radius:50%;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;border:1px solid transparent}
  .hrc-tour-place[data-rank="1"]{background:linear-gradient(155deg,#fff1ad 4%,#e4b23e 56%,#b87a1b);color:#513300;border-color:#a86b13;box-shadow:inset 0 1px 1px #fff9,0 1px 2px #36250724}
@@ -183,7 +192,44 @@ function animateTournamentTable(container,table,standings,previous,rows,heading,
  }
  requestAnimationFrame(count);
 }
-export function renderTournamentStandings(container,t,you){
+// Render once from the same actual-model renderer as the event results.
+// Cache only small transparent canvases (not WebGL contexts/3D meshes).
+const cupCarCache=new Map();
+function fitCupCar(canvas,ctx){
+ // Event thumbnails include generous transparent garage padding. Normalise
+ // occupied bounds so the actual cars remain recognisable in the compact
+ // standings row, without stretching or clipping their proportions.
+ const w=canvas.width,h=canvas.height,d=ctx.getImageData(0,0,w,h).data;
+ let left=w,top=h,right=-1,bottom=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>24){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)}
+ if(right<left||bottom<top)return false;
+ const sw=right-left+1,sh=bottom-top+1,scale=Math.min(w*.96/sw,h*.94/sh);
+ const source=el('canvas');source.width=sw;source.height=sh;source.getContext('2d').drawImage(canvas,left,top,sw,sh,0,0,sw,sh);
+ ctx.clearRect(0,0,w,h);ctx.drawImage(source,(w-sw*scale)/2,(h-sh*scale)/2,sw*scale,sh*scale);
+ return true;
+}
+function tournamentDriver(p,you,preview){
+ const driver=el('div','hrc-tour-driver'),info=el('div','hrc-tour-driver-info');
+ const v=p.vehicle||preview?.fallback?.(p.id);
+ info.append(el('strong','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')));
+ if(v?.car&&typeof preview?.draw==='function'){
+  const label=preview.name?.(v.car)||v.car,canvas=el('canvas','hrc-tour-car');canvas.width=240;canvas.height=136;
+  canvas.setAttribute('aria-label',label);canvas.title=label;canvas.dataset.car=v.car;
+  const key=JSON.stringify([preview.key||'cup',v.car,v.color,v.roofColor,v.stripeColor,v.skin,v.paintFinish,v.teamLivery,v.teamKitId,v.team,v.number]);
+  let ok=false;
+  try{
+   const cached=cupCarCache.get(key),ctx=canvas.getContext('2d');
+   if(cached&&ctx){ctx.drawImage(cached,0,0);ok=true}
+   else if(preview.draw(canvas,v)&&ctx&&fitCupCar(canvas,ctx)){
+    const copy=el('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);if(cupCarCache.size>=32)cupCarCache.delete(cupCarCache.keys().next().value);cupCarCache.set(key,copy);ok=true;
+   }
+  }catch(e){/* A failed optional thumbnail must never break points/results. */}
+  canvas.hidden=!ok;if(ok)driver.append(canvas);
+  info.append(el('small','',label));
+ }
+ driver.append(info);return driver;
+}
+export function renderTournamentStandings(container,t,you,preview){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
  container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;delete container.dataset.rewardSynced;animatedStandings.delete(container);return false}
@@ -208,7 +254,7 @@ export function renderTournamentStandings(container,t,you){
   if(container.dataset.rewardSynced!==String(t.completed)+':'+you){container.dataset.rewardSynced=String(t.completed)+':'+you;import('./account-client.js?v=3').then(m=>m.refreshAccount()).catch(()=>{})}
  }
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
- const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),el('span','',p.name+(p.id===you?' (YOU)':'')+(p.withdrawn?' · LEFT':'')),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
+ const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),tournamentDriver(p,you,preview),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
  box.append(table);const next=t.events[completed];
  box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
  container.replaceChildren(box);

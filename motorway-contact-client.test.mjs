@@ -20,5 +20,13 @@ assert.ok(shoved.x>normal.x+.5&&shoved.steer>0,'remote projection follows decayi
 const replay=createMotorwayContactInbox();assert.equal(replay.take({...base,motorwayContactEvents:[{...event(9),round:0}]},2000).length,0);
 import {readFileSync} from 'node:fs';
 const html=readFileSync('motorway-mayhem.html','utf8'),lobby=readFileSync('garage-client.js','utf8');
-assert.match(lobby,/motorwayContactVersion:1/);assert.match(html,/racerContactEnabled=\(\)=>botRace\|\|\(online&&onlineRoom\?\.motorwayContacts===true\)/);
+assert.match(lobby,/motorwayContactVersion:2/);assert.match(html,/racerContactEnabled=\(\)=>botRace\|\|\(online&&onlineRoom\?\.motorwayContacts===true\)/);
 assert.match(html,/braking:!onlineFinished&&playerBraking/);assert.match(html,/applyOnlineRacerContacts\(response\)/);assert.match(html,/offset=\(p.offset\)|offset=p.offset/);
+import {correctedMotorwayRemoteSample} from './motorway-contact-client.js';
+const solidEvent={...event(5),effects:[{id:'a',dx:0,ds:-5,dv:-38,dbump:0,stun:.32,sampleElapsed:1000}]};
+const stale={distance:105,offset:0,speed:75,steer:0,elapsed:1050,contactAck:4};
+const corrected=correctedMotorwayRemoteSample(stale,[solidEvent],'a',2000);
+assert.equal(corrected.distance,100);assert.equal(corrected.speed,37);
+assert.equal(correctedMotorwayRemoteSample({...stale,contactAck:5},[solidEvent],'a',2000).distance,105,'acknowledged state never applies impulse twice');
+assert.equal(correctedMotorwayRemoteSample(stale,[solidEvent],'b',2000).speed,75);
+const solidInbox=createMotorwayContactInbox();assert.equal(solidInbox.take({...base,motorwayContactEvents:[solidEvent]},2000)[0].dv,-38);
