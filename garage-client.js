@@ -1,3 +1,4 @@
+import {consumeCircuitContacts} from './circuit-contact.js?v=1';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,SUNSET_CUP_BADGE} from './tournament-ui.js?v=14';
@@ -166,7 +167,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,rosterVersion:8,footballHandoff:shared?1:0,footballTeamColourVersion:2,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
+   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,rosterVersion:8,footballHandoff:shared?1:0,footballTeamColourVersion:2,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
    // A late join to the same private room code may land directly in the
    // football team lobby. Keep the already-open shell connection intact.
    if(r.integrated===true&&r.footballProtocol===1){
@@ -369,28 +370,34 @@ export function installLAN(game){
  function removeRemote(){for(const v of remote.values())game.remove(v);remote.clear()}
  function syncRemote(r){
    for(const [id,v] of remote)if(!r.players.some(p=>p.id===id&&!p.disconnected)){game.remove(v);remote.delete(id)}
-   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state){const arrival=Date.now()+state.clockOffset;if(state.mode==='online'){if(!v.onlineMotion)v.onlineMotion=createOnlineMotion();pushOnlinePose(v.onlineMotion,p.state,arrival)}else{if(!v.poseHistory)v.poseHistory=[];pushPose(v.poseHistory,p.state,arrival)}}v.finisher=p.finish!==null?p:null}
+   for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state){v.latestCircuitContact=p.state;const arrival=Date.now()+state.clockOffset;if(state.mode==='online'){if(!v.onlineMotion)v.onlineMotion=createOnlineMotion();pushOnlinePose(v.onlineMotion,p.state,arrival)}else{if(!v.poseHistory)v.poseHistory=[];pushPose(v.poseHistory,p.state,arrival)}}v.finisher=p.finish!==null?p:null}
  }
  function consume(r){
    syncRoomAccountRewards(r);if(r.phase!=='lobby')cupEventsViewer.close();state.room=r;if(r.mode==='online')state.mode='online';
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','52');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','53');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','35-19106');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','36-19107');target.searchParams.set('online','1');location.assign(target.href);return;
    }
-   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
+   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps);syncRemote(r)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
-   if(r.phase==='race'){syncRemote(r);if(state.finished)renderResults(r)}
+   if(r.phase==='race'){
+    syncRemote(r);
+    if(r.circuitContacts&&!state.finished&&state.active){
+     state.circuitContactAck=consumeCircuitContacts(r.circuitContactEvents,{round:state.round,you:r.you,ack:state.circuitContactAck||0,serverNow:Date.now()+state.clockOffset,onEffect:(effect,hit)=>game.applyCircuitContact?.(effect,hit)});
+    }
+    if(state.finished)renderResults(r)
+   }
  }
  const raceStream=createRaceStream({
-  send:()=>request('poll',{round:state.round,state:game.pose(false)},true),
+  send:()=>request('poll',{round:state.round,state:{...game.pose(false),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}},true),
   onSnapshot:r=>{state.failures=0;consume(r);if(!state.active||state.finished||state.switching)schedule()},
   onError:e=>{if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
  });
@@ -401,7 +408,7 @@ export function installLAN(game){
    if(!state.connected||state.switching)return;const epoch=state.epoch;
    if(state.pending){schedule();return}
    state.pending=true;state.lastPollAt=performance.now();
-   try{const r=await request('poll',{round:state.round,state:state.active?(state.finalPose||game.pose(false)):null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
+   try{const r=await request('poll',{round:state.round,state:state.active?{...(state.finalPose||game.pose(false)),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}:null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
    catch(e){if(epoch!==state.epoch)return;if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
    finally{if(epoch===state.epoch){state.pending=false;schedule()}}
  }
@@ -477,6 +484,6 @@ export function installLAN(game){
   else showOnlineJoin();
   if($('lanName'))$('lanName').value=data.name||profile().name;if($('onlineRoomCode'))$('onlineRoomCode').value=data.code||'';enter(pending.action,data);
  }
- return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},get latency(){return state.latency},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.onlineMotion)v.target=sampleOnlinePose(v.onlineMotion,now,v.target||{});else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{},65);if(v.target)game.interpolate(v,dt)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'ONLINE';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
+ return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},get latency(){return state.latency},get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},countdown(){return Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000)},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.onlineMotion)v.target=sampleOnlinePose(v.onlineMotion,now,v.target||{});else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{},65);if(v.target)game.interpolate(v,dt,now)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'ONLINE';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
 }
 

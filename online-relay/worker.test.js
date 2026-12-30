@@ -121,3 +121,24 @@ test('motorway catch-up is enabled only when everyone supports it',async()=>{
   const start=await a.request('start');assert.equal(start.motorwayCatchup,true);
  }finally{h.cleanup()}
 });
+
+test('two circuit relay sockets receive identical car-to-car contact and do not repeat an unacknowledged hit',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),features={track:'sunset',laps:1,circuitContactVersion:1,rosterVersion:8};
+  const host=await a.request('host',racer('Contact A',features));
+  const guest=await b.request('join',racer('Contact B',{...features,code:host.code,car:'mini'}));
+  await a.request('ready',ready);await b.request('ready',ready);
+  const start=await a.request('start');assert.equal(start.circuitContacts,true);
+  const room=h.rooms.get(host.code).room;let now=start.startAt+2000;room.clock=()=>now;
+  const pose=(x,vx,ack=0)=>({x,y:0,z:0,yaw:0,roll:0,progress:.12,vx,vz:45,circuitContactAck:ack,circuitElapsed:now-start.startAt});
+  await a.request('poll',{round:start.round,state:pose(0,8)});
+  const both=await b.request('poll',{round:start.round,state:pose(1.1,0)});
+  const hit=both.circuitContactEvents[0];assert.equal(hit.kind,'impact');
+  const one=await a.request('poll');assert.deepEqual(one.circuitContactEvents,both.circuitContactEvents);
+  assert.ok(hit.effects.find(e=>e.id===host.you).loss>hit.effects.find(e=>e.id===guest.you).loss);
+  now+=65;await a.request('poll',{round:start.round,state:pose(0,8)});
+  assert.equal((await b.request('poll',{round:start.round,state:pose(1.1,0)})).circuitContactEvents.length,1);
+  now+=65;await a.request('poll',{round:start.round,state:pose(-4,0,hit.id)});const after=await b.request('poll',{round:start.round,state:pose(4,0,hit.id)});
+  assert.equal(after.circuitContactEvents.length,1);
+ }finally{h.cleanup()}
+});
