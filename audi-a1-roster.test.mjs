@@ -89,3 +89,15 @@ test('Audi headlamp chambers, shoulder and side-skirt relief are model geometry'
  assert.ok(Math.max(...p.map(q=>q[2]))-Math.min(...p.map(q=>q[2]))>.052,'physically sculpted rocker return');
  assert.ok(faces.filter(f=>f.c==='#eff4f4'&&f.p.every(p=>p[0]>1.65)).length>12,'lower DRL at front nose');
 });
+
+test('rear lamp side wedge, shaped hatch and connected twin exhausts',()=>{
+ const text=readFileSync('vehicle-roster.js','utf8'),a=text.slice(text.indexOf('function buildAudiA1(){'),text.indexOf('// GC8 two-door WRC:'));
+ assert.match(a,/const rearBand=\[\[-L,\.685,\.850\][\s\S]*\[-1\.688,\.887,\.895\]\]/);
+ assert.match(a,/const recess=\.043\*Math\.exp/);
+ assert.match(a,/const back=ring\(-L\+\.145,ry\*\.87\),outer=ring\(outlet,ry\)/);
+ const faces=rawVehicleFaces(id),p=faces.filter(f=>f.c==='#c4c9c4').flatMap(f=>f.p);
+ assert.ok(p.length>30&&p.every(q=>q[0]<-1.68));
+ const tails=faces.filter(f=>f.c==='#89969a'&&f.p.every(q=>q[0]<-1.80&&q[1]<.26));
+ assert.ok(tails.length>=40,'two actual exhaust tubes');
+ assert.ok(Math.max(...tails.flatMap(f=>f.p).map(q=>q[0]))-Math.min(...tails.flatMap(f=>f.p).map(q=>q[0]))>.15);
+});

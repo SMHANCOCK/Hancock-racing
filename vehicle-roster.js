@@ -3149,10 +3149,17 @@ function buildAudiA1(){
  const L=1.9865,W=.870,R=.313,axles=[-1.307,1.162],arch=R+.032;
  const dark='#192126',rubber='#21272a',glass='#3b5059',rearGlass='#30424e',chrome='#d4dcdf',silver='#b7c5ce';
  const lerp=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- const shell=[[-L,.877,.706],[-1.94,.913,.764],[-1.86,.942,.812],[-1.70,.948,.850],[-1.49,.942,.866],[-1.31,.934,.874],[-1.03,.925,.865],[-.73,.920,.856],[-.32,.914,.853],[.06,.909,.859],[.34,.899,.864],[.65,.877,.868],[.93,.854,.872],[1.16,.826,.874],[1.42,.794,.864],[1.65,.755,.843],[1.83,.744,.795],[L,.715,.784]];
+ const shell=[[-L,.867,.730],[-1.94,.895,.783],[-1.86,.924,.817],[-1.70,.944,.850],[-1.49,.942,.866],[-1.31,.934,.874],[-1.03,.925,.865],[-.73,.920,.856],[-.32,.914,.853],[.06,.909,.859],[.34,.899,.864],[.65,.877,.868],[.93,.854,.872],[1.16,.826,.874],[1.42,.794,.864],[1.65,.755,.843],[1.83,.744,.795],[L,.715,.784]];
  const top=x=>station(shell,x),hw=x=>station(shell,x,2);
  const uniq=a=>[...new Set(a.map(x=>clamp(x,-L,L).toFixed(5)))].map(Number).sort((a,b)=>a-b);
- function plan(x,y,z){const t=sm((Math.abs(x)-1.43)/(L-1.43)),q=Math.abs(z)/W;return x-Math.sign(x)*t*((x>0?.21:.134)*q*q+(x>0?.026:.032)*sm((y-.3)/.72))}
+ function plan(x,y,z){
+  const t=sm((Math.abs(x)-1.43)/(L-1.43)),q=Math.abs(z)/W;
+  if(x>0)return x-t*(.21*q*q+.026*sm((y-.3)/.72));
+  // The upper hatch and lower bumper project past the shallow centre
+  // tailgate recess rather than ending in one tall vertical flat block.
+  const recess=.043*Math.exp(-Math.pow((y-.61)/.15,2)),lip=.010*Math.exp(-Math.pow((y-.86)/.08,2));
+  return x+t*(.124*q*q+.018*sm((y-.3)/.72)+recess-lip);
+ }
  function bottom(x){let b=.182+.027*sm((Math.abs(x)-1.68)/.30);for(const a of axles){const dx=x-a;if(Math.abs(dx)<arch)b=Math.max(b,R+Math.sqrt(arch*arch-dx*dx))}return Math.min(b,top(x)-.047)}
  // Signature Audi shoulder ridge and scooped lower-door / side skirt.
  const doorSculpt=x=>sm((x+.96)/.25)*sm((.815-x)/.23);
@@ -3166,7 +3173,7 @@ function buildAudiA1(){
    [b+.51*h,z*(.99-.008*door)],[lo,z*.989],[sh,z*1.001],[hi,z*.967],[b+h,z*.900]];
  }
  function side(x,y,s,o=0){const sec=section(x),z=station(sec,clamp(y,sec[0][0],sec.at(-1)[0]));return [plan(x,y,s*z),y,s*(z+o)]}
- const deck=(x,u,s,o=0)=>{const z=s*hw(x)*.9*u,y=top(x)+.046*(1-u*u)+o;return [plan(x,y,z),y,z]};
+ const deck=(x,u,s,o=0)=>{const z=s*hw(x)*.9*u,crown=lerp(.018,.046,sm((x+1.82)/.38)),y=top(x)+crown*(1-u*u)+o;return [plan(x,y,z),y,z]};
  const xs=uniq([...shell.map(p=>p[0]),...Array.from({length:26},(_,i)=>-L+2*L*i/25),...axles.flatMap(x=>Array.from({length:17},(_,i)=>x+arch*Math.cos(i*Math.PI/16)))]);
  const sill=colorMix(paint,'#24323a',.23),crease=colorMix(paint,'#e2ebf1',.09),skirtShadow=colorMix(paint,'#384853',.14),shoulderShadow=colorMix(paint,'#35434c',.21),underside='#2b3337',seam=colorMix(paint,'#09151e',.58);
  for(let i=0;i<xs.length-1;i++){
@@ -3258,7 +3265,7 @@ function buildAudiA1(){
   for(const side of [-1,1]){
    const A=bandAt(a),B=bandAt(b),la=inBand?[0,A.t0,A.t1,1]:[0,1],lb=inBand?[0,B.t0,B.t1,1]:[0,1],cols=inBand?[paint,dark,paint]:[paint];
    for(let j=0;j<cols.length;j++)face([cp(a,la[j],side),cp(b,lb[j],side),cp(b,lb[j+1],side),cp(a,la[j+1],side)],cols[j]);
-   const back=m>-1.781&&m<-1.27,screen=m>.35&&m<.90;
+   const back=m>-1.815&&m<-1.30,screen=m>.35&&m<.90;
    for(const [u,v] of [[0,.45],[.45,.84],[.84,.90],[.90,1]])face([rp(a,u,side),rp(b,u,side),rp(b,v,side),rp(a,v,side)],back||screen?(v>=.9?(v===1?paint:dark):back?rearGlass:glass):paint);
   }
  }
@@ -3282,28 +3289,58 @@ function buildAudiA1(){
    face([panePoint(pane,a,c,side),panePoint(pane,b,c,side),panePoint(pane,b,d,side),panePoint(pane,a,d,side)],pane.color);
   }
  }
- // Hatch panel: low wide glass, raised boot spoiler, split red tail lamps.
+ // Facelift rear hatch: wide swept trapezoidal lenses, short sharply
+ // tapered outer wedges and black lower bumper with actual twin tailpipes.
  for(const s of [-1,1]){
-  const lens=[[.819,s*.347],[.865,s*.588],[.844,s*.676],[.694,s*.649],[.733,s*.423]];
-  panel(-1,lens,'#7e1c2b',.048);panel(-1,inset(lens,.91,.97),'#c3283a',.055);
-  panel(-1,[[.809,s*.387],[.850,s*.589],[.828,s*.652],[.805,s*.646],[.824,s*.588],[.789,s*.414]],'#ed4755',.061);
-  panel(-1,[[.763,s*.452],[.721,s*.642],[.751,s*.645],[.783,s*.467]],'#941e2e',.065);
-  panel(-1,[[.748,s*.531],[.738,s*.637],[.758,s*.638],[.771,s*.547]],'#cfd3cc',.068);
-  // Bridge the outer lens to a continuous tapered wrap on the quarter panel.
-  // A lifted side band follows the shell, never cutting through painted faces.
-  const band=[[-1.955,.688,.843],[-1.875,.713,.879],[-1.78,.782,.919],[-1.695,.848,.925]];
-  const Q=(row,u,o=.045)=>side(row[0],lerp(row[1],row[2],u),s,o);
-  const outer=u=>end(-1,lerp(.688,.837,u),s*lerp(.650,.675,u),.060);
-  const shade=j=>j===0?'#851d2d':j===1?'#d23948':j===2?'#e54b59':'#b32738';
-  for(let j=0;j<4;j++)face([outer(j/4),Q(band[0],j/4),Q(band[0],(j+1)/4),outer((j+1)/4)],shade(j));
-  for(let i=0;i<band.length-1;i++)for(let j=0;j<4;j++)face([Q(band[i],j/4),Q(band[i+1],j/4),Q(band[i+1],(j+1)/4),Q(band[i],(j+1)/4)],shade(j));
-  rect(-1,.286,s*.532,.035,.173,'#b62737',.039);
+  const lens=[[.820,s*.342],[.858,s*.592],[.849,s*.675],[.668,s*.645],[.707,s*.433]];
+  panel(-1,lens,'#861d2b',.033);panel(-1,inset(lens,.93,.97),'#ba2638',.039);
+  const redBar=[[.807,s*.378],[.849,s*.589],[.834,s*.652],[.813,s*.649],[.828,s*.583],[.779,s*.402]];
+  panel(-1,redBar,'#ed4352',.044);
+  panel(-1,[[.746,s*.430],[.699,s*.638],[.735,s*.648],[.774,s*.447]],'#9f2634',.047);
+  // Narrow clear lower indicator strip divided by the hatch's lens detailing.
+  panel(-1,[[.727,s*.535],[.698,s*.638],[.723,s*.649],[.75,s*.548]],'#cbd0cc',.066);
+  panel(-1,[[.729,s*.605],[.711,s*.645],[.725,s*.648],[.741,s*.610]],'#c99963',.071);
+  // In side view the real lens is a small triangular corner at the very
+  // rear: a flat upper edge and one diagonal leading edge, not a long
+  // sweeping curved ribbon or raised red slab.
+  const rearBand=[[-L,.685,.850],[-1.947,.685,.864],[-1.87,.706,.877],[-1.78,.748,.891],[-1.688,.887,.895]];
+  const Q=(x,lo,hi,u,o=.022)=>side(x,lerp(lo,Math.min(hi,top(x)-.009),u),s,o);
+  const outer=u=>end(-1,lerp(.668,.849,u),s*lerp(.645,.675,u),.041);
+  const shade=j=>j===0?'#8f2432':j===1?'#bb2b3d':j===2?'#e04453':'#b32738';
+  const first=rearBand[0];
+  for(let j=0;j<4;j++)face([outer(j/4),Q(...first,j/4),Q(...first,(j+1)/4),outer((j+1)/4)],shade(j));
+  for(let i=0;i<rearBand.length-1;i++){
+   const A=rearBand[i],B=rearBand[i+1],steps=3;
+   for(let k=0;k<steps;k++){
+    const aa=A.map((v,j)=>lerp(v,B[j],k/steps)),bb=A.map((v,j)=>lerp(v,B[j],(k+1)/steps));
+    for(let j=0;j<4;j++)face([Q(...aa,j/4),Q(...bb,j/4),Q(...bb,(j+1)/4),Q(...aa,(j+1)/4)],shade(j));
+   }
+  }
+  for(let i=0;i<2;i++)for(let k=0;k<3;k++){
+   const A=rearBand[i],B=rearBand[i+1],a=A.map((v,j)=>lerp(v,B[j],k/3)),b=A.map((v,j)=>lerp(v,B[j],(k+1)/3));
+   face([Q(...a,.16,.040),Q(...b,.16,.040),Q(...b,.24,.040),Q(...a,.24,.040)],'#c4c9c4');
+  }
+  // Lower bumper reflector, tucked into the charcoal diffuser and wrapping
+  // a few centimetres around the body corner.
+  rect(-1,.289,s*.555,.032,.178,'#a51f31',.032);
+  face([side(-L,.265,s,.022),side(-1.916,.283,s,.021),side(-1.916,.306,s,.019),side(-L,.297,s,.020)],'#a51f31');
+  const black=[[-L,.207,.292],[-1.928,.207,.279],[-1.867,.207,.232]];
+  for(let j=0;j<black.length-1;j++){const q=black[j],r=black[j+1];face([side(q[0],q[1],s,.012),side(r[0],r[1],s,.012),side(r[0],r[2],s,.013),side(q[0],q[2],s,.013)],'#283036')}
  }
- const diffuser=[[.286,-.620],[.286,.620],[.257,.643],[.201,.533],[.194,-.533],[.257,-.643]];panel(-1,diffuser,'#252e34',.031);
- rect(-1,.672,0,.116,.419,'#263039',.042);rect(-1,.672,0,.094,.386,'#e8c441',.047);rings(-1,.832,0,.80,.065);
- // Twin brushed-metal tailpipes on driver's left.
- for(const z of [-.40,-.28]){const p=Array.from({length:22},(_,i)=>[.187+.048*Math.sin(i*Math.PI/11),z+.048*Math.cos(i*Math.PI/11)]);panel(-1,p,silver,.049);panel(-1,inset(p,.70,.70),'#11191d',.058)}
- curveLine(Array.from({length:18},(_,i)=>{const z=-.57+1.14*i/17;return end(-1,.59+.018*Math.abs(z),z,.036)}),.009,seam);
+ const diffuser=[[.307,-.582],[.307,.582],[.270,.657],[.208,.549],[.191,-.549],[.270,-.657]];
+ panel(-1,diffuser,'#273036',.027);panel(-1,inset(diffuser,.77,.97),'#1d282d',.032);
+ rect(-1,.653,0,.111,.416,'#263039',.023);rect(-1,.653,0,.090,.386,'#e8c441',.028);rings(-1,.809,0,.78,.042);
+ // Tailgate shut line above the bumper, follow curved contour.
+ curveLine(Array.from({length:26},(_,i)=>{const z=-.61+1.22*i/25;return end(-1,.552+.035*Math.abs(z)/.61,z,.022)}),.010,seam);
+ // Brushed metal exhaust tubes physically run into the underbody, not
+ // isolated flat discs. Round rims have dark inner caps at the outlet.
+ for(const z of [-.40,-.28]){
+  const outlet=-L-.04725,ry=.045,cy=.194,n=22;
+  const ring=(x,r)=>Array.from({length:n},(_,i)=>[x,cy+r*Math.sin(i*Math.PI*2/n),z+r*Math.cos(i*Math.PI*2/n)]);
+  const back=ring(-L+.145,ry*.87),outer=ring(outlet,ry),inner=ring(outlet-.0001,ry*.72);
+  for(let i=0;i<n;i++){const j=(i+1)%n;face([back[i],back[j],outer[j],outer[i]],'#89969a');face([outer[i],outer[j],inner[j],inner[i]],chrome)}
+  face(ring(outlet-.0002,ry*.71),'#11191d');
+ }
  // Five distinct side doors traced over the curved shell and matching handles.
  for(const s of [-1,1]){
   const line=(pts,w,c,o=.017)=>curveLine(pts.map(([x,y])=>side(x,y,s,o)),w,c);
@@ -3322,12 +3359,21 @@ function buildAudiA1(){
   const mx=.70,my=.923;box(mx-.030,my-.030,s*.758,.104,.057,.13,dark);
   const mirror=[[mx-.11,.059,.065],[mx-.061,.110,.105],[mx+.066,.110,.105],[mx+.113,.058,.053]].map(([x,h,w])=>Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return[x,my+h*Math.sin(t)/2,s*(.857+w*Math.cos(t))]}));
   loft(mirror,paint,(i,j)=>j>=7&&j<=10?dark:paint);face(mirror[0].map(([x,y,z])=>[x-.004,y,z]),'#a8b9c1');
-  // Windscreen wipers and small rear hatch spoiler/sill.
+  // Windscreen wipers and a slim integrated roof lip. The spoiler
+  // projects rearward from the roof at the top of the glass, without
+  // sticking up above the cabin silhouette.
   curveLine([rp(.86,.18,s,.020),rp(.76,.51,s,.020),rp(.68,.64,s,.020)],.010,dark);
-  for(const [a,b] of [[0,.45],[.45,.92]])face([rp(-1.307,a,s,.024),rp(-1.307,b,s,.024),rp(-1.412,b,s,.034),rp(-1.412,a,s,.034)],paint);
+  const lip=(u,back,low=0)=>{const p=rp(-1.305,u,s,.005);return [p[0]-(back?.075*(1-.25*u*u):0),p[1]-(back?.017+.008*u*u:0)-low,p[2]]};
+  for(const [a,b] of [[0,.23],[.23,.46],[.46,.69],[.69,.74]]){
+   face([lip(a,false),lip(b,false),lip(b,true),lip(a,true)],paint);
+   face([lip(a,true),lip(b,true),lip(b,true,.018),lip(a,true,.018)],paint);
+   face([lip(a,true,.018),lip(b,true,.018),lip(b,false,.018),lip(a,false,.018)],dark);
+  }
+  // High-mounted brake light faces rearwards, concealed beneath the lip.
+  face([lip(0,true,.006),lip(.35,true,.006),lip(.35,true,.016),lip(0,true,.016)].map(([x,y,z])=>[x-.008,y,z]),'#c3283a');
  }
  curveLine([rp(-1.70,.06,1,.020),rp(-1.64,.42,-1,.023),rp(-1.62,.58,-1,.020)],.014,dark);
- for(const s of [-1,1])face([rp(-1.413,0,s,.037),rp(-1.413,.35,s,.037),rp(-1.438,.35,s,.035),rp(-1.438,0,s,.035)],'#c42a36');
+
  curveLine(Array.from({length:25},(_,i)=>{const t=i*Math.PI*2/24;return side(-1.61+.067*Math.cos(t),.822+.062*Math.sin(t),1,.022)}),.009,seam);
  // Wide five-spoke Audi alloys, shaped spokes and brake hubs. Standard
  // wheelGroup metadata keeps all four wheels animatable in football.
