@@ -796,3 +796,17 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
  #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard:not(.lanLobbyCupCard)>strong{font-size:clamp(14px,4.2vw,21px)}
  #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard{grid-template-columns:clamp(64px,20vw,95px) minmax(0,1fr)}
 }
+
+/* Cup lobbies use the cinematic Cup artwork, current event and open schedule
+   instead of the single-circuit course outline. Other lobbies stay unchanged. */
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyCircuitArt{position:relative;isolation:isolate}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyCircuitArt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 57%,#1b111a55,transparent 72%);z-index:1;pointer-events:none}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby #lanLobbyCupLogo{display:block!important;position:absolute;z-index:2;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:auto!important;height:86%!important;max-width:68%;object-fit:contain!important;filter:drop-shadow(0 3px 7px #0009)}
+#lanDialog #lanLobbyCupLogo[hidden],#lanDialog #lanViewCupEvents[hidden]{display:none!important}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyCircuitInfo{grid-template-columns:minmax(0,1.35fr) minmax(72px,.8fr)!important}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby #lanLobbyCircuit{font-size:clamp(15px,4.1vh,30px)!important;margin-bottom:5px!important}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyStats{gap:clamp(3px,.9vh,7px)!important}
+#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyStats span{font-size:clamp(9px,2.0vh,14px)!important}
+#lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents{align-self:center;min-width:0;min-height:44px!important;padding:6px 5px!important;white-space:normal;background:#f9f0db!important;color:#252930!important;border:1px solid #d7ac55!important;border-radius:5px!important;font:850 clamp(10px,2.05vh,14px)/1.2 system-ui,sans-serif!important}
+#lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents:focus-visible{outline:3px solid #f4c359;outline-offset:2px}
+@media(orientation:portrait){#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyCircuitInfo{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}#lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents{min-height:37px!important}}

@@ -235,3 +235,66 @@ export function openTournamentPicker(container,{selected,onApply,onBack}){
  all.onclick=()=>{chosen.splice(0,chosen.length,...Object.keys(TOURNAMENT_MAPS));render()};apply.onclick=()=>{if(chosen.length>=2)onApply([...chosen])};
  wrapper.append(subtitle,grid,list,rules,footer);container.replaceChildren(wrapper);render();return wrapper;
 }
+
+// Read-only Cup itinerary shared by the race and football lobbies. Only the
+// room snapshot supplies event order; this viewer never sends a room command.
+export function cupEventSchedule(t){
+ if(!Array.isArray(t?.events)||!t.events.length)return [];
+ const completed=Math.max(0,Math.min(t.events.length,Number(t.completed)||0));
+ const current=Math.max(0,Math.min(t.events.length-1,Number(t.index)||0));
+ return t.events.map((event,i)=>{
+  const id=typeof event==='string'?event:event?.track,map=TOURNAMENT_MAPS[id];
+  return {number:i+1,id,name:map?.name||tournamentMapName(id),art:map?.art||'',detail:id==='motorway'?'Survival':id==='football'?'Team match':(Number(event?.laps)||3)+' '+((Number(event?.laps)||3)===1?'lap':'laps'),status:i<completed?'complete':!t.finished&&i===current?'current':t.finished?'not-played':'upcoming'};
+ });
+}
+export function createCupEventsViewer(){
+ let button=null,tournament=null,panel=null,list=null,count=null,signature='';
+ function close(){if(panel?.open)panel.close();tournament=null;signature='';if(button)button.hidden=true}
+ function render(){
+  if(!panel?.open||!tournament)return;
+  const events=cupEventSchedule(tournament),key=JSON.stringify(events);if(key===signature)return;signature=key;
+  count.textContent=events.filter(e=>e.status==='complete').length+' / '+events.length+' EVENTS COMPLETE';
+  const scroll=list.scrollTop;list.replaceChildren();
+  for(const event of events){
+   const row=el('li','hrc-cup-event '+event.status),position=el('span','hrc-cup-event-number',String(event.number).padStart(2,'0')),image=el('img'),info=el('div','hrc-cup-event-info'),tag=el('span','hrc-cup-event-status',event.status==='complete'?'✓ DONE':event.status==='current'?'CURRENT':event.status==='not-played'?'NOT PLAYED':'UPCOMING');
+   if(event.art)image.src=event.art;image.alt='';image.loading='lazy';
+   info.append(el('strong','',event.name),el('small','',event.detail));row.append(position,image,info,tag);if(event.status==='current')row.setAttribute('aria-current','step');list.append(row);
+  }
+  list.scrollTop=scroll;
+ }
+ function ensure(){
+  if(panel)return;
+  const style=el('style');style.textContent=`
+ #hrcCupEventsDialog{box-sizing:border-box;color:#20262b;background:#f5efe3;border:1px solid #b8ae9b;border-top:5px solid #b6252a;border-radius:10px;width:min(92vw,690px);max-width:100%;max-height:min(91dvh,650px);padding:0;box-shadow:0 12px 70px #0008;font-family:system-ui,sans-serif;overflow:hidden}
+ #hrcCupEventsDialog[open]{display:flex;flex-direction:column}
+ #hrcCupEventsDialog::backdrop{background:#101923ac}
+ #hrcCupEventsDialog .hrc-cup-event-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:clamp(8px,2vh,16px);background:#f5efe3;border-bottom:1px solid #ccc2b0;flex:none}
+ #hrcCupEventsDialog .hrc-cup-event-title{display:flex;align-items:center;min-width:0;gap:9px}
+ #hrcCupEventsDialog .hrc-cup-event-title img{width:clamp(35px,10vh,55px);height:auto;flex:none}
+ #hrcCupEventsDialog h2{font:950 italic clamp(20px,5.2vh,34px)/1.05 'Hancock Heritage',Arial,sans-serif;text-transform:uppercase;margin:0;color:#252930}
+ #hrcCupEventsDialog .hrc-cup-event-count{display:block;color:#877055;font:800 clamp(9px,2.1vh,12px)/1.15 system-ui,sans-serif;letter-spacing:.08em}
+ #hrcCupEventsDialog .hrc-cup-events-close{width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;padding:0;flex:none;cursor:pointer;border:1px solid #ada38f;background:#fffaf0;color:#272928;border-radius:6px;font:900 22px/1 system-ui,sans-serif}
+ #hrcCupEventsDialog .hrc-cup-event-list{list-style:none;display:grid;gap:5px;margin:0;padding:8px 12px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;flex:1;min-height:0;scrollbar-width:thin}
+ #hrcCupEventsDialog .hrc-cup-event{min-width:0;display:grid;grid-template-columns:29px clamp(64px,11vw,112px) minmax(0,1fr) auto;align-items:center;gap:8px;background:#fffbf3;border:1px solid #d0c7b6;border-radius:5px;padding:4px 7px}
+ #hrcCupEventsDialog .hrc-cup-event.current{border:2px solid #bf2334;padding:3px 6px;background:#fff8e5}
+ #hrcCupEventsDialog .hrc-cup-event.complete{background:#e9eee6}
+ #hrcCupEventsDialog .hrc-cup-event-number{font:900 italic 17px/1 system-ui;color:#62594d;text-align:center}
+ #hrcCupEventsDialog .hrc-cup-event img{display:block;width:100%;height:clamp(34px,10vh,56px);object-fit:cover;border-radius:3px}
+ #hrcCupEventsDialog .hrc-cup-event-info{min-width:0}
+ #hrcCupEventsDialog .hrc-cup-event-info strong{display:block;font:850 clamp(13px,3.2vh,19px)/1.12 system-ui;color:#22272d;overflow-wrap:anywhere}
+ #hrcCupEventsDialog .hrc-cup-event-info small{display:block;font:600 clamp(10px,2vh,12px)/1.15 system-ui;color:#635b50;margin-top:2px}
+ #hrcCupEventsDialog .hrc-cup-event-status{font:800 clamp(9px,2vh,12px)/1 system-ui;color:#7c7062;white-space:nowrap;text-align:right}
+ #hrcCupEventsDialog .hrc-cup-event.current .hrc-cup-event-status{color:#b7192e}
+ #hrcCupEventsDialog .hrc-cup-event.complete .hrc-cup-event-status{color:#16835a}
+ #hrcCupEventsDialog .hrc-cup-event-footer{padding:6px 12px 9px;color:#645c50;font:650 11px/1.15 system-ui;flex:none;margin:0}
+ @media(orientation:landscape) and (max-height:450px){#hrcCupEventsDialog .hrc-cup-event-header{padding:6px 10px}#hrcCupEventsDialog .hrc-cup-event-list{padding:5px 10px;gap:4px}#hrcCupEventsDialog .hrc-cup-event img{height:clamp(24px,7.8vh,35px)}#hrcCupEventsDialog .hrc-cup-event{padding:3px 6px}#hrcCupEventsDialog .hrc-cup-event.current{padding:2px 5px}#hrcCupEventsDialog .hrc-cup-event-footer{padding:5px 10px 7px}}
+ @media(max-width:380px){#hrcCupEventsDialog .hrc-cup-event{grid-template-columns:22px 48px minmax(0,1fr) auto;gap:5px}}
+ `;document.head.append(style);
+  panel=el('dialog');panel.id='hrcCupEventsDialog';panel.setAttribute('aria-labelledby','hrcCupEventsTitle');
+  const header=el('header','hrc-cup-event-header'),title=el('div','hrc-cup-event-title'),badge=el('img'),copy=el('div'),heading=el('h2','','Sunset Cup events'),dismiss=el('button','hrc-cup-events-close','×');heading.id='hrcCupEventsTitle';badge.src=SUNSET_CUP_BADGE;badge.alt='Sunset Cup';count=el('small','hrc-cup-event-count');copy.append(count,heading);title.append(badge,copy);dismiss.type='button';dismiss.setAttribute('aria-label','Close event list');dismiss.onclick=()=>panel.close();header.append(title,dismiss);
+  list=el('ol','hrc-cup-event-list');panel.append(header,list,el('p','hrc-cup-event-footer','Event order is set by the host.'));document.body.append(panel);
+  panel.addEventListener('close',()=>{signature='';if(button&&!button.hidden&&button.isConnected)button.focus({preventScroll:true})});
+  panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}});
+ }
+ return {bind(next){button=next;if(!button)return;button.hidden=true;button.setAttribute('aria-haspopup','dialog');button.onclick=()=>{if(!tournament)return;ensure();if(!panel.open)panel.showModal();render()}},sync(t){if(!cupEventSchedule(t).length){close();return}tournament=t;if(button)button.hidden=false;render()},close};
+}
