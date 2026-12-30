@@ -1,3 +1,4 @@
+import {wirePose} from './wire-pose.js';
 // Car Football: shared fixed-step match logic. Browser solo and relay use
 // this exact simulation; renderers are read-only. Units: metres/seconds.
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
@@ -382,8 +383,8 @@ export function stepMatch(s,dt=STEP){
  recordReplayFrame(s);advanceClock(s,dt);return s;
 }
 export function matchSnapshot(s,knownReplayTick=null){
- return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:s.phaseTime,remaining:s.remaining,duration:s.duration,overtime:s.overtime,tick:s.tick,
-  score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:{...s.ball},
+ return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:rounded(s.phaseTime),remaining:rounded(s.remaining),duration:s.duration,overtime:s.overtime,tick:s.tick,
+  score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:wirePose(s.ball),
   ballHits:s.ballHits.filter(h=>s.tick-h[0]<=BALL_HIT_LIVE_TICKS).slice(-8),
-  cars:s.cars.map(({input,hl,hw,...c})=>({...c})),lastTouch:s.lastTouch&&{...s.lastTouch}};
+  cars:s.cars.map(({input,hl,hw,...c})=>wirePose(c)),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }

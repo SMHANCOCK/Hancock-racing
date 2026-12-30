@@ -5,9 +5,9 @@ import {sampleRaceVfx} from './circuit-vfx.js?v=1';
 // cadence without changing the responsive two-player mode. RTT backpressure
 // prevents queued, obsolete controls on congested mobile connections.
 export function multiplayerCadence(mode,players=2,rtt=0){
- const crowded=players>=3,base=crowded?85:mode==='football'?40:60;
+ const crowded=players>=3,base=crowded||mode==='motorway'?85:mode==='football'?40:60;
  const interval=Math.max(base,Math.min(140,Math.round((Number.isFinite(rtt)?rtt:0)/2.5)));
- return {interval,maxInFlight:crowded?3:mode==='football'?5:6};
+ return {interval,maxInFlight:crowded?3:mode==='circuit'?6:5};
 }
 export function createRaceStream({send,onSnapshot,onError,interval=60,maxInFlight=6,pacing}){
  let run=null;

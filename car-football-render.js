@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=31';
-import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=12';
+import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=13';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
-import {FootballCameraHeading,FrameQuality} from './football-view.js?v=2';
+import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
 import {snowHitParticles,createSnowHitTexture,SNOW_HIT_PARTICLES,SNOW_HIT_MAX} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -367,7 +367,7 @@ export function createArena(container){
    canvas.getContext('2d').drawImage(src,(src.width-cw)/2,(src.height-ch)/2,cw,ch,0,0,canvas.width,canvas.height);return true;
   }catch(e){return false}finally{renderer.setClearAlpha(previousAlpha)}
  }
- return {draw,resize,garagePreview,clearGaragePreview,clear(){for(const c of cars.values())disposeCar(c);cars.clear();tracks.count=0;trackIndex=trackCount=0;wheelPos.clear();previousPhase='';updateNets(null);drawBallHits(null);initialized=false},kind:'3D'};
+ return {draw,resize,garagePreview,clearGaragePreview,get ratio(){return renderer.getPixelRatio()},clear(){for(const c of cars.values())disposeCar(c);cars.clear();tracks.count=0;trackIndex=trackCount=0;wheelPos.clear();previousPhase='';updateNets(null);drawBallHits(null);initialized=false},kind:'3D'};
 }
 // Functional overhead fallback if a phone/browser cannot initialise WebGL.
 function createCanvasArena(container){

@@ -26,18 +26,18 @@ export class FootballCameraHeading{
 // Adjust only drawing resolution after sustained slow frames. Game rules,
 // latency, frame-independent effects and controller input are unaffected.
 export class FrameQuality{
- constructor(max=1){this.max=Math.max(.8,max);this.ratio=this.max;this.ceiling=this.max;this.average=1/60;this.slow=0;this.fast=0}
+ constructor(max=1){this.max=Math.max(.8,max);this.ratio=this.max;this.ceiling=this.max;this.floor=Math.min(.9,this.max);this.average=1/60;this.slow=0;this.fast=0}
  setCrowded(crowded){
-  this.ceiling=crowded?Math.min(1.15,this.max):this.max;
+  this.ceiling=crowded?Math.min(1.15,this.max):this.max;this.floor=Math.min(crowded?.8:.9,this.max);
   if(this.ratio>this.ceiling){this.ratio=this.ceiling;this.slow=this.fast=0;return this.ratio}
   return null;
  }
  update(dt,playing){
-  if(!playing||dt<=0||dt>.12){this.slow=this.fast=0;return null}
+  if(!playing||dt<=0||dt>.3){this.slow=this.fast=0;return null}
   this.average+=.07*(dt-this.average);
   this.slow=this.average>1/39?this.slow+dt:Math.max(0,this.slow-dt*2);
   this.fast=this.average<1/54?this.fast+dt:0;
-  if(this.slow>2.1&&this.ratio>Math.min(.9,this.max)+.01){this.ratio=Math.max(Math.min(.9,this.max),Math.round((this.ratio-.16)*100)/100);this.slow=this.fast=0;return this.ratio}
+  if(this.slow>2.1&&this.ratio>this.floor+.01){this.ratio=Math.max(this.floor,Math.round((this.ratio-.16)*100)/100);this.slow=this.fast=0;return this.ratio}
   if(this.fast>8&&this.ratio<this.ceiling-.01){this.ratio=Math.min(this.ceiling,Math.round((this.ratio+.08)*100)/100);this.slow=this.fast=0;return this.ratio}
   return null
  }

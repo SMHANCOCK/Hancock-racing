@@ -36,6 +36,14 @@ export class MotorwayRoomContacts{
  constructor(){this.sequence=0;this.reset()}
  reset(){this.cooldowns=new Map();this.lastImpact=new Map();this.history=new Map();this.events=[]}
  read(now){this.events=this.events.filter(e=>now-e.at<=EVENT_TTL_MS);return this.events}
+ // Spectators still need an unacknowledged correction for either car. Once
+ // both poses acknowledge it, no client needs the old event in its packet.
+ forObservers(now,players){
+  const byId=new Map([...players].map(p=>[p.id,p]));
+  return this.read(now).filter(e=>e.effects.some(q=>{
+   const p=byId.get(q.id);return p&&!p.disconnected&&p.finish===null&&(p.state?.contactAck??0)<e.id;
+  }));
+ }
  detect(players,now,raceElapsed,round){
   this.read(now);
   const live=players.filter(p=>fresh(p,now,raceElapsed));

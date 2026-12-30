@@ -29,7 +29,7 @@ function create({integrated=true,host=true,n=2,valid=true}={}){
  paintCar(){},document:{body:{classList:{add:x=>classes.add(x)}},querySelector:x=>node(x),querySelectorAll:()=>[],createElement:()=>{const el=node('created'+nodes.size);Object.defineProperty(el,'id',{get(){return this._id},set(v){this._id=v;nodes.set(v,this)},configurable:true});return el}},
  sessionStorage:{getItem:k=>keys.get(k)||null,setItem:(k,v)=>keys.set(k,v),removeItem:k=>keys.delete(k)},
  performance:{now:()=>100},$:(id)=>node(id),show:(id,v)=>node(id).hidden=!v,status:(id,v)=>node(id).textContent=v||'',requestLandscape(){},newSolo(){calls.push(['solo'])},
- phaseKey:'',screen:'menu',mode:'solo',transport:null,connectionGeneration:0,requestSeq:0,lastReceivedSeq:0,lastPoll:0,lastReceiveAt:0,roomReceivedAt:0,errorCount:0,pending:0,onlineBusy:false,game:null,room:null,you:null,latest:null,older:null,paused:false,exitOpen:false,lobbyKey:'',roundTrip:0,goalEvent:null,goalFlashUntil:0,goalCardKey:'',cameraMode:'ball',DEFAULT_CAMERA:'ball',cachedReplay:null,resultShown:false,arena:{clear(){}},smoother:{clear(){},push(){}},
+ phaseKey:'',screen:'menu',mode:'solo',transport:null,connectionGeneration:0,requestSeq:0,lastReceivedSeq:0,lastPoll:0,footballPollTimer:0,clearTimeout(){},pollFootball(){},lastReceiveAt:0,roomReceivedAt:0,errorCount:0,pending:0,onlineBusy:false,game:null,room:null,you:null,latest:null,older:null,paused:false,exitOpen:false,lobbyKey:'',roundTrip:0,goalEvent:null,goalFlashUntil:0,goalCardKey:'',cameraMode:'ball',DEFAULT_CAMERA:'ball',cachedReplay:null,resultShown:false,arena:{clear(){}},smoother:{clear(){},push(){}},
  setReplayUI(){},syncCamButton(){},syncOrientation(){},requestAnimationFrame(){},loop(){},clearInput(){},busy(){},makeTeams,formatCode:x=>x,vehicleInfo:id=>({id,name:'Car '+id}),setCarChoice:(where,id)=>node(where==='home'?'car':'lobbyCar').value=id,carStore:'car',save(){},
  switchScreen:n=>{ctx.screen=n;phaseChanges.push(n);if(n==='menu'||n==='lobby'){ctx.resultShown=false;ctx.latest=ctx.older=null}}
  };
@@ -39,7 +39,7 @@ function create({integrated=true,host=true,n=2,valid=true}={}){
  return{ctx,room,t,keys,calls,nav,events,nodes,phaseChanges,get:id=>node(id)};
 }
 assert.match(html,/html\.football-handoff #menu\{display:none!important\}/);assert.match(html,/id="handoffError"/);assert.match(html,/id="lobbyMainReturn"/);assert.doesNotMatch(html,/id="ready"/);
-assert.match(html,/car-football\.js\?v=61/);assert.match(html,/car-football\.css\?v=14/);
+assert.match(html,/car-football\.js\?v=62/);assert.match(html,/car-football\.css\?v=14/);
 assert.match(css,/#ready\.readyTag\{/,'Ready-green styling retained');assert.match(source,/garageDone.*closeGarage\(true\)/,'Confirm-only garage retained');
 assert.match(source,/if\(mode==='online'&&screen==='results'&&room\?\.returnAt&&errorCount===0\)/,'Integrated auto-return countdown');
 assert.match(source,/pending<\(screen==='match'\?pacing\.maxInFlight:1\)/,'Integrated lobby/results have one poll at a time');
@@ -63,7 +63,7 @@ for(const n of [2,4])for(const host of [true,false]){
  if(host){c.t.next=main(c);c.get('lobbyMainReturn').onclick();await new Promise(r=>setImmediate(r));assert.ok(c.calls.some(a=>a[0]==='return-lobby'))}
  else {c.get('lobbyMainReturn').onclick();assert.ok(!c.calls.some(a=>a[0]==='return-lobby'));c.t.next=main(c);await c.ctx.test.request('poll',{},true)}
  assert.equal(c.nav.length,1);assert.equal(c.ctx.test.transitioning,true);assert.equal(c.calls.filter(a=>a[0]==='suspend').length,1);assert.ok(!c.calls.some(a=>a[0]==='close'));assert.deepEqual(JSON.parse(c.keys.get('hancockLanPendingRace')),{action:'rematch',data:{track:'sunset',laps:3,fromFootball:true,code:'ABCD2345',you:c.room.you}});
- assert.match(c.nav[0],/index\.html\?embedded=1&v=19116&track=sunset/);c.events.pagehide();assert.ok(!c.calls.some(a=>a[0]==='close'));await c.ctx.test.request('poll');assert.equal(c.nav.length,1,'Stop polling/navigation after transition');
+ assert.match(c.nav[0],/index\.html\?embedded=1&v=19117&track=sunset/);c.events.pagehide();assert.ok(!c.calls.some(a=>a[0]==='close'));await c.ctx.test.request('poll');assert.equal(c.nav.length,1,'Stop polling/navigation after transition');
 }
 // Host team lobby return and transient failure recover without severing room.
 const c=create({host:true,n:4});c.t.fail=true;c.get('lobbyMainReturn').onclick();await new Promise(r=>setImmediate(r));
@@ -72,7 +72,7 @@ for(let i=0;i<6;i++)await c.ctx.test.request('poll',{},true);
 assert.ok(!c.calls.some(a=>a[0]==='close'));assert.match(c.get('lobbyStatus').textContent,/Retrying/);
 c.t.fail=false;c.t.next=main(c);await c.ctx.test.request('poll',{},true);assert.equal(c.nav.length,1);
 // Expired handoff cannot flash or fall through to solo/host/join; recovery is visible.
-const invalid=create({valid:false});assert.equal(invalid.ctx.test.integrated,false);assert.equal(invalid.get('menu').hidden,true);assert.equal(invalid.get('handoffError').hidden,false);assert.match(invalid.get('handoffBack').href,/index\.html\?embedded=1&v=19116/);assert.ok(['solo','host','join'].every(id=>invalid.get(id).disabled));assert.equal(invalid.calls.length,0);
+const invalid=create({valid:false});assert.equal(invalid.ctx.test.integrated,false);assert.equal(invalid.get('menu').hidden,true);assert.equal(invalid.get('handoffError').hidden,false);assert.match(invalid.get('handoffBack').href,/index\.html\?embedded=1&v=19117/);assert.ok(['solo','host','join'].every(id=>invalid.get(id).disabled));assert.equal(invalid.calls.length,0);
 // Solo replay is not the integrated multiplayer rematch feature.
 const offline=create({integrated:false});offline.ctx.test.accept(results(offline));assert.equal(offline.get('rematch').textContent,'PLAY AGAIN ›');assert.equal(offline.get('rematch').hidden,false);offline.get('rematch').onclick();assert.ok(offline.calls.some(a=>a[0]==='solo'));
 // Standalone behavior preserved: continue for both buttons and close on pagehide.

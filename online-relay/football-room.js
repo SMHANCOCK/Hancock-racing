@@ -92,7 +92,16 @@ export class FootballRoom {
   if(action==='leave'){this.drop(key);return {ok:true}}
   if(action==='poll'){
    if(this.phase==='match'&&d.round===this.round){setInput(this.match,p.id,d.input);p.lastInput=now}
-   return this.snapshot(key,d.replayTick);
+   // A goal clip is large and the reliable socket can have several polls in
+   // flight before the first clip is acknowledged. Send once per player,
+   // with a bounded retry if a client has not yet cached it.
+   let known=d.replayTick;
+   const replay=this.match?.phase==='goal'&&this.match.replay;
+   if(replay&&known!==replay.tick){
+    if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<350)known=replay.tick;
+    else {p.replayRound=this.round;p.replaySentTick=replay.tick;p.replaySentAt=now;}
+   }
+   return this.snapshot(key,known);
   }
   if(action==='continue'){
    if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');

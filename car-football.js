@@ -5,15 +5,16 @@ import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=5';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=12';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=13';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
-import {multiplayerCadence} from './online-motion.js?v=3';
+import {multiplayerCadence} from './online-motion.js?v=4';
+import {createPerfMeter} from './performance-tools.js?v=1';
 import {readPad} from './game-input.js';
-import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=2';
-import {createArena,drawScorerCar} from './car-football-render.js?v=21';
+import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
+import {createArena,drawScorerCar} from './car-football-render.js?v=22';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=11';
-const $=id=>document.getElementById(id),show=(id,value)=>$(id).hidden=!value;
+const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
@@ -32,7 +33,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19116';
+const mainVersion='19117';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -123,8 +124,8 @@ $('rotateExit').onclick=()=>openExit();
 const thumbnails=new Map();
 function paintCar(canvas,id,team=null,skin='',color=null,number=1){
  const car=vehicleInfo(id),paint=team?(color||teamColour(team)):car.color,key=JSON.stringify([id,team,paint,team?number:skin]);let thumb=thumbnails.get(key);
- if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,team,team?null:paint,-.99,1,team?{color:paint,number}:{skin});thumbnails.set(key,thumb)}
- const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(thumb,0,0,canvas.width,canvas.height);
+ if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,team,team?null:paint,-.99,1,team?{color:paint,number}:{skin});thumbnails.set(key,thumb);while(thumbnails.size>80)thumbnails.delete(thumbnails.keys().next().value)}else{thumbnails.delete(key);thumbnails.set(key,thumb)}
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/thumb.width,canvas.height/thumb.height),w=thumb.width*scale,h=thumb.height*scale;ctx.drawImage(thumb,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
 }
 function setCarChoice(where,id,skin=where==='home'?footballSkin:''){
  id=selectableVehicleId(id,roster,'fiesta');const home=where==='home',model=vehicleInfo(id);$(home?'car':'lobbyCar').value=id;
@@ -193,7 +194,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])garageCanv
 garageCanvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();garageYaw+=(e.key==='ArrowLeft'?-.2:.2);garageDirty=true}});
 window.addEventListener('resize',()=>{if(garageDraft)garageDirty=true});
 window.addEventListener('keydown',e=>{if(garageDraft&&e.key==='Escape'){e.preventDefault();closeGarage()}});
-const status=(id,msg)=>{$(id).textContent=msg||''};
+const status=(id,msg)=>{const el=$(id),next=msg||'';if(el.textContent!==next)el.textContent=next};
 function visibleTeamName(team,choices){return normaliseTeamColours(choices)[team==='blue'?'blue':'red'].toUpperCase()}
 function applyTeamColour(node,team,choices){
  if(!node)return;
@@ -583,6 +584,11 @@ $('rematch').onclick=()=>{
  if(mode==='online')request('continue',{});else{requestLandscape();newSolo()}
 };
 function interpolation(now){return smoother.sample(now)}
+function paintScoringCar(goal){
+ if(!goal.scorerCar||!goal.scorerTeam)return false;
+ paintCar($('announceCar'),goal.scorerCar,goal.scorerTeam,'',goal.scorerColor||teamColour(goal.scorerTeam,room?.teamColours),goal.scorerNumber??1);
+ return true;
+}
 function paintGoalCard(goal){
  if(!goal)return;
  const key=[goal.tick,goal.scorer,goal.scorerCar,goal.scorerTeam,goal.scorerColor,goal.scorerNumber,goal.ownGoal].join('|');
@@ -590,7 +596,7 @@ function paintGoalCard(goal){
  const name=goal.scorer||'GOAL SCORED',car=goal.scorerCar?vehicleInfo(goal.scorerCar).name:'';
  $('announceScorer').textContent=name;$('replayScorer').textContent=name;
  $('announceCarName').textContent=car;$('replayCarName').textContent=car;
- const ok=drawScorerCar($('announceCar'),goal.scorerCar,goal.scorerTeam,null,-.99,1,{color:goal.scorerColor||teamColour(goal.scorerTeam,room?.teamColours),number:goal.scorerNumber??1});
+ const ok=paintScoringCar(goal);
  if(ok){const c=$('replayCar');c.getContext('2d').clearRect(0,0,c.width,c.height);c.getContext('2d').drawImage($('announceCar'),0,0,c.width,c.height)}
  for(const id of ['announceCar','replayCar'])show(id,ok);
 }
@@ -657,15 +663,24 @@ function drawRadar(s,me){
  for(const c of s.cars){radar.fillStyle=c.color||teamColour(c.team,s.teamColours||room?.teamColours);radar.beginPath();radar.arc(X(c.x),Y(c.z),c.id===you?7.5:5.5,0,Math.PI*2);radar.fill();if(c.id===you){radar.strokeStyle='#fff';radar.lineWidth=2.5;radar.stroke()}}
  radar.fillStyle='#fff';radar.beginPath();radar.arc(X(s.ball.x),Y(s.ball.z),4.5,0,Math.PI*2);radar.fill();
 }
-let lastRadar=0;
-function loop(now){
- const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
+let lastRadar=0,footballPollTimer=0,lastArenaDraw=0;
+const footballPerf=createPerfMeter();
+function pollFootball(){
+ const now=performance.now();
+ let wait=mode==='online'&&screen==='match'?40:160;
  if(mode==='online'&&transport&&room&&!transitioning&&!returnRequested){
   const pacing=multiplayerCadence('football',room.players.filter(p=>!p.disconnected).length,roundTrip);
   const baseInterval=screen==='match'?pacing.interval:screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
-  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
+  wait=Math.max(16,interval-(now-lastPoll));
+  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
  }
+
+ footballPollTimer=setTimeout(pollFootball,wait);
+}
+pollFootball();
+function loop(now){
+ const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
  let state=null;
  if(mode==='solo'&&game&&(screen==='match'||screen==='results')){
   if(screen==='match'&&!paused&&!rotationBlocked){setInput(game,you,control());acc+=dt;let n=0;while(acc+1e-8>=STEP&&n++<15){soloPrevious=captureMatchPose(game);stepMatch(game);acc-=STEP}}
@@ -675,7 +690,9 @@ function loop(now){
  const replay=replayView(state,now);
  const rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  drawGarage();
- arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online'&&room?.players.filter(p=>!p.disconnected).length>=3);
+ // Render live gameplay every frame, but keep the animated menu at 24fps.
+ if(screen==='match'||now-lastArenaDraw>=1000/24){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online'&&room?.players.filter(p=>!p.disconnected).length>=3);}
+ footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending});
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);
  else if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){
@@ -684,7 +701,8 @@ function loop(now){
  offlineResults(now);
  requestAnimationFrame(loop);
 }
-window.addEventListener('pagehide',()=>{if(!integrated)transport?.close()});
+window.addEventListener('pagehide',()=>{clearTimeout(footballPollTimer);footballPollTimer=0;if(!integrated)transport?.close()});
+window.addEventListener('pageshow',event=>{if(event.persisted&&!footballPollTimer)pollFootball()});
 syncCamButton();syncOrientation();
 if(offlineEntry)enterOfflineLobby(true);
 else if(integratedEntry&&!resumeFootball()){
