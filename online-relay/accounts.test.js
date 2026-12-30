@@ -7,7 +7,7 @@ const pw='correct horse battery 92',nextPw='a different password 39';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 function fixture(){
  const db=new DatabaseSync(':memory:');
- const storage={sql:{exec(q,...a){const st=db.prepare(q);if(/^SELECT\b/i.test(q.trim()))return {toArray:()=>st.all(...a)};const r=st.run(...a);return {rowsWritten:r.changes,toArray:()=>[]}}},transactionSync(f){db.exec('BEGIN');try{const result=f();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}};
+ const storage={sql:{exec(q,...a){const st=db.prepare(q);if(/^(?:SELECT|PRAGMA)\b/i.test(q.trim()))return {toArray:()=>st.all(...a)};const r=st.run(...a);return {rowsWritten:r.changes,toArray:()=>[]}}},transactionSync(f){db.exec('BEGIN');try{const result=f();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}};
  const store=new AccountStore({storage},{});
  const env={ACCOUNTS:{idFromName:n=>n,get:()=>({fetch:r=>store.fetch(r)})}};
  async function call(action,data={},opts={}){

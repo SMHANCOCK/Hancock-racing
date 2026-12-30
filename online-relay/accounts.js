@@ -1,3 +1,4 @@
+import {scrypt,pbkdf2} from 'node:crypto';
 // Persistent account authority for Hancock Racing. No email, no external
 // identity provider, and no plaintext passwords, tokens or recovery codes.
 const GAME_ORIGIN='https://smhancock.github.io';
@@ -8,7 +9,11 @@ const ACHIEVEMENTS=new Set(['football-10']);
 const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget']);
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
 const WINDOW=15*60*1000,MAX_BODY=4096,MAX_ACCOUNTS=5000;
-export const PASSWORD_ITERATIONS=600000;
+export const PASSWORD_ITERATIONS=600000; // legacy PBKDF2 only
+export const PASSWORD_KDF='scrypt-n32768-r8-p3-v1';
+export const LEGACY_PASSWORD_KDF='pbkdf2-sha256-600000-v1';
+const SCRYPT_OPTIONS=Object.freeze({N:32768,r:8,p:3,maxmem:64*1024*1024});
+const MAX_KDF_PENDING=4;
 const DEFAULT_GARAGE=Object.freeze({car:'mx5',color:'#c42128',roofColor:'#ffffff',stripeColor:'#ffffff',skin:'default'});
 const utf8=new TextEncoder();
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -38,10 +43,16 @@ function password(value,strict=true){
  }
  return value;
 }
-async function passwordHash(value,salt){
- const material=await crypto.subtle.importKey('raw',utf8.encode(value),{name:'PBKDF2'},false,['deriveBits']);
- const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf8.encode(salt),iterations:PASSWORD_ITERATIONS},material,256);
- return hex(new Uint8Array(bits));
+// OWASP's standard 32 MiB scrypt profile (N=2^15, r=8, p=3).
+// Node's audited native implementations avoid the production Web Crypto
+// PBKDF2 iteration cap. The explicit version supports safe future upgrades.
+function passwordHash(value,salt,kdf=PASSWORD_KDF){
+ return new Promise((resolve,reject)=>{
+  const done=(error,bits)=>error?reject(error):resolve(hex(new Uint8Array(bits)));
+  if(kdf===PASSWORD_KDF)scrypt(value,salt,32,SCRYPT_OPTIONS,done);
+  else if(kdf===LEGACY_PASSWORD_KDF)pbkdf2(value,salt,PASSWORD_ITERATIONS,32,'sha256',done);
+  else reject(Error('Unsupported password hash version'));
+ });
 }
 // Hashes are fixed-size, and comparison never stops on a mismatching byte.
 // Workerd's native timing-safe primitive is preferred when available.
@@ -119,16 +130,21 @@ export async function grantAchievement(env,accountId,achievementId){
 
 export class AccountStore{
  constructor(ctx,env){
-  this.ctx=ctx;this.sql=ctx.storage.sql;
+  this.ctx=ctx;this.sql=ctx.storage.sql;this.kdfTail=Promise.resolve();this.kdfPending=0;
   this.sql.exec('CREATE TABLE IF NOT EXISTS account_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
   this.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (
    id TEXT PRIMARY KEY, username_key TEXT NOT NULL UNIQUE, username TEXT NOT NULL,
    salt TEXT NOT NULL, password_hash TEXT NOT NULL, recovery_hash TEXT NOT NULL,
-   credential_version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL,
+   credential_version INTEGER NOT NULL DEFAULT 1, password_kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000-v1', created_at INTEGER NOT NULL,
    car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
    roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
    skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0
   )`);
+  // Existing rows were 600k PBKDF2. Keep their exact algorithm identified
+  // and update it only after successful proof of the existing password.
+  if(!this.sql.exec('PRAGMA table_info(accounts)').toArray().some(c=>c.name==='password_kdf')){
+   this.sql.exec("ALTER TABLE accounts ADD COLUMN password_kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000-v1'");
+  }
   this.sql.exec(`CREATE TABLE IF NOT EXISTS account_sessions (
    token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
   )`);
@@ -149,6 +165,15 @@ export class AccountStore{
  }
  one(q,...a){return this.sql.exec(q,...a).toArray()[0]??null}
  transaction(f){return this.ctx.storage.transactionSync(f)}
+ // The account singleton runs only one memory-hard hash at a time. Limit
+ // queued requests as well so bursts cannot exhaust its 128 MiB isolate.
+ async derivePassword(value,salt,kdf=PASSWORD_KDF){
+  if(this.kdfPending>=MAX_KDF_PENDING)fail('Account service is busy. Please try again shortly.',429);
+  this.kdfPending++;
+  const result=this.kdfTail.then(()=>passwordHash(value,salt,kdf));
+  this.kdfTail=result.then(()=>{},()=>{});
+  try{return await result}finally{this.kdfPending--}
+ }
  async rateKey(kind,value){
   const key=await crypto.subtle.importKey('raw',utf8.encode(this.rateSecret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,utf8.encode(kind+'\0'+value))));
@@ -199,12 +224,12 @@ export class AccountStore{
   await this.rate(ip,u.key);
   if(this.byName(u.key))fail('That username is already in use.',409);
   const id=crypto.randomUUID(),salt=randomHex(16),recoveryCode=recoveryToken();
-  const [hash,recoveryHash,session]=await Promise.all([passwordHash(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
+  const [hash,recoveryHash,session]=await Promise.all([this.derivePassword(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
   const profile=this.transaction(()=>{
    if(this.byName(u.key))fail('That username is already in use.',409);
    if(this.one('SELECT count(*) AS n FROM accounts').n>=MAX_ACCOUNTS)fail('Account registration is temporarily full.',503);
    const now=Date.now();
-   this.sql.exec('INSERT INTO accounts(id,username_key,username,salt,password_hash,recovery_hash,created_at) VALUES(?,?,?,?,?,?,?)',id,u.key,u.display,salt,hash,recoveryHash,now);
+   this.sql.exec('INSERT INTO accounts(id,username_key,username,salt,password_hash,recovery_hash,password_kdf,created_at) VALUES(?,?,?,?,?,?,?,?)',id,u.key,u.display,salt,hash,recoveryHash,PASSWORD_KDF,now);
    this.addSession(id,session,now);return this.profile(this.byId(id));
   });
   return {ok:true,token:session.token,profile,recoveryCode};
@@ -215,13 +240,17 @@ export class AccountStore{
   await this.rate(ip,u.key);
   const pw=password(d.password,false);
   const row=this.byName(u.key);
-  const hash=await passwordHash(pw,row?.salt||this.rateSecret.slice(0,32));
+  const previousKdf=row?.password_kdf||PASSWORD_KDF;
+  const hash=await this.derivePassword(pw,row?.salt||this.rateSecret.slice(0,32),previousKdf);
   if(!row||!equalHash(row.password_hash,hash))fail('Incorrect username or password.',401);
   const session=await this.sessionToken(d.remember);
+  const upgradeSalt=previousKdf!==PASSWORD_KDF?randomHex(16):null;
+  const upgradeHash=upgradeSalt?await this.derivePassword(pw,upgradeSalt):null;
   const profile=this.transaction(()=>{
    const current=this.byId(row.id);
-   if(!current||current.credential_version!==row.credential_version||!equalHash(current.password_hash,hash))fail('Incorrect username or password.',401);
-   this.addSession(row.id,session,Date.now());return this.profile(current);
+   if(!current||current.credential_version!==row.credential_version||current.password_kdf!==previousKdf||!equalHash(current.password_hash,hash))fail('Incorrect username or password.',401);
+   if(upgradeHash)this.sql.exec('UPDATE accounts SET salt=?,password_hash=?,password_kdf=?,credential_version=credential_version+1 WHERE id=?',upgradeSalt,upgradeHash,PASSWORD_KDF,row.id);
+   this.addSession(row.id,session,Date.now());return this.profile(this.byId(row.id));
   });
   return {ok:true,token:session.token,profile};
  }
@@ -234,11 +263,11 @@ export class AccountStore{
   const row=this.byName(u.key),recoveryHash=await sha256(supplied);
   if(!row||!equalHash(row.recovery_hash,recoveryHash))fail('Incorrect username or recovery code.',401);
   const salt=randomHex(16),recoveryCode=recoveryToken();
-  const [hash,nextRecoveryHash,session]=await Promise.all([passwordHash(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
+  const [hash,nextRecoveryHash,session]=await Promise.all([this.derivePassword(pw,salt),sha256(recoveryCode),this.sessionToken(d.remember)]);
   const profile=this.transaction(()=>{
    const current=this.byId(row.id);
    if(!current||current.credential_version!==row.credential_version||!equalHash(current.recovery_hash,recoveryHash))fail('Incorrect username or recovery code.',401);
-   this.sql.exec('UPDATE accounts SET salt=?,password_hash=?,recovery_hash=?,credential_version=credential_version+1 WHERE id=?',salt,hash,nextRecoveryHash,row.id);
+   this.sql.exec('UPDATE accounts SET salt=?,password_hash=?,recovery_hash=?,password_kdf=?,credential_version=credential_version+1 WHERE id=?',salt,hash,nextRecoveryHash,PASSWORD_KDF,row.id);
    this.sql.exec('DELETE FROM account_sessions WHERE account_id=?',row.id);
    this.addSession(row.id,session,Date.now());return this.profile(this.byId(row.id));
   });
