@@ -23,7 +23,7 @@ export default {async fetch(request,env){
  const url=new URL(request.url);
  const account=await accountRoute(request,env);if(account)return account;
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:8,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);

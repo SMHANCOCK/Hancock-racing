@@ -135,3 +135,82 @@
  #hancockAccountDialog .accountPaintSwatch small{font-size:8px}
  #hancockAccountDialog .accountFavouriteEdit{min-height:36px}
 }
+
+/* Carrera profile: actual favourite model, private career records and
+   expandable cabinets for awards and achievements. Auth screens unchanged. */
+#hancockAccountDialog[data-view="profile"]{width:min(1040px,96vw);max-width:96vw}
+#hancockAccountDialog[data-view="profile"] #accountContent{display:flex;flex-direction:column;gap:clamp(5px,1.3vh,10px);align-items:stretch}
+#hancockAccountDialog[data-view="profile"] .accountProfileSummary{padding:clamp(6px,1.25vh,10px) 10px}
+#hancockAccountDialog[data-view="profile"] .accountIdentity{gap:2px}
+#hancockAccountDialog .accountCareerDashboard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(6px,1vw,12px);align-items:start;min-width:0}
+#hancockAccountDialog .accountCareerColumn{display:grid;gap:clamp(6px,1.2vh,10px);min-width:0;align-content:start}
+#hancockAccountDialog .accountCareerPanel{display:grid;gap:clamp(5px,1vh,9px);min-width:0;padding:clamp(7px,1.5vh,13px);background:var(--ac-paper);border:1px solid var(--ac-line);border-radius:6px}
+#hancockAccountDialog .accountSectionHeading{margin:0;font:800 clamp(10px,1.7vh,13px)/1.2 system-ui,sans-serif;letter-spacing:.08em;color:var(--ac-muted);text-transform:uppercase}
+#hancockAccountDialog .accountSubheading{font:800 clamp(8px,1.4vh,11px)/1.1 system-ui,sans-serif;letter-spacing:.08em;color:#8e8271}
+#hancockAccountDialog .accountLapRecords{border-top:1px solid var(--ac-line)}
+#hancockAccountDialog .accountLapRow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:clamp(4px,.9vh,8px) 1px;border-bottom:1px solid #e1dbcf;font-weight:700;font-size:clamp(11px,2.1vh,15px);color:var(--ac-ink)}
+#hancockAccountDialog .accountLapRow b{white-space:nowrap;color:#aa1727;font-weight:850;font-variant-numeric:tabular-nums}
+#hancockAccountDialog .accountCareerCounters{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#hancockAccountDialog .accountCareerCounter{display:grid;gap:2px;align-content:start;padding:clamp(5px,1vh,8px);min-width:0;border:1px solid #d5cebf;border-radius:4px;background:#f0ebe0}
+#hancockAccountDialog .accountCareerCounter strong{font:italic 700 clamp(20px,4.4vh,31px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:var(--ac-red);font-variant-numeric:tabular-nums}
+#hancockAccountDialog .accountCareerCounter span{font:700 clamp(9px,1.6vh,12px)/1.15 system-ui,sans-serif;color:var(--ac-muted)}
+#hancockAccountDialog .accountCareerStatus{margin:0;font:550 clamp(9px,1.5vh,11px)/1.15 system-ui;color:#786c5c}
+#hancockAccountDialog .accountFavourite{grid-column:auto!important;grid-row:auto!important;gap:5px}
+#hancockAccountDialog .accountCarVisual{height:clamp(75px,21vh,178px);display:grid;place-items:center;overflow:hidden;border:1px solid #29323b;border-radius:5px;background:radial-gradient(ellipse at 46% 76%,#47525b,#252c32 50%,#151b22 93%)}
+#hancockAccountDialog .accountCarPreview{width:100%;height:100%;object-fit:contain;display:block}
+#hancockAccountDialog .accountCupShelf,#hancockAccountDialog .accountAchievementList{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}
+#hancockAccountDialog .accountCupItem,#hancockAccountDialog .accountAchievementItem{display:grid;grid-template-columns:clamp(35px,8vh,50px) minmax(0,1fr);align-items:center;gap:7px;min-width:0;padding:5px;border:1px solid #d0c5b2;border-radius:5px;background:#f4ede0}
+#hancockAccountDialog .accountCupItem img{width:100%;height:clamp(35px,8vh,50px);object-fit:contain}
+#hancockAccountDialog .accountCupItem strong,#hancockAccountDialog .accountAchievementItem strong{display:block;font:800 clamp(11px,2vh,14px)/1.1 system-ui;color:var(--ac-ink)}
+#hancockAccountDialog .accountCupItem small,#hancockAccountDialog .accountAchievementItem small{display:block;margin-top:2px;font:650 clamp(9px,1.6vh,11px)/1.15 system-ui;color:var(--ac-muted)}
+#hancockAccountDialog .accountAchievementIcon{width:100%;height:clamp(35px,8vh,50px);display:grid;place-items:center;border-radius:5px}
+#hancockAccountDialog .accountAchievementIcon img{width:100%;height:100%;object-fit:contain}
+#hancockAccountDialog .accountAchievementIcon.number{background:#243f52;border:1px solid #1c3442}
+#hancockAccountDialog .accountAchievementIcon.number span{display:grid;place-items:center;width:80%;aspect-ratio:1;border-radius:50%;background:#fff;color:#24292e;font:900 italic clamp(14px,3.2vh,23px)/1 system-ui}
+#hancockAccountDialog .accountSectionTitle{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#hancockAccountDialog .accountAchievementCount{background:#b31827;color:#fff;border-radius:4px;min-width:19px;padding:2px 4px;text-align:center;font:800 11px/1.1 system-ui}
+#hancockAccountDialog .accountCareerEmpty{margin:0;color:var(--ac-muted);font-size:clamp(10px,1.7vh,13px);line-height:1.3}
+@media(orientation:landscape) and (max-height:470px){
+ #hancockAccountDialog[data-view="profile"]{width:96vw;max-width:96vw;max-height:95dvh}
+ #hancockAccountDialog[data-view="profile"] .accountPanel{gap:5px;padding:6px 10px}
+ #hancockAccountDialog[data-view="profile"] .accountProfileSummary{padding:4px 8px}
+ #hancockAccountDialog .accountCareerPanel{gap:4px;padding:6px}
+ #hancockAccountDialog .accountCareerColumn{gap:5px}
+ #hancockAccountDialog .accountCarVisual{height:clamp(65px,20vh,95px)}
+ #hancockAccountDialog .accountLapRow{padding:3px 1px}
+ #hancockAccountDialog .accountCareerCounter{padding:4px 5px}
+ #hancockAccountDialog .accountCupItem,#hancockAccountDialog .accountAchievementItem{padding:3px 5px;gap:4px}
+ #hancockAccountDialog[data-view="profile"] .accountActions button{min-height:36px;padding:6px 10px}
+}
+@media(orientation:portrait){
+ #hancockAccountDialog[data-view="profile"]{width:min(430px,94vw)}
+ #hancockAccountDialog .accountCareerDashboard{grid-template-columns:1fr}
+ #hancockAccountDialog .accountCarVisual{height:135px}
+ #hancockAccountDialog .accountCareerCounter strong{font-size:24px}
+}
+/* Favourite car acts as the driver's profile avatar, not a separate panel. */
+#hancockAccountDialog .accountDriverIdentity{display:flex;align-items:center;gap:clamp(8px,1.6vw,17px);min-width:0}
+#hancockAccountDialog button.accountFavouriteAvatar{flex:none;width:clamp(91px,15vw,148px);height:clamp(42px,9vh,64px);min-height:42px;padding:0;background:radial-gradient(ellipse at 46% 76%,#485560,#262e35 52%,#171d24 93%);border:1px solid #786e5e;border-radius:5px;overflow:hidden}
+#hancockAccountDialog button.accountFavouriteAvatar:hover,#hancockAccountDialog button.accountFavouriteAvatar:focus-visible{border-color:var(--ac-red);box-shadow:0 0 0 2px #b318272e}
+#hancockAccountDialog .accountFavouriteAvatar .accountCarPreview{width:100%;height:100%;display:block;object-fit:contain}
+#hancockAccountDialog[data-view="profile"] .accountCupShelf,#hancockAccountDialog[data-view="profile"] .accountAchievementList{grid-template-columns:1fr}
+#hancockAccountDialog[data-view="profile"] .accountCupItem,#hancockAccountDialog[data-view="profile"] .accountAchievementItem{grid-template-columns:clamp(38px,10vh,66px) minmax(0,1fr);padding:clamp(4px,1vh,8px)}
+#hancockAccountDialog[data-view="profile"] .accountCupItem img,#hancockAccountDialog[data-view="profile"] .accountAchievementIcon{height:clamp(38px,10vh,66px)}
+@media(orientation:landscape) and (max-height:470px){
+ #hancockAccountDialog[data-view="profile"] button.accountFavouriteAvatar{width:105px;height:43px}
+ #hancockAccountDialog[data-view="profile"] .accountCareerDashboard{gap:7px}
+}
+/* Keep all profile actions on screen at common landscape phone dimensions. */
+@media(orientation:landscape) and (max-height:470px){
+ #hancockAccountDialog[data-view="profile"] .accountPanel{gap:4px;padding:5px 10px}
+ #hancockAccountDialog[data-view="profile"] .accountModalHeader{padding-bottom:3px}
+ #hancockAccountDialog[data-view="profile"] .accountModalHeader img{width:32px;height:32px}
+ #hancockAccountDialog[data-view="profile"] #accountClose{min-width:34px;min-height:34px}
+ #hancockAccountDialog[data-view="profile"] .accountProfileSummary{padding:3px 8px}
+ #hancockAccountDialog[data-view="profile"] button.accountFavouriteAvatar{width:105px;height:38px;min-height:38px}
+ #hancockAccountDialog[data-view="profile"] .accountCareerPanel{gap:3px;padding:5px}
+ #hancockAccountDialog[data-view="profile"] .accountCupItem,#hancockAccountDialog[data-view="profile"] .accountAchievementItem{grid-template-columns:34px minmax(0,1fr);padding:3px 5px}
+ #hancockAccountDialog[data-view="profile"] .accountCupItem img,#hancockAccountDialog[data-view="profile"] .accountAchievementIcon{height:34px}
+ #hancockAccountDialog[data-view="profile"] .accountLapRow{padding:2px 1px}
+ #hancockAccountDialog[data-view="profile"] .accountCareerCounter{padding:3px 5px}
+}

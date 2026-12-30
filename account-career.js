@@ -1,0 +1,37 @@
+import {accountToken,currentAccount} from './account-client.js';
+import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
+export const CAREER_LAPS=Object.freeze([
+ {key:'sunset',name:'Sunset Raceway'},
+ {key:'london',name:'Metro Grand Prix'},
+ {key:'cliff',name:'Cliffhanger'}
+]);
+export const CAREER_COUNTERS=Object.freeze([
+ {key:'football_online_goals',name:'Online football goals',format:'count'},
+ {key:'football_online_wins',name:'Online football wins',format:'count'},
+ {key:'motorway_solo',name:'Most motorway overtakes',detail:'Solo',format:'count'},
+ {key:'motorway_online',name:'Best motorway points',detail:'Online',format:'count'}
+]);
+export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0}]);
+export const CAREER_ACHIEVEMENTS=Object.freeze([
+ {id:'sunset-cup',name:'Sunset Cup Champion',description:'Won the Sunset Cup',preview:'sunset',icon:'menu-assets/sunset-cup-logo.svg?v=2'},
+ {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'}
+]);
+export function careerRecord(records,category,track=null){
+ const entry=records?.find(r=>r?.category===category&&(r.track||null)===track);
+ return Number.isFinite(entry?.value)?entry.value:null;
+}
+export function formatCareerLap(ms){
+ if(!Number.isFinite(ms)||ms<=0)return '—';
+ const c=Math.floor(ms/10);
+ return String(Math.floor(c/6000)).padStart(2,'0')+':'+String(Math.floor(c/100)%60).padStart(2,'0')+'.'+String(c%100).padStart(2,'0');
+}
+export async function fetchCareerRecords(){
+ const a=currentAccount(),token=accountToken();if(!a?.id||!token)throw Error('Sign in to view your profile.');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+ try{
+  const r=await fetch(ONLINE_SOCKET_ENDPOINT+'/v1/leaderboards?career=1',{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:controller.signal});
+  if(!r.ok)throw Error('Career statistics unavailable.');
+  const data=await r.json();if(data.season!=='account-1'||!Array.isArray(data.records)||currentAccount()?.id!==a.id||accountToken()!==token)throw Error('Career statistics unavailable.');
+  return data.records;
+ }finally{clearTimeout(timer)}
+}

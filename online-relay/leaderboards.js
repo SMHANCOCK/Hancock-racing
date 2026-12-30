@@ -38,6 +38,12 @@ export async function leaderboardRoute(request,env){
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(path==='/v1/leaderboards'&&request.method==='GET'){
   try{
+   // Fetch one private career summary instead of loading each public board.
+   if(url.searchParams.get('career')==='1'){
+    const token=request.headers.get('Authorization')?.match(/^Bearer\s+([^\s]+)$/i)?.[1],account=token?await verifyAccount(env,token):null;
+    if(!account?.id)return response({error:'Sign in to view your career statistics.'},401);
+    const r=await invoke(env,'career?'+new URLSearchParams({accountId:account.id}));return response(await r.json(),r.status);
+   }
    const {category,track}=selection(url.searchParams.get('category'),url.searchParams.get('track')),q=new URLSearchParams({category,track});
    if(url.searchParams.get('mine')==='1'){
     const token=request.headers.get('Authorization')?.match(/^Bearer\s+([^\s]+)$/i)?.[1],account=token?await verifyAccount(env,token):null;
@@ -88,6 +94,11 @@ export class LeaderboardStore{
  async fetch(request){
   const url=new URL(request.url);
   try{
+   if(request.method==='GET'&&url.pathname==='/career'){
+    const id=url.searchParams.get('accountId');if(!validKey(id))throw Error('Invalid account identity.');
+    const rows=[...this.sql.exec('SELECT category,track,value FROM scores WHERE account_id=? ORDER BY category,track',id)];
+    return response({season:SEASON,records:rows.map(r=>({category:r.category,track:r.track||null,value:r.value}))});
+   }
    if(request.method==='GET'&&url.pathname==='/list'){
     const {spec,category,track}=selection(url.searchParams.get('category'),url.searchParams.get('track'));
     const rows=[...this.sql.exec('SELECT username,value,car,updated FROM scores WHERE category=? AND track=? ORDER BY value '+(spec.lower?'ASC':'DESC')+', updated ASC, account_id ASC LIMIT 100',category,track)];

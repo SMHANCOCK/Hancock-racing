@@ -64,6 +64,13 @@ test('fresh persistent season, real registered account, guest read-only, verifie
  // The private self-record route is independent of the public top 100.
  for(let i=0;i<110;i++)b.db.prepare('INSERT INTO scores VALUES (?,?,?,?,?,?,?)').run('extra-'+i,'motorway_solo','','Racer '+i,200+i,null,Date.now());
  assert.equal((await list('motorway_solo')).length,100);
+ const careerURL=url+'?career=1';
+ assert.equal((await leaderboardRoute(new Request(careerURL),env)).status,401);
+ const career=await leaderboardRoute(new Request(careerURL+'&accountId='+B.profile.id,{headers:{Authorization:'Bearer '+A.token}}),env);
+ assert.equal(career.status,200);const careerData=await career.json();assert.equal(careerData.season,'account-1');assert.ok(careerData.records.every(r=>!('username'in r)&&!('accountId'in r)));
+ assert.equal(careerData.records.find(r=>r.category==='football_online_goals').value,10);
+ assert.equal(careerData.records.find(r=>r.category==='motorway_solo').value,100);
+ assert.equal(careerData.records.find(r=>r.category==='circuit_best_lap'&&r.track==='sunset').value,10000);
  const ownURL=url+'?category=motorway_solo&mine=1';
  assert.equal((await leaderboardRoute(new Request(ownURL),env)).status,401);
  const own=await leaderboardRoute(new Request(ownURL,{headers:{Authorization:'Bearer '+A.token}}),env);
