@@ -58,7 +58,7 @@ test('AI attacks, defends, scores in a full simulated 2v2 and snapshots are dete
  for(let i=0;i<25000&&a.phase!=='finished';i++){stepMatch(a);stepMatch(b);assert.ok(allFinite(a))}
  assert.equal(a.phase,'finished');assert.ok(a.score.red+a.score.blue>=1);assert.ok(a.cars.every(c=>c.touches>0));assert.deepEqual(matchSnapshot(a),matchSnapshot(b));
 });
-const p=(name,extra={})=>({name,car:'focus',footballProtocol:1,teamSize:2,duration:60,...extra});
+const p=(name,extra={})=>({name,car:'focus',footballProtocol:1,footballTeamColourVersion:1,teamSize:2,duration:60,...extra});
 test('team switching, captain assignment, bot fill, host settings and shared snapshots',()=>{
  let now=10000;const r=new FootballRoom('ABCD2345',()=>now,{teamSize:2,duration:60});
  let a=r.register('a',p('Steve'),true),b=r.register('b',p('Josie'));
@@ -94,6 +94,8 @@ test('real Worker and WebSocket RPC: 4 clients, wrong-mode guard, input, shared 
   const host=await clients[0].request('host',p('Steve')),code=host.code;
   await assert.rejects(()=>clients[4].request('join',{code,name:'Circuit racer'}),/different game mode/);
   for(let i=1;i<4;i++)await clients[i].request('join',p('Player '+i,{code}));
+  const coloured=await clients[0].request('team-colour',{color:'yellow'});assert.equal(coloured.teamColours.red,'yellow');
+  await assert.rejects(()=>clients[2].request('team-colour',{color:'red'}),/captain/);
   for(let i=0;i<4;i++)await clients[i].request('ready',{ready:true});
   const s=await clients[0].request('start',{});assert.equal(s.match.cars.length,4);assert.ok(s.match.cars.every(c=>!c.bot));
   const room=rooms.get(code).room;let now=realNow();Date.now=()=>now;room.clock=()=>now;room.lastTick=now;

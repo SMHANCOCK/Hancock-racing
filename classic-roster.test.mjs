@@ -68,5 +68,5 @@ for(const side of [-1,1]){
  assert.ok(rearPts.some(([x,y])=>x>-.46&&y>1.28),'rear quarter glass reaches the B-pillar');
 }
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=23'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=24'));
 console.log('All three revised models share the existing garage and traffic roster.');

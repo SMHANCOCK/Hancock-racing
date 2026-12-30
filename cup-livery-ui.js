@@ -1,6 +1,6 @@
 import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,validSkin} from './champion-livery.js';
 import {currentAccount,saveAccountProfile} from './account-client.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=23';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=24';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 export function ownedSkin(value){const skin=validSkin(value);return skin&&currentAccount()?.unlocks?.includes(skin)===true?skin:''}
 export function ownedLivery(id,source={}){const result=miniLivery(id,source);delete result.skin;const skin=ownedSkin(source?.skin);return skin?{...result,skin}:result}

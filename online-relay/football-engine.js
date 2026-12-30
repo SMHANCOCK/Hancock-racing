@@ -1,7 +1,20 @@
 // Car Football: shared fixed-step match logic. Browser solo and relay use
 // this exact simulation; renderers are read-only. Units: metres/seconds.
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
-export const TEAM_COLOURS=Object.freeze({red:'#e82032',blue:'#196de3'});
+export const FOOTBALL_TEAM_PALETTE=Object.freeze({red:'#e82032',blue:'#196de3',yellow:'#f1c42b'});
+// Compatibility for existing clients; internal side IDs are always red/blue.
+export const TEAM_COLOURS=Object.freeze({red:FOOTBALL_TEAM_PALETTE.red,blue:FOOTBALL_TEAM_PALETTE.blue});
+const validColour=c=>typeof c==='string'&&Object.hasOwn(FOOTBALL_TEAM_PALETTE,c);
+export function normaliseTeamColours(choices={}){
+ const red=validColour(choices?.red)?choices.red:'red';
+ const blue=validColour(choices?.blue)&&choices.blue!==red?choices.blue:['blue','red','yellow'].find(c=>c!==red);
+ return {red,blue};
+}
+export function teamColour(team,choices){return FOOTBALL_TEAM_PALETTE[normaliseTeamColours(choices)[team==='blue'?'blue':'red']]}
+export function numberTeam(members){
+ const captain=members.find(p=>p.captain)||members[0];
+ return new Map([captain,...members.filter(p=>p!==captain)].filter(Boolean).map((p,i)=>[p.id,i<2?i+1:null]));
+}
 export const STEP=1/60;
 // Circuit v19.061 drift values, scaled to the compact football pitch.
 const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEED;
@@ -35,35 +48,42 @@ const freshDrift=()=>({drifting:false,driftDirection:0,driftHold:0,driftTwist:0,
 const freshBall=()=>({x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
 const dimensions={fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
 export const FOOTBALL_CARS=Object.freeze(Object.keys(dimensions).filter(x=>x!=='mg'));
-function player(p){
+function player(p,choices,number){
  const car=FOOTBALL_CARS.includes(p.car)?p.car:'fiesta',team=p.team==='blue'?'blue':'red',dim=dimensions[car];
- return {id:String(p.id),name:String(p.name||'Racer').slice(0,24),car,team,skin:['sunset-cup','football-10'].includes(p.skin)?p.skin:'',bot:!!p.bot,captain:!!p.captain,
+ return {id:String(p.id),name:String(p.name||'Racer').slice(0,24),car,team,color:teamColour(team,choices),number,skin:'',bot:!!p.bot,captain:number===1,
   x:0,z:0,yaw:0,vx:0,vz:0,hl:dim[0],hw:dim[1],input:neutral(),goals:0,touches:0,...freshDrift()};
 }
-export function makeTeams(humans,teamSize=2){
+export function makeTeams(humans,teamSize=2,choices={}){
+ const colours=normaliseTeamColours(choices);
  const result=humans.map(p=>({...p,bot:false}));
  for(const team of ['red','blue']){
   const n=result.filter(p=>p.team===team).length;
-  for(let i=n;i<teamSize;i++)result.push({id:'bot-'+team+'-'+i,name:(team==='red'?'Red':'Blue')+' Bot '+(i+1),car:i%2?'clio':'fiesta',team,bot:true,captain:n===0&&i===0});
+  for(let i=n;i<teamSize;i++)result.push({id:'bot-'+team+'-'+i,name:colours[team][0].toUpperCase()+colours[team].slice(1)+' Bot '+(i+1),car:i%2?'clio':'fiesta',team,bot:true,captain:n===0&&i===0});
+ }
+ for(const team of ['red','blue']){
+  const numbers=numberTeam(result.filter(p=>p.team===team));
+  for(const p of result.filter(p=>p.team===team)){p.number=numbers.get(p.id);p.captain=p.number===1;p.color=teamColour(team,colours);p.skin=''}
  }
  return result;
 }
 function resetPositions(s){
  Object.assign(s.ball,freshBall());s.lastTouch=null;s.history=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
-  const members=s.cars.filter(c=>c.team===team),d=direction(team);
+  const members=s.cars.filter(c=>c.team===team).sort((a,b)=>a.number-b.number),d=direction(team);
   members.forEach((c,i)=>{
    c.x=members.length===1?0:(i===0?-6:6)*d;
    c.z=-(i===0?13:22)*d;c.yaw=d===1?0:Math.PI;c.vx=c.vz=0;Object.assign(c,freshDrift());c.input=neutral();
   });
  }
 }
-export function createMatch(players,{duration=180,teamSize=2}={}){
+export function createMatch(players,{duration=180,teamSize=2,teamColours={}}={}){
  if(!DURATIONS.includes(duration))duration=180;
  teamSize=teamSize===1?1:2;
  if(!Array.isArray(players)||players.length<2||players.length>4||new Set(players.map(p=>p.id)).size!==players.length||['red','blue'].some(t=>players.filter(p=>p.team===t).length!==teamSize))throw Error('Both teams must have equal numbers of cars.');
- const s={phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,
-  goal:null,lastTouch:null,history:[],replay:null,goalFlight:null,ball:freshBall(),cars:players.map(player)};
+ teamColours=normaliseTeamColours(teamColours);
+ const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(players.filter(p=>p.team===team))]));
+ const s={teamColours,phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,
+  goal:null,lastTouch:null,history:[],replay:null,goalFlight:null,ball:freshBall(),cars:players.map(p=>player(p,teamColours,numbers.get(p.id)))};
  resetPositions(s);return s;
 }
 export function setInput(s,id,input){const c=s.cars.find(c=>c.id===id&&!c.bot);if(c)c.input=sanitiseInput(input)}
@@ -283,7 +303,7 @@ function score(s,team){
  const p=s.cars.find(c=>c.id===s.lastTouch?.id);
  const ownGoal=!!p&&p.team!==team;
  if(p&&!ownGoal)p.goals++;
- s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,scorerSkin:p?.skin||'',ownGoal,tick:s.tick};
+ s.goal={team,scorer:p?.name||null,scorerId:p?.id||null,scorerTeam:p?.team||null,scorerCar:p?.car||null,scorerSkin:'',scorerColor:p?.color||null,scorerNumber:p?.number??null,ownGoal,tick:s.tick};
  recordReplayFrame(s,true);
  for(const c of s.cars){c.vx=c.vz=0;c.input=neutral();c.boost=0;c.drifting=false;c.charge=0;c.skid=0}
  const {flight,frames}=compileGoalFlight(s,team);
@@ -353,7 +373,7 @@ export function stepMatch(s,dt=STEP){
  recordReplayFrame(s);advanceClock(s,dt);return s;
 }
 export function matchSnapshot(s,knownReplayTick=null){
- return {phase:s.phase,phaseTime:s.phaseTime,remaining:s.remaining,duration:s.duration,overtime:s.overtime,tick:s.tick,
+ return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:s.phaseTime,remaining:s.remaining,duration:s.duration,overtime:s.overtime,tick:s.tick,
   score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:{...s.ball},
   cars:s.cars.map(({input,hl,hw,...c})=>({...c})),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }

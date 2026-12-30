@@ -1,5 +1,5 @@
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=23';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=24';
 
 import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js';
 
@@ -96,16 +96,27 @@ function recoveryView(host){
  host.append(button('I’VE SAVED IT →','accountPrimary',()=>{recoveryCode=null;view='profile';setNotice('');render()}));
 }
 function canEditFavourite(){
- const garage=$('garageOpen'),rotate=$('rotateNotice');
- const shown=e=>!!e&&!e.closest('[hidden]')&&e.getClientRects().length>0&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden';
- return shown(garage)&&!shown(rotate)&&!garage.disabled;
+ return typeof window.hancockCanOpenFavouriteGarage==='function'?window.hancockCanOpenFavouriteGarage():true;
 }
 function editFavourite(){
- if(busy||!canEditFavourite()){setNotice('Rotate your phone sideways to edit your favourite car.');return}
- // Close the native modal first, then use the exact same garage button and
- // save path as the main menu. Its existing Confirm persists all selections.
- dialog.addEventListener('close',()=>$('garageOpen')?.click(),{once:true});
+ if(busy)return;
+ if(!canEditFavourite()){setNotice('The garage is unavailable during a race. Return to the menu first.',true);return}
+ // Native dialog closure and focus restoration vary between phone browsers.
+ // Directly open the real gallery after closing the modal; it is portrait-safe
+ // and works even when the rotate-to-race card is the underlying menu.
+ let launched=false,retries=0;
+ const launch=()=>{
+  if(launched)return;
+  const openGarage=window.hancockOpenFavouriteGarage;
+  if(!openGarage&&retries++<20){setTimeout(launch,100);return}
+  launched=true;
+  const selection=openGarage?.();
+  if(!selection){openDialog();setNotice('The garage is still loading. Please tap your car again shortly.',true);return}
+  Promise.resolve(selection).then(()=>{if(currentAccount())openDialog()});
+ };
+ dialog.addEventListener('close',launch,{once:true});
  closeDialog();
+ if(!dialog.open)requestAnimationFrame(launch);
 }
 function paintSwatch(label,value){
  const item=make('div','accountPaintSwatch'),chip=make('i','');chip.style.backgroundColor=value;chip.setAttribute('aria-hidden','true');
@@ -143,7 +154,7 @@ function favouriteAvatar(p){
  if(!p.unlocks?.includes(livery.skin))delete livery.skin;
  const avatar=button('','accountFavouriteAvatar',editFavourite);avatar.id='accountEditFavourite';
  avatar.setAttribute('aria-label','Edit favourite car: '+car.name);
- avatar.title=canEditFavourite()?car.name+' · Click to choose car, paint and livery':'Rotate sideways to edit '+car.name;
+ avatar.title=car.name+' · Tap to choose car, paint and livery';
  avatar.append(favouritePreview(id,body,livery));return avatar;
 }
 function careerHeading(title){return make('h3','accountSectionHeading',title)}

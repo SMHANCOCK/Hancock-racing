@@ -69,6 +69,6 @@ for(const Room of [LAN,ONLINE]){
 }
 let total=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++)total+=sampleSharedTraffic(seed,i*10,i*320,95,470,true).filter(v=>v.modelId==='mr2').length;assert.ok(total>10);
 for(const file of ['index.html','motorway-mayhem.html']){
- const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=23'));
+ const page=readFileSync(file,'utf8');for(const id of ['garageRoofPaint','garageStripePaint'])assert.ok(page.includes(id));assert.match(page,/vehicleLiveryKey\(draft.id,draft\)/);assert.ok(page.includes('vehicle-roster.js?v=24'));
 }
 console.log('Mini independent paints, local/LAN/online loadout compatibility, MR2 geometry and traffic all pass.',{roofFaces:roof.length,stripeFaces:stripes.length,mr2Triangles:createVehicleVisual(THREE,'mr2').userData.triangleCount});

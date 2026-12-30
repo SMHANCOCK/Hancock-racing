@@ -412,3 +412,62 @@ body.football-playing #driveControls [data-drive]{-webkit-appearance:none;appear
 :is(input,textarea,[contenteditable="true"]),[contenteditable="true"] *{
  -webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;
 }
+
+/* Team IDs stay red/blue internally; captain-selected presentation uses the
+   authoritative palette and numbers, independent of personal garage paint. */
+#lobby .teamPanel[data-colour]{border-color:color-mix(in srgb,var(--team) 55%,#c3bbaf)!important}
+#lobby .teamPanel[data-colour] header{background:var(--team)!important}
+#lobby .teamPanel[data-colour=yellow] h2{color:#242526!important;text-shadow:none!important}
+#lobby .teamPanel header{flex-wrap:nowrap;gap:clamp(4px,.6vw,10px)}
+#lobby .teamPanel header h2{min-width:0;flex:1 1 auto;white-space:nowrap}
+#lobby .teamPanel header>button[data-team]{flex:none}
+.teamCaptainColours{display:flex;align-items:center;justify-content:center;gap:clamp(3px,.4vw,6px);min-width:0;flex:none}
+.teamCaptainColours[hidden]{display:none!important}
+#lobby .teamCaptainColours::before{content:'COLOUR';font:800 clamp(8px,1vw,12px)/1 system-ui,sans-serif;letter-spacing:.03em;color:white}
+#lobby .teamPanel[data-colour=yellow] .teamCaptainColours::before{color:#242526}
+#lobby .teamColourSwatch,#menu .teamColourSwatch{
+ appearance:none;display:grid;place-items:center;position:relative;flex:none;
+ width:clamp(25px,3.5vw,42px);height:clamp(28px,5.7vh,42px);min-width:0;min-height:0;margin:0;padding:0!important;
+ background:var(--swatch)!important;color:white!important;border:1px solid #fff8!important;border-radius:5px!important;
+ box-shadow:0 1px 3px #0007!important;cursor:pointer;
+}
+#lobby .teamColourSwatch[data-team-colour=yellow],#menu .teamColourSwatch[data-team-colour=yellow]{color:#262423!important}
+#lobby .teamColourSwatch[aria-pressed=true],#menu .teamColourSwatch[aria-pressed=true]{outline:2px solid #1b222a!important;outline-offset:1px;box-shadow:0 0 0 1px white!important}
+#lobby .teamColourSwatch[aria-pressed=true]::after,#menu .teamColourSwatch[aria-pressed=true]::after{content:'✓';font:900 clamp(13px,2.7vh,23px)/1 system-ui,sans-serif}
+#lobby .teamColourSwatch:disabled,#menu .teamColourSwatch:disabled{opacity:.6!important;cursor:not-allowed}
+#lobby .teamColourSwatch:disabled::after,#menu .teamColourSwatch:disabled::after{content:'×';font:900 clamp(13px,2.7vh,21px)/1 system-ui,sans-serif}
+#lobby .teamColourNotice{margin:0;color:#766244;font:700 clamp(9px,2.05vh,13px)/1.2 system-ui,sans-serif}
+#lobby .teamColourNotice[hidden]{display:none!important}
+#lobby .member .teamNumberBadge{
+ align-self:center;justify-self:stretch;display:grid;place-items:center;min-width:0;
+ font:850 clamp(11px,2vw,24px)/1 'Hancock Heritage',Arial,sans-serif!important;
+ color:#252526;background:#ddd7ca;border:1px solid #c9c2b4;border-radius:4px;
+ min-height:clamp(20px,5.7vh,41px);padding:1px 2px;box-sizing:border-box;
+}
+#lobby .member .teamNumberBadge.captainNumber{background:var(--team);border-color:var(--team);color:white}
+#lobby .teamPanel[data-colour=yellow] .teamNumberBadge.captainNumber{color:#242526}
+#lobby .member{grid-template-columns:clamp(19px,2.7vw,37px) clamp(40px,9.7vw,154px) minmax(0,1fr) auto!important}
+.scoreboard .score[data-colour]{background:linear-gradient(115deg,color-mix(in srgb,var(--team) 78%,#000),var(--team))!important}
+.scoreboard .score[data-colour=yellow]{color:#1f2327!important;text-shadow:none!important}
+.scoreboard .score[data-colour=yellow] :is(span,strong){color:#1f2327!important;text-shadow:none!important}
+#result .finalScore>div[data-colour]{background:var(--team)!important}
+#result .finalScore>div[data-colour=yellow],#result .finalScore>div[data-colour=yellow] :is(span,strong){color:#242526!important}
+#result .resultPlayers>div[data-colour]{border-left-color:var(--team)!important}
+#menu .previewScores>div[data-colour],#menu button.team[data-colour]{background:var(--team)!important}
+#menu .previewScores>div[data-colour=yellow],#menu button.team[data-colour=yellow]{color:#242526!important}
+#menu .teamPicker #soloTeamColours{margin-left:auto}
+#vehiclePicker.footballTeamGarage .cupSkinChoice{display:none!important}
+#vehiclePicker.footballTeamGarage .garageTeamSwatches{display:none!important}
+@media(orientation:landscape) and (max-height:480px){
+ #lobby .teamCaptainColours::before{display:none}
+ #lobby .teamPanel header h2{font-size:clamp(16px,4.7vh,24px)!important}
+ #lobby .teamColourSwatch,#menu .teamColourSwatch{width:clamp(24px,3.6vw,31px);height:29px}
+ #lobby .member .teamNumberBadge{min-height:25px}
+ #lobby .member{grid-template-columns:clamp(17px,2.8vw,24px) clamp(37px,9.4vw,78px) minmax(0,1fr) auto!important}
+}
+@media(orientation:portrait){
+ #lobby .teamPanel header h2{font-size:clamp(20px,5.5vw,26px)!important}
+ #lobby .teamCaptainColours::before{display:none}
+ #lobby .teamColourSwatch,#menu .teamColourSwatch{width:clamp(25px,7vw,33px);height:34px}
+ #lobby .member{grid-template-columns:24px 62px minmax(0,1fr) auto!important}
+}

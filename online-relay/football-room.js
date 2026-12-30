@@ -1,4 +1,4 @@
-import {createMatch,makeTeams,matchSnapshot,stepMatch,setInput,neutral,STEP,DURATIONS,FOOTBALL_PROTOCOL,FOOTBALL_CARS,TEAM_COLOURS} from './football-engine.js';
+import {createMatch,makeTeams,matchSnapshot,stepMatch,setInput,neutral,STEP,DURATIONS,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_TEAM_PALETTE,teamColour,numberTeam} from './football-engine.js';
 import {Room,createRacePlayer} from './room-state.js';
 const uid=()=>crypto.randomUUID();
 const choose=arr=>arr.length?arr[crypto.getRandomValues(new Uint32Array(1))[0]%arr.length]:null;
@@ -6,7 +6,7 @@ const validTeam=t=>t==='red'||t==='blue';
 function config(d={}){const teamSize=d.teamSize??2,duration=d.duration??180;if(![1,2].includes(teamSize)||!DURATIONS.includes(duration))throw Error('Choose a valid team size and match time.');return {teamSize,duration}}
 export class FootballRoom {
  constructor(code,clock=Date.now,d={}){
-  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;
+  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;this.teamColours={red:'red',blue:'blue'};
  }
  // The first, racing lobby is not a football match. Convert the seated
  // racers to a separate team-selection lobby with the very same player IDs
@@ -17,9 +17,9 @@ export class FootballRoom {
   const ordered=[...room.players].filter(([,p])=>!p.disconnected).sort((a,b)=>a[1].slot-b[1].slot);
   for(const [i,[key,source]] of ordered.entries()){
    f.racePlayers.set(key,{...source});
-   f.players.set(key,{id:source.id,name:source.name,accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+   f.players.set(key,{id:source.id,name:source.name,footballTeamColourVersion:source.footballTeamColourVersion===1?1:0,accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   }
-  f.captains(true);return f;
+  f.captains();return f;
  }
  // Return only active connections; earlier race settings and livery are
  // restored, but the roster is allowed to have grown during football.
@@ -33,6 +33,7 @@ export class FootballRoom {
   const racing=new Room(this.code,this.clock,{...saved,maxPlayers:Math.max(saved.maxPlayers,entries.length),mode:'online'}).restorePlayers(entries,this.host,this.raceRound);
   racing.motorwayContactState.sequence=this.raceContactSequence;return racing;
  }
+ teamColourSelection(){return this.players.size>0&&[...this.players.values()].every(p=>p.footballTeamColourVersion===1)}
  members(team){return [...this.players.values()].filter(p=>p.team===team&&!p.disconnected)}
  captains(random=false){
   for(const team of ['red','blue']){
@@ -53,20 +54,22 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
-  if(host)this.host=key;this.captains(true);this.resetReady();return this.snapshot(key);
+  this.players.set(key,{id,name,footballTeamColourVersion:d.footballTeamColourVersion===1?1:0,accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:['sunset-cup','football-10'].includes(d.skin)?d.skin:'',car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  if(!this.teamColourSelection())this.teamColours={red:'red',blue:'blue'};
+  if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
  snapshot(key,knownReplayTick=null){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
-  return {footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
+  const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
+  return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
-   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:TEAM_COLOURS[p.team],captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
+   players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match:this.match?matchSnapshot(this.match,knownReplayTick):null};
  }
  toLobby(){
   this.phase='lobby';this.match=null;this.returnAt=0;this.acc=0;
   for(const [k,p] of this.players){if(p.disconnected){this.players.delete(k);this.racePlayers.delete(k)}else{p.ready=false;p.continued=false}}
-  this.captains(true);
+  this.captains();
  }
  advance(t){
   if(this.phase==='results'){if(this.returnAt&&t>=this.returnAt)this.toLobby();return}
@@ -79,7 +82,7 @@ export class FootballRoom {
  }
  drop(key){
   const p=this.players.get(key);if(!p)return;
-  if(this.phase==='lobby'){this.players.delete(key);this.racePlayers.delete(key);this.captains(true);this.resetReady()}
+  if(this.phase==='lobby'){this.players.delete(key);this.racePlayers.delete(key);this.captains();this.resetReady()}
   else {p.disconnected=true;p.continued=true;if(this.match){const c=this.match.cars.find(c=>c.id===p.id);if(c){c.bot=true;c.input=neutral();c.name=(p.name+' (AI)').slice(0,24)}}}
  }
  act(key,action,d={}){
@@ -103,7 +106,14 @@ export class FootballRoom {
   if(this.phase!=='lobby')throw Error('Settings are locked during a match.');
   if(action==='team'){
    if(!validTeam(d.team))throw Error('Choose red or blue.');
-   if(p.team!==d.team){p.team=d.team;p.captain=false;this.captains(true);this.resetReady()}
+   if(p.team!==d.team){p.team=d.team;p.captain=false;this.captains();this.resetReady()}
+  }else if(action==='team-colour'){
+   if(!this.teamColourSelection())throw Error('Everyone needs the latest game to choose team colours.');
+   if(!p.captain)throw Error('Only your team captain can change team colour.');
+   if(typeof d.color!=='string'||!Object.hasOwn(FOOTBALL_TEAM_PALETTE,d.color))throw Error('Choose red, blue or yellow.');
+   const other=p.team==='red'?'blue':'red';
+   if(d.color===this.teamColours[other])throw Error('The other team already uses that colour.');
+   if(d.color!==this.teamColours[p.team]){this.teamColours[p.team]=d.color;this.resetReady()}
   }else if(action==='ready'){
    if(this.integrated&&d.ready===true&&d.track!==undefined)throw Error('Choose your team and ready up again in Car Football.');
    p.ready=d.ready===true;
@@ -120,7 +130,7 @@ export class FootballRoom {
    if(this.players.size<2)throw Error('At least two human players are required for online matches.');
    if([...this.players.values()].some(q=>!q.ready))throw Error('All players need to ready up.');
    if(['red','blue'].some(t=>this.members(t).length<1||this.members(t).length>this.teamSize))throw Error('Move players so both teams have 1–'+this.teamSize+' humans.');
-   this.captains(true);this.round++;this.match=createMatch(makeTeams([...this.players.values()],this.teamSize),{duration:this.duration,teamSize:this.teamSize});
+   this.captains();this.round++;this.match=createMatch(makeTeams([...this.players.values()],this.teamSize,this.teamColours),{duration:this.duration,teamSize:this.teamSize,teamColours:this.teamColours});
    this.lastTick=now;this.acc=0;this.phase='match';this.returnAt=0;
    for(const q of this.players.values()){q.lastInput=now;q.continued=false}
   }else throw Error('Unknown football action.');
