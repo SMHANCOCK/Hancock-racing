@@ -1,5 +1,5 @@
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=30';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=31';
 import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=5';
 import {skinUnlockFor} from './champion-livery.js?v=3';
 

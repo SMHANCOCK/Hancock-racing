@@ -1,4 +1,4 @@
-import {factorySilverFinish} from './vehicle-roster.js?v=30';
+import {factorySilverFinish} from './vehicle-roster.js?v=31';
 import {currentAccount} from './account-client.js?v=3';
 import {METALLIC_PAINT_UNLOCK,validPaintFinish} from './metallic-paint.js?v=2';
 export function ownsMetallicPaint(){return currentAccount()?.unlocks?.includes(METALLIC_PAINT_UNLOCK)===true}
@@ -40,7 +40,7 @@ export function installPaintFinishControl(parent,getDraft,onChange){
    const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.paintFinish=f.id;row.disabled=!!f.unlock&&!ownsMetallicPaint();row.setAttribute('aria-pressed',String(f.id===active));
    const swatch=document.createElement('i');swatch.className='paintFinishSwatch';swatch.setAttribute('aria-hidden','true');paintSwatch(swatch,f.id);
    const label=document.createElement('span'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=f.id==='standard'&&stockSilver()?'Factory silver':f.title;const account=currentAccount(),progress=account&&f.id==='metallic'&&row.disabled?' · '+Math.min(5,Math.max(0,Math.floor(account.onlineRacesCompleted||0)))+'/5 completed':'';
-   desc.textContent=row.disabled?'🔒 '+f.description+progress:f.id==='metallic'?'Unlocked · metallic sheen':stockSilver()?'Original Audi metallic silver · included':f.description;label.append(title,desc);
+   desc.textContent=row.disabled?'🔒 '+f.description+progress:f.id==='metallic'?'Unlocked · metallic sheen':stockSilver()?'Original factory metallic silver · included':f.description;label.append(title,desc);
    const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=f.id===active?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
    row.onclick=()=>{if(row.disabled||!getDraft()||ownedPaintFinish(f.id)!==f.id)return;close();onChange(f.id);sync()};list.append(row);
   }
