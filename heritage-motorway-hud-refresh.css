@@ -193,3 +193,22 @@ html[data-hrc-page="motorway"] body #hud .hudbottom .speed{
   text-shadow:0 2px 1px #200009!important;
 }
 html[data-hrc-page="motorway"] body #hud .hudbottom .speed small{color:#ffd3cb!important;}
+
+
+/* Four clean driving buttons: no speedometer occupying the centre.
+   Keep safe-area padding, the original button height and spectator layout. */
+html[data-hrc-page="motorway"] body:not(.spectating) #hud .hudbottom{
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ gap:clamp(10px,2.8vw,22px)!important;
+}
+html[data-hrc-page="motorway"] body:not(.spectating) #hud .hudbottom .touch{
+ gap:clamp(8px,2vw,14px)!important;
+}
+html[data-hrc-page="motorway"] body #hud #driveStatus{
+ position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+ padding:4px 9px;border:1px solid #f2ca63;background:#232b34ef;border-radius:5px;color:#ffdd79;
+ font:900 clamp(10px,2.6vw,15px)/1 system-ui,sans-serif;letter-spacing:.065em;white-space:nowrap;
+ pointer-events:none;box-shadow:0 2px 8px #0006;
+}
+html[data-hrc-page="motorway"] body #hud #driveStatus[hidden],
+html[data-hrc-page="motorway"] body.spectating #hud #driveStatus{display:none!important}

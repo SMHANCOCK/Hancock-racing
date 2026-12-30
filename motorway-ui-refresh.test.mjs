@@ -1,11 +1,12 @@
 import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const html=readFileSync('motorway-mayhem.html','utf8'),home=readFileSync('heritage-motorway-home-refresh.css','utf8'),hud=readFileSync('heritage-motorway-hud-refresh.css','utf8');
-assert.match(html,/heritage-motorway-home-refresh\.css\?v=1/);assert.match(html,/heritage-motorway-hud-refresh\.css\?v=2/);
+assert.match(html,/heritage-motorway-home-refresh\.css\?v=1/);assert.match(html,/heritage-motorway-hud-refresh\.css\?v=3/);
 assert.match(html,/<img id="homeHeroArt" src="hancock-track-art\/motorway-sunset\.webp"/);
 assert.match(html,/<canvas id="homeHeroCanvas"[^>]* hidden/);
 const capture=html.slice(html.indexOf('function captureHomePreview()'),html.indexOf('function queueGaragePreview()'));
 assert.match(capture,/garageThumbnail\(/);assert.doesNotMatch(capture,/homeHeroCanvas/);
-for(const id of ['driver','garageOpen','preview','start','leaderboardBtn','resultMenu','pause','left','right','gas','brake','overStat','bestStat','onlineRivals','warning','speed'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+for(const id of ['driver','garageOpen','preview','start','leaderboardBtn','resultMenu','pause','left','right','gas','brake','overStat','bestStat','onlineRivals','warning','driveStatus'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+assert.doesNotMatch(html,/id="speed"/);
 assert.match(home,/#overlay\.homeOverlay #menu \.homeHero/);
 assert.match(hud,/html\[data-hrc-page="motorway"\] body #hud/);assert.match(hud,/minmax\(44px,1fr\)/);
 assert.match(hud,/#hud \[hidden\]\{display:none!important\}/);
