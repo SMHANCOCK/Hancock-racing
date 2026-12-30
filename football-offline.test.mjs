@@ -11,7 +11,7 @@ const nodes=new Map(),navigation=[],matches=[],statuses=[];
 const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',style:{setProperty(){}},classList:{add(){}}});return nodes.get(id)};
 node('name').value='Steve';node('car').value='fiesta';node('duration').value='180';node('teamSize').value='2';
 const ctx={selectableVehicleId,canSelectVehicle,roster:['mini','fiesta','midget'],currentAccount:()=>null,accountGarage:()=>null,ownedSkin:()=>'',footballSkin:'',offlineEntry:true,offlineResultsMs:10000,offlineReturnAt:0,mode:'solo',screen:'menu',room:null,you:null,game:null,acc:0,lobbyKey:'',soloTeam:'red',soloTeamColours:normaliseTeamColours(),FOOTBALL_TEAM_PALETTE,normaliseTeamColours,
-  FOOTBALL_CARS:['mini','fiesta','midget'],read:(k,d)=>storage.get(k)||d,save:(k,v)=>storage.set(k,v),JSON,URL,mainVersion:'19105',document:{body:{classList:{add(){}}}},
+  FOOTBALL_CARS:['mini','fiesta','midget'],read:(k,d)=>storage.get(k)||d,save:(k,v)=>storage.set(k,v),JSON,URL,mainVersion:'19106',document:{body:{classList:{add(){}}}},
   location:{href:'https://example.test/car-football.html?offline=1',replace:u=>navigation.push(u)},$:(id)=>node(id),paintLobby(){},
   switchScreen:s=>ctx.screen=s,status:(id,msg)=>statuses.push([id,msg]),newSolo:(p,team)=>{matches.push({p,team});ctx.game={};ctx.screen='match'},
   // transport getter fails test if any offline command attempts to access it.
@@ -35,5 +35,5 @@ ctx.screen='results';ctx.room.phase='results';ctx.offlineReturnAt=10000;
 assert.equal(ctx.offlineResults(9000),false);assert.equal(ctx.screen,'results');
 assert.equal(ctx.offlineResults(10001),true);assert.equal(ctx.screen,'lobby');assert.equal(ctx.room.players[0].ready,false);
 await ctx.request('ready',{ready:true});await ctx.request('start');assert.equal(matches.length,3);
-ctx.leaveOfflineGame();assert.equal(navigation[0],'https://example.test/play.html?v=19105');
+ctx.leaveOfflineGame();assert.equal(navigation[0],'https://example.test/play.html?v=19106');
 console.log('PASS local-only offline selection, validated settings, ready reset, repeated matches, local auto-return and main-menu navigation without transport.');

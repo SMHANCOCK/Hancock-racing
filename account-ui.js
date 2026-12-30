@@ -28,7 +28,12 @@ function ensureDialog(){
  document.body.append(dialog);
  $('accountClose').onclick=()=>closeDialog();
  dialog.addEventListener('cancel',event=>{if(recoveryCode||busy){event.preventDefault();setNotice(recoveryCode?'Save your recovery code before leaving. It will not be displayed again.':'Please wait while your account connects.')}});
- dialog.addEventListener('close',()=>{recoveryCode=null;busy=false;dialog.querySelector('#accountContent').replaceChildren();(opener||$('menuAccountButton'))?.focus({preventScroll:true})});
+ dialog.addEventListener('close',()=>{
+  // Native close events are queued; a quick reopen must not erase the new view.
+  if(dialog.open)return;
+  recoveryCode=null;busy=false;dialog.querySelector('#accountContent').replaceChildren();
+  (opener?.isConnected?opener:$('menuAccountButton'))?.focus({preventScroll:true});
+ });
  // Keep game shortcuts from hijacking typing or native keyboard navigation.
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  return dialog;
@@ -257,11 +262,20 @@ function render(){
  if(view==='recovery')recoveryView(host);else if(view==='profile')profileView(host);else formView(host);
 }
 function init(){
- const b=$('menuAccountButton');if(!b)return;
- b.addEventListener('click',openDialog);
+ if(!$('menuAccountButton'))return;
+ // Race/pause/results reuse the panel with newly created DOM nodes. Bind once
+ // on the stable document, passing the live button for modal focus restoration.
+ document.addEventListener('click',event=>{
+  const action=event.target.closest?.('#menuAccountButton,#rotateAccountButton');
+  if(action)openDialog({currentTarget:action});
+ });
  // Portrait invitation preserves the rotate-to-race guard, but accounts can
  // be managed without rotating the phone. This is a secondary text action.
- const rotate=document.querySelector('#rotateNotice .heritageRotateCard');if(rotate&&!$('rotateAccountButton')){const action=button('','rotateAccountButton',openDialog);action.id='rotateAccountButton';action.append(make('strong','','GUEST ACCOUNT'),make('small','','SIGN IN / REGISTER'));rotate.append(action)}
+ const rotate=document.querySelector('#rotateNotice .heritageRotateCard');if(rotate&&!$('rotateAccountButton')){const action=make('button','rotateAccountButton');action.type='button';action.id='rotateAccountButton';action.append(make('strong','','GUEST ACCOUNT'),make('small','','SIGN IN / REGISTER'));rotate.append(action)}
+ // A restored home panel may contain guest (or a previous player's) markup.
+ // Repaint from the current in-memory account without forcing another login.
+ window.addEventListener('hancock-home-restored',headerButton);
+ window.addEventListener('pageshow',headerButton);
  headerButton();window.addEventListener('hancock-account-changed',()=>{headerButton();if(dialog?.open&&view==='profile'&&!busy){view=currentAccount()?'profile':'login';render()}});
  window.addEventListener('resize',()=>{if(dialog?.open&&view==='profile'&&!busy)render()});
  if(accountToken())void refreshAccount();
