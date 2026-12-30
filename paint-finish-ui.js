@@ -1,4 +1,4 @@
-import {factorySilverFinish} from './vehicle-roster.js?v=27';
+import {factorySilverFinish} from './vehicle-roster.js?v=28';
 import {currentAccount} from './account-client.js?v=3';
 import {METALLIC_PAINT_UNLOCK,validPaintFinish} from './metallic-paint.js?v=2';
 export function ownsMetallicPaint(){return currentAccount()?.unlocks?.includes(METALLIC_PAINT_UNLOCK)===true}

@@ -21,7 +21,7 @@ test('2016 five-door A1 reference-model bounds, wheelbase, body headlights and r
  assert.ok(Math.abs(ext(0)-4.08)<.045&&Math.abs(ext(1)-1.422)<.015&&Math.abs(ext(2)-1.924)<.015);
  const wheels=[...new Set(faces.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
  assert.equal(wheels.length,4);assert.ok(Math.abs(Math.max(...wheels.map(w=>w[0]))-Math.min(...wheels.map(w=>w[0]))-2.469)<.001);
- const mesh=createVehicleVisual(THREE,id);assert.ok(mesh.userData.triangleCount>7000&&mesh.userData.triangleCount<11500);
+ const mesh=createVehicleVisual(THREE,id);assert.ok(mesh.userData.triangleCount>7000&&mesh.userData.triangleCount<12500);
  const size=mesh.geometry.boundingBox.getSize(new THREE.Vector3());
  for(const table of [CIRCUIT_DIMS,MOTORWAY_COLLISION_DIMS]){
   assert.ok(Math.abs(table[id][0]-size.x)<.003);assert.ok(Math.abs(table[id][1]-size.z)<.003);
@@ -78,4 +78,14 @@ test('continuous side window opening, correct dark trim and factory silver when 
  assert.match(html,/const Bpost=v=>-\.276-\.046\*v,Cpost=v=>-1\.235\+\.145\*v/);
  const football=readFileSync('car-football.js','utf8');
  assert.match(football,/prior\?\.id===id\?prior\?\.color\|\|vehicleInfo\(id\)\.color:vehicleInfo\(id\)\.color/);
+});
+
+test('Audi headlamp chambers, shoulder and side-skirt relief are model geometry',()=>{
+ const text=readFileSync('vehicle-roster.js','utf8'),a=text.slice(text.indexOf('function buildAudiA1(){'),text.indexOf('// GC8 two-door WRC:'));
+ assert.match(a,/const innerChamber=/);assert.match(a,/const outerChamber=/);assert.match(a,/const drl=/);
+ assert.match(a,/const shoulder=/);assert.match(a,/const skirtCrease=/);assert.match(a,/const doorSculpt=/);
+ const faces=rawVehicleFaces(id);const p=faces.filter(f=>f.metallicPaint).flatMap(f=>f.p).filter(q=>Math.abs(q[0])<.13&&q[1]>.30&&q[1]<.48&&q[2]>.65);
+ assert.ok(p.length>25);
+ assert.ok(Math.max(...p.map(q=>q[2]))-Math.min(...p.map(q=>q[2]))>.052,'physically sculpted rocker return');
+ assert.ok(faces.filter(f=>f.c==='#eff4f4'&&f.p.every(p=>p[0]>1.65)).length>12,'lower DRL at front nose');
 });

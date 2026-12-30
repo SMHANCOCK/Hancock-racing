@@ -3154,15 +3154,25 @@ function buildAudiA1(){
  const uniq=a=>[...new Set(a.map(x=>clamp(x,-L,L).toFixed(5)))].map(Number).sort((a,b)=>a-b);
  function plan(x,y,z){const t=sm((Math.abs(x)-1.43)/(L-1.43)),q=Math.abs(z)/W;return x-Math.sign(x)*t*((x>0?.21:.134)*q*q+(x>0?.026:.032)*sm((y-.3)/.72))}
  function bottom(x){let b=.182+.027*sm((Math.abs(x)-1.68)/.30);for(const a of axles){const dx=x-a;if(Math.abs(dx)<arch)b=Math.max(b,R+Math.sqrt(arch*arch-dx*dx))}return Math.min(b,top(x)-.047)}
- function section(x){const b=bottom(x),h=top(x)-b,z=hw(x),door=sm((x+1.02)/.23)*sm((.89-x)/.22);return [[b,z*.88],[b+.11*h,z*.959],[b+.27*h,z*(.987-.031*door)],[b+.62*h,z*(.989-.020*door)],[b+.82*h,z],[b+.94*h,z*.978],[b+h,z*.900]]}
+ // Signature Audi shoulder ridge and scooped lower-door / side skirt.
+ const doorSculpt=x=>sm((x+.96)/.25)*sm((.815-x)/.23);
+ const shoulder=x=>{const b=bottom(x),h=top(x)-b;return Math.min(top(x)-.018,Math.max(top(x)-.054,b+.68*h))};
+ const skirtCrease=x=>{const b=bottom(x),h=top(x)-b;return clamp(.365+.022*clamp((.80-x)/1.75,0,1),b+.24*h,b+.34*h)};
+ function section(x){
+  const b=bottom(x),h=top(x)-b,z=hw(x),door=doorSculpt(x),sh=shoulder(x);
+  const lo=clamp(sh-.022,b+.56*h,sh-.004),hi=clamp(sh+.014,sh+.004,b+h-.007);
+  return [[b,z*.873],[b+.10*h,z*.958],[b+.23*h,z*.976],
+   [skirtCrease(x),z*(.982-.085*door)],[b+.375*h,z*(.997-.013*door)],
+   [b+.51*h,z*(.99-.008*door)],[lo,z*.989],[sh,z*1.001],[hi,z*.967],[b+h,z*.900]];
+ }
  function side(x,y,s,o=0){const sec=section(x),z=station(sec,clamp(y,sec[0][0],sec.at(-1)[0]));return [plan(x,y,s*z),y,s*(z+o)]}
  const deck=(x,u,s,o=0)=>{const z=s*hw(x)*.9*u,y=top(x)+.046*(1-u*u)+o;return [plan(x,y,z),y,z]};
- const xs=uniq([...shell.map(p=>p[0]),...Array.from({length:30},(_,i)=>-L+2*L*i/29),...axles.flatMap(x=>Array.from({length:19},(_,i)=>x+arch*Math.cos(i*Math.PI/18)))]);
- const sill=colorMix(paint,'#24323a',.18),crease=colorMix(paint,'#dae3ea',.13),underside='#2b3337',seam=colorMix(paint,'#09151e',.58);
+ const xs=uniq([...shell.map(p=>p[0]),...Array.from({length:26},(_,i)=>-L+2*L*i/25),...axles.flatMap(x=>Array.from({length:17},(_,i)=>x+arch*Math.cos(i*Math.PI/16)))]);
+ const sill=colorMix(paint,'#24323a',.23),crease=colorMix(paint,'#e2ebf1',.09),skirtShadow=colorMix(paint,'#384853',.14),shoulderShadow=colorMix(paint,'#35434c',.21),underside='#2b3337',seam=colorMix(paint,'#09151e',.58);
  for(let i=0;i<xs.length-1;i++){
   const a=xs[i],b=xs[i+1],A=section(a),B=section(b);
   for(const s of [-1,1]){
-   for(let j=0;j<A.length-1;j++)face([[a,A[j][0],A[j][1]],[b,B[j][0],B[j][1]],[b,B[j+1][0],B[j+1][1]],[a,A[j+1][0],A[j+1][1]]].map(([x,y,z])=>[plan(x,y,s*z),y,s*z]),j===0?sill:j===4?crease:paint);
+   for(let j=0;j<A.length-1;j++)face([[a,A[j][0],A[j][1]],[b,B[j][0],B[j][1]],[b,B[j+1][0],B[j+1][1]],[a,A[j+1][0],A[j+1][1]]].map(([x,y,z])=>[plan(x,y,s*z),y,s*z]),j===0?sill:j===2&&doorSculpt((a+b)/2)>.3?skirtShadow:j===3&&doorSculpt((a+b)/2)>.3?crease:j===6?shoulderShadow:j===7?crease:paint);
    for(const [u,v] of [[0,.31],[.31,.64],[.64,.82],[.82,1]])face([deck(a,u,s),deck(b,u,s),deck(b,v,s),deck(a,v,s)],paint);
    face([side(a,A[0][0],s),side(b,B[0][0],s),[plan(b,B[0][0],0),B[0][0],0],[plan(a,A[0][0],0),A[0][0],0]],underside);
   }
@@ -3195,22 +3205,33 @@ function buildAudiA1(){
  rings(1,.616,0,.89,.065);rect(1,.473,0,.087,.357,'#1b2429',.064);rect(1,.473,0,.068,.326,'#e8e8e1',.069);
  // Angular lamps: straight inner edge, swept outer edge, crisp silver LED eyebrow.
  for(const s of [-1,1]){
-  const lens=[[.683,s*.414],[.700,s*.578],[.710,s*.708],[.643,s*.747],[.586,s*.673],[.590,s*.482]];
-  panel(1,lens,'#26323b',.064);panel(1,inset(lens,.85,.91),'#a4b6c1',.073);
-  const drl=[[.674,s*.444],[.688,s*.579],[.701,s*.697],[.656,s*.724],[.610,s*.669],[.609,s*.488]];
-  for(let i=0;i<drl.length-1;i++){const a=drl[i],b=drl[i+1];panel(1,[[a[0],a[1]],[b[0],b[1]],[b[0]-.014,b[1]],[a[0]-.014,a[1]]],'#f3f7f2',.082)}
-  const optic=(y,z,ry,rz,c,o)=>panel(1,Array.from({length:20},(_,i)=>[y+ry*Math.sin(i*Math.PI/10),z+rz*Math.cos(i*Math.PI/10)]),c,o);
-  optic(.644,s*.620,.039,.048,'#687b86',.083);optic(.644,s*.620,.028,.036,'#edf0e9',.088);
-  // Continuous wing lens, tucked under the bonnet (no separate white patch).
-  const rows=[[L,.586,.700],[1.88,.609,.721],[1.75,.651,.748],[1.62,.713,.754]];
-  const P=(row,t,o)=>side(row[0],lerp(row[1],Math.min(row[2],top(row[0])-.004),t),s,o);
-  const edge=t=>end(1,lerp(.588,.704,t),s*lerp(.673,.708,t),.075);
-  const tint=j=>j===0||j===4?'#3d4c55':j===1?'#b3c1c8':j===2?'#edf3ef':'#a4b5be';
-  for(let j=0;j<5;j++)face([edge(j/5),P(rows[0],j/5,.043),P(rows[0],(j+1)/5,.043),edge((j+1)/5)],tint(j));
-  for(let i=0;i<rows.length-1;i++)for(let j=0;j<5;j++)face([P(rows[i],j/5,.040),P(rows[i+1],j/5,.040),P(rows[i+1],(j+1)/5,.040),P(rows[i],(j+1)/5,.040)],tint(j));
-  const intake=[[.386,s*.482],[.392,s*.648],[.354,s*.685],[.266,s*.632],[.268,s*.469]];
-  panel(1,intake,'#29343b',.036);panel(1,inset(intake,.80,.93),'#121b1f',.043);
-  rect(1,.329,s*.566,.018,.121,'#c4d2d8',.051);rect(1,.300,s*.566,.008,.147,'#56636a',.050);
+  const lens=[[.681,s*.414],[.705,s*.562],[.718,s*.707],[.652,s*.743],[.587,s*.670],[.588,s*.486]];
+  panel(1,lens,'#17242b',.053);panel(1,inset(lens,.87,.935),'#667881',.062);
+  // Faceted clear housings with two period rectangular reflector chambers.
+  const innerChamber=[[.667,s*.444],[.686,s*.526],[.665,s*.548],[.611,s*.529],[.607,s*.487]];
+  const outerChamber=[[.688,s*.570],[.701,s*.684],[.651,s*.707],[.610,s*.657],[.617,s*.575]];
+  panel(1,innerChamber,'#25343d',.069);panel(1,inset(innerChamber,.78,.85),'#b7c6cd',.074);
+  panel(1,outerChamber,'#35464f',.069);panel(1,inset(outerChamber,.79,.89),'#aebfc7',.074);
+  panel(1,[[.659,s*.464],[.673,s*.516],[.645,s*.522],[.627,s*.488]],'#e2ebed',.079);
+  panel(1,[[.681,s*.596],[.689,s*.668],[.653,s*.680],[.636,s*.610]],'#e1e7eb',.079);
+  panel(1,[[.634,s*.481],[.641,s*.522],[.621,s*.518],[.616,s*.489]],'#899ba4',.080);
+  panel(1,[[.648,s*.597],[.657,s*.670],[.639,s*.665],[.623,s*.616]],'#758892',.080);
+  const drl=[[.607,s*.484],[.602,s*.652],[.616,s*.687],[.650,s*.718],[.690,s*.719]];
+  for(let i=0;i<drl.length-1;i++){
+   const a=drl[i],b=drl[i+1],w=.010;panel(1,[[a[0],a[1]],[b[0],b[1]],[b[0]+w,b[1]],[a[0]+w,a[1]]],'#eff4f4',.082);
+  }
+  // Short angular wing lens connected to the same housing and shoulder.
+  const rows=[[L,.587,.703],[1.90,.607,.731],[1.79,.652,.748],[1.65,.706,.750]];
+  const P=(row,t,o)=>side(row[0],lerp(row[1],Math.min(row[2],top(row[0])-.005),t),s,o);
+  const edge=t=>end(1,lerp(.588,.705,t),s*lerp(.670,.706,t),.061);
+  const tint=j=>j===0||j===4?'#29353c':j===1?'#e3e9eb':j===2?'#a6b7c0':'#6d808a';
+  for(let j=0;j<5;j++)face([edge(j/5),P(rows[0],j/5,.028),P(rows[0],(j+1)/5,.028),edge((j+1)/5)],tint(j));
+  for(let i=0;i<rows.length-1;i++)for(let j=0;j<5;j++)face([P(rows[i],j/5,.029),P(rows[i+1],j/5,.029),P(rows[i+1],(j+1)/5,.029),P(rows[i],(j+1)/5,.029)],tint(j));
+  // Broad lower bumper intake, silver trim and small rectangular fog light.
+  const intake=[[.399,s*.467],[.408,s*.671],[.371,s*.732],[.252,s*.700],[.228,s*.488]];
+  panel(1,intake,'#39464d',.047);panel(1,inset(intake,.79,.93),'#111b20',.054);
+  rect(1,.326,s*.576,.046,.145,'#3c4a50',.063);rect(1,.326,s*.576,.024,.116,'#d6e1e4',.070);
+  for(const y of [.267,.284,.297])rect(1,y,s*.595,.006,.178,'#4e5d63',.061);
  }
  rect(1,.225,0,.018,.68,'#212b30',.029);
  // Reference Sportback's rounded, gently swept roof with short rear hatch.
@@ -3231,7 +3252,7 @@ function buildAudiA1(){
   return {lo,hi,bottom,h,t0:clamp((lo-bottom)/h,0,.98),t1:clamp((hi-bottom)/h,.01,1)};
  };
  const xmin=glassBand[0][0],xmax=glassBand.at(-1)[0];
- const cx=uniq([...cab.map(p=>p[0]),...glassBand.map(p=>p[0]),...Array.from({length:58},(_,i)=>-1.828+2.788*i/57),-1.781,-1.695,-1.40,-1.27,-.27,.25,.35,.84,.90].filter(x=>x>=-1.828&&x<=.96));
+ const cx=uniq([...cab.map(p=>p[0]),...glassBand.map(p=>p[0]),...Array.from({length:52},(_,i)=>-1.828+2.788*i/51),-1.781,-1.695,-1.40,-1.27,-.27,.25,.35,.84,.90].filter(x=>x>=-1.828&&x<=.96));
  for(let i=0;i<cx.length-1;i++){
   const a=cx[i],b=cx[i+1],m=(a+b)/2,inBand=m>=xmin&&m<=xmax;
   for(const side of [-1,1]){
@@ -3263,10 +3284,10 @@ function buildAudiA1(){
  }
  // Hatch panel: low wide glass, raised boot spoiler, split red tail lamps.
  for(const s of [-1,1]){
-  const lens=[[.825,s*.355],[.864,s*.604],[.839,s*.675],[.686,s*.650],[.724,s*.419]];
+  const lens=[[.819,s*.347],[.865,s*.588],[.844,s*.676],[.694,s*.649],[.733,s*.423]];
   panel(-1,lens,'#7e1c2b',.048);panel(-1,inset(lens,.91,.97),'#c3283a',.055);
-  panel(-1,[[.813,s*.395],[.850,s*.601],[.826,s*.653],[.809,s*.646],[.831,s*.591],[.796,s*.410]],'#f05260',.061);
-  panel(-1,[[.763,s*.452],[.730,s*.642],[.753,s*.645],[.780,s*.468]],'#a02332',.065);
+  panel(-1,[[.809,s*.387],[.850,s*.589],[.828,s*.652],[.805,s*.646],[.824,s*.588],[.789,s*.414]],'#ed4755',.061);
+  panel(-1,[[.763,s*.452],[.721,s*.642],[.751,s*.645],[.783,s*.467]],'#941e2e',.065);
   panel(-1,[[.748,s*.531],[.738,s*.637],[.758,s*.638],[.771,s*.547]],'#cfd3cc',.068);
   // Bridge the outer lens to a continuous tapered wrap on the quarter panel.
   // A lifted side band follows the shell, never cutting through painted faces.
@@ -3289,7 +3310,11 @@ function buildAudiA1(){
   for(const x of [-1.19,-.29,.80]){
    const pts=Array.from({length:12},(_,i)=>{const t=i/11,xx=x===-1.19?lerp(x,-.95,t*t):x===.80?lerp(x,.67,t*t):x;return [xx,Math.max(lerp(top(x)-.020,.224,t),bottom(xx)+.026)]});line(pts,.010,seam);
   }
-  line([[-.96,.232],[-.29,.227],[.67,.228]],.010,seam);line([[-1.51,.834],[-.55,.824],[.43,.81],[1.55,.735]],.014,crease,.019);
+  line([[-.96,.232],[-.29,.227],[.67,.228]],.010,seam);
+  const shoulderPts=Array.from({length:42},(_,i)=>{const x=lerp(1.65,-1.68,i/41);return [x,shoulder(x)]});
+  line(shoulderPts,.008,shoulderShadow,.014);
+  const skirtPts=Array.from({length:24},(_,i)=>{const x=lerp(.788,-.933,i/23);return [x,skirtCrease(x)+.019]});
+  line(skirtPts,.008,crease,.013);
   for(const x of [-1.027,-.122]){const y=top(x)-.105;line([[x-.092,y],[x+.092,y]],.038,seam,.025);line([[x-.080,y+.008],[x+.080,y+.008]],.024,crease,.033)}
   for(const a of axles)line(Array.from({length:23},(_,i)=>{const t=i*Math.PI/22;return [a+(arch+.017)*Math.cos(t),R+(arch+.017)*Math.sin(t)]}),.022,crease,.021);
   line([[-.96,.208],[-.33,.198],[.34,.20],[.83,.219]],.017,crease,.021);
