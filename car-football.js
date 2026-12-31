@@ -1,3 +1,4 @@
+import {installCircuitTouch} from './circuit-touch.js?v=2';
 import {createCupHud} from './cup-hud.js?v=1';
 import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
@@ -5,7 +6,7 @@ import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=14';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=5';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=14';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
@@ -15,7 +16,7 @@ import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
 import {createArena,drawScorerCar} from './car-football-render.js?v=23';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=11';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=12';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -25,7 +26,7 @@ const roster=VEHICLE_ROSTER.filter(v=>FOOTBALL_CARS.includes(v.id));
 for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$(to).innerHTML=$(from).innerHTML;
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=selectableVehicleId(read(carStore),roster,'fiesta');
 let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'),accountGarage()?.id||$('car').value);
-const arena=createArena($('arena')),keys=new Set(),touch=new Map();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
+const arena=createArena($('arena')),keys=new Set();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
 const smoother=new SnapshotInterpolator();let soloPrevious=null;
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
@@ -35,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19121';
+const mainVersion='19122';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -233,7 +234,7 @@ function switchScreen(next){
  syncOrientation();
  if(next!=='match'){resetFootballMenuScroll(true);scheduleFootballMenuCenter()}
 }
-function clearInput(){keys.clear();touch.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
+function clearInput(){keys.clear();footballTouch.clear()}
 // Offline bot mode reuses the real team lobby and simulation. The local
 // room is only a view model; it has no invitation code, transport or relay.
 function enterOfflineLobby(initial=false){
@@ -339,26 +340,16 @@ document.addEventListener('selectionchange',()=>{
 for(const type of ['touchstart','touchmove','touchend','gesturestart','gesturechange']){
  document.addEventListener(type,e=>{if(footballGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
 }
-// Pointer identity is authoritative: releasing one finger must not release
-// another finger on the same or different pedal, even outside its bounds.
-const driveButtons=[...document.querySelectorAll('[data-drive]')];
-function syncDriveButtons(){const held=new Set(touch.values());for(const b of driveButtons)b.classList.toggle('active',held.has(b.dataset.drive))}
-function releaseDrivePointer(e){if(touch.delete(e.pointerId))syncDriveButtons()}
-for(const b of driveButtons){
- b.addEventListener('pointerdown',e=>{
-  if(screen!=='match'||rotationBlocked||exitOpen||replaying||e.pointerType==='mouse'&&e.button!==0)return;
-  e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}
-  touch.set(e.pointerId,b.dataset.drive);syncDriveButtons();
- },{passive:false});
- for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,releaseDrivePointer);
-}
-for(const type of ['pointerup','pointercancel'])document.addEventListener(type,releaseDrivePointer,{capture:true});
-// Safari may cancel the native touch stream on interruption. Clear held
-// touch controls as a safety net, leaving keyboard/controller input intact.
-document.addEventListener('touchcancel',e=>{if(touch.size){touch.clear();syncDriveButtons()}if(footballGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
+// Share the circuit's tolerant hit zones, independent multi-touch holds,
+// slide transfers and bounded one-shot capture of taps between polls.
+const footballTouch=installCircuitTouch($('driveControls'),{
+ selector:'[data-drive]',controlOf:b=>b.dataset.drive==='reverse'?'brake':b.dataset.drive,pressedClass:'active',
+ isDriving:()=>screen==='match'&&!rotationBlocked&&!exitOpen&&!replaying,doc:document,win:window
+});
+document.addEventListener('touchcancel',e=>{footballTouch.clear();if(footballGestureTarget(e.target)&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
 function control(){
  if(screen!=='match'||rotationBlocked||exitOpen||document.hidden||replaying)return neutral();
- const t=new Set(touch.values()),left=keys.has('ArrowLeft')||keys.has('KeyA')||t.has('left'),right=keys.has('ArrowRight')||keys.has('KeyD')||t.has('right'),gas=keys.has('ArrowUp')||keys.has('KeyW')||t.has('gas'),reverse=keys.has('ArrowDown')||keys.has('KeyS')||t.has('reverse'),brake=keys.has('Space')||t.has('brake');
+ const t=footballTouch.sample(),left=keys.has('ArrowLeft')||keys.has('KeyA')||t.left,right=keys.has('ArrowRight')||keys.has('KeyD')||t.right,gas=keys.has('ArrowUp')||keys.has('KeyW')||t.gas,reverse=keys.has('ArrowDown')||keys.has('KeyS')||t.brake,brake=keys.has('Space');
  let pad;try{pad=readPad([...navigator.getGamepads()].find(x=>x?.connected))}catch{}
  let steer=Number(right)-Number(left);if(!steer&&pad)steer=pad.steer;
  return {steer,throttle:Number(gas||pad?.gas||false)-Number(reverse||pad?.brake||false),brake:brake||pad?.drift===true};

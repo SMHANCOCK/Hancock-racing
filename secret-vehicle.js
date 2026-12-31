@@ -13,8 +13,8 @@ export function selectableVehicleId(id,roster,fallback='fiesta',account=currentA
 }
 // These are display-only mystery cards; the real roster and eligibility do not change.
 const MYSTERY_CARDS=Object.freeze({
- impreza:{art:'mystery-car-01.webp',goal:'10 online circuit wins',target:10,progress:'onlineCircuitWins'},
- aygo:{art:'mystery-car-02.webp',goal:'5 online football wins',target:5}
+ impreza:{art:'mystery-car-01.webp',goal:'10 online circuit wins',target:10,progress:'onlineCircuitWins',unit:'online circuit wins'},
+ aygo:{art:'mystery-car-02.webp',goal:'5 online football wins',target:5,progress:'onlineFootballWins',unit:'online football wins'}
 });
 const originalLabels=new WeakMap();
 function installMysteryStyle(doc){
@@ -31,10 +31,54 @@ function installMysteryStyle(doc){
  @media(orientation:portrait){#vehiclePicker .carTile[data-mystery=true] .mysteryCarArt{height:100%;width:100%;grid-row:1;min-height:0;object-fit:contain}#vehiclePicker .carTile[data-mystery=true] span{font-size:clamp(8px,2.4vw,11px)!important}#vehiclePicker .carTile[data-mystery=true] small{font-size:clamp(7px,2.1vw,9px)!important}}
  `;doc.head.append(css);
 }
-export function mysteryCondition(id,account=currentAccount()){
+// The account's football wins live in the trusted career leaderboard, not
+// its garage profile. Fetch that private record when the locked tile is
+// actually shown, once per account/window (never during racing).
+export function createFootballWinProgress({load,identity,now=Date.now,ttl=15000}){
+ const cache=new Map();
+ function value(account){return account?.id?cache.get(account.id)?.wins:undefined}
+ function refresh(account){
+  const id=account?.id;if(!id||identity()?.id!==id)return null;
+  let entry=cache.get(id);
+  if(entry?.pending)return entry.pending;
+  if(entry&&now()-entry.at<ttl)return null;
+  if(!entry){entry={wins:undefined,at:-Infinity,pending:null};cache.set(id,entry)}
+  const target=entry;
+  target.pending=Promise.resolve().then(load).then(records=>{
+   if(identity()?.id!==id)return undefined;
+   const wins=records.find(r=>r?.category==='football_online_wins'&&!r.track)?.value;
+   target.wins=Number.isFinite(wins)?Math.max(0,Math.floor(wins)):0;return target.wins;
+  }).catch(()=>undefined).finally(()=>{target.pending=null;target.at=now()});
+  return target.pending;
+ }
+ return {value,refresh};
+}
+const footballWinProgress=createFootballWinProgress({
+ load:()=>import('./account-career.js?v=3').then(m=>m.fetchCareerRecords()),
+ identity:currentAccount
+});
+const tileProgressRequests=new WeakMap();
+export function mysteryCondition(id,account=currentAccount(),footballWins=footballWinProgress.value(account)){
  const c=MYSTERY_CARDS[id];if(!c)return '';
- const count=Number(account?.[c.progress]);
- return account&&c.progress&&Number.isFinite(count)?`${Math.max(0,Math.min(c.target,Math.floor(count)))}/${c.target} online circuit wins`:c.goal;
+ if(!account)return c.goal;
+ const count=id==='aygo'&&Number.isFinite(footballWins)?footballWins:account[c.progress];
+ return Number.isFinite(count)?`${Math.max(0,Math.min(c.target,Math.floor(count)))}/${c.target} ${c.unit}`:`—/${c.target} ${c.unit}`;
+}
+function paintMysteryCondition(tile,id,label,account){
+ const goal=mysteryCondition(id,account),description='LOCKED · '+goal+(account?'':' · Sign in to unlock');
+ label.textContent='LOCKED';
+ const condition=tile.ownerDocument.createElement('small');condition.className='mysteryCondition';condition.textContent=goal+(account?'':' · Sign in');label.append(condition);
+ tile.title=description;tile.setAttribute('aria-label','Secret car. '+description);
+}
+function refreshAygoProgress(tile,label,account){
+ if(!account?.id||tile.closest?.('#vehiclePicker')?.hidden!==false)return;
+ const request=footballWinProgress.refresh(account);if(!request||tileProgressRequests.get(tile)===request)return;
+ tileProgressRequests.set(tile,request);
+ request.then(()=>{
+  const active=currentAccount();
+  if(tileProgressRequests.get(tile)!==request||active?.id!==account.id||tile.dataset.mystery!=='true'||canSelectVehicle('aygo',active))return;
+  paintMysteryCondition(tile,'aygo',label,active);
+ });
 }
 function renderMystery(tile,id,locked,account){
  const c=MYSTERY_CARDS[id],doc=tile.ownerDocument,label=tile.querySelector?.('span');
@@ -50,10 +94,8 @@ function renderMystery(tile,id,locked,account){
  let img=tile.querySelector('.mysteryCarArt');
  if(!img){img=doc.createElement('img');img.className='mysteryCarArt';img.src='./menu-assets/'+c.art;img.alt='';img.draggable=false;img.setAttribute('aria-hidden','true');tile.insertBefore(img,label)}
  tile.dataset.mystery='true';
- const goal=mysteryCondition(id,account),description='LOCKED · '+goal+(account?'':' · Sign in to unlock');
- label.textContent='LOCKED';
- const condition=doc.createElement('small');condition.className='mysteryCondition';condition.textContent=goal+(account?'':' · Sign in');label.append(condition);
- tile.title=description;tile.setAttribute('aria-label','Secret car. '+description);
+ paintMysteryCondition(tile,id,label,account);
+ if(id==='aygo')refreshAygoProgress(tile,label,account);
 }
 export function revealVehicleTile(tile,blocked=false,account=currentAccount()){
  const id=tile.dataset.vehicle,allowed=!blocked&&canSelectVehicle(id,account);

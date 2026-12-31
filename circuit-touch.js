@@ -37,19 +37,19 @@ export function createCircuitTouchState(onChange=()=>{},clock=()=>performance.no
  function clear(){pointers.clear();pending.clear();refresh()}
  return {down,move,release,sample,clear,group:id=>pointers.get(id)?.group,has:id=>pointers.has(id),get held(){return held()}};
 }
-export function installCircuitTouch(root,{isDriving,flags,doc=document,win=window}){
- const buttons=Array.from(root.querySelectorAll('[data-control]')),map=new Map(buttons.map(b=>[b.dataset.control,b]));
- const state=createCircuitTouchState((k,v)=>{flags[k]=v;map.get(k)?.classList.toggle('pressed',v)});
+export function installCircuitTouch(root,{isDriving,flags={},doc=document,win=window,selector='[data-control]',controlOf=b=>b.dataset.control,pressedClass='pressed'}){
+ const buttons=Array.from(root.querySelectorAll(selector)),map=new Map(buttons.map(b=>[controlOf(b),b]));
+ const state=createCircuitTouchState((k,v)=>{flags[k]=v;map.get(k)?.classList.toggle(pressedClass,v)});
  let rects=[];
- const layout=()=>{rects=buttons.flatMap(b=>{const r=b.getBoundingClientRect();return r.width&&r.height?[{control:b.dataset.control,left:r.left,right:r.right,top:r.top,bottom:r.bottom}]:[]});return rects};
+ const layout=()=>{rects=buttons.flatMap(b=>{const r=b.getBoundingClientRect();return r.width&&r.height?[{control:controlOf(b),left:r.left,right:r.right,top:r.top,bottom:r.bottom}]:[]});return rects};
  const active=()=>isDriving()&&!doc.hidden;
  function onDown(e){
   if(!active()||(e.pointerType==='mouse'&&e.button!==0))return;
   // Ignore real menu/pause/other independent controls; accept nearby canvas
   // presses for thumbs that land just outside the visual button.
-  const button=e.target.closest?.('[data-control]');
+  const button=e.target.closest?.(selector);
   if(!button&&e.target.closest?.('button,a,input,select,textarea,[role="dialog"]'))return;
-  const rs=layout();let control=button?.dataset.control||circuitTouchHit(rs,e.clientX,e.clientY);
+  const rs=layout();let control=(button?controlOf(button):null)||circuitTouchHit(rs,e.clientX,e.clientY);
   if(!control){
    control=circuitTouchHit(rs,e.clientX,e.clientY,'steer')||circuitTouchHit(rs,e.clientX,e.clientY,'pedal');
   }
