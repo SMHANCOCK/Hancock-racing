@@ -55,34 +55,125 @@ export function planDunsfoldTyreWalls(frame,width=TOP_GEAR_WIDTH){
  }
  return result;
 }
-// Mild mottled, weathered asphalt with faint seams: generated once on the
-// device, repeated across runway pavement and the actual loop ribbon.
+// Dunsfold-specific static material treatment. Each noise field is generated
+// once, with wraparound interpolation so repeating texture tiles do not seam.
+let dunsfoldTextureCache;
+const dunsfoldRand=seed=>()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
+function dunsfoldNoise(size,cells,random){
+ const grid=Float32Array.from({length:cells*cells},random),out=new Float32Array(size*size);
+ for(let y=0;y<size;y++){let ty=y*cells/size,iy=Math.floor(ty),v=ty-iy;v=v*v*(3-2*v);
+  for(let x=0;x<size;x++){let tx=x*cells/size,ix=Math.floor(tx),u=tx-ix;u=u*u*(3-2*u);
+   const a=grid[iy*cells+ix],b=grid[iy*cells+(ix+1)%cells],c=grid[((iy+1)%cells)*cells+ix],d=grid[((iy+1)%cells)*cells+(ix+1)%cells];
+   out[y*size+x]=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+  }
+ }return out;
+}
+function dunsfoldCanvas(size){const c=document.createElement('canvas');c.width=c.height=size;return c}
+function dunsfoldTile(THREE,c,repeatX=1,repeatY=1){
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=2;return t;
+}
+// Original warm-toned weathered tarmac texture, no runtime post-processing,
+// extra light passes, or expensive per-pixel procedural shader.
 export function dunsfoldAsphaltTexture(THREE){
- const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d'),im=ctx.createImageData(256,256);
- let seed=1973,rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){let k=(y*256+x)*4,v=Math.round(217+20*rand()+8*Math.sin(x*.11)*Math.cos(y*.09));im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
- ctx.putImageData(im,0,0);ctx.strokeStyle='rgba(55,57,57,.16)';ctx.lineWidth=1.3;
- for(let i=0;i<6;i++){let x=rand()*256,y=rand()*256;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<5;j++){x+=12+rand()*21;y+=(rand()-.5)*9;ctx.lineTo(x,y)}ctx.stroke()}
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=2;return tex;
+ if(dunsfoldTextureCache?.asphalt)return dunsfoldTextureCache.asphalt;
+ const size=512,c=dunsfoldCanvas(size),ctx=c.getContext('2d'),im=ctx.createImageData(size,size),random=dunsfoldRand(1973),coarse=dunsfoldNoise(size,5,random),medium=dunsfoldNoise(size,22,random),fine=dunsfoldNoise(size,94,random);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,k=i*4,grain=(random()-.5)*47,streak=7*Math.sin(y*.026+6*coarse[i]),v=199+47*coarse[i]+20*(medium[i]-.5)+24*(fine[i]-.5)+grain+streak;
+  const brown=(medium[i]-.5)*8;im.data[k]=v+brown+5;im.data[k+1]=v+1;im.data[k+2]=v-brown-6;im.data[k+3]=255;
+ }
+ ctx.putImageData(im,0,0);
+ // Long contraction seams and short cracks, with soft pale edges.
+ for(let i=0;i<9;i++){
+  let x=random()*size,y=random()*size;const pts=[[x,y]],n=4+Math.floor(random()*7);
+  for(let j=0;j<n;j++){x+=9+random()*27;y+=(random()-.5)*13;pts.push([x,y])}
+  for(const shift of [0,-size,size]){ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0][0]+shift,pts[0][1]);for(const p of pts.slice(1))ctx.lineTo(p[0]+shift,p[1]);ctx.strokeStyle='rgba(39,38,36,.24)';ctx.lineWidth=.6+random()*1.0;ctx.stroke()}
+ }
+ const tex=dunsfoldTile(THREE,c);(dunsfoldTextureCache??={}).asphalt=tex;return tex;
+}
+function dunsfoldGrassTexture(THREE){
+ if(dunsfoldTextureCache?.grass)return dunsfoldTextureCache.grass;
+ const size=256,c=dunsfoldCanvas(size),ctx=c.getContext('2d'),im=ctx.createImageData(size,size),random=dunsfoldRand(727),coarse=dunsfoldNoise(size,5,random),fine=dunsfoldNoise(size,36,random);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,k=i*4,band=9*Math.cos(2*Math.PI*x/size),fleck=(random()-.5)*31,v=211+26*coarse[i]+15*(fine[i]-.5)+band+fleck;
+  im.data[k]=v+5*coarse[i];im.data[k+1]=v+6;im.data[k+2]=v-18-12*coarse[i];im.data[k+3]=255;
+ }
+ ctx.putImageData(im,0,0);const tex=dunsfoldTile(THREE,c,38,34);(dunsfoldTextureCache??={}).grass=tex;return tex;
+}
+function dunsfoldMarkingTexture(THREE){
+ if(dunsfoldTextureCache?.paint)return dunsfoldTextureCache.paint;
+ const size=128,c=dunsfoldCanvas(size),ctx=c.getContext('2d'),im=ctx.createImageData(size,size),random=dunsfoldRand(473),grain=dunsfoldNoise(size,19,random);
+ for(let i=0;i<size*size;i++){let v=235+14*random(),wear=random();if(wear<.075||grain[i]<.18)v=129+75*random();im.data[i*4]=v;im.data[i*4+1]=v;im.data[i*4+2]=v-3;im.data[i*4+3]=255}
+ ctx.putImageData(im,0,0);const tex=dunsfoldTile(THREE,c,2,6);(dunsfoldTextureCache??={}).paint=tex;return tex;
+}
+function dunsfoldSheetTexture(THREE){
+ const c=dunsfoldCanvas(128),ctx=c.getContext('2d'),random=dunsfoldRand(472);
+ ctx.fillStyle='#d9d8cf';ctx.fillRect(0,0,128,128);
+ for(let i=0;i<128;i+=8){ctx.fillStyle='rgba(49,54,54,.15)';ctx.fillRect(i,0,2,128);ctx.fillStyle='rgba(255,255,255,.20)';ctx.fillRect(i+2,0,1,128)}
+ for(let y=0;y<128;y+=32){ctx.fillStyle='rgba(66,67,62,.10)';ctx.fillRect(0,y,128,1)}
+ for(let i=0;i<80;i++){ctx.fillStyle='rgba(77,74,62,.07)';ctx.fillRect(random()*128,random()*128,1+random()*2,1+random()*5)}
+ return dunsfoldTile(THREE,c,5,2);
+}
+// A single baked equirectangular sky, shaded cumulus rather than flat solid
+// cloud geometry. Generated once on a small canvas; the renderer's ordinary
+// background pass displays it, with no extra scene draw calls.
+function dunsfoldSky(THREE){
+ const w=1024,h=512,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');
+ const gr=ctx.createLinearGradient(0,0,0,h);for(const [t,col] of [[0,'#2c6bac'],[.23,'#5f97d1'],[.36,'#88b6e5'],[.50,'#b6d0e0'],[.62,'#c5d3d5'],[1,'#a7b3af']])gr.addColorStop(t,col);ctx.fillStyle=gr;ctx.fillRect(0,0,w,h);
+ const rand=dunsfoldRand(164);
+ // Individual puffy cloud banks share their physically inspired shaded
+ // underside/toplight gradient; small noisy alpha edges soften all lobes.
+ function puffBank(seed){
+  const cw=256,ch=96,b=document.createElement('canvas');b.width=cw;b.height=ch;const bc=b.getContext('2d'),im=bc.createImageData(cw,ch),r=dunsfoldRand(seed),fine=dunsfoldNoise(256,23,r),medium=dunsfoldNoise(256,8,r),lobes=[];
+  for(let i=0;i<12;i++){const t=i/11,x=43+t*170+(r()-.5)*8,y=57-12*Math.sin(t*Math.PI)+(r()-.5)*8;lobes.push([x,y,19+r()*17,13+r()*14,1])}
+  for(let i=0;i<4;i++){let t=.21+r()*.57;lobes.push([t*256,33+r()*12,16+r()*15,14+r()*14,.88])}
+  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
+   let den=0,top=0;for(const [cx,cy,rx,ry,a] of lobes){const dx=(x-cx)/rx,dy=(y-cy)/ry,d=Math.max(0,1-dx*dx-dy*dy)*a;if(d>den){den=d;top=Math.max(0,-dy)}}
+   const n=fine[y*cw+x],m=medium[y*cw+x],q=Math.max(0,Math.min(1,(den+(n-.5)*.19+(m-.5)*.24-.04)/.28)),edge=Math.min(1,Math.min(x,cw-1-x,y,ch-1-y)/8),alpha=q*q*(3-2*q)*edge*edge*(3-2*edge),light=Math.max(0,Math.min(1,(.88-y/ch)*1.30+top*.23+(n-.5)*.14));
+   const k=(y*cw+x)*4;im.data[k]=174+80*light;im.data[k+1]=187+64*light;im.data[k+2]=204+44*light;im.data[k+3]=Math.round(alpha*244)
+  }
+  bc.putImageData(im,0,0);return b;
+ }
+ const banks=[[26,174,178,54],[210,132,210,70],[455,172,172,53],[660,142,235,69],[882,191,195,48],[365,210,110,31],[110,215,90,26],[755,211,112,29]];
+ for(let i=0;i<banks.length;i++){const [x,y,ww,hh]=banks[i],cloud=puffBank(1009+i*719);for(const shift of [0,-w,w])ctx.drawImage(cloud,x+shift,y,ww,hh)}
+ const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.mapping=THREE.EquirectangularReflectionMapping;return texture;
+}
+function dunsfoldContactShadows(THREE,scene,rows){
+ if(!rows.length)return;
+ const c=dunsfoldCanvas(128),ctx=c.getContext('2d'),gr=ctx.createRadialGradient(64,64,4,64,64,64);
+ for(const [x,a] of [[0,.52],[.30,.44],[.58,.27],[.80,.08],[1,0]])gr.addColorStop(x,'rgba(24,29,26,'+a+')');
+ ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);
+ const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.63,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const result=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat,rows.length),o=new THREE.Object3D();
+ for(let i=0;i<rows.length;i++){const [x,y,z,w,d,a]=rows[i];o.position.set(x,y,z);o.rotation.set(-Math.PI/2,0,a);o.scale.set(w,d,1);o.updateMatrix();result.setMatrixAt(i,o.matrix)}
+ result.instanceMatrix.needsUpdate=true;result.name='Dunsfold baked contact shadows';scene.add(result);
 }
 export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  const M=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness,flatShading:true});
- const asphalt=M(0x53585a),runway=M(0x6b6e6d),apron=M(0x8b8d85),darkPatch=M(0x4e5354),pale=M(0xe5e3d4),yellow=M(0xd8c240),rubber=M(0x202525),concrete=M(0xb4b3a7),roof=M(0x777b73),cream=M(0xd1d2c6),glass=M(0x384c54),black=M(0x21282c),red=M(0xb33b37),blue=M(0x233c62),silver=M(0xaab1b4);
+ const runway=M(0x77736e),apron=M(0x99958a),darkPatch=M(0x4c4945),pale=M(0xe8e5db),yellow=M(0xd7b83e),rubber=M(0x242525),concrete=M(0xaaa79d),roof=M(0x747c72),cream=M(0xc3c5b9),glass=M(0x33474e),black=M(0x21282c),red=M(0xb33b37),blue=M(0x233c62),silver=M(0xaab1b4);
  const airfieldTexture=dunsfoldAsphaltTexture(THREE);runway.map=airfieldTexture.clone();runway.map.repeat.set(4,32);runway.map.needsUpdate=true;apron.map=airfieldTexture.clone();apron.map.repeat.set(4,7);apron.map.needsUpdate=true;
- const baseBox=new THREE.BoxGeometry(1,1,1),planeGeo=new THREE.PlaneGeometry(1,1),cyl=new THREE.CylinderGeometry(1,1,1,10),obstacles=[];
- // Soft British summer clouds: a single instanced static draw call.
- const cloudGeo=new THREE.SphereGeometry(1,12,8),cloudMat=new THREE.MeshBasicMaterial({color:0xe3e9e9});
- const cloud=new THREE.InstancedMesh(cloudGeo,cloudMat,32),pose=new THREE.Object3D();let cloudCount=0;
- for(const [X,Y,Z,S] of [[-245,75,-260,1.0],[-82,85,-310,1.1],[140,92,-325,.90],[310,72,-210,1.05],[-310,64,110,.85],[185,86,290,1.1],[-90,106,270,.85],[360,91,110,1.0]]){
-  for(let j=0;j<4;j++){pose.position.set(X+(j-1.5)*15*S,Y+Math.sin(j*1.3)*2*S,Z+(j%2)*6*S);pose.scale.set(19*S,(3.8+Math.sin(j*2)*1.2)*S,10*S);pose.updateMatrix();cloud.setMatrixAt(cloudCount++,pose.matrix)}
+ const marking=dunsfoldMarkingTexture(THREE),markWhite=M(0xf0ede4),markYellow=M(0xe1bc3d);markWhite.map=marking;markYellow.map=marking;
+ const grassTex=dunsfoldGrassTexture(THREE),fieldTex=grassTex.clone();fieldTex.repeat.set(2,2);fieldTex.needsUpdate=true;
+ const baseBox=new THREE.BoxGeometry(1,1,1),planeGeo=new THREE.PlaneGeometry(1,1),cyl=new THREE.CylinderGeometry(1,1,1,10),obstacles=[],shadowRows=[];
+ const shadow=(x,z,w,d,a=0,y=-.315)=>shadowRows.push([x,y,z,w,d,a]);
+ // Only Dunsfold calls this function. Keep the engine's normal renderer,
+ // adaptive resolution and existing lights. A baked sky is the background.
+ scene.background=dunsfoldSky(THREE);
+ if(scene.fog){scene.fog.color.set(0xc2d2db);scene.fog.near=245;scene.fog.far=740}
+ for(const o of scene.children){
+  if(o.isHemisphereLight){o.color.set(0xdce8f4);o.groundColor.set(0x8a835c);o.intensity=1.48}
+  if(o.isDirectionalLight){o.color.set(0xffe6bb);o.intensity=2.58;o.position.set(-125,105,62)}
+  if(o.isMesh&&o.material){
+   const hex=o.material.color?.getHex?.();
+   if(o.geometry?.type==='PlaneGeometry'&&o.geometry.parameters?.width===1000){o.material.color.set(0x78944b);o.material.map=grassTex;o.material.needsUpdate=true}
+   if(hex===0x5e6261){o.material.color.set(0x706b68);o.material.map=airfieldTexture;o.material.needsUpdate=true}
+   if(hex===0xfff2d5){o.material.color.set(0xf0ede4);o.material.map=marking;o.material.needsUpdate=true}
+  }
  }
- cloud.count=cloudCount;cloud.instanceMatrix.needsUpdate=true;scene.add(cloud);
-
  const rnd=i=>{const x=Math.sin(i*127.1+33.7)*43758.5453;return x-Math.floor(x)};
  const safeSamples=Array.from({length:420},(_,i)=>frame(i/420).p);
  const safe=(x,z,r)=>safeSamples.every(p=>(p.x-x)**2+(p.z-z)**2>(width/2+r)**2);
  function box(x,y,z,w,h,d,m,yaw=0){const o=mesh(baseBox,m,x,y,z);o.scale.set(w,h,d);o.rotation.y=yaw;return o}
- function plane(x,z,w,d,m,yaw=0,y=-.14){const o=mesh(planeGeo,m,x,y,z);o.scale.set(w,d,1);o.rotation.x=-Math.PI/2;o.rotation.z=yaw;return o}
+ function plane(x,z,w,d,m,yaw=0,y=-.14){const surface=m===pale?markWhite:m===yellow?markYellow:m;const o=mesh(planeGeo,surface,x,y,z);o.scale.set(w,d,1);o.rotation.x=-Math.PI/2;o.rotation.z=yaw;return o}
  function strip(a,b,w,m,y=-.19){
   const [x,z]=dunsfoldWorld(...a),[X,Z]=dunsfoldWorld(...b),len=Math.hypot(X-x,Z-z),ang=Math.atan2(X-x,Z-z);
   return plane((x+X)/2,(z+Z)/2,w,len,m,ang,y);
@@ -109,7 +200,7 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  }
  function lettering(text,x,z,w,d,yaw=0,bg=null,color='#f0eddd'){
   const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d');if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,256,128)}else ctx.clearRect(0,0,256,128);
-  ctx.font='bold 90px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,128,66,240);
+  ctx.font='bold 90px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,128,66,240);ctx.globalCompositeOperation='destination-out';ctx.fillStyle='rgba(0,0,0,.28)';for(let i=0;i<340;i++){const r=dunsfoldRand(i+201);ctx.fillRect(r()*256,r()*128,.5+r()*1.8,.5+r()*2)}ctx.globalCompositeOperation='source-over';
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
   const o=new THREE.Mesh(planeGeo,mat);o.position.set(x,.015,z);o.rotation.x=-Math.PI/2;o.rotation.z=yaw;o.scale.set(w,d,1);scene.add(o);return o
  }
@@ -118,11 +209,11 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  for(let i=0;i<10;i++){const [x,z]=at(s,s.L*.59+i*9,10);plane(x,z,.3,7,yellow,s.ang,-.035)}
  // Green English grass and broad mown strips, rather than the default desert
  // cacti, coastal rocks or city. Subtle bands follow airfield orientation.
- const grassTones=[M(0x7c9a52),M(0x75964f),M(0x7b9850),M(0x7d9954)];
+ const grassTones=[M(0x789447),M(0x739047),M(0x79934a),M(0x7c954a)];for(const m of grassTones)m.map=fieldTex;
  for(let ix=-6;ix<=6;ix++)for(let iz=-4;iz<=4;iz++){
   const x=ix*58,z=iz*54;
   if(!safe(x,z,32))continue;
-  plane(x,z,55,50,grassTones[(ix+iz+32)%4],.04,-.39);
+  plane(x,z,56,52,grassTones[(ix+iz+32)%4],.035,-.39);
  }
  // Painted course arrows and racing route cues on the airport pavement,
  // especially important at the Chicago / Follow Through crossing.
@@ -144,7 +235,7 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
    const rowColour=DUNSFOLD_TYRE_LAYOUT.findIndex(w=>w.name===stack.name)%tyreDark.length;
    const o=mesh(tyreGeo,tyreDark[rowColour],x,.30+j*.62,z);o.rotation.x=Math.PI/2;
   }
-  obstacles.push({x,z,radius:1.45});
+  obstacles.push({x,z,radius:1.45});shadow(x+.45,z-.25,4.4,3.8,0,-.024);
  }
  // Period photographs show narrow red-and-white painted/low kerbs, not
  // continuous F1-style guardrails. Mark the important corner apexes only.
@@ -184,35 +275,74 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
   }
  }
  // Three clusters of original broadleaf trees around the actual wooded margins.
- const trunkGeo=new THREE.CylinderGeometry(.45,.65,5,6),leafGeo=new THREE.IcosahedronGeometry(1,1),leafMats=[M(0x3a633b),M(0x487444),M(0x5a8045)],trunkMat=M(0x655643);
+ const trunkGeo=new THREE.CylinderGeometry(.45,.65,5,6),leafGeo=new THREE.IcosahedronGeometry(1,1),leafMats=[new THREE.MeshStandardMaterial({color:0x446e35,roughness:1,flatShading:false}),new THREE.MeshStandardMaterial({color:0x577b39,roughness:1,flatShading:false}),new THREE.MeshStandardMaterial({color:0x6e8948,roughness:1,flatShading:false})],trunkMat=M(0x655643);
  const clusters=[[111,142,76,48,110],[274,140,52,30,53],[520,122,70,35,60],[532,550,66,34,75],[748,545,80,34,90],[74,369,18,80,65]];
  let seed=0;
  for(const [px,py,rx,rz,count] of clusters)for(let i=0;i<count;i++){
   let a=rnd(++seed)*Math.PI*2,radius=Math.sqrt(rnd(seed+101)),[x,z]=dunsfoldWorld(px+Math.cos(a)*radius*rx,py+Math.sin(a)*radius*rz),sc=.72+rnd(seed+13)*.65;if(!safe(x,z,5*sc))continue;
   const trunk=mesh(trunkGeo,trunkMat,x,2.1*sc-.4,z);trunk.scale.set(sc,sc,sc);
-  for(let layer=0;layer<2;layer++){const o=mesh(leafGeo,leafMats[(seed+layer)%3],x+(rnd(seed+layer+41)-.5)*1.5,4.4*sc+layer*2.2*sc,z);o.scale.set((3.45-layer*.7)*sc,(3.35-layer*.65)*sc,(3.25-layer*.4)*sc)}
-  obstacles.push({x,z,radius:.65*sc});
+  for(let layer=0;layer<2;layer++){const o=mesh(leafGeo,leafMats[(seed+layer)%3],x+(rnd(seed+layer+41)-.5)*1.5,4.4*sc+layer*2.2*sc,z);o.scale.set((3.45-layer*.7)*sc,(3.35-layer*.65)*sc,(3.25-layer*.4)*sc);o.rotation.y=2*Math.PI*rnd(seed+layer+314)}
+  obstacles.push({x,z,radius:.65*sc});shadow(x+1.8*sc,z-.8*sc,7.5*sc,6.0*sc,.2,-.31);
  }
- // Continuous distant Surrey woodland silhouette. Flat terrain remains
- // open near the airfield itself; the perimeter trees are a single
- // instanced mesh with per-tree colour variation, not hundreds of draws.
+ // Layered gentle Surrey hills with mown fields and wooded hedgerows.
+ // The inner flat airfield is untouched. This whole terrain is visual,
+ // beyond the collision corridor, one fixed mesh and one forest instance.
  {
-  const geo=new THREE.IcosahedronGeometry(1,0),mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),forest=new THREE.InstancedMesh(geo,mat,240),o=new THREE.Object3D();let k=0;
-  const colors=[0x3d6039,0x466d40,0x507447,0x527848,0x3e6740];
-  for(const [a,b,step] of [[[-350,-238],[355,-238],12],[[349,-238],[349,238],12],[[350,238],[-350,238],12],[[-350,238],[-350,-238],12]]){
-   const len=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.ceil(len/step);
-   for(let j=0;j<count&&k<240;j++){let t=j/count,x=a[0]+(b[0]-a[0])*t+(rnd(k+531)-.5)*15,z=a[1]+(b[1]-a[1])*t+(rnd(k+977)-.5)*15;
-    const h=8+5*rnd(k+350),w=7+5*rnd(k+781);o.position.set(x,h*.61-.5,z);o.rotation.y=rnd(k+123)*Math.PI;o.scale.set(w,h,w*.86);o.updateMatrix();forest.setMatrixAt(k,o.matrix);forest.setColorAt(k,new THREE.Color(colors[k%colors.length]));k++;
+  const N=96,levels=[0,.22,.46,.70,1.0,1.4],pos=[],col=[],uv=[],idx=[];
+  const H=(r,a)=>{const amp=Math.min(1,r*2.4);return -.46+amp*(7+11*(.5+.5*Math.sin(a*3+.7))+9*(.5+.5*Math.cos(a*5-1.4)))*(1.1+r*.65)+8*r*Math.sin(a*2+2.4)**2};
+  const X=(r,a)=>Math.cos(a)*(315+245*r),Z=(r,a)=>Math.sin(a)*(208+207*r);
+  const palette=[0x718d46,0x8d9b51,0x839a56,0x6f8e47,0x92a25b].map(c=>new THREE.Color(c)),field=new THREE.Color(),nearColor=new THREE.Color(0x78944b);
+  for(let k=0;k<levels.length;k++)for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,r=levels[k],x=X(r,a),z=Z(r,a),y=k===0?-.46:H(r,a);
+   pos.push(x,y,z);uv.push(x/40,z/40);const patch=Math.floor(i/7)+k*3;field.copy(palette[(patch+5)%palette.length]);if(k===0)field.copy(nearColor);else field.lerp(nearColor,.2);col.push(field.r,field.g,field.b);
+  }
+  for(let k=0;k<levels.length-1;k++)for(let i=0;i<N;i++){let a=k*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx.push(a,c,b,b,c,d)}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(idx);geometry.computeVertexNormals();
+  const hillMap=grassTex.clone();hillMap.repeat.set(1,1);hillMap.needsUpdate=true;
+  const hills=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,map:hillMap,roughness:1,side:THREE.DoubleSide}));hills.name='Dunsfold distant rolling Surrey farmland';scene.add(hills);
+  // A baked woodland cluster silhouette on inward-facing and crossed
+  // distant quads. Irregular overlapping leaf crowns, shaded trunks and
+  // sunlit foliage read as trees rather than large polygon rocks; one batch.
+  const foliage=document.createElement('canvas');foliage.width=256;foliage.height=128;
+  const ctx=foliage.getContext('2d'),random=dunsfoldRand(1963);
+  function crown(x,y,rx,ry){
+   for(let i=0;i<34;i++){
+    const a=random()*Math.PI*2,r=Math.sqrt(random())*.8,xx=x+Math.cos(a)*r*rx,yy=y+Math.sin(a)*r*ry,l=9+random()*10;
+    const gr=ctx.createRadialGradient(xx-l*.28,yy-l*.35,1,xx,yy,l);
+    gr.addColorStop(0,'#839759');gr.addColorStop(.46,'#576f39');gr.addColorStop(1,'#344c2b');
+    ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(xx,yy,l,l*(.80+random()*.25),0,0,Math.PI*2);ctx.fill();
    }
   }
-  forest.count=k;forest.instanceMatrix.needsUpdate=true;if(forest.instanceColor)forest.instanceColor.needsUpdate=true;scene.add(forest);
+  for(const [x,y,r,hh] of [[41,51,35,46],[96,38,47,57],[157,49,41,51],[216,53,33,41]]){
+   ctx.fillStyle='#544a32';ctx.fillRect(x-2,y+9,5,117-y-9);
+   const gr=ctx.createRadialGradient(x-r*.27,y-hh*.27,1,x,y,hh*1.18);
+   gr.addColorStop(0,'#7e9450');gr.addColorStop(.50,'#536c38');gr.addColorStop(1,'#33472b');
+   ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(x,y,r,hh*.70,0,0,Math.PI*2);ctx.fill();crown(x,y,r,hh*.72);
+  }
+  const map=new THREE.CanvasTexture(foliage);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;
+  const geo=new THREE.PlaneGeometry(1,1),mat=new THREE.MeshStandardMaterial({map,alphaTest:.45,roughness:1,side:THREE.DoubleSide}),forest=new THREE.InstancedMesh(geo,mat,280),o=new THREE.Object3D();let count=0;
+  const colors=[0xd4dfb4,0xf5ebc6,0xc2d0b5,0xe3e6c9,0xd0dfbd];
+  for(const [r,n] of [[.28,64],[.58,46],[.93,30]])for(let i=0;i<n;i++){
+   const a=(i+.23*rnd(i+77*n))/n*Math.PI*2,rr=r+(rnd(count+531)-.5)*.05,hh=11+3*rnd(count+350),ww=33+9*rnd(count+781),x=X(rr,a),z=Z(rr,a);
+   for(const offset of [0,.7]){
+    o.position.set(x,H(rr,a)+hh*.42,z);o.rotation.y=Math.atan2(-x,-z)+offset;
+    o.scale.set(ww,hh,1);o.updateMatrix();forest.setMatrixAt(count,o.matrix);forest.setColorAt(count,new THREE.Color(colors[Math.floor(count/2)%colors.length]));count++;
+   }
+  }
+  forest.count=count;forest.instanceMatrix.needsUpdate=true;if(forest.instanceColor)forest.instanceColor.needsUpdate=true;forest.name='Dunsfold layered woodland hedges';scene.add(forest);
  }
  // Airfield hangars and the low Top Gear studio/pit precinct behind Gambon.
+ const sheet=dunsfoldSheetTexture(THREE),hangarWall=M(0xc1c2b3),hangarRoof=M(0x7a8273);hangarWall.map=sheet;hangarRoof.map=sheet;
+ function pitchedRoof(w,d,h){
+  const x=w/2+.6,z=d/2+.6,b=h-.4,r=b+1.75;
+  const vertices=[[-x,b,-z],[0,r,-z],[x,b,-z],[-x,b,z],[0,r,z],[x,b,z]],faces=[[0,3,4,1],[1,4,5,2],[0,1,2],[3,5,4]];
+  const pos=[],uv=[];for(const f of faces)for(let i=1;i<f.length-1;i++){for(const j of [f[0],f[i],f[i+1]]){const q=vertices[j];pos.push(...q);uv.push((q[0]+x)/(2*x),(q[2]+z)/(2*z))}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
+ }
  function hangar(px,py,w,d,h,yaw=0){
   const [x,z]=dunsfoldWorld(px,py);
   if(!safe(x,z,Math.hypot(w,d)*.43))return;
-  box(x,h/2-.4,z,w,h,d,cream,yaw);
-  const ridge=box(x,h+.05,z,w+1.2,1.15,d+1.1,roof,yaw);
+  box(x,h/2-.4,z,w,h,d,hangarWall,yaw);
+  const ridge=mesh(pitchedRoof(w,d,h),hangarRoof,x,0,z);ridge.rotation.y=yaw;shadow(x+2,z-1,w+7,d+7,yaw,-.30);
   const nx=Math.sin(yaw),nz=Math.cos(yaw);
   box(x+nx*(d/2+.06),h*.43-.4,z+nz*(d/2+.06),w*.78,h*.82,.12,glass,yaw);
   for(let i=-3;i<=3;i++){const lx=Math.cos(yaw)*i*w*.105,lz=-Math.sin(yaw)*i*w*.105;box(x+nx*(d/2+.14)+lx,h*.43-.4,z+nz*(d/2+.14)+lz,.28,h*.83,.14,silver,yaw)}
@@ -245,22 +375,23 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  // Procedurally model the iconic retired white four-engined jumbo,
  // complete with cockpit glazing, upper-deck hump, swept wings, tail,
  // engine nacelles and landing gear. Park it on subsidiary taxiway, not on racing line.
+ const aircraftBody=new THREE.MeshStandardMaterial({color:0xf2efe7,roughness:.55,metalness:.04,flatShading:false}),aircraftMetal=new THREE.MeshStandardMaterial({color:0xb7bbc0,roughness:.39,metalness:.12,flatShading:false}),aircraftGlass=new THREE.MeshStandardMaterial({color:0x354c61,roughness:.31,metalness:.05,flatShading:false});
  function jet(px,py,heading,scale=1){
-  const [x,z]=dunsfoldWorld(px,py),g=new THREE.Group();g.position.set(x,-.36,z);g.rotation.y=heading;g.scale.setScalar(scale);scene.add(g);
+  const [x,z]=dunsfoldWorld(px,py),g=new THREE.Group();g.position.set(x,-.36,z);g.rotation.y=heading;g.scale.setScalar(scale);scene.add(g);shadow(x+1.6,z-.8,11*scale,55*scale,heading,-.205);shadow(x+1.4,z-.8,43*scale,15*scale,heading,-.204);
   const own=(geo,m,X,Y,Z,rx=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(X,Y,Z);o.rotation.set(rx,0,rz);g.add(o);return o};
   const ringData=[[-25,.06,4.6],[-23,.75,4.55],[-18,2.0,4.2],[-11,2.65,4.1],[2,2.67,4.1],[10,2.79,4.15],[15,2.68,4.35],[20,2.36,4.4],[23,1.62,4.45],[25,.5,4.45],[25.5,.02,4.45]];
   let v=[],ids=[],N=20;
   for(const [Z,R,Y] of ringData)for(let i=0;i<N;i++){const a=i*Math.PI*2/N,hump=Z>1&&Z<22&&Math.sin(a)>0?1.0*Math.sin(Math.PI*(Z-1)/21)*Math.sin(a)**2:0;v.push(R*Math.cos(a),Y+R*Math.sin(a)+hump,Z)}
   for(let j=0;j<ringData.length-1;j++)for(let i=0;i<N;i++){const a=j*N+i,b=j*N+(i+1)%N,c=a+N,d=b+N;ids.push(a,b,c,b,d,c)}
-  let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(ids);geo.computeVertexNormals();own(geo,pale,0,0,0);
+  let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(ids);geo.computeVertexNormals();own(geo,aircraftBody,0,0,0);
   function wing(points,col,dy=.18){let verts=[],ind=[];for(const h of [-dy,dy])for(const [X,Y,Z] of points)verts.push(X,Y+h,Z);let n=points.length;for(let i=1;i<n-1;i++){ind.push(0,i+1,i,n,n+i,n+i+1)}for(let i=0;i<n;i++){let j=(i+1)%n;ind.push(i,j,n+i,j,n+j,n+i)}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));o.setIndex(ind);o.computeVertexNormals();own(o,col,0,0,0)}
   for(const side of [-1,1]){
-   wing([[side*2.3,3.5,6],[side*19.7,4.7,-8],[side*21,4.8,-13],[side*7,3.5,-8],[side*2.3,3.5,-4]],cream,.32);
-   wing([[side*.9,5.0,-15],[side*7.8,5.8,-20],[side*8.5,5.8,-23],[side*1,5.0,-22]],cream,.21);
-   for(const [X,Z] of [[side*7.2,0],[side*13.4,-5]]){own(new THREE.CylinderGeometry(1.15,1.12,4.3,12),silver,X,2.6,Z,Math.PI/2);own(new THREE.CylinderGeometry(.92,.92,.16,14),black,X,2.6,Z+2.19,Math.PI/2);own(new THREE.CylinderGeometry(.25,.24,.18,8),silver,X,2.6,Z+2.3,Math.PI/2);own(baseBox,cream,X,3.5,Z,0).scale.set(.55,1.2,2.0)}
-   for(let i=0;i<36;i++){const Z=-14+i*1.0;let X=side*(Math.abs(Z)>18?1.9:2.61);own(baseBox,glass,X,5.15,Z).scale.set(.10,.38,.55)}
-   for(let i=0;i<9;i++)own(baseBox,glass,side*1.99,6.45,7+i*1.23).scale.set(.09,.31,.56);
-   for(let k=0;k<4;k++){let o=own(baseBox,glass,side*(.25+k*.44),5.53,23.0-k*.19);o.scale.set(.52,.57,.13);o.rotation.y=side*.3}
+   wing([[side*2.3,3.5,6],[side*19.7,4.7,-8],[side*21,4.8,-13],[side*7,3.5,-8],[side*2.3,3.5,-4]],aircraftBody,.32);
+   wing([[side*.9,5.0,-15],[side*7.8,5.8,-20],[side*8.5,5.8,-23],[side*1,5.0,-22]],aircraftBody,.21);
+   for(const [X,Z] of [[side*7.2,0],[side*13.4,-5]]){own(new THREE.CylinderGeometry(1.15,1.12,4.3,12),aircraftMetal,X,2.6,Z,Math.PI/2);own(new THREE.CylinderGeometry(.92,.92,.16,14),black,X,2.6,Z+2.19,Math.PI/2);own(new THREE.CylinderGeometry(.25,.24,.18,8),aircraftMetal,X,2.6,Z+2.3,Math.PI/2);own(baseBox,cream,X,3.5,Z,0).scale.set(.55,1.2,2.0)}
+   for(let i=0;i<36;i++){const Z=-14+i*1.0;let X=side*(Math.abs(Z)>18?1.9:2.61);own(baseBox,aircraftGlass,X,5.15,Z).scale.set(.10,.38,.55)}
+   for(let i=0;i<9;i++)own(baseBox,aircraftGlass,side*1.99,6.45,7+i*1.23).scale.set(.09,.31,.56);
+   for(let k=0;k<4;k++){let o=own(baseBox,aircraftGlass,side*(.25+k*.44),5.53,23.0-k*.19);o.scale.set(.52,.57,.13);o.rotation.y=side*.3}
    // Historic dark blue cheatline along the lower cabin and wheel bogies.
    own(baseBox,blue,side*2.58,3.05,-1).scale.set(.08,.35,37);
    for(const X of [side*2.3,side*5.7])for(const Z of [-5,-8]){own(new THREE.CylinderGeometry(.82,.82,.47,9),rubber,X,.87,Z,0,Math.PI/2);own(baseBox,silver,X,1.7,Z).scale.set(.25,1.8,.25)}
@@ -281,5 +412,6 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  for(let i=0;i<7;i++){const [x,z]=dunsfoldWorld(710+i*13,397+i*5);if(!safe(x,z,3))continue;box(x,.35,z,2.1,1.4,3.0,i%3?concrete:yellow,-1.1);box(x,1.0,z,1.9,.22,2.8,black,-1.1)}
  // Keep the start/finish area sparse and authentic, with a small flag post.
  {const f=frame(0);for(let side of [-1,1]){const p=f.p.clone().addScaledVector(f.normal,side*(width/2+3));if(!safe(p.x,p.z,2))continue;box(p.x,1.6,p.z,.18,3.9,.18,cream);box(p.x,2.9,p.z,1.25,.78,.08,red,Math.atan2(f.tan.x,f.tan.z))}}
+ dunsfoldContactShadows(THREE,scene,shadowRows);
  return obstacles;
 }
