@@ -318,7 +318,7 @@ function installPodiumButton(container,box,t,you,preview){
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
   if(session.opening||session.dispose||!eligible())return;session.opening=true;clearTimeout(session.timer);button.disabled=true;button.textContent='LOADING PODIUM…';
-  try{const {openCupPodium}=await import('./cup-podium.js?v=8');if(!eligible())return;
+  try{const {openCupPodium}=await import('./cup-podium.js?v=9');if(!eligible())return;
    let ended=false;
    const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
    session.seen=true;container.dispatchEvent(new Event('podium-viewed',{bubbles:true}));

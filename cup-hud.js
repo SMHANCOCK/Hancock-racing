@@ -1,4 +1,4 @@
-import {SUNSET_CUP_BADGE} from './tournament-ui.js?v=22';
+import {SUNSET_CUP_BADGE} from './tournament-ui.js?v=23';
 
 // Share the relay's actual round number. No extra poll, clock, canvas render
 // or layout work is required as the round remains constant during gameplay.

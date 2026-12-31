@@ -3777,7 +3777,7 @@ function buildModelY(){
  for(const s of [-1,1])face([deck(2.12,0,s,.013),deck(2.14,.056,s,.013),deck(2.17,.051,s,.013),deck(2.16,0,s,.013)],'#c6d0d6');
  face([deck(2.12,.012,-1,.014),deck(2.12,.012,1,.014),deck(2.19,.006,1,.014),deck(2.19,.006,-1,.014)],'#c6d0d6');
  // Sloping glass cabin: two main side windows, rear quarterlight, dark glass roof.
- const cab=[[-2.20,1.145,.785],[-2.05,1.20,.818],[-1.80,1.315,.831],[-1.52,1.433,.842],[-1.25,1.527,.850],[-.94,1.588,.856],[-.57,1.622,.860],[-.20,1.626,.865],[.16,1.606,.867],[.46,1.558,.865],[.74,1.475,.860],[1.04,1.340,.852],[1.34,1.159,.834],[1.52,1.02,.812]];
+ const cab=[[-2.20,1.145,.785],[-2.05,1.20,.818],[-1.80,1.315,.831],[-1.52,1.433,.842],[-1.25,1.527,.850],[-.94,1.588,.856],[-.57,1.622,.860],[-.20,1.626,.865],[.16,1.606,.867],[.46,1.558,.865],[.74,1.475,.860],[1.04,1.340,.852],[1.34,1.159,.834],[1.45,1.070,.826],[1.54,.988,.817],[1.64,.952,.827]];
  const base=x=>top(x)+.008,roof=x=>station(cab,x),cw=x=>station(cab,x,2),rw=x=>cw(x)-.27*Math.max(0,roof(x)-base(x));
  const cp=(x,t,s,o=0)=>[x,mix(base(x),roof(x)-.041,t),s*(mix(cw(x),rw(x),t)+o)];
  const rp=(x,u,s,o=0)=>[x,roof(x)-.041*u*u+o,s*rw(x)*u];
@@ -3785,7 +3785,7 @@ function buildModelY(){
  // projected onto this envelope after the glass, not separate rounded windows.
  const windowEdges=[[-1.92,1.226,1.226],[-1.80,1.219,1.272],[-1.62,1.209,1.348],[-1.37,1.201,1.458],[-1.08,1.190,1.523],[-.76,1.180,1.565],[-.46,1.169,1.581],[-.16,1.161,1.583],[.16,1.155,1.561],[.46,1.149,1.513],[.74,1.145,1.430],[1.04,1.140,1.295],[1.18,1.140,1.210],[1.265,1.145,1.145]];
  const left=windowEdges[0][0],right=windowEdges.at(-1)[0];
- const cx=uniq([...cab.map(p=>p[0]),...windowEdges.map(p=>p[0]),...Array.from({length:28},(_,i)=>-2.20+3.72*i/27),-1.96,-1.50,-1.40,.52,.62]).filter(x=>x>=-2.20&&x<=1.52);
+ const cx=uniq([...cab.map(p=>p[0]),...windowEdges.map(p=>p[0]),...Array.from({length:28},(_,i)=>-2.20+3.84*i/27),-1.96,-1.50,-1.40,.52,.62,1.43,1.49]).filter(x=>x>=-2.20&&x<=1.64);
  const winY=(x,i)=>clamp(station(windowEdges,x,i),base(x)+.006,roof(x)-.042);
  function windowT(x){
   const h=Math.max(.015,roof(x)-.041-base(x)),lo=(winY(x,1)-base(x))/h,hi=Math.max(lo,(winY(x,2)-base(x))/h),edge=Math.min((hi-lo)*.24,.013/h);
@@ -3796,8 +3796,12 @@ function buildModelY(){
   for(const s of [-1,1]){
    const A=w?windowT(a):[0,1],B=w?windowT(b):[0,1],cols=w?[paint,black,glass,black,paint]:[paint];
    for(let j=0;j<cols.length;j++)face([cp(a,A[j],s),cp(b,B[j],s),cp(b,B[j+1],s),cp(a,A[j+1],s)],cols[j]);
-   const c=(m< -1.50)?glassRear:(m>.62)?glass:glassRoof,band=m>-.1&&m<-.04||m>.52&&m<.62||m>-1.50&&m<-1.40;
-   for(const [u,v] of [[0,.44],[.44,.72],[.72,.87],[.87,.945],[.945,1]])face([rp(a,u,s),rp(b,u,s),rp(b,v,s),rp(a,v,s)],v<=.87?band?black:c:v<=.945?black:paint);
+   const c=m< -1.50?glassRear:m>.62?glass:glassRoof,band=m>-.1&&m<-.04||m>.52&&m<.62||m>-1.50&&m<-1.40;
+   // Painted A-pillar broadens smoothly into the body-colour fender/cowl.
+   // Keep a narrow dark glazing gasket just inside the pillar.
+   const rails=x=>{const t=sm((x-.68)/.80),outer=.945-.082*t;return [0,.44,.69,outer-.060,outer,1]};
+   const ra=rails(a),rb=rails(b);
+   for(let j=0;j<5;j++)face([rp(a,ra[j],s),rp(b,rb[j],s),rp(b,rb[j+1],s),rp(a,ra[j+1],s)],m>=1.43?paint:j===4?paint:j===3||band?black:c);
   }
  }
  for(const s of [-1,1]){
@@ -3846,10 +3850,10 @@ function buildModelY(){
   sl(lower,.018,colorMix(paint,'#d5dfe5',.20),.022);
   sl(lower.map(([x,y])=>[x,y+.016]),.009,colorMix(paint,'#53636d',.25),.024);
   for(const x of [-.89,.11]){const y=top(x)-.109;sl([[x-.10,y],[x+.085,y]],.027,black,.019);sl([[x-.092,y+.008],[x+.076,y+.008]],.007,'#5a6871',.023)}
-  const lo=axles[0]+arch+.001,hi=axles[1]-arch-.001;
+  const lo=axles[0]+arch+.045,hi=axles[1]-arch-.045;
   const sillX=xs.filter(x=>x>lo&&x<hi);sillX.unshift(lo);sillX.push(hi);
   for(let i=0;i<sillX.length-1;i++){
-   const a=sillX[i],b=sillX[i+1];face([side(a,rocker(a)+.004,s,.016),side(b,rocker(b)+.004,s,.016),side(b,rocker(b)+.055,s,.016),side(a,rocker(a)+.055,s,.016)],trim)
+   const a=sillX[i],b=sillX[i+1];face([side(a,rocker(a)+.004,s,.024),side(b,rocker(b)+.004,s,.024),side(b,rocker(b)+.055,s,.024),side(a,rocker(a)+.055,s,.024)],trim)
   }
   for(const a of axles){
    // True concentric arch band in the side silhouette. The fixed body
@@ -3867,9 +3871,14 @@ function buildModelY(){
     }
    }
   }
+  // Integrated mirror sail and the A-pillar/fender/door shut line.
+  const sail=[[1.285,1.143],[1.040,1.145],[1.135,1.250]];
+  face(sail.map(([x,y])=>atY(x,y,s,.017)),black);
+  face([[1.237,1.151],[1.075,1.151],[1.137,1.225]].map(([x,y])=>atY(x,y,s,.022)),'#222a31');
+  curveLine([atY(1.285,1.143,s,.020),atY(1.235,1.092,s,.020),side(1.178,.967,s,.020),side(1.130,.951,s,.020)],.010,seam);
   // Side repeater and mirror with silver/paint housing.
   face([[1.04,.919],[1.21,.916],[1.15,.854]].map(([x,y])=>side(x,y,s,.026)),dark);face([[1.087,.902],[1.171,.902],[1.142,.873]].map(([x,y])=>side(x,y,s,.033)),'#4d5c67');
-  box(1.12,1.193,s*.846,.16,.07,.14,dark);const rings=[[1.00,.079,.083],[1.06,.115,.121],[1.19,.113,.116],[1.24,.064,.065]].map(([x,h,w])=>Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [x,1.237+h*.5*Math.sin(t),s*(.931+w*Math.cos(t))]}));loft(rings,paint,(i,j)=>j>6&&j<10?dark:paint);face(rings[0],'#8297a5');
+  box(1.12,1.193,s*.836,.125,.070,.154,black);const rings=[[1.00,.079,.083],[1.06,.115,.121],[1.19,.113,.116],[1.24,.064,.065]].map(([x,h,w])=>Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [x,1.237+h*.5*Math.sin(t),s*(.931+w*Math.cos(t))]}));loft(rings,paint,(i,j)=>j>6&&j<10?dark:paint);face(rings[0],'#8297a5');
   curveLine([rp(1.40,.13,s,.013),rp(1.29,.55,s,.012),rp(1.23,.65,s,.012)],.010,black);
  }
  // Large dark turbine wheels with fan-like machined surfaces.
