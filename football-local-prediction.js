@@ -1,4 +1,4 @@
-import {predictFootballCar,STEP,FIELD,sanitiseInput} from './online-relay/football-engine.js?v=23';
+import {predictFootballCar,STEP,FIELD,sanitiseInput} from './online-relay/football-engine.js?v=24';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const mix=(a,b,t)=>a+(b-a)*t;

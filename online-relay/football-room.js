@@ -1,3 +1,4 @@
+import {freeVehicleSkinAllowed} from '../vehicle-exclusive-livery.js';
 import {createMatch,makeTeams,matchSnapshot,stepMatch,setInput,neutral,STEP,DURATIONS,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_TEAM_PALETTE,teamColour,numberTeam} from './football-engine.js';
 import {packFootballReplay} from '../football-replay-wire.js';
 import {wirePose} from './wire-pose.js';
@@ -7,7 +8,7 @@ const uid=()=>crypto.randomUUID();
 const choose=arr=>arr.length?arr[crypto.getRandomValues(new Uint32Array(1))[0]%arr.length]:null;
 const validTeam=t=>t==='red'||t==='blue';
 const teamColourVersion=v=>[1,2,3].includes(v)?v:0;
-const validSkin=(skin,car)=>car==='mini'&&skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit'].includes(skin)||typeof skin==='string'&&skin.startsWith('football-')&&skin.endsWith('-kit')&&isWorldCupNation(skin.slice(9,-4))?skin:'';
+const validSkin=(skin,car)=>freeVehicleSkinAllowed(skin,car)?skin:car==='mini'&&skin==='mr-bean-mini'?'mr-bean-mini':['sunset-cup','football-10','football-red-kit','football-blue-kit','football-yellow-kit'].includes(skin)||typeof skin==='string'&&skin.startsWith('football-')&&skin.endsWith('-kit')&&isWorldCupNation(skin.slice(9,-4))?skin:'';
 function config(d={}){const teamSize=d.teamSize??2,duration=d.duration??180;if(![1,2].includes(teamSize)||!DURATIONS.includes(duration))throw Error('Choose a valid team size and match time.');return {teamSize,duration}}
 export class FootballRoom {
  constructor(code,clock=Date.now,d={}){
@@ -111,7 +112,7 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,rosterVersion:[7,8,9,10,11,12].includes(d.rosterVersion)?d.rosterVersion:0,footballTeamColourVersion:teamColourVersion(d.footballTeamColourVersion),accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:validSkin(d.skin,car),car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  this.players.set(key,{id,name,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballTeamColourVersion:teamColourVersion(d.footballTeamColourVersion),accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:validSkin(d.skin,car),car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   if(!this.teamColourSelection()||Object.values(this.teamColours).some(c=>isWorldCupNation(c)&&(!this.countryTeamKits()||!['england','argentina'].includes(c)&&!this.worldCupSupported())))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
@@ -221,6 +222,7 @@ export class FootballRoom {
    if(this.worldCup&&!this.worldCupNationConfirmed)throw Error('The host must confirm a nation first.');
    if([...this.players.values()].some(q=>q.car==='skyline')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to use the Nissan Skyline.');
    if([...this.players.values()].some(q=>q.car==='f40')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<10))throw Error('Everyone must open the latest game link to use the Ferrari F40.');
+   if([...this.players.values()].some(q=>['gt40','shelbygt500','enzo','chiron'].includes(q.car))&&[...this.players.values()].some(q=>(q.rosterVersion??0)<13))throw Error('Everyone must open the latest game link to use the new classic and exotic models.');
    if([...this.players.values()].some(q=>['mclarenf1','veyron','porsche911','countach','etype','db9'].includes(q.car))&&[...this.players.values()].some(q=>(q.rosterVersion??0)<12))throw Error('Everyone must open the latest game link to use the new classic and exotic cars.');
    if([...this.players.values()].some(q=>q.car==='modely')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to use the Tesla Model Y.');
    if([...this.players.values()].some(q=>q.car==='a1')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to use the Audi A1.');

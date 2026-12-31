@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from './three.module.js';
+import {vehicleInfo,VEHICLE_ROSTER,MOTORWAY_VEHICLES,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
+const id='gt40',paint='#87cce2';
+test('1960s Mk I measured body, four spinning wheels and classic details',()=>{
+ const v=vehicleInfo(id);assert.equal(v.name,'Ford GT40 Mk I (1966)');assert.equal(v.length,4.1783);assert.equal(v.color,paint);assert.ok(v.thumb.startsWith('data:image/svg+xml,')&&VEHICLE_ROSTER.includes(v)&&MOTORWAY_VEHICLES.includes(v));
+ const f=rawVehicleFaces(id),p=f.flatMap(x=>x.p);
+ assert.ok(p.every(x=>x.every(Number.isFinite)));assert.ok(Math.abs(Math.max(...p.map(x=>x[1]))-1.0287)<.015);
+ const wheelGroups=[...new Set(f.filter(x=>x.group).map(x=>JSON.stringify(x.group.center)))].map(JSON.parse);
+ assert.equal(wheelGroups.length,4);assert.ok(Math.abs(Math.max(...wheelGroups.map(x=>x[0]))-Math.min(...wheelGroups.map(x=>x[0]))-2.413)<.001);
+ const car=createVehicleVisual(T,id,paint,{}, {animateWheels:true});assert.ok(car.userData.triangleCount<=8500);assert.equal(new Set(car.geometry.getAttribute('hrcWheelIndex').array).size,5);
+ assert.ok(f.filter(x=>x.c==='#dce5d5').length>=50,'front sealed beam covers');assert.ok(f.filter(x=>x.c==='#d44748').length>=30,'two red rear lights');assert.ok(f.filter(x=>x.c==='#435963').length>=25,'rear and quarter glass');
+ assert.ok(!f.some(x=>x.c==='#ef681c'||x.c==='#f4f1df'),'stock no Gulf stripe or roundel');
+ const recolored=rawVehicleFaces(id,'#ab392b');assert.ok(recolored.filter(x=>x.c==='#ab392b').length>600);assert.ok(!recolored.some(x=>x.c==='#ef681c'));
+});
+test('Gulf is optional and GT40-exclusive; roundels plus center and roof stripes, orange wheel centres, no geometry change',()=>{
+ const stock=rawVehicleFaces(id),gulf=rawVehicleFaces(id,'#ab392b',{skin:'gt40-gulf'}),plain=rawVehicleFaces('mclarenf1','#ab392b',{skin:'gt40-gulf'});
+ assert.ok(gulf.some(x=>x.c===paint));assert.ok(gulf.filter(x=>x.c==='#ef681c').length>100);
+ const oranges=gulf.filter(x=>x.group&&x.c==='#ef681c');assert.ok(oranges.length>=24);assert.equal(new Set(oranges.map(x=>x.group)).size,4);
+ const white=gulf.filter(x=>x.c==='#f4f1df');assert.ok(white.length>=160);
+ for(const sign of [-1,1])assert.ok(white.filter(x=>x.p.every(p=>sign*p[2]>.65)).length>=50,'white door roundel');
+ assert.ok(white.filter(x=>x.p.every(p=>p[0]>1)).length>=50,'bonnet roundel');
+ assert.ok(!plain.some(x=>x.c==='#ef681c'||x.c==='#f4f1df'));
+ const m=createVehicleVisual(T,id,paint,{skin:'gt40-gulf'},{animateWheels:true}),n=createVehicleVisual(T,id,paint);
+ assert.ok(m.userData.triangleCount<=8500);assert.ok(m.geometry.boundingBox.getSize(new T.Vector3()).distanceTo(n.geometry.boundingBox.getSize(new T.Vector3()))<1e-5);
+ const team=rawVehicleFaces(id,paint,{skin:'gt40-gulf',teamLivery:true,teamKitId:'england',teamSkin:true,number:2});
+ assert.ok(!team.some(x=>x.c==='#ef681c'||x.c==='#f4f1df'));assert.ok(team.some(x=>x.footballNumber));
+ const ten=rawVehicleFaces(id,paint,{skin:'football-10'});assert.ok(ten.length>stock.length);assert.ok(!ten.some(x=>x.c==='#ef681c'));
+});

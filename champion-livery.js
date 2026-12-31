@@ -1,3 +1,4 @@
+import {FREE_VEHICLE_LIVERY_IDS,isFreeVehicleSkin} from './vehicle-exclusive-livery.js?v=2';
 import {WORLD_CUP_NATION_PAINTS,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,worldCupSkinUnlock,isWorldCupNationalSkin} from './world-cup-rewards.js?v=2';
 // Cosmetic only. Shared by both WebGL and software face rendering.
 export const CHAMPION_SKIN='sunset-cup';
@@ -16,9 +17,9 @@ export const FOOTBALL_KIT_UNLOCK='football-25';
 export const FOOTBALL_KIT_COLOURS=Object.freeze({'football-red-kit':'#e82032','football-blue-kit':'#196de3','football-yellow-kit':'#f1c42b',...Object.fromEntries(Object.entries(WORLD_CUP_NATION_PAINTS).map(([nation,paint])=>['football-'+nation+'-kit',paint]))});
 export const footballKitPaint=skin=>Object.hasOwn(FOOTBALL_KIT_COLOURS,skin)?FOOTBALL_KIT_COLOURS[skin]:null;
 export const footballKitStyle=skin=>footballKitPaint(skin)?skin.slice('football-'.length,-'-kit'.length):null;
-export const LIVERY_SKINS=Object.freeze([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,MR_BEAN_SKIN,ONLINE_CHAMPION_SKIN,...Object.keys(FOOTBALL_KIT_COLOURS)]);
+export const LIVERY_SKINS=Object.freeze([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,MR_BEAN_SKIN,ONLINE_CHAMPION_SKIN,...FREE_VEHICLE_LIVERY_IDS,...Object.keys(FOOTBALL_KIT_COLOURS)]);
 export const validSkin=value=>LIVERY_SKINS.includes(value)?value:'';
-export const skinUnlockFor=skin=>isWorldCupNationalSkin(skin)?worldCupSkinUnlock(skin):footballKitPaint(skin)?FOOTBALL_KIT_UNLOCK:validSkin(skin);
+export const skinUnlockFor=skin=>isFreeVehicleSkin(skin)?'':isWorldCupNationalSkin(skin)?worldCupSkinUnlock(skin):footballKitPaint(skin)?FOOTBALL_KIT_UNLOCK:validSkin(skin);
 const rgb=c=>/^#[0-9a-f]{6}$/i.test(c)?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null;
 function isBodyColour(col,body){
  const a=rgb(col),b=rgb(body);if(!a||!b)return false;

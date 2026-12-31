@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import * as THREE from './three.module.js';
+import {VEHICLE_ROSTER,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
+const id='chiron',car=VEHICLE_ROSTER.find(x=>x.id===id),r=rawVehicleFaces(id);
+assert.ok(car&&car.name==='Bugatti Chiron (2016)');
+assert.equal(car.length,4.544);
+assert.equal(car.color,'#159fe5');
+assert.ok(r.every(f=>f.p.length>=3&&f.p.every(p=>p.every(Number.isFinite))));
+const groups=[...new Set(r.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
+assert.equal(groups.length,4);
+assert.ok(Math.abs(Math.max(...groups.map(g=>g[0]))-Math.min(...groups.map(g=>g[0]))-2.711)<1e-7);
+const m=createVehicleVisual(THREE,id,undefined,undefined,{animateWheels:true}),bounds=m.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
+assert.ok(m.userData.triangleCount<=8500&&m.userData.triangleCount>=6500);
+for(let i=0;i<3;i++)assert.ok(Math.abs(bounds[i]-[1.97936,1.09507,4.13773][i])<.002);
+assert.ok(m.geometry.getAttribute('hrcWheelIndex'));
+assert.ok(r.some(f=>f.group&&f.c===car.color),'blue alloy');
+assert.ok(r.some(f=>f.c==='#111b29'),'secondary dark body');
+assert.ok(r.some(f=>f.c==='#d1dade'),'silver C strip and radiator rim');
+const leds=r.filter(f=>f.c==='#effcff');
+assert.ok(leds.length>=64);
+for(const s of [-1,1])for(let i=0;i<4;i++){
+ const z=s*(.407+i*.108);
+ assert.ok(leds.some(f=>f.p.some(p=>Math.abs(p[2]-z)<.025&&p[0]>2.0)),'distinct projector');
+}
+const bar=r.filter(f=>f.c==='#ff4b56');
+assert.equal(bar.length,20);
+for(let i=0;i<bar.length-1;i++)assert.deepEqual(bar[i].p[1],bar[i+1].p[0],'unbroken rear light strip');
+const repaint=rawVehicleFaces(id,'#dc2424');
+assert.ok(repaint.filter(f=>f.c==='#dc2424').length>750);
+assert.ok(repaint.some(f=>f.c==='#111b29'),'custom primary retained with black rear');
+assert.ok(rawVehicleFaces(id,undefined,{skin:'football-10'}).some(f=>f.c==='#111b29'),'number 10 retains two-tone');
+assert.ok(!rawVehicleFaces(id,undefined,{teamLivery:true,teamKitId:'blue',number:2}).some(f=>f.c==='#111b29'),'team scheme replaces secondary body');
+assert.ok(!rawVehicleFaces(id,undefined,{skin:'sunset-cup'}).some(f=>f.c==='#111b29'),'champion replaces secondary body');
+assert.ok(!rawVehicleFaces(id,undefined,{paintFinish:'gold'}).some(f=>f.c==='#111b29'),'gold replaces secondary body');
+console.log('PASS distinct 2016 Chiron native geometry; wheelbase, animated wheels, eight LEDs, continuous rear bar, repaint and livery override.',{triangles:m.userData.triangleCount,bounds});

@@ -28,7 +28,7 @@ function instance(persist){
  return new Miniflare({
   telemetry:{enabled:false},enableDevRegistry:false,logRequests:false,resourcePersistencePath:persist,
   workers:[{config:{name:'accounts-test',compatibilityDate:'2026-12-01',
-   manifest:{mainModule:'online-relay/fixture.js',modulesRoot:dirname(here),modules:{'online-relay/fixture.js':{type:'esm',contents:fixture},'online-relay/accounts.js':{type:'esm',contents:source},'world-cup-rewards.js':{type:'esm',contents:readFileSync(join(here,'..','world-cup-rewards.js'),'utf8')}}},
+   manifest:{mainModule:'online-relay/fixture.js',modulesRoot:dirname(here),modules:{'online-relay/fixture.js':{type:'esm',contents:fixture},'online-relay/accounts.js':{type:'esm',contents:source},'world-cup-rewards.js':{type:'esm',contents:readFileSync(join(here,'..','world-cup-rewards.js'),'utf8')},'vehicle-exclusive-livery.js':{type:'esm',contents:readFileSync(join(here,'..','vehicle-exclusive-livery.js'),'utf8')}}},
    env:{ACCOUNTS:{type:'durable-object',worker:'accounts-test',exportName:'AccountStore'}},
    exports:{AccountStore:{type:'durable-object',storage:'sqlite'}}
   }}]

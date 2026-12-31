@@ -52,7 +52,7 @@ const limit=(a,max)=>{const l=hyp(a.vx,a.vz);if(l>max){a.vx*=max/l;a.vz*=max/l}}
 const goalSign=t=>direction(t);
 const freshDrift=()=>({drifting:false,driftDirection:0,driftHold:0,driftTwist:0,charge:0,boost:0,overheat:0,liftWindow:0,wasGas:false,skid:0});
 const freshBall=()=>({x:0,z:0,vx:0,vz:0,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
-const dimensions={mclarenf1:[1.9489,0.8615],veyron:[2.0327,0.9060],porsche911:[1.8779,0.7663],countach:[1.8605,0.9051],etype:[2.0236,0.7369],db9:[2.1174,0.9122],modely:[2.1725,.9365],skyline:[2.104,.865],f40:[1.974,.909],a1:[1.82,.856],impreza:[2.02,.88],aygo:[1.70,.77],fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
+const dimensions={gt40:[1.9014,0.8215],shelbygt500:[2.1422,0.8093],enzo:[2.1382,0.9051],chiron:[2.0689,0.9897],mclarenf1:[1.9489,0.8615],veyron:[2.0327,0.9060],porsche911:[1.8717,0.7663],countach:[1.8605,0.9051],etype:[2.0236,0.7369],db9:[2.1174,0.9122],modely:[2.1725,.9365],skyline:[2.104,.865],f40:[1.974,.909],a1:[1.82,.856],impreza:[2.02,.88],aygo:[1.70,.77],fiesta:[1.85,.80],focus:[1.98,.88],sport:[2.12,.9],estate:[2.13,.9],mini:[1.70,.78],clio:[1.82,.84],mg:[1.63,.74],midget:[1.63,.74],mx5:[1.87,.82],mr2:[1.90,.82],zx:[1.84,.82],p406:[2.07,.85],synergy:[2.02,.90],galaxy:[2.11,.91],tiguan:[1.96,.87]};
 export const FOOTBALL_CARS=Object.freeze(Object.keys(dimensions).filter(x=>x!=='mg'));
 function player(p,choices,number){
  const car=FOOTBALL_CARS.includes(p.car)?p.car:'fiesta',team=p.team==='blue'?'blue':'red',dim=dimensions[car];

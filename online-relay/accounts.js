@@ -1,3 +1,4 @@
+import {isFreeVehicleSkin,freeVehicleSkinAllowed} from '../vehicle-exclusive-livery.js';
 import {validLaunchOffset} from './circuit-launch-evidence.js';
 import {scrypt,pbkdf2} from 'node:crypto';
 import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,WORLD_CUP_NATION_UNLOCKS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
@@ -12,9 +13,9 @@ const SKIN_ENTITLEMENTS=new Map([
  ['sunset-cup','sunset-cup'],['football-10','football-10'],
  ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],[WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_ONLINE_CHAMPION],...WORLD_CUP_NATIONAL_SKINS.map(skin=>[skin,worldCupSkinUnlock(skin)])
 ]);
-const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
+const skinUnlocked=(skin,unlocks,car)=>freeVehicleSkinAllowed(skin,car)|| (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
 const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,F40_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5,SKYLINE_UNLOCK_OVERTAKES=100,MODEL_Y_UNLOCK_LAUNCHES=20;
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9','gt40','shelbygt500','enzo','chiron']);
 const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10'],['f40','circuit-gp-wins-10'],['skyline','motorway-overtakes-100'],['modely','circuit-launch-boosts-20']]);
 const carUnlocked=(car,unlocks)=>CARS.has(car)&&(!CAR_ENTITLEMENTS.has(car)||unlocks.includes(CAR_ENTITLEMENTS.get(car)));
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
@@ -379,12 +380,13 @@ export class AccountStore{
   return this.transaction(()=>{
    const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);
    const profile=this.profile(row),current=profile.garage,g={...current,...data};
-   if(g.car!=='mini'&&g.skin==='mr-bean-mini'&&!Object.hasOwn(data,'skin'))g.skin='default';
-   if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard'].includes(g.skin)&&!SKIN_ENTITLEMENTS.has(g.skin)))fail('Choose valid garage settings.');
+   if(((g.car!=='mini'&&g.skin==='mr-bean-mini')||(isFreeVehicleSkin(g.skin)&&!freeVehicleSkinAllowed(g.skin,g.car)))&&!Object.hasOwn(data,'skin'))g.skin='default';
+   if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard'].includes(g.skin)&&!SKIN_ENTITLEMENTS.has(g.skin)&&!isFreeVehicleSkin(g.skin)))fail('Choose valid garage settings.');
    if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='modely'?'Complete 20 successful circuit start boosts to unlock the Tesla Model Y.':g.car==='skyline'?'Overtake 100 vehicles in a single Motorway Mayhem run to unlock the Nissan Skyline.':g.car==='f40'?'Win ten circuit Grand Prix races (online or offline) to unlock the Ferrari F40.':g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
    if(!['standard','metallic',GOLD_PAINT_FINISH].includes(g.paintFinish))fail('Choose a valid paint finish.');
    if(g.paintFinish===GOLD_PAINT_FINISH&&!profile.unlocks.includes(WORLD_CUP_GOLD_UNLOCK))fail('Win the World Cup to unlock gold paint.',403);
    if(g.paintFinish==='metallic'&&!profile.unlocks.includes('metallic-paint'))fail('Complete five online races to unlock metallic paint.',403);
+   if(isFreeVehicleSkin(g.skin)&&!freeVehicleSkinAllowed(g.skin,g.car))fail('This livery is only available for its original car.',403);
    if(g.skin==='sunset-cup'&&!profile.unlocks.includes(g.skin))fail('Win the Sunset Cup to unlock that skin.',403);
    if(g.skin==='mr-bean-mini'&&g.car!=='mini')fail('The Mr Bean livery can only be used on the Mini.',403);
    if(g.skin==='mr-bean-mini'&&!profile.unlocks.includes('mr-bean-mini'))fail('Finish last in five online circuit races to unlock the Mr Bean livery.',403);

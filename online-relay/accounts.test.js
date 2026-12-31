@@ -404,14 +404,27 @@ test('authenticated solo GP launch timing bounds, dedupe, rate and mode isolatio
  assert.equal((await verifyAccount(f.env,token)).circuitLaunchBoosts,1);
  }finally{f.close()}
 });
-test('six new ordinary cars persist as account favourites with no secret reward requirement',async()=>{
+test('ten new ordinary cars persist as account favourites with no secret reward requirement',async()=>{
  const f=fixture();try{
   const a=await register(f,'ExoticGarageQA');
-  for(const car of ['mclarenf1','veyron','porsche911','countach','etype','db9']){
+  for(const car of ['mclarenf1','veyron','porsche911','countach','etype','db9','gt40','shelbygt500','enzo','chiron']){
    const result=await f.call('save',{token:a.token,profile:{car,color:'#aabbcc'}});
    assert.equal(result.status,200,car);assert.equal(result.profile.garage.car,car);
    const saved=await verifyAccount(f.env,a.token);assert.equal(saved.garage.car,car);
   }
   assert.equal((await f.call('save',{token:a.token,profile:{car:'modely'}})).status,403,'Tesla still requires unlock');
+ }finally{f.close()}
+});
+test('free car-specific reference liveries persist across account sign-in and cannot be assigned to another model',async()=>{
+ const f=fixture();try{
+  const a=await register(f,'CarLiveryQA');
+  for(const [car,skin] of [['gt40','gt40-gulf'],['veyron','veyron-black-orange'],['veyron','veyron-blue-black'],['mini','mini-rally-26'],['porsche911','porsche-carrera-green']]){
+   const result=await f.call('save',{token:a.token,profile:{car,skin}});
+   assert.equal(result.status,200,car+' '+skin);assert.equal(result.profile.garage.skin,skin);
+   assert.equal((await verifyAccount(f.env,a.token)).garage.skin,skin);
+   assert.equal((await f.call('save',{token:a.token,profile:{car:'mx5',skin}})).status,403);
+   const moved=await f.call('save',{token:a.token,profile:{car:'mx5'}});
+   assert.equal(moved.status,200);assert.equal(moved.profile.garage.skin,'default');
+  }
  }finally{f.close()}
 });

@@ -10,7 +10,7 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function roadExtra(s){const t=part(s),shoulder=2.85*Math.min(smooth((t-180)/85),smooth((940-t)/75)),edge=-ROAD-shoulder,center=sharedRampCenter(s),connected=((t>=40&&t<465)||(t>=625&&t<1470))&&center+LANE*.5>=edge-.12;return shoulder+(connected?Math.max(0,edge-(center-LANE*.5)):0)}
 function onPavedRoad(r){return !r.stationary&&Math.abs(r.x)<=ROAD+roadExtra(r.s)}
 const closingAhead=(s,l)=>l===0&&[0,28,55,90].some(d=>closes(s+d));
-const lengthByModel={mclarenf1:4.287,veyron:4.462,porsche911:4.147,countach:4.14,etype:4.463,db9:4.697,modely:4.79,mini:3.05,fiesta:3.95,focus:4.35,estate:4.8,sport:4.55,zx:4.07,clio:3.75,synergy:4.45,galaxy:4.65,p406:4.6,mx5:3.95,mr2:4.17,tiguan:4.5,midget:3.5,a1:3.973};
+const lengthByModel={gt40:4.1783,shelbygt500:4.74,enzo:4.702,chiron:4.544,mclarenf1:4.287,veyron:4.462,porsche911:4.147,countach:4.14,etype:4.463,db9:4.697,modely:4.79,mini:3.05,fiesta:3.95,focus:4.35,estate:4.8,sport:4.55,zx:4.07,clio:3.75,synergy:4.45,galaxy:4.65,p406:4.6,mx5:3.95,mr2:4.17,tiguan:4.5,midget:3.5,a1:3.973};
 export const MOTORWAY_BOT_PROFILES=Object.freeze([
  {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:62.0,reaction:.13,look:142,aggression:.64},
  {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:64.0,reaction:.12,look:132,aggression:.95},

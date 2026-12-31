@@ -1,9 +1,10 @@
+import {freeVehicleSkinAllowed,isFreeVehicleSkin} from '../vehicle-exclusive-livery.js';
 // Shared game room logic mirrored from Hancock Racing v19.027 (garage-transport.js).
 import {MotorwayRoomContacts} from './motorway-room-contact.js';
 import {CircuitRoomContacts} from './circuit-room-contact.js';
 import {wirePose} from './wire-pose.js';
 import {REWARD_SKINS} from './account-membership.js';
-const roomSkin=(skin,car)=>REWARD_SKINS.has(skin)&&(skin!=='mr-bean-mini'||car==='mini')?skin:'';
+const roomSkin=(skin,car)=>(freeVehicleSkinAllowed(skin,car)||REWARD_SKINS.has(skin))&&(skin!=='mr-bean-mini'||car==='mini')?skin:'';
 const roomPaint=value=>value==='metallic'||value==='gold'?value:'standard';
 const CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
@@ -11,7 +12,7 @@ export function createOnlineCode(){return Array.from(crypto.getRandomValues(new 
 const TRACKS=new Set(['sunset','london','cliff','motorway','football']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const worldCupEntry=d.track==='football'&&d.worldCupEntry===true,maxPlayers=worldCupEntry?2:d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'||d.track==='football'?1:d.laps,maxPlayers,worldCupEntry}}
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9','gt40','shelbygt500','enzo','chiron']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 const liveryPaint=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#ffffff';
 function miniLivery(car,d={}){return car==='mini'?{roofColor:liveryPaint(d.roofColor),stripeColor:liveryPaint(d.stripeColor)}:{}}
@@ -23,7 +24,7 @@ function profile(d){
 // Shared player construction also makes integrated football joins safely
 // returnable to a racing lobby without changing the player's identity.
 export function createRacePlayer(d,slot,now,id=randomId()){
- return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+ return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null;this.motorwayContactState=new MotorwayRoomContacts();this.circuitContactState=new CircuitRoomContacts()}
@@ -100,6 +101,7 @@ export class Room {
    }
    if([...this.players.values()].some(v=>v.car==='skyline')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to race the Nissan Skyline.');
    if([...this.players.values()].some(v=>v.car==='f40')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<10))throw Error('Everyone must open the latest game link to race the Ferrari F40.');
+   if([...this.players.values()].some(v=>(['gt40','shelbygt500','enzo','chiron'].includes(v.car)||isFreeVehicleSkin(v.skin)))&&[...this.players.values()].some(v=>(v.rosterVersion??0)<13))throw Error('Everyone must open the latest game link to race the new classic and exotic models.');
    if([...this.players.values()].some(v=>['mclarenf1','veyron','porsche911','countach','etype','db9'].includes(v.car))&&[...this.players.values()].some(v=>(v.rosterVersion??0)<12))throw Error('Everyone must open the latest game link to race the new classic and exotic cars.');
    if([...this.players.values()].some(v=>v.car==='modely')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to race the Tesla Model Y.');
    if([...this.players.values()].some(v=>v.car==='a1')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to race the Audi A1.');

@@ -14,3 +14,13 @@ test('1973 Carrera RS longhood blueprint proportions, ducktail and working anima
  assert.ok(a.filter(f=>f.c==='#394d55').length>20);assert.ok(a.filter(f=>f.c==='#b32528').length>10);
  assert.ok(a.filter(f=>f.c===v.color&&f.p.some(p=>p[0]<-1.65&&p[1]>.9)).length>10);
 });
+test('Carrera lamps sit within sculpted wing and broad tapered wraparound rear lighting',()=>{
+ const fs=rawVehicleFaces('porsche911'),front=fs.filter(f=>f.c==='#b1c2c5'),rear=fs.filter(f=>f.c==='#d38a28'&&f.p.every(p=>p[0]<-1.70));
+ assert.ok(front.length>=48);
+ const pt=front.flatMap(f=>f.p),xMin=Math.min(...pt.map(p=>p[0])),xMax=Math.max(...pt.map(p=>p[0]));
+ assert.ok(xMin>1.65&&xMax<2.15);assert.ok(xMax-xMin<.43);
+ assert.ok(pt.every(p=>p[1]>.60&&p[1]<.86&&Math.abs(p[2])>.48&&Math.abs(p[2])<.74));
+ assert.ok(rear.length>=24);assert.ok(rear.some(f=>f.p.some(p=>Math.abs(p[2])>.75&&p[0]>-2.02)));
+ // Rear marker continuity uses side-return vertices rather than a second isolated square.
+ assert.ok(rear.some(f=>Math.max(...f.p.map(p=>p[0]))-Math.min(...f.p.map(p=>p[0]))>.015));
+});

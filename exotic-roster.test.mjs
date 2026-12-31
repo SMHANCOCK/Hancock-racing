@@ -13,8 +13,8 @@ import {permittedCar} from './online-relay/account-membership.js';
 const ids=['mclarenf1','veyron','porsche911','countach','etype','db9'];
 const brands=['mclaren','bugatti','porsche','lamborghini','jaguar','aston'];
 test('six new cars are ordinary selectable road models with unique roster entries',()=>{
- assert.equal(VEHICLE_ROSTER.length,27);assert.equal(MOTORWAY_VEHICLES.length,26);
- assert.equal(new Set(VEHICLE_ROSTER.map(v=>v.id)).size,27);
+ assert.equal(VEHICLE_ROSTER.length,31);assert.equal(MOTORWAY_VEHICLES.length,30);
+ assert.equal(new Set(VEHICLE_ROSTER.map(v=>v.id)).size,31);
  for(const id of ids){
   assert.equal(vehicleInfo(id).id,id);assert.ok(vehicleInfo(id).thumb);
   assert.ok(MOTORWAY_VEHICLES.some(v=>v.id===id));assert.ok(FOOTBALL_CARS.includes(id));

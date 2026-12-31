@@ -5,6 +5,7 @@ const stub=`
 const CHAMPION_SKIN='sunset-cup',FOOTBALL_TEN_SKIN='football-10',FOOTBALL_KIT_UNLOCK='football-25';
 const WORLD_CUP_ONLINE_CHAMPION='world-cup-online-champion',WORLD_CUP_NATION_PAINTS={},worldCupNationName=v=>v,worldCupNationUnlock=v=>v,hasCosmeticUnlock=v=>globalThis.beanTestAccount?.unlocks.includes(v),localWorldCupUnlocks=()=>[],localWorldCupGarage=()=>({}),rememberLocalWorldCupGarage=()=>{};
 const validSkin=v=>typeof v==='string'?v:'',skinUnlockFor=v=>v;
+const isFreeVehicleSkin=()=>false,freeVehicleSkinAllowed=()=>false;
 const currentAccount=()=>globalThis.beanTestAccount,saveAccountProfile=p=>globalThis.beanTestSaved.push(p);
 const ownedPaintFinish=()=> 'standard',canSelectVehicle=()=>true,selectableVehicleId=v=>v,revealVehicleTile=()=>true;
 const VEHICLE_ROSTER=[{id:'mini'},{id:'fiesta'}],vehicleInfo=id=>({color:'#dddddd'}),validPaint=(v,f)=>v||f,miniLivery=(id,source)=>({...source});`;

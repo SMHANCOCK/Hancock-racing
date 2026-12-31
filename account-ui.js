@@ -1,8 +1,9 @@
+import {freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
 import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=5';
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=6';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=40';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=41';
 import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=13';
-import {skinUnlockFor} from './champion-livery.js?v=5';
+import {skinUnlockFor} from './champion-livery.js?v=6';
 
 import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=10';
 
@@ -166,7 +167,7 @@ function favouritePreview(id,body,livery){
 function favouriteDetails(p){
  const saved={...(p.garage||{}),...localWorldCupGarage(p)},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
  const body=validPaint(allowed?saved.color:null,car.color),livery=miniLivery(id,allowed?saved:{});
- if(!hasCosmeticUnlock(skinUnlockFor(livery.skin),true,p)||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;
+ if(!freeVehicleSkinAllowed(livery.skin,id)&&(!hasCosmeticUnlock(skinUnlockFor(livery.skin),true,p)||livery.skin==='mr-bean-mini'&&id!=='mini'))delete livery.skin;
  if(livery.paintFinish==='gold'?!hasCosmeticUnlock('world-cup-gold',true,p):!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
  return {id,car,body,livery};
 }

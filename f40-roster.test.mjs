@@ -3,7 +3,7 @@ import {VEHICLE_ROSTER,vehicleInfo,rawVehicleFaces,createVehicleVisual} from './
 import {readFileSync} from 'node:fs';
 test('Ferrari F40 original compact model, correct dimensions, 4 tail lamps, triple exhaust, 4 animateable wheels',()=>{
  const v=vehicleInfo('f40'),stock=rawVehicleFaces(v.id),custom=rawVehicleFaces(v.id,'#4e6bce');
- assert.equal(v.name,'Ferrari F40 (1987)');assert.equal(v.color,'#dc202b');assert.equal(v.length,4.358);assert.equal(VEHICLE_ROSTER.length,27);
+ assert.equal(v.name,'Ferrari F40 (1987)');assert.equal(v.color,'#dc202b');assert.equal(v.length,4.358);assert.equal(VEHICLE_ROSTER.length,31);
  assert.ok(stock.length>2000);assert.equal(stock.length,custom.length);
  for(let i=0;i<stock.length;i++){assert.deepEqual(stock[i].p,custom[i].p);assert.ok(stock[i].p.flat().every(Number.isFinite));if(stock[i].c===v.color)assert.equal(custom[i].c,'#4e6bce')}
  const mesh=createVehicleVisual(THREE,v.id,v.color,{}, {animateWheels:true}),b=mesh.geometry.boundingBox.getSize(new THREE.Vector3());

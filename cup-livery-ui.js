@@ -1,13 +1,14 @@
+import {isFreeVehicleSkin,freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
 import {WORLD_CUP_NATION_PAINTS,WORLD_CUP_ONLINE_CHAMPION,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
 import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=5';
-import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=5';
+import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=6';
 import {currentAccount,saveAccountProfile} from './account-client.js?v=6';
-import {ownedPaintFinish} from './paint-finish-ui.js?v=18';
+import {ownedPaintFinish} from './paint-finish-ui.js?v=19';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=13';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=40';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=41';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 const BEAN_SKIN='mr-bean-mini';
-export function ownedSkin(value,id,allowLocal=true){const skin=validSkin(value);return skin&&(skin!==BEAN_SKIN||id==='mini')&&hasCosmeticUnlock(skinUnlockFor(skin),allowLocal)?skin:''}
+export function ownedSkin(value,id,allowLocal=true){const skin=validSkin(value);if(isFreeVehicleSkin(skin))return freeVehicleSkinAllowed(skin,id)?skin:'';return skin&&(skin!==BEAN_SKIN||id==='mini')&&hasCosmeticUnlock(skinUnlockFor(skin),allowLocal)?skin:''}
 export function ownedLivery(id,source={},allowLocal=true){const result=miniLivery(id,source);delete result.skin;delete result.paintFinish;const skin=ownedSkin(source?.skin,id,allowLocal),finish=ownedPaintFinish(source?.paintFinish,allowLocal);if(skin)result.skin=skin;if(finish!=='standard')result.paintFinish=finish;return result}
 export function accountGarage(allowLocal=true){
  const a=currentAccount();if(!a)return null;
@@ -47,6 +48,11 @@ export function watchCupAccount({get,apply,available,refresh=()=>{}}){
 // Add new reward designs here; the garage control and list are data-driven.
 export const GARAGE_LIVERIES=Object.freeze([
  Object.freeze({id:'',title:'Standard',description:'Original paint',swatch:'standard'}),
+ Object.freeze({id:'porsche-carrera-green',title:'Carrera RS Green',description:'White body, green Carrera stripes and matching Fuchs alloys',swatch:'porsche-carrera-green',vehicle:'porsche911'}),
+ Object.freeze({id:'mini-rally-26',title:'Monte Carlo Rally No. 26',description:'Red and cream rally Mini, gold wheels and number 26',swatch:'mini-rally-26',vehicle:'mini'}),
+ Object.freeze({id:'gt40-gulf',title:'Gulf No. 6',description:'Classic powder blue and orange racing colours',swatch:'gt40-gulf',vehicle:'gt40'}),
+ Object.freeze({id:'veyron-black-orange',title:'Black & Orange',description:'Satin black body, orange accents and alloys',swatch:'veyron-black-orange',vehicle:'veyron'}),
+ Object.freeze({id:'veyron-blue-black',title:'Blue & Black',description:'Bugatti blue body, black contrast panels and blue alloys',swatch:'veyron-blue-black',vehicle:'veyron'}),
  Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',requirement:'Win the Sunset Cup online to unlock',swatch:'sunset',unlock:CHAMPION_SKIN}),
  Object.freeze({id:WORLD_CUP_ONLINE_CHAMPION,title:'World Cup Elite',description:'Won the World Cup online',requirement:'Win the online World Cup to unlock',swatch:'world-cup-elite',unlock:WORLD_CUP_ONLINE_CHAMPION}),
  Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',requirement:'Score 10 online football goals to unlock',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
@@ -83,6 +89,13 @@ export function installCupSkinControl(parent,getDraft,onChange,allowLocal=()=>tr
  #vehiclePicker .cupLiverySwatch[data-design="football-germany"]{background:linear-gradient(0deg,#ffce00 33%,#dd0000 33% 67%,#17191c 67%)}
  #vehiclePicker .cupLiverySwatch[data-design="football-portugal"]{background:linear-gradient(90deg,#046a38 40%,#a81925 40%)}
  #vehiclePicker .cupLiverySwatch[data-design^="football-"]::after{content:'1';display:grid;place-items:center;width:40%;max-width:25px;aspect-ratio:1;border-radius:50%;background:#fffdf1;color:#171c22;font:900 clamp(9px,1.8vh,14px)/1 Arial,sans-serif}
+ #vehiclePicker .cupLiverySwatch[data-design="porsche-carrera-green"]{background:linear-gradient(0deg,#fffdf4 0 23%,#187d33 23% 44%,#fffdf4 44%)}
+ #vehiclePicker .cupLiverySwatch[data-design="mini-rally-26"]{display:grid;place-items:center;background:linear-gradient(0deg,#cc2029 0 72%,#fff8e8 72%)}
+ #vehiclePicker .cupLiverySwatch[data-design="mini-rally-26"]::after{content:"26";display:grid;place-items:center;width:50%;aspect-ratio:1;background:#fff8e8;color:#262626;font:900 12px/1 Arial,sans-serif}
+ #vehiclePicker .cupLiverySwatch[data-design="gt40-gulf"]{display:grid;place-items:center;background:linear-gradient(90deg,#88c8e7 0 39%,#ef7622 39% 61%,#88c8e7 61%)}
+ #vehiclePicker .cupLiverySwatch[data-design="gt40-gulf"]::after{content:'6';display:grid;place-items:center;width:52%;max-width:26px;aspect-ratio:1;background:#fff;border-radius:50%;color:#101316;font:900 12px/1 Arial,sans-serif}
+ #vehiclePicker .cupLiverySwatch[data-design="veyron-black-orange"]{background:linear-gradient(0deg,#f46a11 0 35%,#151c20 35%)}
+ #vehiclePicker .cupLiverySwatch[data-design="veyron-blue-black"]{background:linear-gradient(110deg,#1596dd 0 65%,#15191f 65%)}
  #vehiclePicker .cupLiverySwatch[data-design="mr-bean"]{background:linear-gradient(0deg,#e7f000 0 64%,#171a1c 64% 100%)}
  #vehiclePicker .cupLiverySwatch[data-design="world-cup-elite"]{background:url(menu-assets/world-cup-online-champion.svg) center/contain no-repeat,#171a20;border-color:#cc9f37}
  #vehiclePicker .cupLiverySwatch[data-design="sunset"]{background:linear-gradient(90deg,#c69731 0 23%,#ffe6a0 23% 25%,#202329 25% 40%,#ffe6a0 40% 42%,#c69731 42% 58%,#ffe6a0 58% 60%,#202329 60% 75%,#ffe6a0 75% 77%,#c69731 77%)}
