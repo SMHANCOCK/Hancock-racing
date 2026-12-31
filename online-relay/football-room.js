@@ -1,5 +1,6 @@
 import {createMatch,makeTeams,matchSnapshot,stepMatch,setInput,neutral,STEP,DURATIONS,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_TEAM_PALETTE,teamColour,numberTeam} from './football-engine.js';
 import {packFootballReplay} from '../football-replay-wire.js';
+import {wirePose} from './wire-pose.js';
 import {Room,createRacePlayer} from './room-state.js';
 import {WorldCupSeries,isWorldCupNation} from './world-cup.js';
 const uid=()=>crypto.randomUUID();
@@ -113,11 +114,14 @@ export class FootballRoom {
   if(!this.teamColourSelection()||Object.values(this.teamColours).some(c=>isWorldCupNation(c)&&(!this.countryTeamKits()||!['england','argentina'].includes(c)&&!this.worldCupSupported())))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
- snapshot(key,knownReplayTick=null,compact=false,ballPathSince=null,compactReplay=false){
+ snapshot(key,knownReplayTick=null,compact=false,ballPathSince=null,compactReplay=false,localPrediction=false){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
   const match=this.match?matchSnapshot(this.match,knownReplayTick,{compact,ballPathSince}):null;
   if(compactReplay&&match?.replay){const packed=packFootballReplay(match.replay);if(packed){match.replayPacked=packed;delete match.replay}}
+  // An opting-in receiver gets only its own complete drive state. This is
+  // read-only and never a position claim from the browser.
+  if(localPrediction&&match?.phase==='play'){const c=this.match.cars.find(c=>c.id===me.id);if(c){const {id,hl,hw,driftDirection,driftHold,driftTwist,liftWindow,wasGas,input}=c;match.localDrive=wirePose({id,hl,hw,driftDirection,driftHold,driftTwist,liftWindow,wasGas,input})}}
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    exhibitionCoop:this.exhibitionCoop,worldCupSupported:this.worldCupSupported(),worldCupAvailable:this.worldCupAvailable(),...(this.worldCup?{worldCup:{...this.worldCup.snapshot({compact:this.phase==='match'}),started:this.worldCupStarted}}:{}),teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
@@ -164,7 +168,7 @@ export class FootballRoom {
     if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<(d.compactReplay===1?750:350))known=replay.tick;
     else {p.replayRound=this.round;p.replaySentTick=replay.tick;p.replaySentAt=now;}
    }
-   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match',d.ballPathSince,d.compactReplay===1);
+   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match',d.ballPathSince,d.compactReplay===1,d.localPrediction===1);
   }
   if(action==='continue'){
    if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');

@@ -331,6 +331,15 @@ function drive(c,u,dt,elite=null){
  c.vx=fx*v+sx*lateral;c.vz=fz*v+sz*lateral;limit(c,d.boostSpeed);
  c.x+=c.vx*dt;c.z+=c.vz*dt;carWalls(c);
 }
+// Render-only single-car prediction. The browser simulates the same drive
+// law on a private copy, with no ball/car contacts, score or input writes.
+export function predictFootballCar(car,input,seconds){
+ const dim=dimensions[car.car]||dimensions.fiesta,c={...freshDrift(),...car,hl:dim[0],hw:dim[1],bot:false,input:sanitiseInput(input)};
+ let left=clamp(Number.isFinite(seconds)?seconds:0,0,.20);
+ while(left>1e-8){const dt=Math.min(STEP,left);drive(c,c.input,dt);left-=dt}
+ return c;
+}
+
 function carWalls(c){
  const [fx,fz]=forward(c),[sx,sz]=side(c),ex=Math.abs(fx)*c.hl+Math.abs(sx)*c.hw,ez=Math.abs(fz)*c.hl+Math.abs(sz)*c.hw;
  const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D}=FIELD;
