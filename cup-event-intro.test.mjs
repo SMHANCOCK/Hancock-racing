@@ -20,8 +20,8 @@ test('All three modes use the shared pre-countdown card and server start timing'
  const f=n=>readFileSync(n,'utf8');
  const circuit=f('garage-client.js'),road=f('motorway-mayhem.html'),football=f('car-football.js');
  assert.match(circuit,/cupIntro.update\(state.room,seconds,state.active&&!state.finished\)/);
- assert.match(road,/cupIntro.update\(onlineRoom,countdown,online\)/);
- assert.match(football,/cupIntro.update\(room,s.phase==='countdown'\?s.phaseTime:0,mode==='online'&&screen==='match'\)/);
+ assert.match(road,/cupIntro.update\(offlineMotorwayRoom\|\|onlineRoom,countdown,online\|\|!!offlineMotorwayCup\)/);
+ assert.match(football,/cupIntro.update\(room,s.phase==='countdown'\?s.phaseTime:0,\(mode==='online'\|\|!!offlineFootballCup\)&&screen==='match'\)/);
  assert.match(f('online-relay/worker.js'),/if\(msg.action==='start'\)this.room.cupIntroSeconds=this.tournament\?3:0/);
  assert.match(f('online-relay/room-state.js'),/12000:4500\+1000\*\(this.cupIntroSeconds\|\|0\)/);
  assert.match(f('online-relay/football-room.js'),/this.match.phaseTime\+=this.cupIntroSeconds\|\|0/);

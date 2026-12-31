@@ -1,0 +1,69 @@
+/* Grand Prix is now a catalogue: one exhibition plus each registered Cup. */
+#gpModePicker[hidden]{display:none!important}
+#gpModePicker{position:fixed;inset:0;z-index:85;display:grid;place-items:center;padding:max(7px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#101a26e8;color:#28292b;overflow:auto}
+.gpModePanel{width:min(95vw,1450px);max-height:96dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(130deg,#e7e2d7,#faf5ea);border:1px solid #b9b1a2;border-top:5px solid #b50d20;border-radius:9px;padding:clamp(8px,2vw,28px);box-shadow:0 13px 45px #0009}
+.gpModePanel header{display:flex;align-items:center;gap:clamp(8px,1.6vw,20px);margin:0 0 clamp(7px,2vh,20px);color:#292a2c}
+.gpModePanel header img{width:clamp(36px,10vh,72px);height:auto;border-radius:50%}
+.gpModePanel header div{flex:1}.gpModePanel header small{font:800 clamp(8px,1.15vw,15px) Arial;letter-spacing:.1em;color:#736c61}
+.gpModePanel h1,.gpModePanel h2{font:700 italic clamp(25px,6.9vh,52px)/1 'Hancock Heritage',Impact,sans-serif;text-transform:uppercase;margin:0;color:#272728}
+#gpModeBack{font:800 clamp(10px,1.4vw,16px) Arial;background:#26272b;border:1px solid #25262b;color:white;border-radius:5px;padding:8px 12px;box-shadow:none;min-height:32px}
+.gpModeCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:clamp(8px,1.3vw,22px)}
+.gpModeCard{min-width:0;display:block;padding:0!important;background:#fffaf0!important;color:#272728!important;border:1px solid #b7ad9e!important;border-radius:7px;overflow:hidden;text-align:left;box-shadow:0 4px 12px #362b1c24;white-space:normal}
+.gpModeCard .gpArt{height:clamp(112px,44vh,400px);background-position:center;background-size:cover;display:grid;place-items:center}
+.gpModeCard .gpArt img{height:78%;width:55%;object-fit:contain;filter:drop-shadow(0 4px 8px #000a)}
+.gpModeCard .gpDetail{position:relative;display:grid;gap:4px;border-top:4px solid #b50d20;padding:clamp(8px,1.4vw,18px);padding-right:clamp(55px,12vw,145px)}
+.gpModeCard[data-cup] .gpDetail{border-color:#c29c42}
+.gpModeCard small{font:800 clamp(8px,1vw,13px) Arial;color:#7b6953;letter-spacing:.06em}
+.gpModeCard h2{font-size:clamp(24px,5.6vh,42px)}
+.gpModeCard p{margin:0;color:#5b554b;font:600 clamp(10px,1.15vw,16px) Arial}
+.gpModeCard .gpCta{position:absolute;right:clamp(6px,1vw,14px);top:50%;transform:translateY(-50%);padding:clamp(6px,1vw,12px);background:#b50d20;color:white;font:800 clamp(11px,1.3vw,17px) Arial;border-radius:4px}
+.gpModeCard[data-cup] .gpCta{background:#b18b39;color:#191a20}
+#lanDialog.offlineCupMode .lanBadge .lanNetworkIcon,#lanDialog.offlineCupMode .lanNetworkIcon,#lanDialog.offlineCupMode .lanHostNetworkIcon{display:none!important}
+#lanDialog.offlineCupMode #lanBadge{min-width:0}
+#lanDialog.offlineCupMode #lanBadge .lanBadgeText{display:block!important}
+@media(orientation:portrait){.gpModeCards{grid-template-columns:1fr}.gpModeCard .gpArt{height:clamp(130px,24vh,260px)}}
+/* Keep progression buttons on screen when the animated Cup table appears. */
+#lanDialog.offlineCupMode.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanBody{min-height:0;overflow:hidden}
+#lanDialog.offlineCupMode.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanResults{display:flex;height:100%;min-height:0;overflow:hidden;flex-direction:column}
+#lanDialog.offlineCupMode.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultMeta{display:none}
+#lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults:not([hidden]){flex:1;min-height:0;overflow:auto}
+#lanDialog.offlineCupMode.lanResultsScreen .lanResultFooter{flex:none}
+#lanDialog.offlineCupMode .lanResultBrand{background:#192431;border-radius:5px;padding:3px;max-width:36px;justify-self:center}
+@media(orientation:landscape) and (max-height:450px){
+ #lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults .hrc-tournament{padding:6px;gap:4px}
+ #lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults .hrc-tour-brand img{width:30px;height:30px}
+ #lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults .hrc-tour-heading{font-size:clamp(19px,4.8vh,31px)}
+ #lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults .hrc-tour-row:not(.head){min-height:29px;padding:3px 5px}
+}
+/* Motorway always uses portrait on mobile, but desktop landscape also needs
+   room for all four rivals and the standings button. */
+@media(orientation:landscape) and (max-height:500px){
+ body.offlineCupMotorway #overlay.resultsOverlay #result.motorwayResults{width:min(97vw,1100px)!important;padding:5px 9px!important;gap:4px!important}
+ body.offlineCupMotorway #overlay #result .resultLogoBar img{width:31px!important;height:31px!important}
+ body.offlineCupMotorway #overlay #result .resultCard{min-height:0!important;gap:4px!important;padding:4px 8px!important}
+ body.offlineCupMotorway #overlay #result .resultHeading{gap:2px!important}
+ body.offlineCupMotorway #overlay #result .resultKicker{font-size:10px!important}
+ body.offlineCupMotorway #overlay #result .resultTitleRow h2{font-size:clamp(23px,6.5vh,34px)!important}
+ body.offlineCupMotorway #overlay #result .resultReason{font-size:10px!important}
+ body.offlineCupMotorway #overlay #result .resultStats{gap:6px!important}
+ body.offlineCupMotorway #overlay #result .resultStat{min-height:35px!important;padding:4px 6px!important}
+ body.offlineCupMotorway #overlay #result .resultStatLabel{font-size:10px!important;line-height:1.05!important}
+ body.offlineCupMotorway #overlay #result .resultStat .raceIcon{width:16px;height:16px}
+ body.offlineCupMotorway #overlay #result .resultStat b{font-size:23px!important}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults{gap:2px}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .onlineRow{min-height:31px!important;padding:2px 5px}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultHead{min-height:19px!important}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults canvas.carResultThumb{height:26px}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultDriver{gap:1px}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultDriver strong{font-size:11px}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultDriver span{font-size:9px}
+ body.offlineCupMotorway #overlay #result .recordNotice{font-size:9px!important;margin:0!important}
+ body.offlineCupMotorway #overlay #result .resultActions{gap:4px!important}
+ body.offlineCupMotorway #overlay #result .resultActions button{min-height:30px!important;font-size:12px!important;padding:4px 8px!important}
+}
+@media(orientation:landscape) and (max-height:500px){
+ body.offlineCupMotorway #overlay #result .resultLogoBar img{width:26px!important;height:26px!important}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultRow{min-height:28px!important}
+ body.offlineCupMotorway #overlay #onlineScores.motorwayCarResults .carResultRank{font-size:22px!important}
+ body.offlineCupMotorway #overlay #result .resultLogoBar{margin:0!important;padding:0!important}
+}
