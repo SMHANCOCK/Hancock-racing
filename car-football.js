@@ -1,16 +1,16 @@
-import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=2';
+import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=3';
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,renderWorldCupLineup,renderWorldCupNationPicker,nextWorldCupNation,worldCupLabel,nationLabel} from './world-cup-ui.js?v=4';
 import {renderFootballResults,renderFootballChampions,renderResultScore,teamInk} from './football-presentation.js?v=1';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=3';
 import {installCircuitTouch} from './circuit-touch.js?v=2';
-import {createCupHud} from './cup-hud.js?v=8';
-import {createCupEventIntro} from './cup-event-intro.js?v=7';
+import {createCupHud} from './cup-hud.js?v=9';
+import {createCupEventIntro} from './cup-event-intro.js?v=8';
 import {syncRoomAccountRewards,showLocalWorldCupRewards} from './account-rewards-ui.js?v=8';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=6';
 import {accountToken,currentAccount} from './account-client.js?v=4';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=20';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium} from './tournament-ui.js?v=21';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=36';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=11';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
@@ -49,7 +49,7 @@ const offlineFootballCup=offlineEntry?activeOfflineCup('football',entryParams):n
 const staleFootballCup=offlineEntry?staleOfflineCupEntry('football',entryParams):null;if(staleFootballCup)location.replace(cupHubURL(staleFootballCup.cup,staleFootballCup.view));
 function leaveFootballCup(view='lobby'){if(!offlineFootballCup)return false;if(offlineFootballCup.phase==='event'&&view==='lobby')retryOfflineCup(offlineFootballCup);saveOfflineCup(offlineFootballCup);location.assign(cupHubURL(offlineFootballCup,view));return true}
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19156';
+const mainVersion='19157';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -676,6 +676,7 @@ function advanceFootballTournament(){
  if(!room?.tournament||returnRequested||transitioning)return;
  if(screen==='results'&&footballCupResults.stage(room)==='event'){footballCupResults.reveal(room);paintResultReturn(room);return}
  if(!room.host)return;
+ if(screen==='results'&&openPendingCupPodium($('footballTournamentStandings')))return;
  const t=room.tournament;
  if(!['results','complete'].includes(t.phase)||room.serverTime+Math.max(0,performance.now()-roomReceivedAt)<t.nextAt)return;
  returnRequested=true;if(screen==='lobby'){lobbyKey='';paintLobby()}else paintResultReturn(room);
@@ -688,10 +689,11 @@ function paintFootballTournamentResult(s){
   show('rematch',false);$('rematch').disabled=true;show('resultBack',true);$('resultBack').disabled=false;$('resultBack').textContent='VIEW CUP STANDINGS ›';
   status('resultInfo','Full time · Cup standings in '+footballCupResults.seconds(s)+'s');return true;
  }
+ $('footballTournamentStandings').dataset.podiumFooter=String(!!s.host);
  renderTournamentStandings($('footballTournamentStandings'),t,s.you,footballCupPreview(s));show('resultPlayers',false);show('resultProgress',false);
  show('rematch',false);$('rematch').disabled=true;show('resultBack',s.host);
  const seconds=Math.max(0,Math.ceil((t.nextAt-s.serverTime-Math.max(0,performance.now()-roomReceivedAt))/1000));
- $('resultBack').disabled=returnRequested||seconds>0;$('resultBack').textContent=returnRequested?'RETURNING…':t.finished?'FINISH TOURNAMENT':'NEXT EVENT ›';
+ $('resultBack').disabled=returnRequested||seconds>0;$('resultBack').textContent=returnRequested?'RETURNING…':t.finished?(pendingCupPodium($('footballTournamentStandings'))?'VIEW PODIUM ›':'FINISH TOURNAMENT'):'NEXT EVENT ›';
  status('resultInfo',s.host?(seconds?'Standings locked · '+seconds+'s':t.finished?'Tournament complete. Return to the main lobby.':'Continue to the next event when ready.'):'Waiting for host to '+(t.finished?'finish the tournament.':'continue to the next event.'));
  return true;
 }

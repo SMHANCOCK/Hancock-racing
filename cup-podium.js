@@ -1,4 +1,4 @@
-import {createPodiumSunset,addPodiumGroundConfetti,GOLD_CONFETTI_TONES} from './cup-podium-sunset.js?v=1';
+import {createPodiumSunset,addPodiumGroundConfetti,GOLD_CONFETTI_TONES} from './cup-podium-sunset.js?v=2';
 // Sunset Cup awards ceremony. Everything here is lazy and scoped to its open dialog.
 export function podiumPositions(awards){
  const order=[2,1,3],sorted=[...awards].sort((a,b)=>order.indexOf(a.rank)-order.indexOf(b.rank)||String(a.id).localeCompare(String(b.id)));
@@ -11,6 +11,14 @@ function styles(){
  const s=make('style');s.id='cupPodiumStyle';s.textContent=`
  .cupPodium{padding:0;border:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;background:#1b303c;color:#fff4df;font-family:system-ui,sans-serif;overflow:hidden;isolation:isolate}
  .cupPodium::backdrop{background:#151c20}
+ .cupPodiumLoading{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:radial-gradient(ellipse at center,#353028,#121b26 75%);color:#fff4dc;padding:20px}
+ .cupPodiumLoading[hidden]{display:none}
+ .cupPodiumLoading img{width:clamp(74px,24vmin,142px);height:auto}
+ .cupPodiumLoading strong{font:italic 900 clamp(22px,6vmin,44px)/1.1 'Hancock Heritage',system-ui,sans-serif}
+ .cupPodiumLoading span{font:700 clamp(11px,2.5vmin,16px)/1.3 system-ui,sans-serif;color:#e8d4ae}
+ .cupPodiumLoading i{height:5px;width:70px;border-radius:8px;background:#efc65f;animation:podiumLoadingPulse 1s ease-in-out infinite alternate}
+ @keyframes podiumLoadingPulse{from{transform:scaleX(.5);opacity:.45}to{transform:scaleX(1);opacity:1}}
+ @media(prefers-reduced-motion:reduce){.cupPodiumLoading i{animation:none}}
  .cupPodiumWorld{position:absolute;inset:0;overflow:hidden}
  .cupPodiumWorld>canvas{display:block;width:100%;height:100%}
  .cupPodiumHeader{z-index:2;position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
@@ -34,7 +42,8 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
  styles();const slots=podiumPositions(awards),dialog=make('dialog','cupPodium');dialog.setAttribute('aria-label','Sunset Cup podium ceremony');
  const world=make('div','cupPodiumWorld'),labels=make('div','cupPodiumLabels'),header=make('header','cupPodiumHeader'),brand=make('div','cupPodiumBrand'),logo=make('img'),heading=make('div','cupPodiumHeading'),close=make('button','cupPodiumClose','VIEW FINAL STANDINGS →');
  logo.src=badge;logo.alt='Sunset Cup';heading.append(make('small','','HANCOCK RACING CO.'));heading.append(document.createTextNode('PODIUM CEREMONY'));brand.append(logo,heading);header.append(brand,close);
- dialog.append(world,labels,header,make('div','cupPodiumFooter','SUNSET CUP  •  CHAMPIONSHIP COMPLETE'));document.body.append(dialog);
+ const loading=make('div','cupPodiumLoading'),loadingLogo=make('img');loadingLogo.src=badge;loadingLogo.alt='Sunset Cup';loading.setAttribute('role','status');loading.append(loadingLogo,make('strong','','PREPARING THE PODIUM'),make('span','','Loading Sunset Raceway and the winning cars…'),make('i'));
+ dialog.append(world,labels,header,make('div','cupPodiumFooter','SUNSET CUP  •  CHAMPIONSHIP COMPLETE'),loading);document.body.append(dialog);
  let closed=false,frame=0,renderer=null,scene=null,ro=null,observer=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let mediaChanged=null,visibilityChanged=null;
  function dispose(){
@@ -43,7 +52,8 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   renderer?.dispose();renderer?.forceContextLoss();window.removeEventListener('pagehide',dispose);dialog.remove();document.body.classList.remove('cup-podium-open');onClose?.();
  }
  close.onclick=dispose;dialog.addEventListener('cancel',e=>{e.preventDefault();dispose()});dialog.addEventListener('close',dispose);window.addEventListener('pagehide',dispose,{once:true});
- dialog.showModal();document.body.classList.add('cup-podium-open');close.focus();
+ dialog.showModal();document.body.classList.add('cup-podium-open');const loadingStart=performance.now();close.focus();
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(closed)return dispose;
  const visible=()=>anchor?.isConnected&&anchor.getClientRects().length>0&&!anchor.closest('[hidden]');
  observer=new MutationObserver(()=>{if(!visible())dispose()});for(let n=anchor;n;n=n.parentElement)observer.observe(n,{childList:true,attributes:true,attributeFilter:['hidden','class','style']});
  function fallback(){
@@ -53,7 +63,6 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
    card.append(trophy,make('strong','',p.name+(p.id===you?' (YOU)':'')),make('small','',p.label+' · '+p.points+' PTS'));row.append(card)}
   world.append(row);
  }
- fallback();
  try{
   const [T,{createVehicleVisual,vehicleInfo},{addKartNumberTen,footballKitPaint,footballKitStyle,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BODY,addKartOnlineChampion},{addKartFootballKit},{configureMetallicMaterial}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),import('./vehicle-roster.js?v=36'),import('./champion-livery.js?v=5'),import('./football-team-livery.js?v=3'),import('./metallic-paint.js?v=4')]);if(closed||!visible()){dispose();return dispose}
   renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.6,devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
@@ -63,7 +72,9 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   const mat=(color,metalness=0,roughness=.7)=>new T.MeshStandardMaterial({color,metalness,roughness,flatShading:true});
   const stone=mat('#d5b89b'),trim=mat('#754e3e'),dark=mat('#333c43'),grass=mat('#526c64'),gold=mat('#f7ce67',.58,.29),red=mat('#b32d36');
   function mesh(g,m,x,y,z,parent=scene){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
-  createPodiumSunset(T,scene);
+  const manager=new T.LoadingManager();let assetFailure=false;let assetTimer;
+  const assetsReady=new Promise(resolve=>{manager.onError=()=>{assetFailure=true};manager.onLoad=()=>{clearTimeout(assetTimer);resolve(!assetFailure)};assetTimer=setTimeout(()=>resolve(false),10000)});
+  createPodiumSunset(T,scene,manager);
   const metals={1:gold,2:mat('#b7c2c7',.55,.33),3:mat('#c88b58',.45,.38)};
   function kart(v){const g=new T.Group(),kit=footballKitPaint(v.skin),elite=v.skin===ONLINE_CHAMPION_SKIN,paint=mat(elite?ONLINE_CHAMPION_BODY:kit||(v.skin==='sunset-cup'?'#c69731':v.paintFinish==='gold'?'#d6a72e':v.color||'#ff5a3c')),glass=mat('#b9e9f1'),seat=mat('#313b4b');for(const [w,h,d,x,y,z,m] of [[2.2,.5,3.2,0,.65,0,paint],[1.75,.55,1.5,0,1.08,-.4,paint],[1.35,.3,.75,0,1.43,-.5,glass],[1.3,.5,.55,0,1.1,.75,seat],[2.7,.2,.48,0,.8,1.55,paint],[2.5,.25,.35,0,.65,-1.6,paint]])mesh(new T.BoxGeometry(w,h,d),m,x,y,z,g);for(const x of [-1.18,1.18])for(const z of [-1.04,1.04])mesh(new T.CylinderGeometry(.48,.48,.35,10),dark,x,.49,z,g).rotation.z=Math.PI/2;if(!elite&&['metallic','gold'].includes(v.paintFinish))configureMetallicMaterial(paint,false,v.paintFinish);if(v.skin==='sunset-cup')for(const side of [-1,1])for(const [w,d,y,z] of [[.23,.36,.907,1.12],[.23,.40,.907,-1.31],[.23,.31,.782,-1.60]])mesh(new T.BoxGeometry(w,.012,d),dark,side*.29,y,z,g);if(v.skin==='football-10')addKartNumberTen(T,g);if(kit)addKartFootballKit(T,g,footballKitStyle(v.skin));if(elite)addKartOnlineChampion(T,g);return g}
   const markers=[];
@@ -80,7 +91,12 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   const confetti=[],goldTones=GOLD_CONFETTI_TONES,confettiMesh=new T.InstancedMesh(new T.PlaneGeometry(.12,.24),new T.MeshBasicMaterial({side:T.DoubleSide}),100),dummy=new T.Object3D();confettiMesh.frustumCulled=false;confettiMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(confettiMesh);for(let i=0;i<100;i++){confettiMesh.setColorAt(i,new T.Color(goldTones[i%goldTones.length]));confetti.push({x:Math.sin(i*91.23)*11,z:Math.cos(i*13.7)*8,y:(i*1.39)%10,s:.7+(i%7)*.13})}confettiMesh.instanceColor.needsUpdate=true;let lastDraw=-Infinity;const interval=1000/30;
   function render(now,animate){if(closed)return;if(!visible()){dispose();return}if(document.hidden||animate&&now-lastDraw<interval-1){if(animate)frame=requestAnimationFrame(n=>render(n,true));return}lastDraw=now;const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;const aspect=w/h;const distance=Math.max(13.5,(slots.length*5.1+1.2)/Math.max(.25,aspect*0.79));const t=animate?now*.00032:.48;camera.position.set(Math.sin(t)*distance*.18,distance*.40,distance);camera.lookAt(0,3.2,0);camera.aspect=aspect;camera.updateProjectionMatrix();for(let i=0;i<confetti.length;i++){const q=confetti[i];dummy.position.set(q.x+Math.sin(t*5+q.y)*.7,((q.y-(animate?now*.001*q.s:0))%10+10)%10+.8,q.z);dummy.rotation.set(t*3+q.y,q.s+t*4,q.x);dummy.updateMatrix();confettiMesh.setMatrixAt(i,dummy.matrix)}confettiMesh.instanceMatrix.needsUpdate=true;renderer.render(scene,camera);for(const m of markers){const q=m.pos.clone().project(camera);m.label.style.left=((q.x*.5+.5)*100)+'%';m.label.style.top=((-q.y*.5+.5)*100)+'%'}if(animate)frame=requestAnimationFrame(n=>render(n,true))}
   function resize(){if(closed)return;renderer.setSize(world.clientWidth,world.clientHeight,false);if(reduced.matches)render(performance.now(),false)}
+  if(!await assetsReady)throw Error('Podium scenery unavailable');if(closed||!visible()){dispose();return dispose}
   ro=new ResizeObserver(resize);ro.observe(world);resize();mediaChanged=()=>{cancelAnimationFrame(frame);render(performance.now(),!reduced.matches)};reduced.addEventListener?.('change',mediaChanged);visibilityChanged=()=>{cancelAnimationFrame(frame);if(!document.hidden){lastDraw=-Infinity;render(performance.now(),!reduced.matches)}};document.addEventListener('visibilitychange',visibilityChanged);mediaChanged();
  }catch(e){if(!closed){renderer?.dispose();renderer?.forceContextLoss();renderer=null;fallback()}}
+ // Keep the loading cover opaque for at least two seconds, and only reveal
+ // after all scenery and the first rendered frame (or the safe fallback).
+ await new Promise(resolve=>setTimeout(resolve,Math.max(0,2000-(performance.now()-loadingStart))));
+ if(!closed){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(!closed)loading.hidden=true}
  return dispose;
 }

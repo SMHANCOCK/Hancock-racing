@@ -7,7 +7,7 @@ export const PODIUM_SUNSET_ART=Object.freeze({
  infield:'menu-assets/podium-sunset-infield.webp',
  surrounding:'menu-assets/podium-sunset-panorama.webp'
 });
-export function createPodiumSunset(T,scene){
+export function createPodiumSunset(T,scene,manager){
  scene.background=new T.Color('#f7ae76');scene.fog=new T.Fog('#d5a48e',100,200);
  const mat=(color)=>new T.MeshStandardMaterial({color,roughness:1,flatShading:true});
  function add(g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o}
@@ -36,7 +36,7 @@ export function createPodiumSunset(T,scene){
  const posts=[],rails=[],rocks=[];
  for(let i=-16;i<=16;i++){posts.push({p:[i*3.5,.78,-18.4]});if(i<16)for(const y of [.46,1.2])rails.push({p:[i*3.5+1.75,y,-18.4]});if(i%2===0)rocks.push({p:[i*3.7,.55,-21.4-Math.abs(Math.sin(i*22))*3],r:[.1,i*.8,.2],s:[1.3+Math.abs(Math.sin(i))*.9,.7,1]})}
  instances(new T.BoxGeometry(.22,1.56,.22),wood,posts);instances(new T.BoxGeometry(3.52,.16,.18),wood,rails);instances(new T.DodecahedronGeometry(1,0),rock,rocks);
- const loader=new T.TextureLoader(),textures=new Map();
+ const loader=new T.TextureLoader(manager),textures=new Map();
  function cutout(src,w,h,x,y,z){let tex=textures.get(src);if(!tex){tex=loader.load(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;textures.set(src,tex)}const material=new T.MeshBasicMaterial({map:tex,alphaTest:.02,transparent:true,depthWrite:false,side:T.DoubleSide,fog:false,toneMapped:false});const obj=add(new T.PlaneGeometry(w,h),material,x,y+h/2,z);obj.renderOrder=z===-85?2:z<-50?1:z===-36?4:3;return obj}
  // The carved puffin is right of centre in the existing 3:1 panorama;
  // translation centres the familiar cliff behind the winners, not a new

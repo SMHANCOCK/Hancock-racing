@@ -117,6 +117,80 @@ export function installTournamentStyles(){
  
  @media(max-width:650px) and (orientation:portrait){.hrc-tour-select-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hrc-tour-select-grid img{height:99px}.hrc-tour-heading{font-size:21px}}
  @media(orientation:landscape) and (max-height:450px){.hrc-tournament{padding:6px;gap:4px}.hrc-tour-row{min-height:26px;padding-block:2px}.hrc-tour-heading{font-size:20px}.hrc-tour-select-grid{gap:5px}.hrc-tour-select-grid img{height:clamp(46px,16vh,80px)}.hrc-tour-select-grid strong{min-height:26px}}
+
+ /* Standings share one scroll owner, so neither rows nor progression controls
+    can disappear beneath a flex container. Keep the final trophy strip compact. */
+ html:has(#lanDialog.lanResultsScreen:not([hidden])) ,body:has(#lanDialog.lanResultsScreen:not([hidden])){touch-action:pan-y!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanPanel{height:auto!important;max-height:calc(100dvh - 12px)!important;min-height:0!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;gap:6px!important;padding:7px clamp(9px,2vw,30px)!important;touch-action:pan-y!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanBody{display:block!important;flex:0 0 auto!important;min-height:0!important;overflow:visible!important;touch-action:pan-y!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanResults{height:auto!important;min-height:0!important;overflow:visible!important;gap:5px!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultMeta{display:none!important}
+ #lanDialog.lanResultsScreen #lanTournamentResults:not([hidden]){flex:none!important;overflow:visible!important;min-height:0!important;touch-action:pan-y!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultFooter{flex:none!important;margin:0!important;padding:3px 0 0;gap:6px!important}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultFooter>div{display:flex;flex-wrap:wrap;min-width:0;gap:5px}
+ #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultFooter #lanContinue{white-space:normal;min-height:40px;font-size:clamp(11px,2.5vh,17px);padding:6px 12px}
+ #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-brand{display:none}
+ #lanTournamentResults[data-podium-footer=true] .hrc-tour-podium-button,#footballTournamentStandings[data-podium-footer=true] .hrc-tour-podium-button,#motorwayTournamentStandings[data-podium-footer=true] .hrc-tour-podium-button{display:none!important}
+ #lanDialog.lanResultsScreen #lanTournamentResults canvas{touch-action:pan-y!important}
+ #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament{padding:clamp(5px,1vh,10px);gap:clamp(3px,.8vh,7px)}
+ #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-heading{font-size:clamp(20px,4vh,32px)}
+ .hrc-tour-row.head span:nth-child(n+3){text-align:center}
+ .hrc-tour-row.head span:nth-child(2){padding-left:0}
+ .hrc-tour-award{flex-direction:row;justify-content:center;align-items:center;gap:5px;text-align:left}
+ .hrc-tour-award img{flex:none;width:clamp(32px,7vw,70px);height:clamp(38px,9vh,74px)}
+ .hrc-tour-award figcaption{width:auto;text-align:left}
+ .hrc-tour-award figcaption strong{font-size:clamp(11px,2.5vh,17px)}
+ .hrc-tour-award figcaption small{letter-spacing:.05em}
+ @media(orientation:landscape) and (max-height:500px){
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanTop{min-height:0!important;padding-bottom:4px!important}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanHeading{grid-template-columns:32px minmax(0,1fr)!important;gap:0 8px!important}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanSelectionLogo{width:32px!important;height:32px!important}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanTitle{font-size:clamp(19px,5.5vh,28px)!important}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanKicker{font-size:9px!important}
+  .hrc-tournament{padding:5px;gap:4px;border-top-width:3px}
+  .hrc-tour-heading{font-size:clamp(18px,4.8vh,25px)}
+  .hrc-tour-eventline{font-size:10px;gap:3px}
+  .hrc-tour-grid{gap:3px}
+  .hrc-tour-row:not(.head){min-height:0;padding:2px 5px;font-size:clamp(11px,2.8vh,14px);line-height:1.08}
+  .hrc-tour-row.head{min-height:14px;font-size:9px}
+  .hrc-tour-car{height:clamp(22px,6.5vh,32px);width:clamp(43px,9vw,82px)}
+  .hrc-tour-driver-info{gap:1px}
+  .hrc-tour-award{padding:2px 3px;gap:3px}
+  .hrc-tour-award img{height:clamp(29px,8vh,42px);width:clamp(28px,6vw,48px)}
+  .hrc-tour-award figcaption small{font-size:8px}
+  .hrc-tour-award figcaption strong{font-size:10px;line-height:1.05}
+  .hrc-tour-note{font-size:10px}
+  .hrc-tour-podium-button{min-height:34px;padding:5px;font-size:11px}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanResultFooter #lanContinue{min-height:34px;padding:5px 10px;font-size:11px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-row:not(.head){min-height:26px;padding:2px 5px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-car{height:clamp(19px,5.7vh,27px)}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-driver-info strong{font-size:11px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-driver-info small{font-size:9px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-row b:last-child{font-size:clamp(12px,3.4vh,16px)}
+ }
+ @media(orientation:landscape) and (max-height:350px){
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanPanel{gap:3px!important;padding-block:4px!important}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) .lanTop{padding-bottom:2px!important;margin:0!important}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament{gap:3px;padding:4px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-driver-info small{display:none}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-row:not(.head),#lanDialog.offlineCupMode.lanResultsScreen #lanTournamentResults .hrc-tour-row:not(.head){min-height:22px;padding:1px 4px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-car{height:19px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-heading{font-size:18px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament:has(.hrc-tour-awards){grid-template-columns:minmax(0,.9fr) minmax(0,2.2fr);align-items:center}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament:has(.hrc-tour-awards)>*{grid-column:1/-1}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament:has(.hrc-tour-awards)>.hrc-tour-heading{grid-column:1;grid-row:1}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tournament:has(.hrc-tour-awards)>.hrc-tour-awards{grid-column:2;grid-row:1}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-award img{height:23px;width:29px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-award figcaption strong{font-size:9px}
+  #lanDialog.lanResultsScreen #lanTournamentResults .hrc-tour-note{font-size:9px}
+  #lanDialog.lanResultsScreen:has(#lanTournamentResults:not([hidden])) #lanResultStatus{display:none}
+ }
+ @media(orientation:portrait) and (max-width:430px){
+  .hrc-tour-award{flex-direction:column;text-align:center}
+  .hrc-tour-award figcaption{text-align:center}
+  .hrc-tour-award img{height:46px;width:42px}
+  .hrc-tour-award figcaption strong{font-size:10px}
+ }
  `;document.head.append(style);
 }
 function el(tag,cls,html){const n=document.createElement(tag);if(cls)n.className=cls;if(html!==undefined)n.textContent=html;return n}
@@ -243,17 +317,20 @@ function installPodiumButton(container,box,t,you,preview){
  const button=el('button','hrc-tour-podium-button','🏆 VIEW PODIUM CEREMONY');button.type='button';
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
-  if(session.opening||session.dispose||!eligible())return;session.opening=true;session.seen=true;clearTimeout(session.timer);
-  try{const {openCupPodium}=await import('./cup-podium.js?v=6');if(!eligible())return;
+  if(session.opening||session.dispose||!eligible())return;session.opening=true;clearTimeout(session.timer);button.disabled=true;button.textContent='LOADING PODIUM…';
+  try{const {openCupPodium}=await import('./cup-podium.js?v=7');if(!eligible())return;
    let ended=false;
-   const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected)button.focus({preventScroll:true})}});
+   const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
+   session.seen=true;container.dispatchEvent(new Event('podium-viewed',{bubbles:true}));
    if(!eligible()||ended)stop();else session.dispose=stop;
   }catch(e){/* Optional ceremony must never block final standings. */}
-  finally{session.opening=false}
+  finally{session.opening=false;button.disabled=false;button.textContent='🏆 VIEW PODIUM CEREMONY'}
  }
  button.onclick=show;box.append(button);
- if(!session.seen){clearTimeout(session.timer);session.timer=setTimeout(show,30)}
+ // Keep the final standings on screen until the player chooses the ceremony.
 }
+export function pendingCupPodium(container){const session=podiumSessions.get(container);return !!session&&!session.seen}
+export function openPendingCupPodium(container){if(!pendingCupPodium(container))return false;container.querySelector('.hrc-tour-podium-button')?.click();return true}
 export function renderTournamentStandings(container,t,you,preview){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
