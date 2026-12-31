@@ -131,7 +131,7 @@ test('experimental ball smoothing is opt-in for the current launch only',async()
   runInNewContext(setup,{URLSearchParams,location:{search},sessionStorage});
   const calls=[],ctx={URLSearchParams,entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),footballTrialPacing,lastTrialInput:null,roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
   runInNewContext(choice+'\n'+poll+'\npollFootball();',ctx);
-  assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);if(expected)assert.equal(calls[0].ballPathSince,123);
+  assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);assert.equal(Object.hasOwn(calls[0],'localPrediction'),false);if(expected)assert.equal(calls[0].ballPathSince,123);
  }
 });
 

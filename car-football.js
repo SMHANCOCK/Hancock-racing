@@ -1,4 +1,3 @@
-import {FootballLocalPrediction} from './football-local-prediction.js?v=1';
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,worldCupLabel,nationLabel} from './world-cup-ui.js?v=1';
@@ -32,7 +31,7 @@ for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=selectableVehicleId(read(carStore),roster,'fiesta');
 let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'),accountGarage()?.id||$('car').value);
 const arena=createArena($('arena')),keys=new Set();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
-let soloPrevious=null;const localFootballFeedback=new LocalFootballFeedback(),localFootballPrediction=new FootballLocalPrediction();let lastTrialInput=null;
+let soloPrevious=null;const localFootballFeedback=new LocalFootballFeedback();let lastTrialInput=null;
 const smoother=new SnapshotInterpolator({boundedPlayback:footballSmoothEnabled()});
 function footballSmoothEnabled(){try{return new URLSearchParams(location.search).get('ballSmooth')==='1'||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{return false}}
 let cachedReplay=null,replaying=false,goalCardKey='';const trialReplayClock=new FootballReplayClock();
@@ -45,7 +44,7 @@ let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||se
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19144';
+const mainVersion='19145';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -740,7 +739,7 @@ function pollFootball(){
   const baseInterval=screen==='match'?(ballSmooth&&latest?.phase==='goal'?Math.max(100,pacing.interval):pacing.interval):screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
   wait=Math.max(16,interval-(now-lastPoll));
-  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;const input=screen==='match'?control():neutral();if(ballSmooth)lastTrialInput=input;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1,...(ballSmooth?{ballPathSince:latest?.tick??0,compactReplay:1,localPrediction:1}:{})}:{}),input},true)}
+  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;const input=screen==='match'?control():neutral();if(ballSmooth)lastTrialInput=input;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1,...(ballSmooth?{ballPathSince:latest?.tick??0,compactReplay:1}:{})}:{}),input},true)}
  }
 
  footballPollTimer=setTimeout(pollFootball,wait);
@@ -749,7 +748,7 @@ pollFootball();
 function sendTrialInput(now,input){
  if(!ballSmooth||mode!=='online'||screen!=='match'||latest?.phase!=='play'||!transport||!room||transitioning||returnRequested||pending>=3||now-lastPoll<30||!footballInputChanged(input,lastTrialInput))return;
  lastPoll=now;const actual=control();lastTrialInput=actual;
- request('poll',{round:room.round,replayTick:cachedReplay?.tick,compactCup:1,compactFootball:1,ballPathSince:latest.tick,compactReplay:1,localPrediction:1,input:actual},true);
+ request('poll',{round:room.round,replayTick:cachedReplay?.tick,compactCup:1,compactFootball:1,ballPathSince:latest.tick,compactReplay:1,input:actual},true);
 }
 function loop(now){
  const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;
@@ -762,9 +761,9 @@ function loop(now){
  const replay=replayView(state,now);
  let rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  if(ballSmooth&&mode==='online'&&screen==='match'&&!replay&&state?.phase==='play'){
-  const input=control(true);sendTrialInput(now,input);rendered=latest?.localDrive?localFootballPrediction.sample(rendered,latest,you,input,now,lastReceiveAt,roundTrip):localFootballFeedback.sample(rendered,latest,you,input,now,roundTrip);
+  const input=control(true);sendTrialInput(now,input);rendered=localFootballFeedback.sample(rendered,latest,you,input,now,roundTrip);
   if(now-lastBoostGauge>=16){lastBoostGauge=now;paintFootballDriftMeter(footballBoostGauge(latest,you,input,now,lastReceiveAt,roundTrip,FOOTBALL_DRIVE))}
- }else{localFootballFeedback.clear();localFootballPrediction.clear();lastTrialInput=null}
+ }else{localFootballFeedback.clear();lastTrialInput=null}
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.
  if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
