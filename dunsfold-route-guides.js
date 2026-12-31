@@ -71,8 +71,28 @@ export function createDunsfoldRouteGuides(T,scene,frame,width){
  // the incoming road, so the glyph points to the correct world-side even
  // as the camera rolls through a turn.
  const signs=Array.from({length:4},()=>{const material=new T.MeshBasicMaterial({map:maps[1],transparent:true,depthWrite:false,side:T.FrontSide,toneMapped:false,opacity:0});const mesh=new T.Mesh(sharedGeometry,material);mesh.visible=false;mesh.renderOrder=5;root.add(mesh);return mesh});
+ // A single five-instance mesh paints the correct branch through the
+ // awkward runway junctions and tight apexes. Unlike fixed kerbs these
+ // arrows belong only to the current turn; the other branch cannot
+ // advertise a false shortcut. Low profile, purely visual, no collisions.
+ const surfaceGeometry=new T.BufferGeometry();
+ surfaceGeometry.setAttribute('position',new T.Float32BufferAttribute([
+  -.65,0,-2.1,.65,0,-2.1,.65,0,.35,1.75,0,.35,0,0,2.5,-1.75,0,.35,-.65,0,.35
+ ],3));surfaceGeometry.setIndex([0,2,1,0,6,2,3,5,4,3,6,5,2,6,3]);
+ const surfaceArrows=new T.InstancedMesh(surfaceGeometry,new T.MeshBasicMaterial({
+  color:0xffda62,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2
+ }),5);
+ surfaceArrows.name='Dunsfold active apex guidance';surfaceArrows.frustumCulled=false;surfaceArrows.renderOrder=4;root.add(surfaceArrows);
+ const arrowPose=new T.Object3D(),surfaceOffsets=[-26,-13,0,13,26];
  let current=null;const roadOffset=width/2+1.3;
  function positionZone(z){
+  for(let i=0;i<surfaceOffsets.length;i++){
+   const f=frame(table.progress(z.distance+surfaceOffsets[i]));
+   arrowPose.position.set(f.p.x,.055,f.p.z);
+   arrowPose.rotation.set(0,Math.atan2(f.tan.x,f.tan.z),0);
+   arrowPose.updateMatrix();surfaceArrows.setMatrixAt(i,arrowPose.matrix);
+  }
+  surfaceArrows.instanceMatrix.needsUpdate=true;
   for(let i=0;i<signs.length;i++){
    const marker=z.signs[i],f=frame(marker.t),incoming=frame(table.progress(marker.distance-12));
    const mesh=signs[i];mesh.position.set(f.p.x-f.normal.x*z.dir*roadOffset,3.25,f.p.z-f.normal.z*z.dir*roadOffset);

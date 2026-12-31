@@ -19,3 +19,12 @@ test('both branches and normal driving lanes remain clear of every tyre obstacle
  }
  assert.deepEqual(walls,planDunsfoldTyreWalls(frame));
 });
+test('figure-eight kerbs never guide drivers into the other branch',async()=>{
+ const {planDunsfoldKerbs,dunsfoldBoundaryClearance}=await import('./topgear-track.js');
+ const rows=planDunsfoldKerbs(frame),clear=dunsfoldBoundaryClearance(frame);
+ for(const r of rows)assert.ok(r.points.every(p=>clear(r.t,p.x,p.z)));
+ assert.ok(rows.filter(r=>r.center===.317&&r.side===-1).length>=8);
+ assert.ok(rows.filter(r=>r.center===.756&&r.side===1).length>=8);
+ assert.ok(rows.filter(r=>r.center===.532).length>=8);
+ assert.ok(rows.length>55);
+});

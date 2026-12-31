@@ -55,6 +55,48 @@ export function planDunsfoldTyreWalls(frame,width=TOP_GEAR_WIDTH){
  }
  return result;
 }
+// A kerb or painted edge must never run through the other leg of the
+// figure-eight. Use a load-time centreline sample test for visible markings,
+// not a runtime collision wall (the open crossover must remain driveable).
+export function dunsfoldBoundaryClearance(frame,width=TOP_GEAR_WIDTH){
+ const samples=Array.from({length:1200},(_,i)=>({t:i/1200,p:frame(i/1200).p}));
+ return (t,x,z)=>!samples.some(s=>{
+  const d2=(s.p.x-x)**2+(s.p.z-z)**2;
+  // A curve's inside offset can fold over the adjacent approach even
+  // when it isn't a separate leg. Never draw a stripe in the driving lane.
+  return d2<(width/2-1.6)**2||
+    (Math.abs(((s.t-t+1.5)%1)-.5)>.065&&d2<(width/2+.35)**2);
+ });
+}
+export const DUNSFOLD_KERB_LAYOUT=Object.freeze([
+ [.176,-1,13],[.317,-1,20],[.532,1,16],[.683,1,16],
+ [.756,1,20],[.915,-1,12],[.966,-1,12]
+].map(Object.freeze));
+// Chicago and Bentley share their inside pavement with a different route
+// leg. Move their red/white visual kerbs to the clear OUTER boundary and
+// omit every section that would falsely mark the crossing branch.
+export function planDunsfoldKerbs(frame,width=TOP_GEAR_WIDTH){
+ const clear=dunsfoldBoundaryClearance(frame,width),result=[];
+ for(const [center,side,count] of DUNSFOLD_KERB_LAYOUT)for(let i=0;i<count;i++){
+  const t=center+(i-(count-1)/2)*.0021,a=frame(t-.00105),b=frame(t+.00105),f=frame(t);
+  const qa=a.p.clone().addScaledVector(a.normal,side*(width/2-.65)),qb=b.p.clone().addScaledVector(b.normal,side*(width/2-.65));
+  if(qb.clone().sub(qa).dot(f.tan)<.35)continue;
+  const points=[];
+  for(const v of [a,b])for(const off of [width/2-1.15,width/2-.12]){
+   const q=v.p.clone().addScaledVector(v.normal,side*off);points.push(q);
+  }
+  if(!points.every(q=>clear(t,q.x,q.z))||!clear(t,(qa.x+qb.x)/2,(qa.z+qb.z)/2))continue;
+  result.push({center,t,side,index:i,points,p:f.p});
+ }
+ return result;
+}
+// The flat inner terrain envelope encloses the entire airport, including
+// diagonal runway ends and wide apron. The fourth-power superellipse
+// preserves the same mesh density while raising hills only outside it.
+export function dunsfoldHillXZ(r,a){
+ const axis=v=>Math.sign(v)*Math.sqrt(Math.abs(v));
+ return [axis(Math.cos(a))*(400+245*r),axis(Math.sin(a))*(270+207*r)];
+}
 // Dunsfold-specific static material treatment. Each noise field is generated
 // once, with wraparound interpolation so repeating texture tiles do not seam.
 let dunsfoldTextureCache;
@@ -240,22 +282,13 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  // Period photographs show narrow red-and-white painted/low kerbs, not
  // continuous F1-style guardrails. Mark the important corner apexes only.
  const kerbRed=M(0xb94b42),kerbWhite=M(0xe5e0cf);
- // Build actual curved edge ribbons rather than overlapping rectangular
- // planes. Skip sections whose inside offset folds back on a tight corner.
- for(const [center,side,count] of [[.176,-1,13],[.317,1,16],[.532,1,16],[.683,1,16],[.756,-1,14],[.915,-1,12],[.966,-1,12]]){
-  for(let i=0;i<count;i++){
-   const t=center+(i-(count-1)/2)*.0021;
-   const a=frame(t-.00105),b=frame(t+.00105),f=frame(t);
-   const qa=a.p.clone().addScaledVector(a.normal,side*(width/2-.65)),qb=b.p.clone().addScaledVector(b.normal,side*(width/2-.65));
-   if(qb.clone().sub(qa).dot(f.tan)<.35)continue;
-   const points=[];
-   for(const v of [a,b])for(const off of [width/2-1.15,width/2-.12]){
-    const q=v.p.clone().addScaledVector(v.normal,side*off);points.push(q.x-f.p.x,.018,q.z-f.p.z);
-   }
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-   geo.setIndex(side>0?[0,1,2,1,3,2]:[0,2,1,1,2,3]);geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));geo.computeVertexNormals();
-   mesh(geo,i%2?kerbRed:kerbWhite,f.p.x,0,f.p.z);
-  }
+ // Curved edge ribbons follow the actual usable boundary. No stripe
+ // crossing the other leg, no folded inside offset at a hairpin.
+ for(const {side,index:i,points,p} of planDunsfoldKerbs(frame,width)){
+  const positions=points.flatMap(q=>[q.x-p.x,.018,q.z-p.z]);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setIndex(side>0?[0,1,2,1,3,2]:[0,2,1,1,2,3]);geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));geo.computeVertexNormals();
+  mesh(geo,i%2?kerbRed:kerbWhite,p.x,0,p.z);
  }
  // Two historic steel-covered Harrier tethering pads beside the Hammerhead
  // approach. Flush with the apron: these are visual landmarks, not hazards.
@@ -290,7 +323,9 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  {
   const N=96,levels=[0,.22,.46,.70,1.0,1.4],pos=[],col=[],uv=[],idx=[];
   const H=(r,a)=>{const amp=Math.min(1,r*2.4);return -.46+amp*(7+11*(.5+.5*Math.sin(a*3+.7))+9*(.5+.5*Math.cos(a*5-1.4)))*(1.1+r*.65)+8*r*Math.sin(a*2+2.4)**2};
-  const X=(r,a)=>Math.cos(a)*(315+245*r),Z=(r,a)=>Math.sin(a)*(208+207*r);
+  // Rounded rectangle rather than an ellipse: the runway's extreme
+  // diagonal ends and Hammerhead are inside the flat airfield envelope.
+  const X=(r,a)=>dunsfoldHillXZ(r,a)[0],Z=(r,a)=>dunsfoldHillXZ(r,a)[1];
   const palette=[0x718d46,0x8d9b51,0x839a56,0x6f8e47,0x92a25b].map(c=>new THREE.Color(c)),field=new THREE.Color(),nearColor=new THREE.Color(0x78944b);
   for(let k=0;k<levels.length;k++)for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,r=levels[k],x=X(r,a),z=Z(r,a),y=k===0?-.46:H(r,a);
    pos.push(x,y,z);uv.push(x/40,z/40);const patch=Math.floor(i/7)+k*3;field.copy(palette[(patch+5)%palette.length]);if(k===0)field.copy(nearColor);else field.lerp(nearColor,.2);col.push(field.r,field.g,field.b);

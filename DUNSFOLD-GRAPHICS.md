@@ -20,3 +20,19 @@ Chrome/SwiftShader screenshot fixture opens actual main game at 844×390 mobile 
 | Aerial | 305 / 311 | 118,724 / 111,952 | 1.3 / 0.8 |
 
 All three `topgear-track.test.mjs` cases pass (registered UK figure-eight continuity, AI navigation and standalone online relay/legacy capability). Actual in-engine legal lap traversal counted one lap before and after with identical maximum projection step 0.003333. Actual WebGL screenshots completed without page errors. Physical mobile frame rate remains to be checked.
+
+## v19.174 corrective pass
+
+The v19.173 hill ellipse encroached onto Hammerhead and the runway. The
+flat inner ring now uses a fourth-power rounded rectangle (400 × 270),
+enclosing every paved surface without changing terrain mesh density or
+collision geometry. Actual terrain-to-pavement raycasts: 1,565 obstructed
+of 20,963 before, zero after. The entire racing corridor and runway aprons
+remain flat.
+
+Kerb ribbons and course boundary stripes no longer cross adjacent
+driving lanes or the other figure-eight leg. Chicago and Bentley use clear
+outer kerbs; folded inside segments at tight bends are omitted. Five
+golden on-road arrows share one instanced mesh and follow only the active
+corner through the tarmac junction. Existing neon signs, route, grass
+runoff, cone/tyre collision footprints and lap validation are retained.
