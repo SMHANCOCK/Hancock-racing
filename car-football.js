@@ -7,13 +7,13 @@ import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=5';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=13';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=14';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
 import {multiplayerCadence} from './online-motion.js?v=4';
 import {createPerfMeter} from './performance-tools.js?v=1';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=22';
+import {createArena,drawScorerCar} from './car-football-render.js?v=23';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=11';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
@@ -35,7 +35,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19120';
+const mainVersion='19121';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

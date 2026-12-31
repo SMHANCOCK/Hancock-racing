@@ -68,13 +68,35 @@ export function makeTeams(humans,teamSize=2,choices={}){
  }
  return result;
 }
-function resetPositions(s){
+// Kickoff slots are measured from midfield in one team's attacking
+// direction. Every alternate kickoff rotates the lead/defensive assignment;
+// the opponent gets the exact same layout rotated 180 degrees. Keep the
+// solo racer and both defenders near the direct ball-to-own-goal corridor.
+const SOLO_RESTARTS=[[-2.4,15],[2.4,15],[0,16.5],[-1.6,14.5],[1.6,14.5]];
+const TEAM_RESTARTS=[
+ [[-4,14.5],[0,23]],
+ [[4,14.5],[0,23]],
+ [[-2.5,15.5],[1,22]],
+ [[2.5,15.5],[-1,22]]
+];
+function resetPositions(s,nextKickoff=false){
+ if(nextKickoff)s.kickoffIndex++;
  Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();s.history=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team).sort((a,b)=>a.number-b.number),d=direction(team);
   members.forEach((c,i)=>{
-   c.x=members.length===1?0:(i===0?-6:6)*d;
-   c.z=-(i===0?13:22)*d;c.yaw=d===1?0:Math.PI;c.vx=c.vz=0;Object.assign(c,freshDrift());c.input=neutral();
+   if(s.kickoffIndex===0){
+    // Preserve the familiar opening kickoff positions and facing.
+    c.x=members.length===1?0:(i===0?-6:6)*d;
+    c.z=-(i===0?13:22)*d;c.yaw=d===1?0:Math.PI;
+   }else{
+    const n=s.kickoffIndex-1;
+    const slot=members.length===1?SOLO_RESTARTS[n%SOLO_RESTARTS.length]:TEAM_RESTARTS[n%TEAM_RESTARTS.length][(i+s.kickoffIndex)%2];
+    c.x=slot[0]*d;c.z=-slot[1]*d;
+    // Facing midfield gives both sides equal turn-in and approach to the ball.
+    c.yaw=Math.atan2(-c.x,-c.z);
+   }
+   c.vx=c.vz=0;Object.assign(c,freshDrift());c.input=neutral();
   });
  }
 }
@@ -84,7 +106,7 @@ export function createMatch(players,{duration=180,teamSize=2,teamColours={}}={})
  if(!Array.isArray(players)||players.length<2||players.length>4||new Set(players.map(p=>p.id)).size!==players.length||['red','blue'].some(t=>players.filter(p=>p.team===t).length!==teamSize))throw Error('Both teams must have equal numbers of cars.');
  teamColours=normaliseTeamColours(teamColours);
  const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(players.filter(p=>p.team===team))]));
- const s={teamColours,phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,
+ const s={teamColours,phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,kickoffIndex:0,
   goal:null,lastTouch:null,history:[],replay:null,goalFlight:null,ball:freshBall(),cars:players.map(p=>player(p,teamColours,numbers.get(p.id)))};
  resetPositions(s);return s;
 }
@@ -159,7 +181,15 @@ function drive(c,u,dt){
  // than vanishing while the car stops. Arena turns are tighter, with
  // authority tapering at higher speeds to avoid twitchy full-throttle turns.
  const speed=Math.abs(v),low=Math.min(1,speed/4),high=clamp((speed-6)/(d.speed-6),0,1);
- const turn=(.62+2.4*low)*(1-.45*high)*(c.drifting?.79:1);
+ // A short steering tap in a lift-off skid should rotate the nose quickly,
+ // not feel less responsive than turning under grip. Give the opening
+ // .30s extra turn-in, then taper to a steady skid authority. Both directions
+ // (including countersteer) stay proportional to input, never auto-spin on
+ // release, and ordinary/reverse steering and the boost meter stay unchanged.
+ // The existing bot planner was tuned around its original skid radius;
+ // this is a responsiveness adjustment to player input, not AI difficulty.
+ const skidTurn=c.drifting?(c.bot?.79:1.06+.14*clamp(1-c.driftHold/.30,0,1)):1;
+ const turn=(.62+2.4*low)*(1-.45*high)*skidTurn;
  const travelSign=Math.abs(v)>.05?Math.sign(v):reverse?-1:1;
  c.yaw=wrap(c.yaw-u.steer*turn*travelSign*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);
@@ -325,7 +355,7 @@ function finishGoal(s){
   if(s.score.red!==s.score.blue){finish(s,s.score.red>s.score.blue?'red':'blue');return}
   s.overtime=true;s.remaining=90;
  }
- resetPositions(s);s.phase='countdown';s.phaseTime=3;
+ resetPositions(s,true);s.phase='countdown';s.phaseTime=3;
 }
 // Render-only historical interpolation. The live match state is never mutated.
 // The camera and replay clock are shared by both solo and online clients.
@@ -349,7 +379,7 @@ function advanceClock(s,dt){
  if(s.remaining>1e-6)return;
  if(s.overtime){finish(s,null);return}
  if(s.score.red!==s.score.blue){finish(s,s.score.red>s.score.blue?'red':'blue');return}
- s.overtime=true;s.remaining=90;s.phase='countdown';s.phaseTime=3;resetPositions(s);
+ s.overtime=true;s.remaining=90;s.phase='countdown';s.phaseTime=3;resetPositions(s,true);
 }
 export function stepMatch(s,dt=STEP){
  if(s.phase==='finished')return s;

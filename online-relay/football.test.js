@@ -200,3 +200,134 @@ test('responsive low-speed half turn, reverse yaw, and controlled high-speed ste
  assert.ok(c.yaw<0&&Math.abs(c.yaw)<.1);
  assert.ok(Math.hypot(c.vx,c.vz)<=FOOTBALL_DRIVE.boostSpeed);
 });
+
+test('a short player skid tap turns the nose promptly, releases cleanly and can countersteer',()=>{
+ function setup(){
+  const s=play(),c=s.cars[0];c.x=-4;c.z=-15;c.yaw=0;c.vx=0;c.vz=17;
+  s.ball.x=20;s.cars[1].x=-20;
+  setInput(s,'r',{throttle:1});stepMatch(s);return {s,c};
+ }
+ for(const steer of [-1,1]){
+  const normal=setup();setInput(normal.s,'r',{throttle:1,steer});
+  for(let i=0;i<6;i++)stepMatch(normal.s);
+  assert.equal(normal.c.drifting,false);
+  // Established non-skid yaw for this exact 100ms fixture is unchanged.
+  assert.ok(Math.abs(Math.abs(normal.c.yaw)-.22281823244552063)<1e-9);
+  const {s,c}=setup();setInput(s,'r',{steer});
+  for(let i=0;i<6;i++)stepMatch(s);
+  const yaw=c.yaw,twist=c.driftTwist;
+  assert.equal(c.drifting,true);
+  assert.ok(yaw*steer<0);
+  assert.ok(Math.abs(yaw)>.26&&Math.abs(yaw)<.32); // Previously .18749 rad.
+  assert.ok(Math.abs(yaw)>Math.abs(normal.c.yaw)*1.2); // Turn-in is quicker during a skid.
+  assert.ok(Math.abs(c.charge-19.1)<1e-9);
+  assert.equal(c.boost,0);assert.equal(c.overheat,0);
+  assert.ok(Math.hypot(c.vx,c.vz)<=FOOTBALL_DRIVE.boostSpeed);
+
+  // Countersteer responds immediately and unwinds the drift, rather than
+  // automatically continuing to spin the car in the original direction.
+  const counter=setup();setInput(counter.s,'r',{steer});
+  for(let i=0;i<6;i++)stepMatch(counter.s);
+  setInput(counter.s,'r',{steer:-steer});
+  for(let i=0;i<3;i++)stepMatch(counter.s);
+  assert.ok((counter.c.yaw-yaw)*steer>.1);
+  assert.ok(counter.c.driftTwist<twist);
+  assert.equal(counter.c.drifting,true);
+
+  setInput(s,'r',neutral());for(let i=0;i<14;i++)stepMatch(s);
+  assert.ok(Math.abs(c.yaw-yaw)<1e-10); // No extra yaw after releasing.
+  assert.equal(c.drifting,false);assert.equal(c.boost,0);assert.ok(allFinite(s));
+ }
+});
+
+test('varied post-goal kickoffs keep both teams mirrored, central and defensively balanced',()=>{
+ function advanceUntil(s,phase,limit=500){
+  for(let i=0;i<limit&&s.phase!==phase;i++)stepMatch(s);
+  assert.equal(s.phase,phase);
+ }
+ const pose=c=>[c.x,c.z,c.yaw];
+ const same=(a,b)=>Math.abs(a-b)<1e-9;
+ for(const teamSize of [1,2]){
+  const entrants=Array.from({length:teamSize*2},(_,i)=>({id:'p'+i,team:i<teamSize?'red':'blue',car:'fiesta'}));
+  const s=createMatch(entrants,{teamSize,duration:180});
+  const teams=['red','blue'].map(t=>s.cars.filter(c=>c.team===t).sort((a,b)=>a.number-b.number));
+  for(const [teamIndex,members] of teams.entries()){
+   const d=teamIndex===0?1:-1;
+   for(const [i,c] of members.entries()){
+    assert.equal(c.x,teamSize===1?0:(i===0?-6:6)*d);
+    assert.equal(c.z,-(i===0?13:22)*d);
+    assert.equal(c.yaw,d===1?0:Math.PI);
+   }
+  }
+  let prev=s.cars.map(pose);
+  advanceUntil(s,'play');
+  // Exercise enough restarts to cross the formation cycle boundary.
+  for(let goal=1;goal<=7;goal++){
+   const dir=goal%2===0?-1:1,scoreBefore=s.score.red+s.score.blue;
+   s.ball.x=0;s.ball.z=dir*(FIELD.halfLength+FIELD.ballRadius-.05);s.ball.vz=dir*26;stepMatch(s);
+   assert.equal(s.phase,'goal');assert.equal(s.kickoffIndex,goal-1);
+   const frozen=s.cars.map(pose),clip=JSON.stringify(s.replay);
+   for(let i=0;i<30;i++)stepMatch(s);
+   assert.deepEqual(s.cars.map(pose),frozen);
+   assert.equal(JSON.stringify(s.replay),clip);
+   advanceUntil(s,'countdown');
+   assert.equal(s.kickoffIndex,goal);assert.equal(s.phaseTime,3);
+   assert.equal(s.score.red+s.score.blue,scoreBefore+1);
+   assert.deepEqual([s.ball.x,s.ball.z,s.ball.vx,s.ball.vz],[0,0,0,0]);
+   assert.equal(s.replay,null);
+   for(const [i,c] of s.cars.entries()){
+    assert.notDeepEqual([c.x,c.z],prev[i].slice(0,2));
+    assert.ok(Math.abs(c.x)<=4);
+    assert.ok(Math.abs(c.z)>=14.5&&Math.abs(c.z)<=23);
+    const r=Math.hypot(c.x,c.z);
+    assert.ok(r>FIELD.ballRadius+c.hl+10);
+    assert.ok(same(Math.sin(c.yaw),-c.x/r)&&same(Math.cos(c.yaw),-c.z/r));
+    assert.equal(c.vx,0);assert.equal(c.vz,0);assert.equal(c.skid,0);
+    assert.equal(c.boost,0);assert.equal(c.charge,0);assert.deepEqual(c.input,neutral());
+   }
+   const [reds,blues]=teams;
+   for(let i=0;i<teamSize;i++){
+    assert.ok(same(reds[i].x,-blues[i].x)&&same(reds[i].z,-blues[i].z));
+    assert.ok(same(Math.sin(reds[i].yaw),-Math.sin(blues[i].yaw)));
+    assert.ok(same(Math.cos(reds[i].yaw),-Math.cos(blues[i].yaw)));
+   }
+   if(teamSize===2){
+    for(const members of teams){
+     const front=members[goal%2],defender=members[1-goal%2];
+     assert.ok(Math.abs(front.z)>=14.5&&Math.abs(front.z)<=15.5);
+     assert.ok(Math.abs(defender.z)>=22&&Math.abs(defender.x)<=1);
+     assert.ok(Math.hypot(front.x-defender.x,front.z-defender.z)>front.hl+defender.hl);
+    }
+   } else for(const c of s.cars)assert.ok(Math.abs(c.x)<=2.4&&Math.abs(c.z)<=16.5);
+   prev=s.cars.map(pose);
+   advanceUntil(s,'play');
+   // With no fresh player input, play starts stationary without a free goal.
+   for(let i=0;i<60;i++)stepMatch(s);
+   assert.deepEqual([s.ball.x,s.ball.z,s.ball.vx,s.ball.vz],[0,0,0,0]);
+   assert.equal(s.score.red+s.score.blue,scoreBefore+1);
+  }
+ }
+});
+
+test('the authoritative four-human room and shared local engine choose identical new kickoff poses',()=>{
+ let now=10000;const r=new FootballRoom('ABCD2345',()=>now,{teamSize:2,duration:180});
+ const keys=['a','b','c','d'];
+ for(const [i,key] of keys.entries())r.register(key,p('Player '+i),i===0);
+ for(const key of keys)r.act(key,'ready',{ready:true});
+ r.act('a','start');
+ for(let i=0;i<31;i++){now+=100;r.advance(now)}
+ assert.equal(r.match.phase,'play');
+ const local=structuredClone(r.match);
+ for(const s of [local,r.match]){
+  s.ball.x=0;s.ball.z=FIELD.halfLength+FIELD.ballRadius-.05;s.ball.vz=25;
+ }
+ for(let i=0;i<80;i++){
+  now+=100;r.advance(now);
+  while(local.tick<r.match.tick)stepMatch(local);
+  if(r.match.phase==='countdown')break;
+ }
+ assert.equal(r.match.phase,'countdown');assert.equal(r.match.kickoffIndex,1);
+ const authority=r.snapshot('a').match;
+ assert.deepEqual(authority,matchSnapshot(local));
+ for(const key of keys)assert.deepEqual(r.snapshot(key).match,authority);
+});
