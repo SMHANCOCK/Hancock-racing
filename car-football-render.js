@@ -262,9 +262,11 @@ export function createArena(container){
  const wheelOptions={speed:0,steer:null};let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
- function draw(state,you,mode,now,crowded=false){
+ const coarsePointer=matchMedia('(pointer: coarse)');
+ function draw(state,you,mode,now,online=false){
   const frameDt=previousNow?(now-previousNow)/1000:1/60,dt=clamp(frameDt,0,.1);previousNow=now;
-  const cap=quality.setCrowded(!!state&&crowded&&matchMedia('(pointer: coarse)').matches);
+  // Four visible cars cost the same to draw whether two are bots or humans.
+  const cap=quality.setCrowded(!!state&&online&&state.cars.length>=3&&coarsePointer.matches);
   const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null||cap!==null)renderer.setPixelRatio(ratio??cap);
   syncGoalColours(state?.teamColours);
   if(!state){

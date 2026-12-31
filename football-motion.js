@@ -18,7 +18,7 @@ export function interpolateMatchPose(a,b,t,base=b){
 }
 export class SnapshotInterpolator{
  constructor(){this.clear()}
- clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=4.5}
+ clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=4.5;this.maxArrivalGap=0}
  push(s,now){
   let last=this.samples.at(-1);
   // Round changes are cleared by caller; stale snapshots cannot rewind.
@@ -26,6 +26,7 @@ export class SnapshotInterpolator{
   if(last&&s.phase!==last.phase){this.clear();last=null}
   if(last?.tick===s.tick)return;
   if(last){
+   this.maxArrivalGap=Math.max(this.maxArrivalGap,now-this.arrival);
    const spacing=(s.tick-last.tick)*1000/60;
    const variation=Math.min(120,Math.abs(now-this.arrival-spacing));
    this.jitter+=.18*(variation-this.jitter);
@@ -44,7 +45,12 @@ export class SnapshotInterpolator{
   // jitter while positions always remain within authoritative samples.
   const elapsed=clamp((now-this.arrival)*.06,0,Math.max(9,this.delay+this.gap));
   const target=b.tick+elapsed-this.delay;
-  const speed=clamp(1+(target-this.tick)*.04,.84,1.16);
+  const buffered=Math.max(0,b.tick-this.tick);
+  const pace=clamp(1+(target-this.tick)*.04,.84,1.16);
+  // As the buffer drains, slow progressively rather than sprinting into
+  // the newest packet and freezing until another arrives.
+  const reserve=3+Math.min(2,Math.max(this.jitter/18,(now-this.arrival-this.gap*1000/60)/45));
+  const speed=Math.min(pace,buffered/reserve);
   this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
   let i=1;while(i<list.length&&list[i].tick<this.tick)i++;
   const p=list[Math.max(0,i-1)],q=list[Math.min(i,list.length-1)];

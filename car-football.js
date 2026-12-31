@@ -9,12 +9,12 @@ import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=32';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=17';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
-import {multiplayerCadence} from './online-motion.js?v=4';
-import {createPerfMeter} from './performance-tools.js?v=1';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=5';
+import {multiplayerCadence} from './online-motion.js?v=5';
+import {createPerfMeter} from './performance-tools.js?v=2';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=27';
+import {createArena,drawScorerCar} from './car-football-render.js?v=28';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=13';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19131';
+const mainVersion='19132';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -701,8 +701,8 @@ function loop(now){
  const rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.
- if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online'&&room?.players.filter(p=>!p.disconnected).length>=3);}
- footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending});
+ if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
+ footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:Math.max(smoother.maxArrivalGap,now-smoother.arrival),buffer:smoother.delay*1000/60});
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);
  else if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){

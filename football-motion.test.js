@@ -40,3 +40,33 @@ test('adaptive jitter buffer keeps authoritative moving cars and ball smooth on 
  motion.push({...latest,tick:end+1,phase:'countdown'},10001);assert.equal(motion.sample(10001).tick,end+1);assert.equal(motion.sample(10001).phase,'countdown');
  motion.clear();motion.push({...latest,tick:0,phase:'countdown'},11000);assert.equal(motion.sample(11001).tick,0);
 });
+
+test('bursty reliable mobile packets retain continuous authoritative playback at two- and four-player cadence',()=>{
+ const traces=[
+  [40,[35,45,75,30,40,220,35,41,80,36,130,31,48,28,35,170,45,36]],
+  [85,[45,65,40,130,43,240,51,75,43,130,55,43,170,34]],
+  [85,[40,45,40,50,45,40,390,42,45,40,48,43,40,42,40,45,40,40]]
+ ];
+ for(const [interval,jitter] of traces){
+  let packets=[],at=0,lastArrival=0;
+  for(let t=0;t<30000;t+=interval){
+   // WebSocket is ordered: a delayed packet can cause a burst of subsequent
+   // packets to arrive together instead of pristine regular frame spacing.
+   lastArrival=Math.max(lastArrival,t+jitter[packets.length%jitter.length]);
+   packets.push({at:lastArrival,state:state(Math.round(t*.06))});
+  }
+  const motion=new SnapshotInterpolator();let prev=null,latest=null,held=0,count=0,maxGap=0,run=0;
+  for(let now=0;now<29500;now+=1000/60){
+   while(packets[at]?.at<=now){latest=packets[at].state;motion.push(latest,packets[at++].at)}
+   const render=motion.sample(now);if(!render)continue;
+   assert.ok(render.tick<=latest.tick+1e-8);
+   if(prev!==null&&now>1000){
+    const d=render.tick-prev;assert.ok(d>=-1e-8&&d<=1.161);
+    count++;if(d<.01){held++;run++}else run=0;maxGap=Math.max(maxGap,run);
+   }
+   prev=render.tick;
+  }
+  assert.ok(count>1500);assert.ok(held/count<.01,`excess held frames at ${interval}ms: ${held}/${count}`);
+  assert.ok(maxGap<=2,`visible freeze at ${interval}ms: ${maxGap} frames`);
+ }
+});
