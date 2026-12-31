@@ -1,3 +1,4 @@
+import {unpackFootballReplay,FootballReplayClock} from './football-replay-wire.js?v=1';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,worldCupLabel,nationLabel} from './world-cup-ui.js?v=1';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=1';
@@ -33,7 +34,7 @@ const arena=createArena($('arena')),keys=new Set();let soloTeam='red',soloTeamCo
 let soloPrevious=null;const localFootballFeedback=new LocalFootballFeedback();let lastTrialInput=null;
 const smoother=new SnapshotInterpolator({boundedPlayback:footballSmoothEnabled()});
 function footballSmoothEnabled(){try{return new URLSearchParams(location.search).get('ballSmooth')==='1'||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{return false}}
-let cachedReplay=null,replaying=false,goalCardKey='';
+let cachedReplay=null,replaying=false,goalCardKey='';const trialReplayClock=new FootballReplayClock();
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
@@ -43,7 +44,7 @@ let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||se
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19141';
+const mainVersion='19142';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -446,6 +447,7 @@ function accept(s){
   cupHud.update(s,screen==='match');
   if(s.match&&(!latest||s.match.tick>=latest.tick)){
    if(s.match.replay?.tick===s.match.goal?.tick&&s.match.replay?.frames?.length)cachedReplay=s.match.replay;
+   if(ballSmooth&&s.match.replayPacked?.tick===s.match.goal?.tick&&cachedReplay?.tick!==s.match.goal?.tick){const clip=unpackFootballReplay(s.match.replayPacked);if(clip)cachedReplay=clip}
    if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
   }
   if(s.phase==='results'&&!resultShown&&s.match){showResults(s.match)}
@@ -649,10 +651,10 @@ function setReplayUI(active){
  show('replayBanner',active);
 }
 function replayView(state,now){
- if(!state||state.phase!=='goal'||!state.goal||screen!=='match'){setReplayUI(false);return null}
+ if(!state||state.phase!=='goal'||!state.goal||screen!=='match'){if(ballSmooth)trialReplayClock.clear();setReplayUI(false);return null}
  const clip=mode==='solo'?state.replay:cachedReplay;
  // Use the server phase clock, not when a particular client received the goal.
- const phaseLeft=mode==='online'?Math.max(0,state.phaseTime-Math.min(.15,Math.max(0,(now-lastReceiveAt)/1000))):state.phaseTime;
+ const phaseLeft=mode==='online'?(ballSmooth?trialReplayClock.sample(state.goal.tick,state.phaseTime,lastReceiveAt,now):Math.max(0,state.phaseTime-Math.min(.15,Math.max(0,(now-lastReceiveAt)/1000)))):state.phaseTime;
  const active=phaseLeft<=GOAL_REPLAY_SECONDS && clip?.tick===state.goal.tick && !!clip.frames?.length;
  setReplayUI(active);
  if(!active)return null;
@@ -733,10 +735,10 @@ function pollFootball(){
  let wait=mode==='online'&&screen==='match'?40:160;
  if(mode==='online'&&transport&&room&&!transitioning&&!returnRequested){
   const players=room.players.filter(p=>!p.disconnected).length,pacing=ballSmooth?footballTrialPacing(players,roundTrip):multiplayerCadence('football',players,roundTrip);
-  const baseInterval=screen==='match'?pacing.interval:screen==='results'?200:330;
+  const baseInterval=screen==='match'?(ballSmooth&&latest?.phase==='goal'?Math.max(100,pacing.interval):pacing.interval):screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
   wait=Math.max(16,interval-(now-lastPoll));
-  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;const input=screen==='match'?control():neutral();if(ballSmooth)lastTrialInput=input;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1,...(ballSmooth?{ballPathSince:latest?.tick??0}:{})}:{}),input},true)}
+  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;const input=screen==='match'?control():neutral();if(ballSmooth)lastTrialInput=input;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1,...(ballSmooth?{ballPathSince:latest?.tick??0,compactReplay:1}:{})}:{}),input},true)}
  }
 
  footballPollTimer=setTimeout(pollFootball,wait);
@@ -745,7 +747,7 @@ pollFootball();
 function sendTrialInput(now,input){
  if(!ballSmooth||mode!=='online'||screen!=='match'||latest?.phase!=='play'||!transport||!room||transitioning||returnRequested||pending>=3||now-lastPoll<30||!footballInputChanged(input,lastTrialInput))return;
  lastPoll=now;const actual=control();lastTrialInput=actual;
- request('poll',{round:room.round,replayTick:cachedReplay?.tick,compactCup:1,compactFootball:1,ballPathSince:latest.tick,input:actual},true);
+ request('poll',{round:room.round,replayTick:cachedReplay?.tick,compactCup:1,compactFootball:1,ballPathSince:latest.tick,compactReplay:1,input:actual},true);
 }
 function loop(now){
  const dt=prevTime?Math.min(.25,(now-prevTime)/1000):0;prevTime=now;

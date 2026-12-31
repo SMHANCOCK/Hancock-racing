@@ -1,4 +1,5 @@
 import {createMatch,makeTeams,matchSnapshot,stepMatch,setInput,neutral,STEP,DURATIONS,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_TEAM_PALETTE,teamColour,numberTeam} from './football-engine.js';
+import {packFootballReplay} from '../football-replay-wire.js';
 import {Room,createRacePlayer} from './room-state.js';
 import {WorldCupSeries,isWorldCupNation} from './world-cup.js';
 const uid=()=>crypto.randomUUID();
@@ -112,13 +113,15 @@ export class FootballRoom {
   if(!this.teamColourSelection()||Object.values(this.teamColours).some(c=>isWorldCupNation(c)&&(!this.countryTeamKits()||!['england','argentina'].includes(c)&&!this.worldCupSupported())))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
- snapshot(key,knownReplayTick=null,compact=false,ballPathSince=null){
+ snapshot(key,knownReplayTick=null,compact=false,ballPathSince=null,compactReplay=false){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
+  const match=this.match?matchSnapshot(this.match,knownReplayTick,{compact,ballPathSince}):null;
+  if(compactReplay&&match?.replay){const packed=packFootballReplay(match.replay);if(packed){match.replayPacked=packed;delete match.replay}}
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    exhibitionCoop:this.exhibitionCoop,worldCupSupported:this.worldCupSupported(),worldCupAvailable:this.worldCupAvailable(),...(this.worldCup?{worldCup:{...this.worldCup.snapshot({compact:this.phase==='match'}),started:this.worldCupStarted}}:{}),teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
-   match:this.match?matchSnapshot(this.match,knownReplayTick,{compact,ballPathSince}):null};
+   match};
  }
  toLobby(){
   this.phase='lobby';this.match=null;this.returnAt=0;this.acc=0;
@@ -158,10 +161,10 @@ export class FootballRoom {
    let known=d.replayTick;
    const replay=this.match?.phase==='goal'&&this.match.replay;
    if(replay&&known!==replay.tick){
-    if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<350)known=replay.tick;
+    if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<(d.compactReplay===1?750:350))known=replay.tick;
     else {p.replayRound=this.round;p.replaySentTick=replay.tick;p.replaySentAt=now;}
    }
-   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match',d.ballPathSince);
+   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match',d.ballPathSince,d.compactReplay===1);
   }
   if(action==='continue'){
    if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');
