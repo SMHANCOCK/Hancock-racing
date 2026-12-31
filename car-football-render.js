@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=31';
+import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=32';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=16';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
@@ -259,14 +260,14 @@ export function createArena(container){
   for(const c of state.cars){
    const color=validTeamPaint(c.color,teamColour(c.team,state.teamColours)),number=footballNumber(c.number,c.captain?1:2),key=c.car+'|'+c.team+'|'+color+'|'+number,name=nameTagText(c.name);let old=cars.get(c.id);
    if(old?.key===key){if(old.name!==name){disposeNameTag(old.nameTag);old.nameTag=createNameTag(name);old.group.add(old.nameTag);old.name=name}continue}if(old)disposeCar(old);
-   const group=new THREE.Group();let visual=createVehicleVisual(THREE,c.car,color,{teamLivery:true,number});
+   const group=new THREE.Group();let visual=createVehicleVisual(THREE,c.car,color,{teamLivery:true,number},{animateWheels:true});
    if(!visual)visual=box(group,material(color),0,.6,0,1.7,1.1,3.6);else group.add(visual);
    scene.add(group);const shadow=plane(scene,sm,0,0,3.5,5.3,.04);
    const marker=mesh(scene,new THREE.RingGeometry(1.1,1.22,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,side:THREE.DoubleSide}),0,.057,0);marker.rotation.x=-Math.PI/2;
    const nameTag=createNameTag(name);group.add(nameTag);cars.set(c.id,{group,shadow,marker,key,name,nameTag});
   }
  }
- let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
+ const wheelOptions={speed:0,steer:null};let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
  function draw(state,you,mode,now,crowded=false){
@@ -281,11 +282,12 @@ export function createArena(container){
    ballGroup.position.set(0,R,0);bshadow.position.set(0,.038,0);renderer.render(scene,camera);return;
   }
   sync(state,you);
+  const wheelReset=(state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'||mode!==previousMode;
   if((state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'){trackCount=0;trackIndex=0;tracks.count=0;wheelPos.clear();initialized=false}prevTick=state.tick;previousPhase=state.phase;
   updateNets(state.ball);effects(state);drawBallHits(state,mode);
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
   const showNames=footballNameTagsVisible(state,mode);
-  for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames&&c.id!==you;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
+  for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames&&c.id!==you;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;if(wheelReset)resetVehicleWheels(v.group);wheelOptions.speed=state.phase==='countdown'?0:(c.vx||0)*Math.sin(c.yaw)+(c.vz||0)*Math.cos(c.yaw);wheelOptions.steer=state.phase==='countdown'?0:null;updateVehicleWheels(v.group,dt,wheelOptions);v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
   if(state.phase==='play'&&mode!=='replay'){
    let changed=false;
    for(const c of state.cars)for(const side of [-1,1]){

@@ -1,11 +1,11 @@
 import {installCircuitTouch} from './circuit-touch.js?v=2';
-import {createCupHud} from './cup-hud.js?v=2';
-import {createCupEventIntro} from './cup-event-intro.js?v=1';
+import {createCupHud} from './cup-hud.js?v=3';
+import {createCupEventIntro} from './cup-event-intro.js?v=2';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=14';
-import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=15';
+import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=32';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=16';
@@ -14,9 +14,9 @@ import {multiplayerCadence} from './online-motion.js?v=4';
 import {createPerfMeter} from './performance-tools.js?v=1';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=25';
+import {createArena,drawScorerCar} from './car-football-render.js?v=26';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=12';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=13';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19126';
+const mainVersion='19127';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -701,7 +701,7 @@ function loop(now){
  const rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.
- if(screen==='match'||now-lastArenaDraw>=1000/24){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online'&&room?.players.filter(p=>!p.disconnected).length>=3);}
+ if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online'&&room?.players.filter(p=>!p.disconnected).length>=3);}
  footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending});
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);

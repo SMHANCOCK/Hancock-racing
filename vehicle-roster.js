@@ -1,5 +1,6 @@
 import {CHAMPION_GOLD,CHAMPION_SKIN,FOOTBALL_TEN_SKIN,MR_BEAN_SKIN,MR_BEAN_YELLOW,MR_BEAN_BONNET,validSkin,footballKitPaint,applyChampionStripes,applyNumberTenRoundels} from './champion-livery.js?v=3';
 import {applyFootballTeamLivery,footballNumber,footballKitStyle,ENGLAND_BUILD_PAINT} from './football-team-livery.js?v=2';
+import {wheelBlueprintGroups,enableWheelAnimation} from './vehicle-wheel-motion.js?v=1';
 import {validPaintFinish,trackPaintColour,paintedFace,configureMetallicMaterial} from './metallic-paint.js?v=2';
 // Hancock Racing Co. — blueprint-guided original vehicle roster.
 // Source: our reviewed garage model geometry. No third-party models or textures.
@@ -49,7 +50,7 @@ function box(x,y,z,l,h,w,c){let p=[];for(let a of [-1,1])for(let b of [-1,1])for
 function loft(rings,c,detail){for(let i=0;i<rings.length-1;i++){let a=rings[i],b=rings[i+1];for(let j=0;j<a.length;j++){let k=(j+1)%a.length;face([a[j],a[k],b[k],b[j]],detail?detail(i,j):c)}}face([...rings[0]].reverse(),c);face(rings.at(-1),c)}
 function cylinder(x,y,z,r,h,c,steps=24){let a=[],b=[];for(let j=0;j<steps;j++){let t=j*2*Math.PI/steps;a.push([x+r*Math.cos(t),y+r*Math.sin(t),z-h/2]);b.push([x+r*Math.cos(t),y+r*Math.sin(t),z+h/2])}loft([a,b],c)}
 function disc(x,y,z,r,c,steps=24){face(Array.from({length:steps},(_,i)=>[x+r*Math.cos(i*2*Math.PI/steps),y+r*Math.sin(i*2*Math.PI/steps),z]),c)}
-function wheel(x,s,d){let r=profiles[d.style].r,z=s*(d.w/2-.052),wd=d.style==='mini'?.14:.19; cylinder(x,r,z,r,wd,'#171b1f',28);let outer=z+s*(wd/2+.016);wheelGroup={center:[x,r,outer],s};disc(x,r,outer,r*.74,d.rim);const focus=d.style==='focus'||d.style==='p406',visibleSpokes=focus||['synergy','galaxy','tiguan'].includes(d.style),spokeZ=outer+s*(visibleSpokes?.033:.012),half=focus?.045:['synergy','galaxy','tiguan'].includes(d.style)?.014:.024,tip=focus?.033:['synergy','galaxy','tiguan'].includes(d.style)?.012:.022;disc(x,r,outer+s*(visibleSpokes?.009:.025),r*.60,'#343a40');for(let k=0;k<d.sp;k++){let a=k*Math.PI*2/d.sp,dir=[Math.cos(a),Math.sin(a)],per=[-dir[1],dir[0]],rr=r*.64;face([[x+dir[0]*.035+per[0]*half,r+dir[1]*.035+per[1]*half,spokeZ],[x+dir[0]*rr+per[0]*tip,r+dir[1]*rr+per[1]*tip,spokeZ],[x+dir[0]*rr-per[0]*tip,r+dir[1]*rr-per[1]*tip,spokeZ],[x+dir[0]*.035-per[0]*half,r+dir[1]*.035-per[1]*half,spokeZ]],d.rim)}disc(x,r,outer+s*(visibleSpokes?.040:.019),r*.18,d.rim);if(d.style==='mini'||d.style==='zx')disc(x,r,outer+s*.025,r*.50,d.rim);wheelGroup=null}
+function wheel(x,s,d){let r=profiles[d.style].r,z=s*(d.w/2-.052),wd=d.style==='mini'?.14:.19; let outer=z+s*(wd/2+.016);wheelGroup={center:[x,r,outer],s};cylinder(x,r,z,r,wd,'#171b1f',28);disc(x,r,outer,r*.74,d.rim);const focus=d.style==='focus'||d.style==='p406',visibleSpokes=focus||['synergy','galaxy','tiguan'].includes(d.style),spokeZ=outer+s*(visibleSpokes?.033:.012),half=focus?.045:['synergy','galaxy','tiguan'].includes(d.style)?.014:.024,tip=focus?.033:['synergy','galaxy','tiguan'].includes(d.style)?.012:.022;disc(x,r,outer+s*(visibleSpokes?.009:.025),r*.60,'#343a40');for(let k=0;k<d.sp;k++){let a=k*Math.PI*2/d.sp,dir=[Math.cos(a),Math.sin(a)],per=[-dir[1],dir[0]],rr=r*.64;face([[x+dir[0]*.035+per[0]*half,r+dir[1]*.035+per[1]*half,spokeZ],[x+dir[0]*rr+per[0]*tip,r+dir[1]*rr+per[1]*tip,spokeZ],[x+dir[0]*rr-per[0]*tip,r+dir[1]*rr-per[1]*tip,spokeZ],[x+dir[0]*.035-per[0]*half,r+dir[1]*.035-per[1]*half,spokeZ]],d.rim)}disc(x,r,outer+s*(visibleSpokes?.040:.019),r*.18,d.rim);if(d.style==='mini'||d.style==='zx')disc(x,r,outer+s*.025,r*.50,d.rim);wheelGroup=null}
 function frontRect(x,y,z,h,w,c){face([[x,y-h/2,z-w/2],[x,y-h/2,z+w/2],[x,y+h/2,z+w/2],[x,y+h/2,z-w/2]],c)}
 function frontDisc(x,y,z,r,c){face(Array.from({length:22},(_,i)=>[x,y+r*Math.cos(i*2*Math.PI/22),z+r*Math.sin(i*2*Math.PI/22)]),c)}
 function shadehex(hex,k){return trackPaintColour(paintTrack,'#'+hex.match(/[a-f\d]{2}/gi).map(x=>Math.round(parseInt(x,16)*k).toString(16).padStart(2,'0')).join(''),hex)}
@@ -3822,9 +3823,9 @@ export function rawVehicleFaces(id,colour,livery){
  paintTrack=null;const faces=football||personalKit?applyFootballTeamLivery(mesh,defs[i],paint,personalKit?1:footballNumber(livery?.number),kitStyle):champion?applyChampionStripes(mesh,defs[i].w,paint,team):skin===FOOTBALL_TEN_SKIN?applyNumberTenRoundels(mesh,defs[i]):mesh;
  if(metallic&&(champion||personalKit))for(const f of faces)if(champion&&(f.c==='#202329'||f.c==='#ffe6a0')||personalKit&&(f.footballPanel||f.footballNumber))delete f.metallicPaint;if(!metallic&&kitStyle!=='standard')for(const f of faces)delete f.metallicPaint;return faces;
 }
-export function createVehicleVisual(THREE,id,colour,livery){
+export function createVehicleVisual(THREE,id,colour,livery,{animateWheels=false}={}){
  const faces=rawVehicleFaces(id,colour,livery);if(!faces.length)return null;
- const pos=[],colors=[],paintMask=[],metallic=!livery?.teamLivery&&(validPaintFinish(livery?.paintFinish)==='metallic'||factorySilverFinish(id,colour,livery)),scale=.89;
+ const pos=[],colors=[],paintMask=[],wheelIndices=[],metallic=!livery?.teamLivery&&(validPaintFinish(livery?.paintFinish)==='metallic'||factorySilverFinish(id,colour,livery)),scale=.89,blueprint=animateWheels?wheelBlueprintGroups(faces,scale):null;
  for(const f of faces){
   if(!f.p||f.p.length<3||typeof f.c!=='string')continue;
   const col=new THREE.Color(f.c);
@@ -3835,7 +3836,7 @@ export function createVehicleVisual(THREE,id,colour,livery){
    const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
    if(nx*nx+ny*ny+nz*nz<1e-13)continue;
    // Blueprint front is +X; Hancock's racing heading is +Z.
-   for(const p of [a,b,c]){pos.push(-p[2]*scale,p[1]*scale,p[0]*scale);colors.push(col.r,col.g,col.b);if(metallic)paintMask.push(f.metallicPaint?1:0)}
+   for(const p of [a,b,c]){pos.push(-p[2]*scale,p[1]*scale,p[0]*scale);colors.push(col.r,col.g,col.b);if(metallic)paintMask.push(f.metallicPaint?1:0);if(blueprint)wheelIndices.push(blueprint.groups.get(f.group)?.i??0)}
   }
  }
  if(!pos.length)return null;
@@ -3845,5 +3846,5 @@ export function createVehicleVisual(THREE,id,colour,livery){
  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
  const material=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.62,metalness:.05,flatShading:true});if(metallic)configureMetallicMaterial(material);
  const result=new THREE.Mesh(g,material);result.castShadow=true;result.receiveShadow=false;result.name='HancockVehicle:'+id;
- result.userData.triangleCount=pos.length/9;result.userData.paintFinish=metallic?'metallic':'standard';return result;
+ result.userData.triangleCount=pos.length/9;result.userData.paintFinish=metallic?'metallic':'standard';if(blueprint)enableWheelAnimation(THREE,result,blueprint,wheelIndices);return result;
 }

@@ -38,6 +38,7 @@ export function installTournamentStyles(){
  const style=document.createElement('style');style.id='hrcTournamentStyle';style.textContent=`
  .hrc-tournament{width:100%;min-width:0;box-sizing:border-box;display:grid;gap:clamp(4px,1.2vh,10px);padding:clamp(8px,2vh,16px);background:#f4eee3;color:#28231e;border:1px solid #b6aa96;border-top:4px solid #b6252a;border-radius:8px;text-align:left;font-family:system-ui,sans-serif;box-shadow:0 3px 12px #0002}
  .hrc-tournament[hidden]{display:none!important}
+ .hrc-tour-podium-button{font:800 clamp(11px,2vh,16px)/1.1 system-ui,sans-serif;background:#ac252b;color:#fff5de;border:1px solid #842129;border-radius:5px;min-height:40px;padding:8px;cursor:pointer;width:100%}
  .hrc-tour-kicker{font-size:clamp(10px,2vh,13px);font-weight:850;letter-spacing:.12em;color:#a52729;text-transform:uppercase}
  .hrc-tour-heading{font-size:clamp(19px,4.8vh,36px);line-height:1.02;font-weight:950;font-style:italic;letter-spacing:-.035em;text-transform:uppercase;overflow-wrap:anywhere}
  .hrc-tour-eventline{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;color:#564c42;font-size:clamp(10px,2.25vh,14px);font-weight:650}
@@ -229,10 +230,34 @@ function tournamentDriver(p,you,preview){
  }
  driver.append(info);return driver;
 }
+const podiumSessions=new WeakMap();
+function clearPodiumSession(container){
+ const session=podiumSessions.get(container);if(!session)return;
+ clearTimeout(session.timer);session.cancelled=true;session.dispose?.();podiumSessions.delete(container);
+}
+function installPodiumButton(container,box,t,you,preview){
+ const awards=tournamentAwards(t);if(!awards.length){clearPodiumSession(container);return}
+ const key=JSON.stringify([t.events,t.completed,awards.map(p=>[p.id,p.rank,p.points])]);
+ let session=podiumSessions.get(container);
+ if(session?.key!==key){clearPodiumSession(container);session={key,seen:false,opening:false,dispose:null,cancelled:false};podiumSessions.set(container,session)}
+ const button=el('button','hrc-tour-podium-button','🏆 VIEW PODIUM CEREMONY');button.type='button';
+ const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
+ async function show(){
+  if(session.opening||session.dispose||!eligible())return;session.opening=true;session.seen=true;clearTimeout(session.timer);
+  try{const {openCupPodium}=await import('./cup-podium.js?v=1');if(!eligible())return;
+   let ended=false;
+   const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected)button.focus({preventScroll:true})}});
+   if(!eligible()||ended)stop();else session.dispose=stop;
+  }catch(e){/* Optional ceremony must never block final standings. */}
+  finally{session.opening=false}
+ }
+ button.onclick=show;box.append(button);
+ if(!session.seen){clearTimeout(session.timer);session.timer=setTimeout(show,30)}
+}
 export function renderTournamentStandings(container,t,you,preview){
  if(!container)return false;
  const valid=!!(t&&Array.isArray(t.standings)&&Array.isArray(t.events));
- container.hidden=!valid;if(!valid){container.replaceChildren();delete container.dataset.tournamentKey;delete container.dataset.rewardSynced;animatedStandings.delete(container);return false}
+ container.hidden=!valid;if(!valid){clearPodiumSession(container);container.replaceChildren();delete container.dataset.tournamentKey;delete container.dataset.rewardSynced;animatedStandings.delete(container);return false}
  installTournamentStyles();
  // Repainting only on a changed standings snapshot avoids flicker and extra DOM work.
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
@@ -257,6 +282,7 @@ export function renderTournamentStandings(container,t,you,preview){
  const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),tournamentDriver(p,you,preview),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
  box.append(table);const next=t.events[completed];
  box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
+ installPodiumButton(container,box,t,you,preview);
  container.replaceChildren(box);
  // One reveal per scored event, not per network poll or unrelated room update.
  // Early-aborted cups and non-result snapshots remain static.

@@ -518,7 +518,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
    <input id="paint" type="color" hidden tabindex="-1" aria-hidden="true">
   </div>
   <div class="homeActions"><button id="start" type="button" disabled><svg class="raceIcon homeFlag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V3m0 1c3-2 6-2 9 0s5 2 7 0v10c-2 2-4 2-7 0s-6-2-9 0"/><path d="M5 4.1c1.1-.6 2.3-.9 3.5-.8v4.1a9 9 0 0 0-3.5.8zm3.5 3.3c1.6 0 3 .5 4.5 1.4v4.1c-1.5-.9-2.9-1.4-4.5-1.4zm4.5-2.8c1.5.9 2.8 1.4 4.5 1.4v4.2c-1.7-.1-3-.5-4.5-1.4zM17.5 10V14c.8 0 1.5-.2 2.1-.5V9.4c-.6.4-1.4.6-2.1.6Z" fill="currentColor" stroke="none"/></svg><span id="startLabel">LOADING…</span><svg class="raceIcon startArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button id="leaderboardBtn" type="button"><svg class="raceIcon trophyGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.3 3.5h9.4v6.3c0 3.6-2.1 5.7-4.7 5.7s-4.7-2.1-4.7-5.7z" fill="currentColor" stroke="none"/><path d="M7.2 5.3H3.4v2.6c0 3.2 2 5 5 5.2M16.8 5.3h3.8v2.6c0 3.2-2 5-5 5.2M12 14.6v5.3M8.2 21h7.6" stroke-width="2.1"/></svg>LEADERBOARD</button><p id="loadStatus">Preparing the motorway and vehicles…</p></div>
-  <footer class="homeFooter"><a href="play.html?v=19126" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
+  <footer class="homeFooter"><a href="play.html?v=19127" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
  </div>
 </section>
 <section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2 id="boardTitle">Motorway leaderboard</h2><p id="motorwayRankStatus" class="micro" role="status"></p><label class="motorwayRankFilter">RANKING <select id="motorwayRankCategory" aria-label="Leaderboard ranking"><option value="motorway_solo">SOLO SURVIVAL</option><option value="motorway_bots">AI RIVALS</option><option value="motorway_online">ONLINE</option></select></label><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
@@ -561,17 +561,18 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
  </div>
 </section>
 <script type="module">
-import {createCupHud} from './cup-hud.js?v=2';
-import {createCupEventIntro} from './cup-event-intro.js?v=1';
+import {createCupHud} from './cup-hud.js?v=3';
+import {createCupEventIntro} from './cup-event-intro.js?v=2';
+import {updateVehicleWheels,resetVehicleWheels,registerRigidWheels} from './vehicle-wheel-motion.js?v=1';
 import {createLiveStandings} from './live-standings.js?v=1';
-import {drawLiveStandingsCar} from './live-standings-car.js?v=1';
+import {drawLiveStandingsCar} from './live-standings-car.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {currentAccount} from './account-client.js?v=3';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {fetchLeaderboard,submitRankedScore,newRankedRun,rankedStatus,rankingLocalKey,loadRankedPersonalBest,flushRankedScores} from './leaderboard-client.js?v=4';
-import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=31';
+import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=32';
 import {createGameInput} from './game-input.js';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=14';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=15';
 import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration,motorwayDriverWakeLinks,motorwayWakeSegments} from './motorway-shared.js?v=11';
 import {motorwayCatchupStep} from './motorway-catchup.js?v=1';
 import {createRaceStream,multiplayerCadence} from './online-motion.js?v=4';
@@ -627,8 +628,8 @@ const elapsedOnline=()=>Math.max(0,Date.now()+onlineClock-onlineRoom.startAt);
 function syncOnlineClock(r,started){if(!Number.isFinite(r.serverTime))return;const end=Date.now(),rtt=end-started,estimate=r.serverTime-(started+end)/2;onlineLatency=onlineLatency?onlineLatency*.8+rtt*.2:rtt;if(rtt<=onlineClockBest+65){onlineClockBest=Math.min(onlineClockBest,rtt);onlineClock+=Math.max(-3,Math.min(3,(estimate-onlineClock)*.12))}}
 
 function trafficRandom(){if(!online)return Math.random();rngState=(rngState+0x6d2b79f5)>>>0;let v=rngState;v=Math.imul(v^(v>>>15),v|1);v^=v+Math.imul(v^(v>>>7),v|61);return ((v^(v>>>14))>>>0)/4294967296}
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=12';
-import {installPaintFinishControl,ownedPaintFinish} from './paint-finish-ui.js?v=8';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=13';
+import {installPaintFinishControl,ownedPaintFinish} from './paint-finish-ui.js?v=9';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {metallicShade} from './metallic-paint.js?v=2';
 import {footballKitPaint,footballKitStyle} from './champion-livery.js?v=3';
@@ -738,7 +739,7 @@ $('leaderboardBtn').onclick=()=>openBoard('menu');$('resultBoard').onclick=()=>o
 function pause(){if(online)return;if(state!=='run'&&state!=='countdown')return;pauseFrom=state;state='paused';clearInput();screen('paused')}
 function resume(){if(orientationBlocked||state!=='paused')return;tryPortraitLock(true);state=pauseFrom;screen(null);hudUpdate(true)}
 $('pause').onclick=pause;$('resume').onclick=resume;$('restart').onclick=()=>startRun();$('retry').onclick=()=>startRun();$('start').onclick=()=>startRun();
-const input=createGameInput({keys,isDriving:()=>!orientationBlocked&&(state==='run'||state==='countdown'),getScope:()=>orientationBlocked?$('portraitGuard'):!$('vehiclePicker').hidden?$('vehiclePicker'):panel?$(panel):null,onBack:()=>{if(orientationBlocked)return;if(state==='spectate'){showOnlineResults();return}if(!$('vehiclePicker').hidden){closeGarage(false);return}if(panel==='paused')resume();else if(panel==='result')menu();else if(panel==='board')screen(boardFrom);else if(panel==='help')screen('menu')},onPause:pause,onRestart:()=>startRun()});
+const input=createGameInput({keys,isDriving:()=>!orientationBlocked&&(state==='run'||state==='countdown'),getScope:()=>document.body.classList.contains('cup-podium-open')?document.querySelector('.cupPodium[open]'):orientationBlocked?$('portraitGuard'):!$('vehiclePicker').hidden?$('vehiclePicker'):panel?$(panel):null,onBack:()=>{if(document.body.classList.contains('cup-podium-open')){document.querySelector('.cupPodiumClose')?.click();return}if(orientationBlocked)return;if(state==='spectate'){showOnlineResults();return}if(!$('vehiclePicker').hidden){closeGarage(false);return}if(panel==='paused')resume();else if(panel==='result')menu();else if(panel==='board')screen(boardFrom);else if(panel==='help')screen('menu')},onPause:pause,onRestart:()=>startRun()});
 document.addEventListener('keydown',e=>{if(orientationBlocked)return;if(input.keyDown(e.code,{repeat:e.repeat,target:e.target}))e.preventDefault()});document.addEventListener('keyup',e=>input.keyUp(e.code));window.addEventListener('blur',()=>{clearInput();if(state==='run'||state==='countdown')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();pause()}});
 
 // iOS Safari loupe prevention (same approach as circuit races).
@@ -787,21 +788,23 @@ const boxGeo=new THREE.BoxGeometry(1,1,1),wheelGeo=new THREE.CylinderGeometry(1,
 function box(g,w,h,l,x,y,z,col){const m=new THREE.Mesh(boxGeo,mat(col));m.scale.set(w,h,l);m.position.set(x,y,z);g.add(m);return m}
 function tyre(g,x,z,r=.35,w=.24){let m=new THREE.Mesh(wheelGeo,mat(0x20252a));m.scale.set(r,w,r);m.rotation.z=Math.PI/2;m.position.set(x,r,z);g.add(m);return m}
 function shadow(g,w,l){let m=new THREE.Mesh(shadowGeo,shadowMat);m.rotation.x=-Math.PI/2;m.position.y=.047;m.scale.set(w, l,1);g.add(m)}
-function genericCar(col,type='car',olderDriver=false){
+function genericCar(col,type='car',olderDriver=false,animateWheels=false){
  let g=new THREE.Group(),truck=type==='lorry',van=type==='van',width=truck?2.45:van?2.06:1.82,len=truck?10.8:van?5.1:4.3;
+ const wheels=animateWheels?[]:null;
+ const addTyre=(x,z,r,w,front)=>{const mesh=tyre(g,x,z,r,w);if(wheels)wheels.push({mesh,front,radius:r})};
  shadow(g,width*.69,len*.57);
- if(truck){box(g,2.42,.53,10.5,0,.64,0,0x30373c);box(g,2.35,2.75,7.5,0,2.1,-1.1,col);box(g,2.36,.12,7.55,0,3.52,-1.1,0xd8dde0);box(g,2.20,2.42,2.55,0,1.72,4.04,0xf5f5ed);box(g,2.02,.64,.055,0,2.50,5.34,0x5a7989);box(g,2.06,2.48,.06,0,2.05,-4.89,0xb9bfc1);box(g,.04,2.38,.08,0,2.05,-4.94,0x7f8d94);box(g,2.12,.12,.08,0,1.0,-4.96,0xe8c43c);for(let x of [-1.04,1.04])for(let z of [-3.8,-2.7,2.9,4.25])tyre(g,x,z,.48,.31)
+ if(truck){box(g,2.42,.53,10.5,0,.64,0,0x30373c);box(g,2.35,2.75,7.5,0,2.1,-1.1,col);box(g,2.36,.12,7.55,0,3.52,-1.1,0xd8dde0);box(g,2.20,2.42,2.55,0,1.72,4.04,0xf5f5ed);box(g,2.02,.64,.055,0,2.50,5.34,0x5a7989);box(g,2.06,2.48,.06,0,2.05,-4.89,0xb9bfc1);box(g,.04,2.38,.08,0,2.05,-4.94,0x7f8d94);box(g,2.12,.12,.08,0,1.0,-4.96,0xe8c43c);for(let x of [-1.04,1.04])for(let z of [-3.8,-2.7,2.9,4.25])addTyre(x,z,.48,.31,z===4.25)
  }else{box(g,width,.66,len,0,.62,0,col);box(g,width*.93,.23,len*.94,0,1.04,0,col);box(g,width*.86,van?1.22:.65,len*(van?.70:.53),0,van?1.64:1.38,-.22,0x4a6470);box(g,width*.86,.13,len*(van?.70:.48),0,van?2.30:1.76,-.22,col);
  if(van){box(g,width*.85,.89,len*.31,0,1.55,-1.48,col);box(g,width*.78,.62,.045,0,1.78,-2.56,0x5c707b)}
- for(let x of [-width*.48,width*.48])for(let z of [-len*.32,len*.32])tyre(g,x,z,van?.37:.31,.23)}
+ for(let x of [-width*.48,width*.48])for(let z of [-len*.32,len*.32])addTyre(x,z,van?.37:.31,.23,z>0)}
  const rear=truck?-4.96:-len*.5,front=len*.5;let lights=[];
  for(let x of [-width*.35,width*.35]){box(g,.46,.18,.08,x,.71,rear-.04,0xb32b27);box(g,.42,.17,.07,x,.79,front+.03,0xfff2c2);let lamp=box(g,.23,.13,.09,x*1.22,.92,rear-.06,0xffb92b);lamp.material=new THREE.MeshBasicMaterial({color:0xffbd28});lamp.visible=false;lights.push(lamp)}
  box(g,.55,.17,.08,0,.62,rear-.05,0xe6cb53);
  if(olderDriver&&type==='car'){let head=box(g,.30,.27,.08,-.36,1.48,-.22-len*.265-.045,0xd0b19a);box(g,.32,.12,.09,-.36,1.60,head.position.z-.01,0xb7bfbb)}
- g.userData={width,len,lights,paintColor:col,paintMeshes:g.children.filter(o=>o.material===mat(col))};return g
+ g.userData={width,len,lights,paintColor:col,paintMeshes:g.children.filter(o=>o.material===mat(col))};if(wheels)registerRigidWheels(g,wheels);return g
 }
-function kart(col){let g=new THREE.Group();shadow(g,1.2,1.9);box(g,2.2,.5,3.2,0,.65,0,col);box(g,1.75,.55,1.5,0,1.08,-.4,col);box(g,1.35,.3,.75,0,1.43,-.5,0xb9e9f1);box(g,1.3,.5,.55,0,1.1,.75,0x313b4b);box(g,2.7,.2,.48,0,.8,1.55,col);box(g,2.5,.25,.35,0,.65,-1.6,col);for(let x of [-1.18,1.18])for(let z of [-1.04,1.04])tyre(g,x,z,.48,.35);return g}
-function replacePlayer(){if(!scene)return;if(player){scene.remove(player);player.traverse(o=>{if(o.name?.startsWith('HancockVehicle:')){o.geometry.dispose();o.material.dispose()}})}let v=vehicleInfo($('vehicle').value),col=$('paint').value,visualLivery=online?playerLivery:ownedLivery(v.id,playerLivery);player=new THREE.Group();if(v.id==='original'){player.add(kart(col));playerLength=1.65;playerWidth=1.1}else{let model=createVehicleVisual(THREE,v.id,col,visualLivery);if(model){player.add(model);let b=model.geometry.boundingBox;playerLength=(b.max.z-b.min.z)/2;playerWidth=(b.max.x-b.min.x)/2;shadow(player,playerWidth*1.3,playerLength*1.2)}else{let g=genericCar(col);player.add(g);playerLength=2;playerWidth=.9}}scene.add(player);player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)}
+function kart(col,animateWheels=false){let g=new THREE.Group(),wheels=animateWheels?[]:null;shadow(g,1.2,1.9);box(g,2.2,.5,3.2,0,.65,0,col);box(g,1.75,.55,1.5,0,1.08,-.4,col);box(g,1.35,.3,.75,0,1.43,-.5,0xb9e9f1);box(g,1.3,.5,.55,0,1.1,.75,0x313b4b);box(g,2.7,.2,.48,0,.8,1.55,col);box(g,2.5,.25,.35,0,.65,-1.6,col);for(let x of [-1.18,1.18])for(let z of [-1.04,1.04]){const mesh=tyre(g,x,z,.48,.35);if(wheels)wheels.push({mesh,front:z>0,radius:.48})}if(wheels)registerRigidWheels(g,wheels);return g}
+function replacePlayer(){if(!scene)return;if(player){scene.remove(player);player.traverse(o=>{if(o.name?.startsWith('HancockVehicle:')){o.geometry.dispose();o.material.dispose()}})}let v=vehicleInfo($('vehicle').value),col=$('paint').value,visualLivery=online?playerLivery:ownedLivery(v.id,playerLivery);player=new THREE.Group();if(v.id==='original'){const g=kart(col,true);player.add(g);player.userData.wheelRoot=g;playerLength=1.65;playerWidth=1.1}else{let model=createVehicleVisual(THREE,v.id,col,visualLivery,{animateWheels:true});if(model){player.add(model);player.userData.wheelRoot=model;let b=model.geometry.boundingBox;playerLength=(b.max.z-b.min.z)/2;playerWidth=(b.max.x-b.min.x)/2;shadow(player,playerWidth*1.3,playerLength*1.2)}else{let g=genericCar(col,'car',false,true);player.add(g);player.userData.wheelRoot=g;playerLength=2;playerWidth=.9}}scene.add(player);player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)}
 const stripSpecs=[
  {l:s=>-330,r:s=>shoulderEdge(s)-1.1,y:-.06,col:0x75964e,alt:0x789a50},
  {l:s=>ROAD+1.05,r:s=>ROAD+2.7,y:-.03,col:0x85a35e},
@@ -870,7 +873,7 @@ function trafficPaint(type,profile,modelId){
  return pick(profile==='cautious'?cautiousPalette:type==='van'?vanPalette:type==='lorry'?lorryPalette:carPalette)
 }
 function garageRoadCar(id,col,livery){
- const model=createVehicleVisual(THREE,id,hexPaint(col),livery);if(!model)return null;
+ const model=createVehicleVisual(THREE,id,hexPaint(col),livery,{animateWheels:true});if(!model)return null;
  const b=model.geometry.boundingBox,g=new THREE.Group(),width=b.max.x-b.min.x,len=b.max.z-b.min.z;
  shadow(g,width*.69,len*.58);g.add(model);
  let lights=[];for(const sign of [-1,1]){
@@ -917,6 +920,20 @@ function makeTraffic(s,lane,type=null,kind='normal',profile=null,garageChoice=un
  traffic.push(v);positionTraffic(v);return v
 }
 function positionTraffic(v){let relative=v.s-distance;v.obj.position.set(worldX(v.s,v.x),.015,relative);v.obj.rotation.y=heading(v.s)+v.yaw;v.obj.visible=relative>-85&&relative<DRAW+40;let blink=(v.stationary||v.indicator!==0)&&Math.floor((online?onlineWorldTime:runTime)*4.2)%2===0;v.obj.userData.lights[0].visible=blink&&(v.stationary||v.indicator>0);v.obj.userData.lights[1].visible=blink&&(v.stationary||v.indicator<0)}
+// Motorway transforms are camera-relative, so explicit world travel speeds
+// drive the cosmetic wheels. One visual update per frame, not per physics step.
+const roadWheelOptions={speed:0,steer:0};
+function animateRoadWheels(root,dt,wheelSpeed,wheelSteer){
+ roadWheelOptions.speed=wheelSpeed;roadWheelOptions.steer=wheelSteer;
+ updateVehicleWheels(root,dt,roadWheelOptions);
+}
+function animateTrafficWheels(dt){
+ if(renderer.isCanvas||!(state==='run'||state==='spectate'))return;
+ dt=Math.min(dt,.1);if(!(dt>0))return;
+ // Far-away wheels are a few pixels across; leave them at their existing
+ // phase until they approach, then resume an ordinary bounded visual step.
+ for(const v of traffic)if(v.obj.visible&&!v.stationary&&v.s>=distance-18&&v.s<=distance+120)animateRoadWheels(v.obj.userData.model||v.obj,dt,v.speed,clamp(v.yaw/.25,-1,1));
+}
 // Pool reservation is based on active records, not draw visibility.
 function acquire(type,profile,garageId,paint){
  let old=type==='car'&&profile==='cautious',col=paint??trafficPaint(type,profile,garageId),free=o=>!traffic.some(v=>v.obj===o),obj;
@@ -928,8 +945,8 @@ function acquire(type,profile,garageId,paint){
    obj=garageRoadCar(garageId,col);if(obj){pool.push(obj);scene.add(obj)}
   }
  }
- if(!obj){let pool=pools[old?'cautious':type];obj=pool.find(free);if(!obj){obj=genericCar(col,type,old);pool.push(obj);scene.add(obj)}}
- repaintTraffic(obj,col);obj.visible=true;for(let l of obj.userData.lights)l.visible=false;return obj
+ if(!obj){let pool=pools[old?'cautious':type];obj=pool.find(free);if(!obj){obj=genericCar(col,type,old,true);pool.push(obj);scene.add(obj)}}
+ repaintTraffic(obj,col);resetVehicleWheels(obj.userData.model||obj);obj.visible=true;for(let l of obj.userData.lights)l.visible=false;return obj
 }
 let waveTimer=0,runEnded=false,workPool=[];
 function spawnWave(){let d=difficulty(),s=distance+rnd(135,174),order=[0,1,2].sort(()=>trafficRandom()-.5),count=trafficRandom()<.40+d*.4?2:1;
@@ -1013,7 +1030,7 @@ function updateSharedTraffic(t){
  }
  sharedRoadworks();
 }
-function resetSimulation(active){raceStandings.hide();onlineContactInbox.reset();for(const v of remoteRacers.values()){v.renderContact=null;v.renderMotion=null}playerBump=0;playerStun=0;resetTyreSmoke();if(!online){botRace=!!(active&&botSetting);botPoints=0;botLeader=null;botHudSignature="";playerBump=0;playerStun=0;botContacts.clear();document.body.classList.toggle("botSurvival",botRace);$("onlineScores").hidden=true;$("onlineScores").replaceChildren();$("resultLabel").textContent="RESULTS";$("resultsTitle").innerHTML="RUN <em>OVER</em>";$("recordNotice").textContent="NEW PERSONAL BEST!";$("finalScore").parentElement.querySelector(".resultStatLabel span").innerHTML=botRace?"OVERTAKE<br>POINTS":"VEHICLES<br>OVERTAKEN";$("bestStat").querySelector("small").textContent=botRace?"LEADER":"BEST";$("overStat").querySelector("small").textContent=botRace?"POINTS":"OVERTAKEN";$("driveStatus").hidden=true;$("driveStatus").textContent="";for(const v of remoteRacers.values()){v.out=true;v.obj.visible=false;v.tag.hidden=true}bots=botRace?createMotorwayBots():[];}for(let v of traffic)release(v);traffic.length=0;for(let o of obstacles)o.obj.visible=false;obstacles.length=0;distance=0;offset=0;speed=CRUISE;score=0;steerVel=0;runTime=0;cameraX=0;rngState=online?(Number(onlineRoom.seed)>>>0):1;runSeed=online?(rngState%1000000):Math.floor(trafficRandom()*1000000);spawnId=0;onlineWorldTime=0;sharedPassed.clear();draftStrength=0;draftHold=0;catchup={engaged:false,boost:0,acceleration:0};wakeLinks=[];if(wakeLines)wakeLines.visible=false;nextShoulder=0;nextWork=1;nextMerge=0;nextExit=0;waveTimer=2.0;toastTime=0;lastWarning='';runEnded=false;
+function resetSimulation(active){raceStandings.hide();if(player?.userData.wheelRoot)resetVehicleWheels(player.userData.wheelRoot);onlineContactInbox.reset();for(const v of remoteRacers.values()){v.renderContact=null;v.renderMotion=null;resetVehicleWheels(v.obj.userData.model||v.obj)}playerBump=0;playerStun=0;resetTyreSmoke();if(!online){botRace=!!(active&&botSetting);botPoints=0;botLeader=null;botHudSignature="";playerBump=0;playerStun=0;botContacts.clear();document.body.classList.toggle("botSurvival",botRace);$("onlineScores").hidden=true;$("onlineScores").replaceChildren();$("resultLabel").textContent="RESULTS";$("resultsTitle").innerHTML="RUN <em>OVER</em>";$("recordNotice").textContent="NEW PERSONAL BEST!";$("finalScore").parentElement.querySelector(".resultStatLabel span").innerHTML=botRace?"OVERTAKE<br>POINTS":"VEHICLES<br>OVERTAKEN";$("bestStat").querySelector("small").textContent=botRace?"LEADER":"BEST";$("overStat").querySelector("small").textContent=botRace?"POINTS":"OVERTAKEN";$("driveStatus").hidden=true;$("driveStatus").textContent="";for(const v of remoteRacers.values()){v.out=true;v.obj.visible=false;v.tag.hidden=true}bots=botRace?createMotorwayBots():[];}for(let v of traffic)release(v);traffic.length=0;for(let o of obstacles)o.obj.visible=false;obstacles.length=0;distance=0;offset=0;speed=CRUISE;score=0;steerVel=0;runTime=0;cameraX=0;rngState=online?(Number(onlineRoom.seed)>>>0):1;runSeed=online?(rngState%1000000):Math.floor(trafficRandom()*1000000);spawnId=0;onlineWorldTime=0;sharedPassed.clear();draftStrength=0;draftHold=0;catchup={engaged:false,boost:0,acceleration:0};wakeLinks=[];if(wakeLines)wakeLines.visible=false;nextShoulder=0;nextWork=1;nextMerge=0;nextExit=0;waveTimer=2.0;toastTime=0;lastWarning='';runEnded=false;
  if(scene&&online){const mine=onlineRoom.players.find(p=>p.id===onlineRoom.you);// Clamp only the starting position, using the actual selected car's width.
   // Normal barrier collisions remain active as soon as the race begins.
   const startLimit=Math.max(0,ROAD-playerWidth-.30);
@@ -1028,7 +1045,7 @@ function scoreCheck(){let leftBound=-ROAD-shoulder(distance)-slip(distance),righ
 }
 function warnings(){let t=cyclePart(distance),n=Math.floor(distance/CYCLE);if(t>765&&t<940)return 'Hard shoulder ending • merge right';if(n>0&&t>960&&t<1210)return t<1090?'Roadworks ahead • left lane closed':'Left lane closed';if(t>210&&t<300)return 'Hard shoulder available';if(t>300&&t<470)return 'Traffic merging from left';if(t>620&&t<800)return 'Exit junction ahead';return ''}
 function hudUpdate(force=false){const shown=shownScore(),best=online?Math.max(shown,...(onlineRoom?.players??[]).map(p=>p.state?.score??0)):botRace?Math.max(shown,...bots.map(b=>b.points)):Math.max(runBest,score),set=(id,value)=>{let e=$(id),v=String(value);if(e.textContent!==v)e.textContent=v},wide=(id,value)=>{let e=$(id),v=value?'yes':'no';if(e.dataset.wide!==v)e.dataset.wide=v};set('score',shown);set('best',best);wide('overStat',String(shown).length>=4);wide('bestStat',String(best).length>=3);if(botRace){const label=botLeader==='you'?'POINTS ×1.5':'POINTS';$('overStat').querySelector('small').textContent=label;renderBotStandings()}else if(bonusEnabled()){const label=onlineRoom.motorwayLeader===onlineRoom.you&&!onlineFinished?'POINTS ×1.5':'POINTS';const el=$('overStat').querySelector('small');if(el.textContent!==label)el.textContent=label;}const drivingStatus=(botRace||bonusEnabled())&&state==='run'?(draftStrength>.15?'DRAFT':catchup.boost>.8?'CATCH-UP':''):'';const driveStatus=$('driveStatus');driveStatus.hidden=!drivingStatus;if(driveStatus.textContent!==drivingStatus)driveStatus.textContent=drivingStatus;set('distance',(distance/1609.344).toFixed(2)+' mi');let w=warnings();if(force||w!==lastWarning){$('warningText').textContent=w;$('warning').dataset.kind=w.startsWith('Traffic merging')?'merge':w.includes('lane closed')||w.includes('lane closed'.toUpperCase())||w.startsWith('Hard shoulder ending')?'closure':w.startsWith('Exit junction')?'exit':w.startsWith('Hard shoulder available')?'shoulder':'general';$('warning').hidden=!w;lastWarning=w}}
-function placePlayer(dt){if(!player)return;player.visible=state!=='spectate';player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)-(steerVel+(racerContactEnabled()?playerBump:0))*.036;cameraX=lerp(cameraX,worldX(distance,offset*.72),1-Math.exp(-dt*8));camera.position.set(cameraX,5.5,-11.8);camera.lookAt(cameraX*.35+worldX(distance+27)*.32,1.0,18)}
+function placePlayer(dt){if(!player)return;player.visible=state!=='spectate';player.position.set(worldX(distance,offset),.015,0);player.rotation.y=heading(distance)-(steerVel+(racerContactEnabled()?playerBump:0))*.036;if(state==='run'&&!renderer.isCanvas&&player.visible)animateRoadWheels(player.userData.wheelRoot,Math.min(dt,.1),speed,clamp(-steerVel/6,-1,1));cameraX=lerp(cameraX,worldX(distance,offset*.72),1-Math.exp(-dt*8));camera.position.set(cameraX,5.5,-11.8);camera.lookAt(cameraX*.35+worldX(distance+27)*.32,1.0,18)}
 function update(dt,wallTime){if(online){runTime=wallTime??elapsedOnline()/1000;onlineWorldTime=Math.max(onlineWorldTime,runTime)}else runTime+=dt;let pad=input.drive,steer=clamp((Number(keys.ArrowRight||keys.KeyD||touch.right)-Number(keys.ArrowLeft||keys.KeyA||touch.left))+pad.steer,-1,1),gas=keys.KeyW||keys.ArrowUp||touch.gas||pad.gas,brake=keys.KeyS||keys.ArrowDown||touch.brake||pad.brake,d=difficulty(),cruise=CRUISE+d*11,target=brake?24:gas?cruise+7:cruise;
  const racers=draftEnabled()||catchupEnabled()?activeDraftRacers():[],driverId=botRace?'you':onlineRoom?.you;
  if(draftEnabled()){
@@ -1046,10 +1063,10 @@ function update(dt,wallTime){if(online){runTime=wallTime??elapsedOnline()/1000;o
 function resize(){let w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<.9?67:56;camera.updateProjectionMatrix()}
 const roadQuality=new FrameQuality(Math.min(devicePixelRatio||1,1.5)),roadPerf=createPerfMeter();
 function loop(now){requestAnimationFrame(loop);const elapsed=Math.max(0,(now-frameTime)/1000),plan=framePlan(elapsed,.018,online?.15:.06),dt=plan.simulated;frameTime=now;if(orientationBlocked){resetTyreSmoke();if(online&&onlineStarted&&state==='run'&&Date.now()-onlineHiddenAt>3500)finish('You left portrait orientation.');return}input.tick(now);
- if(state==='run'){const wall=online?elapsedOnline()/1000:0;for(let i=0;i<plan.steps&&state==='run';i++)update(plan.step,online?Math.max(0,wall-dt+(i+1)*plan.step):undefined);if(!renderer.isCanvas)road();sceneryUpdate();placePlayer(Math.min(dt,.1));if(online&&state==='run')updateRemoteRacers(Math.min(dt,.1));else if(botRace)placeBotRacers()}else if(state==='spectate'){spectateFrame(dt)}else if(state==='countdown'){countdown=online?(onlineRoom.startAt-Date.now()-onlineClock)/1000:countdown-dt;const intro=cupIntro.update(onlineRoom,countdown,online);$('count').hidden=intro;$('count').textContent=countdown>0?Math.ceil(countdown):'GO!';if(countdown<=-.35){$('count').hidden=true;state='run';if(online){onlineStarted=true;clearTimeout(onlineTimer);onlinePoll()}}placePlayer(dt);if(online)updateRemoteRacers(dt);else if(botRace)placeBotRacers()}
+ if(state==='run'){const wall=online?elapsedOnline()/1000:0;for(let i=0;i<plan.steps&&state==='run';i++)update(plan.step,online?Math.max(0,wall-dt+(i+1)*plan.step):undefined);if(!renderer.isCanvas)road();sceneryUpdate();placePlayer(Math.min(dt,.1));if(online&&state==='run')updateRemoteRacers(Math.min(dt,.1));else if(botRace)placeBotRacers(Math.min(dt,.1))}else if(state==='spectate'){spectateFrame(dt)}else if(state==='countdown'){countdown=online?(onlineRoom.startAt-Date.now()-onlineClock)/1000:countdown-dt;const intro=cupIntro.update(onlineRoom,countdown,online);$('count').hidden=intro;$('count').textContent=countdown>0?Math.ceil(countdown):'GO!';if(countdown<=-.35){$('count').hidden=true;state='run';if(online){onlineStarted=true;clearTimeout(onlineTimer);onlinePoll()}}placePlayer(dt);if(online)updateRemoteRacers(dt);else if(botRace)placeBotRacers(dt)}
  if(online&&matchMedia('(pointer: coarse)').matches&&!renderer.isCanvas){const ratio=roadQuality.update(elapsed,state==='run'&&!document.hidden);if(ratio!==null)renderer.setPixelRatio(ratio)}
  roadPerf.update(now,online&&state==='run',{rtt:onlineLatency,ratio:renderer.getPixelRatio?.()??renderer.ratio??1,queue:onlineRaceStream?.inFlight??0});
- updateTyreSmoke(Math.min(dt,.06));if(state!=='paused'&&!(state==='menu'&&panel==='menu')&&panel!=='result'){if(online||botRace)updateWake();renderer.render(scene,camera);if(online||botRace)updateRemoteTags()}}
+ animateTrafficWheels(dt);updateTyreSmoke(Math.min(dt,.06));if(!document.body.classList.contains('cup-podium-open')&&state!=='paused'&&!(state==='menu'&&panel==='menu')&&panel!=='result'){if(online||botRace)updateWake();renderer.render(scene,camera);if(online||botRace)updateRemoteTags()}}
 // Same simulation, alternate projected renderer for browsers without WebGL.
 class CanvasRoadRenderer{
  constructor(){let old=$('view'),c=document.createElement('canvas');c.id='view';old.replaceWith(c);this.canvas=c;this.ctx=c.getContext('2d',{alpha:false});if(!this.ctx)throw Error('Canvas unavailable');this.isCanvas=true;this.ratio=1}
@@ -1225,7 +1242,7 @@ function setupMenuGarage(){
 function spawnRemote(p){
  const choice=motorwaySelection(p.car,p.color,p),color=choice.color,col=parseInt(color.slice(1),16);
  let obj=garageRoadCar(choice.id,col,choice);
- if(!obj)obj=genericCar(col);
+ if(!obj)obj=genericCar(col,'car',false,true);
  const tag=document.createElement('div');tag.className='remoteTag';tag.hidden=true;tag.textContent=p.name;$('remoteTags').append(tag);
  scene.add(obj);obj.visible=false;
  const v={id:p.id,car:choice.id,color,skin:choice.skin||'',paintFinish:choice.paintFinish||'standard',name:p.name,obj,tag,len:obj.userData.len??3.3,width:obj.userData.width??2.2,motion:null,sample:null};
@@ -1255,7 +1272,7 @@ function sampleRemoteRacers(dt){
   else v.motion=smoothMotorwayPose(v.motion,next,dt);
  }
 }
-function placeRemoteRacers(){
+function placeRemoteRacers(dt=0){
  for(const v of remoteRacers.values()){
   let m=v.motion;
   if(online&&onlineRoom?.motorwayContacts&&state==='run'&&!v.out&&m&&v.sample&&elapsedOnline()-v.sample.elapsed<400){
@@ -1266,10 +1283,10 @@ function placeRemoteRacers(){
   }else v.renderContact=null;
   v.renderMotion=m;const relative=m?m.s-distance:Infinity;
   v.obj.visible=!v.out&&!!m&&relative>-11&&relative<DRAW;
-  if(v.obj.visible){v.obj.position.set(worldX(m.s,m.x),.015,relative);v.obj.rotation.y=heading(m.s)-m.steer*.036}
+  if(v.obj.visible){v.obj.position.set(worldX(m.s,m.x),.015,relative);v.obj.rotation.y=heading(m.s)-m.steer*.036;if(dt>0&&relative<=130&&!renderer.isCanvas&&(state==='run'||state==='spectate'))animateRoadWheels(v.obj.userData.model||v.obj,Math.min(dt,.1),m.speed,clamp(-m.steer/6,-1,1))}
  }
 }
-function updateRemoteRacers(dt){sampleRemoteRacers(dt);placeRemoteRacers()}
+function updateRemoteRacers(dt){sampleRemoteRacers(dt);placeRemoteRacers(dt)}
 function activeDraftRacers(){
  if(botRace)return [botPlayer(),...bots].filter(b=>!b.out);
  if(!online)return [];
@@ -1307,9 +1324,9 @@ function setupBotRacers(){
  for(const b of bots){const v=remoteRacers.get(b.id)||spawnRemote(b);b.width=v.width;b.length=v.len;v.out=false;v.tag.hidden=true}
  botLeader=motorwayOfflineLeader([botPlayer(),...bots]);renderBotStandings();
 }
-function placeBotRacers(){
+function placeBotRacers(dt=0){
  for(const b of bots){const v=remoteRacers.get(b.id);if(v){v.out=b.out;v.motion={s:b.s,x:b.x,speed:b.speed,steer:b.steer+(b.bump||0)};v.smokeBraking=b.pedal==='brake'&&b.speed>b.targetSpeed+.35;if(b.out)v.tag.hidden=true}}
- placeRemoteRacers();
+ placeRemoteRacers(dt);
 }
 function botRows(){return rankMotorwayOffline([botPlayer(),...bots],runTime)}
 const raceStandings=createLiveStandings($('onlineRivals'),{renderCar:(canvas,racer)=>{
@@ -1381,7 +1398,7 @@ function spectateFrame(dt){
  if(!aliveRivals().some(p=>p.id===watchId))watchRace();
  sampleRemoteRacers(dt);
  const subject=remoteRacers.get(watchId)?.motion;
- if(subject){distance=subject.s;offset=subject.x;speed=subject.speed;steerVel=subject.steer;updateSharedTraffic(onlineWorldTime);if(!renderer.isCanvas)road();sceneryUpdate();placePlayer(dt);placeRemoteRacers();hudTime+=dt;if(hudTime>.12){hudTime=0;hudUpdate()}}
+ if(subject){distance=subject.s;offset=subject.x;speed=subject.speed;steerVel=subject.steer;updateSharedTraffic(onlineWorldTime);if(!renderer.isCanvas)road();sceneryUpdate();placePlayer(dt);placeRemoteRacers(dt);hudTime+=dt;if(hudTime>.12){hudTime=0;hudUpdate()}}
 }
 function onlineSorted(r){
   return [...r.players].sort((a,b)=>r.returnAt?((a.finishPlace??999)-(b.finishPlace??999)||((b.state?.score??0)-(a.state?.score??0))||a.slot-b.slot):((b.id===r.you?shownScore():b.state?.score??0)-(a.id===r.you?shownScore():a.state?.score??0))||((b.state?.elapsed??0)-(a.state?.elapsed??0))||a.slot-b.slot);
@@ -1434,13 +1451,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19126');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19127');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19126');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19127');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
