@@ -12,9 +12,9 @@ import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=33';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=19';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=7';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=8';
 import {multiplayerCadence} from './online-motion.js?v=5';
-import {createPerfMeter} from './performance-tools.js?v=2';
+import {createPerfMeter} from './performance-tools.js?v=3';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
 import {createArena,drawScorerCar} from './car-football-render.js?v=30';
@@ -30,17 +30,20 @@ for(const [from,to] of [['duration','lobbyDuration'],['teamSize','lobbySize']])$
 $('name').value=read(nameStore,read(nameBackup,'RACER'));$('car').value=selectableVehicleId(read(carStore),roster,'fiesta');
 let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'),accountGarage()?.id||$('car').value);
 const arena=createArena($('arena')),keys=new Set();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
-const smoother=new SnapshotInterpolator();let soloPrevious=null;
+let soloPrevious=null;
+const smoother=new SnapshotInterpolator({boundedPlayback:footballSmoothEnabled()});
+function footballSmoothEnabled(){try{return new URLSearchParams(location.search).get('ballSmooth')==='1'||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{return false}}
 let cachedReplay=null,replaying=false,goalCardKey='';
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const entryParams=new URLSearchParams(location.search);
 let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{};
+
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19136';
+const mainVersion='19137';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -746,7 +749,7 @@ function loop(now){
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.
  if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
- footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:smoother.samples.length?Math.max(smoother.maxArrivalGap,now-smoother.arrival):0,buffer:smoother.tick===null?0:Math.max(0,(smoother.samples.at(-1).tick-smoother.tick)*1000/60)});
+ footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:smoother.samples.length?Math.max(smoother.maxArrivalGap,now-smoother.arrival):0,buffer:smoother.tick===null?0:Math.max(0,(smoother.samples.at(-1).tick-smoother.tick)*1000/60),...(ballSmooth?{recoveries:smoother.recoveries,peakBuffer:smoother.peakBuffer}:{})});
  if(now-lastGapReset>=1500){lastGapReset=now;smoother.maxArrivalGap=0}
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);

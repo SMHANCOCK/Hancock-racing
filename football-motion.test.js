@@ -134,3 +134,42 @@ test('experimental ball smoothing is opt-in for the current launch only',async()
   assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);if(expected)assert.equal(calls[0].ballPathSince,123);
  }
 });
+
+test('trial recovers from the 2.7 second playback backlog seen on a healthy connection',()=>{
+ const normal=new SnapshotInterpolator(),trial=new SnapshotInterpolator({boundedPlayback:true});
+ // A suspended/delayed renderer receives healthy new packets again while
+ // still showing a very old pose. Reproduce the captured 2693 ms buffer.
+ for(let t=0;t<=180;t+=4){const now=t*1000/60+18;normal.push(state(100+t),now);trial.push(state(100+t),now)}
+ for(const m of [normal,trial]){m.tick=118.4;m.lastTime=3018-1000/60;m.offset=18-100*1000/60+2500;m.rate=.84}
+ const before=normal.sample(3018),after=trial.sample(3018);
+ const old=(280-before.tick)*1000/60,newBuf=(280-after.tick)*1000/60;
+ assert.ok(old>2400,`old ${old}`);assert.ok(newBuf<240,`trial ${newBuf}`);assert.ok(trial.peakBuffer>=2693-1);assert.equal(trial.recoveries,1);
+ let prev=after.tick,peak=0;
+ for(let t=181;t<900;t++){
+  const now=t*1000/60+18;if(t%4===0)trial.push(state(100+t),now);
+  const out=trial.sample(now);assert.ok(out.tick>=prev);assert.ok(out.tick<=trial.samples.at(-1).tick);prev=out.tick;
+  peak=Math.max(peak,(trial.samples.at(-1).tick-out.tick)*1000/60);
+ }
+ assert.ok(peak<350);assert.equal(trial.recoveries,1);console.log('Captured backlog recovered:',Math.round(old),'ms →',Math.round(newBuf),'ms; subsequent peak',Math.round(peak),'ms');
+ trial.push(state(1000,'countdown'),16000);assert.equal(trial.sample(16000).phase,'countdown');assert.equal(trial.recoveries,1);trial.clear();assert.equal(trial.recoveries,0);
+});
+
+test('normal and experimental playback match exactly on ordinary packet jitter without triggering recovery',()=>{
+ const a=new SnapshotInterpolator(),b=new SnapshotInterpolator({boundedPlayback:true});
+ const jitter=[18,24,36,18,25,18,55,20,30,22];let next=0;
+ for(let now=0;now<20000;now+=1000/120){while(next*50+jitter[next%jitter.length]<=now){let at=next*50+jitter[next%jitter.length],s=state(100+3*next++);a.push(s,at);b.push(s,at)}const x=a.sample(now),y=b.sample(now);assert.deepEqual(x,y)}
+ assert.equal(b.recoveries,0);assert.ok(b.peakBuffer<350);
+});
+
+test('phone display pause with live incoming snapshots resumes immediately without old frame debt',()=>{
+ const a=new SnapshotInterpolator(),b=new SnapshotInterpolator({boundedPlayback:true});let now=0;
+ for(let tick=100;tick<800;tick++){
+  now=(tick-100)*1000/60;
+  if(tick%3===1){a.push(state(tick),now);b.push(state(tick),now)}
+  if(tick>=250&&tick<410)continue;
+  const x=a.sample(now),y=b.sample(now),newest=b.samples.at(-1).tick;
+  if(tick===410){assert.ok(newest-x.tick>125);assert.ok(newest-y.tick<=14);assert.equal(b.recoveries,1)}
+  if(tick>=410)assert.ok(newest-y.tick<=21);
+ }
+ assert.equal(b.recoveries,1);
+});

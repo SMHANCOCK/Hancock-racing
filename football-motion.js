@@ -47,13 +47,13 @@ function sampleBallPath(a,b,tick,ball){
  for(const [i,k] of [[1,'x'],[2,'z'],[3,'rollX'],[4,'rollZ']])ball[k]=lerp(p[i],q[i],t);
 }
 export class SnapshotInterpolator{
- constructor(){this.clear()}
- clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
+ constructor({boundedPlayback=false}={}){this.boundedPlayback=boundedPlayback;this.clear()}
+ clear(preserveRecovery=false){if(!preserveRecovery){this.recoveries=0;this.peakBuffer=0}this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
  push(s,now){
   let last=this.samples.at(-1);
   // Round changes are cleared by caller; stale snapshots cannot rewind.
   if(last&&s.tick<last.tick)return;
-  if(last&&s.phase!==last.phase){this.clear();last=null}
+  if(last&&s.phase!==last.phase){this.clear(true);last=null}
   if(last?.tick===s.tick)return;
   const ms=1000/60,observed=now-s.tick*ms;
   if(this.offset===null)this.offset=observed;
@@ -80,7 +80,22 @@ export class SnapshotInterpolator{
  sample(now){
   const list=this.samples,b=list.at(-1);if(!b)return null;
   if(this.tick===null){this.tick=Math.max(list[0].tick,b.tick-this.delay);this.lastTime=now}
-  const dt=clamp((now-this.lastTime)/1000,0,.25);this.lastTime=now;
+  let dt=clamp((now-this.lastTime)/1000,0,.25);this.lastTime=now;
+  if(this.boundedPlayback){
+   const backlog=b.tick-this.tick;this.peakBuffer=Math.max(this.peakBuffer,backlog*1000/60);
+   // A resumed phone, a long queued update, or a shifted source clock can
+   // leave the old playout cursor seconds behind even after ping recovers.
+   // Do not spend tens of seconds catching up at 1.16x. Re-anchor once to
+   // the recent authoritative clock, retaining normal interpolation reserve.
+   if(backlog>Math.max(21,this.delay+9)){
+    const ms=1000/60,recent=list.slice(-8),offsets=this.observed.slice(-8).sort((a,b)=>a-b);
+    const spacings=recent.slice(1).map((s,i)=>s.tick-recent[i].tick).sort((a,b)=>a-b);
+    const gap=clamp(spacings[Math.floor(spacings.length/2)]||this.gap,1,9);
+    this.gap=gap;this.delay=clamp(1.65*gap+2,5,14);this.offset=offsets[Math.floor((offsets.length-1)*.15)]??this.arrival-b.tick*ms;
+    this.observed=[this.offset];this.required=[];this.jitter=0;this.rate=1;
+    this.tick=Math.max(this.tick,list[0].tick,b.tick-this.delay);this.recoveries++;dt=0;
+   }
+  }
   // Keep a steady independent 60 Hz playout clock; incoming packets update
   // the estimate of its offset and reserve, not the rendered position.
   const target=(now-this.offset)*.06-this.delay;
