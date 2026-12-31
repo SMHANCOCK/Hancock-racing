@@ -378,18 +378,18 @@ export function installLAN(game){
  function consume(r){
    syncRoomAccountRewards(r);if(r.phase!=='race')cupIntro.hide();if(r.phase!=='lobby')cupEventsViewer.close();state.room=r;if(r.mode==='online')state.mode='online';
    if(r.integrated===true&&r.footballProtocol===1&&shared){
-    if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
+    if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','73');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','74');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
-   if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
+   if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend('LOADING '+trackName(r.track));say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps,code:r.code,you:r.you});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
-    if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
+    if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING MOTORWAY MAYHEM');
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19129');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19130');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
-   else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
+   else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
    cupHud.update(r,state.active&&!state.finished);
    if(r.phase==='race'){
@@ -473,12 +473,13 @@ export function installLAN(game){
    // The persistent shell is still in the original room. Retry harmless polls during the
    // iframe handoff instead of abandoning a match after a single slow response.
    state.switching=true;let room=null,error=null;
+   const handoff=shared.handoffToken?.();
    const expected=pending.data||{};
    if(expected.fromMotorway||expected.fromFootball)state.mode='online';
    for(let attempt=0;attempt<3;attempt++){
     try{
      room=await request('poll');
-     if((expected.fromMotorway||expected.fromFootball)&&((expected.code&&room.code!==expected.code)||(expected.you&&room.you!==expected.you)))throw Error('The original room is no longer available.');
+     if((expected.code&&room.code!==expected.code)||(expected.you&&room.you!==expected.you))throw Error('The original room is no longer available.');
      error=null;break;
     }catch(e){room=null;error=e;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,400))}
    }
@@ -489,13 +490,14 @@ export function installLAN(game){
     if(room.integrated===true&&room.footballProtocol===1){consume(room);return}
     showLobby(room);consume(room);keepAwake();schedule();
    }catch(e){transport.close();endLocal('Could not restore match: '+e.message)}
+   finally{if(!state.switching)shared.completeHandoff?.(handoff)}
    return
   }
   if(!pending||!['host','join'].includes(pending.action)||!pending.data)return;
   const data={...pending.data,mode:'online'};state.mode='online';
   if(pending.action==='host'){hostSettings={track:data.track,laps:data.laps,...(data.tournamentEvents?{tournamentEvents:data.tournamentEvents}:{})};showHost()}
   else showOnlineJoin();
-  if($('lanName'))$('lanName').value=data.name||profile().name;if($('onlineRoomCode'))$('onlineRoomCode').value=data.code||'';enter(pending.action,data);
+  if($('lanName'))$('lanName').value=data.name||profile().name;if($('onlineRoomCode'))$('onlineRoomCode').value=data.code||'';return enter(pending.action,data);
  }
  return {open,path,resume,finish,leave,get active(){return state.active},get finishConfirmed(){return state.room?.players.find(p=>p.id===state.room.you)?.finish!=null},get connected(){return state.connected},get latency(){return state.latency},get playerCount(){return state.room?.players.filter(p=>!p.disconnected).length||0},get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},countdown(){const seconds=Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000);cupIntro.update(state.room,seconds,state.active&&!state.finished);return seconds},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.onlineMotion)v.target=sampleOnlinePose(v.onlineMotion,now,v.target||{});else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{},65);if(v.target)game.interpolate(v,dt,now)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'ONLINE';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
 }

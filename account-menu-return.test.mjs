@@ -55,10 +55,10 @@ test('account controls survive replacement of the home menu snapshot',()=>{
  documentEvents.get('click')({target:rotate});assert.equal(opened.at(-1),rotate);
 });
 test('both circuit restoration paths rebind home controls and signal the account UI',()=>{
- const restore=slice(html,'function restoreHomePanel(){','function returnToHome(){');
+ const restore=slice(html,'function restoreHomePanel(){','function returnToHome(onlineLobby=false){');
  assert.match(restore,/\$\('panel'\)\.innerHTML=originalHomePanel/);
  assert.match(restore,/boardSyncName\(\);[\s\S]*dispatchEvent\(new Event\('hancock-home-restored'\)\)/);
- assert.match(slice(html,'function returnToHome(){','// Re-enter fullscreen'),/restoreHomePanel\(\)/);
+ assert.match(slice(html,'function returnToHome(onlineLobby=false){','// Re-enter fullscreen'),/restoreHomePanel\(\)/);
  assert.match(slice(html,'Circuit autostart failed','function restoreHomePanel(){'),/restoreHomePanel\(\)/);
  assert.equal((html.match(/innerHTML=originalHomePanel/g)||[]).length,1);
 });

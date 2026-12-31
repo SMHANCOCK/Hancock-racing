@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19129';
+const mainVersion='19130';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -55,11 +55,11 @@ function pendingFootball(){
  }catch{return null}
 }
 function resumeFootball(){
- const pending=pendingFootball();if(!pending)return false;
+ const pending=pendingFootball();if(!pending)return false;const handoff=pending.shared.handoffToken?.();
  // Consume only this view's handoff after validating the transport and room.
  try{pending.shared.attach();sessionStorage.removeItem('hancockFootballPending')}catch(e){status('homeStatus',e.message||'Could not resume the football room.');return false}
  integrated=true;mode='online';transport=pending.shared;connectionGeneration++;requestSeq=lastReceivedSeq=0;pendingReset();
- document.body.classList.add('integrated-football');accept(pending.snapshot);return true;
+ document.body.classList.add('integrated-football');accept(pending.snapshot);if(!transitioning)pending.shared.completeHandoff?.(handoff);return true;
 }
 function pendingReset(){pending=0;lastPoll=0;errorCount=0;returnRequested=transitioning=false}
 function returnMainLobby(snapshot){
@@ -69,7 +69,7 @@ function returnMainLobby(snapshot){
  const target=mainURL(snapshot.track);
  // Stash the real room identity for the circuit client; no new socket or code.
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track:snapshot.track,laps:snapshot.laps,fromFootball:true,code:snapshot.code,you:snapshot.you}}));
- transport.suspend();transitioning=true;connectionGeneration++;pending=0;transport=null;clearInput();
+ transport.suspend('RETURNING TO RACE LOBBY');transitioning=true;connectionGeneration++;pending=0;transport=null;clearInput();
  location.replace(target);return true;
 }
 function returnPressed(){
@@ -718,6 +718,6 @@ if(offlineEntry)enterOfflineLobby(true);
 else if(integratedEntry&&!resumeFootball()){
  // Bad/expired handoff must not silently create another socket.
  $('solo').disabled=$('host').disabled=$('join').disabled=true;
- show('menu',false);show('handoffError',true);$('handoffBack').href=mainURL();
+ show('menu',false);show('handoffError',true);$('handoffBack').href=mainURL();try{const shell=window.parent.hancockLANTransport;shell?.completeHandoff?.(shell.handoffToken?.())}catch{}
 }
 requestAnimationFrame(loop);
