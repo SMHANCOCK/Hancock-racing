@@ -56,3 +56,81 @@
  #overlay #onlineScores.motorwayCarResults .carResultHead{min-height:24px}
  #overlay #onlineScores.motorwayCarResults .carResultRow{min-height:44px}
 }
+
+/* Portrait finish cards have their own composition. Five desktop columns
+   become four wider columns, with the result status below the score.
+   The rank, actual car artwork and driver remain readable at 320px. */
+@media (orientation:portrait) {
+ #overlay.resultsOverlay{padding: max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));overflow-y:auto}
+ #overlay #result.motorwayResults{width:min(100%,570px);padding:clamp(9px,2.8vw,16px);gap:clamp(6px,1.5dvh,12px);margin:auto;flex-shrink:0;min-height:0}
+ #overlay #result .resultLogoBar img{width:clamp(44px,8.5dvh,75px);height:clamp(44px,8.5dvh,75px)}
+ #overlay #result .resultCard{gap:clamp(7px,1.4dvh,12px);min-width:0}
+ #overlay #result .resultHeading{gap:4px}
+ #overlay #result .resultKicker{font-size:clamp(10px,2.9vw,14px);letter-spacing:.13em}
+ #overlay #result .resultTitleRow{grid-template-columns:1fr}
+ #overlay #result .resultTitleRow i{display:none}
+ #overlay #result .resultTitleRow h2{font-size:clamp(32px,9.4vw,51px);line-height:1}
+ #overlay #result .resultReason{font-size:clamp(11px,3vw,14px);line-height:1.27}
+ #overlay #result .resultStats{gap:8px}
+ #overlay #result .resultStat{min-height:clamp(54px,8.5dvh,72px);padding:6px 8px;gap:5px;border-left-width:4px}
+ #overlay #result .resultStatLabel{font-size:clamp(9px,2.6vw,12px);line-height:1.2;letter-spacing:0}
+ #overlay #result .resultStat .raceIcon{width:20px;height:17px}
+ #overlay #result .resultStat b{font-size:clamp(28px,8.8vw,42px)}
+ #overlay #result .resultStat b[data-digits="3"]{font-size:clamp(25px,7.6vw,36px)}
+ #overlay #result .resultStat b[data-digits="4"]{font-size:clamp(22px,6.8vw,34px)}
+ #overlay #onlineScores.motorwayCarResults{gap:5px}
+ #overlay #onlineScores.motorwayCarResults .carResultRow{
+  grid-template-columns:clamp(26px,8vw,37px) clamp(62px,20vw,105px) minmax(0,1fr) clamp(49px,15vw,78px);
+  grid-template-areas:"rank car driver points" "rank car driver status";
+  grid-template-rows:auto auto;column-gap:clamp(5px,1.9vw,10px);row-gap:1px;
+  min-height:clamp(54px,8.5dvh,72px);padding:5px 6px;
+ }
+ #overlay #onlineScores.motorwayCarResults .carResultHead{
+  grid-template-columns:clamp(26px,8vw,37px) minmax(0,1fr) clamp(49px,15vw,78px);
+  grid-template-areas:"rank driver points";grid-template-rows:auto;
+  gap:7px;min-height:22px;padding:4px 6px;font-size:10px;
+ }
+ #overlay #onlineScores.motorwayCarResults .carResultHead span:first-child{grid-area:rank;text-align:center}
+ #overlay #onlineScores.motorwayCarResults .carResultHead span:nth-child(2){grid-area:driver}
+ #overlay #onlineScores.motorwayCarResults .carResultHead span:nth-child(4){grid-area:points}
+ #overlay #onlineScores.motorwayCarResults .carResultHead span:nth-child(3),
+ #overlay #onlineScores.motorwayCarResults .carResultHead span:nth-child(5){display:none}
+ #overlay #onlineScores.motorwayCarResults .carResultRank{grid-area:rank;border-radius:3px;font-size:clamp(22px,6.9vw,33px)}
+ #overlay #onlineScores.motorwayCarResults canvas.carResultThumb{grid-area:car;height:clamp(38px,12vw,61px);width:100%}
+ #overlay #onlineScores.motorwayCarResults .carResultDriver{grid-area:driver;gap:2px}
+ #overlay #onlineScores.motorwayCarResults .carResultDriver strong{font-size:clamp(12px,3.55vw,17px);line-height:1.14}
+ #overlay #onlineScores.motorwayCarResults .carResultDriver span{font-size:clamp(10px,2.9vw,13px);line-height:1.15}
+ #overlay #onlineScores.motorwayCarResults .carResultPoints{grid-area:points;align-self:end;font-size:clamp(24px,7vw,38px)}
+ #overlay #onlineScores.motorwayCarResults .carResultStatus{grid-area:status;align-self:start;font-size:clamp(9px,2.6vw,12px);color:#69645d}
+ #overlay #result .recordNotice{font-size:clamp(10px,2.8vw,13px);line-height:1.25;letter-spacing:.035em;text-wrap:balance;margin:0}
+ #overlay #result .resultActions{gap:6px}
+ #overlay #result .resultActions button{min-height:44px!important;font-size:clamp(12px,3.25vw,15px)!important;padding:7px 5px!important}
+ body.onlineSurvival #overlay #result .resultActions{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+ body.onlineSurvival #overlay #result .resultActions #watchRace:not([hidden]){grid-column:1/-1}
+ body.onlineSurvival #overlay #result .resultActions #retry[hidden]+.resultSecondary{grid-column:1/-1}
+ /* The cumulative Cup panel already identifies the round, winner and points.
+    Don't repeat the individual standings header and stats above it. */
+ #overlay #result:has(#motorwayTournamentStandings:not([hidden])) .resultHeading,
+ #overlay #result:has(#motorwayTournamentStandings:not([hidden])) .resultStats{display:none}
+ #overlay #motorwayTournamentStandings .hrc-tournament{padding:8px;gap:6px}
+ #overlay #motorwayTournamentStandings .hrc-tour-row{grid-template-columns:40px minmax(0,1fr) 47px 47px;gap:4px;padding:5px;min-height:52px;font-size:12px}
+ #overlay #motorwayTournamentStandings .hrc-tour-row.head{min-height:22px;font-size:9px;padding:3px 5px}
+ #overlay #motorwayTournamentStandings .hrc-tour-driver{display:flex;gap:4px;align-items:center}
+ #overlay #motorwayTournamentStandings .hrc-tour-car{width:clamp(43px,14vw,66px);height:clamp(30px,9vw,45px)}
+ #overlay #motorwayTournamentStandings .hrc-tour-driver-info small{display:block;font-size:9px}
+ #overlay #motorwayTournamentStandings .hrc-tour-heading{font-size:clamp(23px,7vw,36px)}
+}
+@media (orientation:portrait) and (max-height:660px) {
+ #overlay #result.motorwayResults{padding:8px!important;gap:5px}
+ #overlay #result .resultLogoBar img{width:40px!important;height:40px!important}
+ #overlay #result .resultCard{gap:6px}
+ #overlay #result .resultStat{min-height:49px}
+ #overlay #result .resultStat .raceIcon{width:17px;height:14px}
+ #overlay #onlineScores.motorwayCarResults .carResultRow{min-height:51px;padding-block:3px}
+ #overlay #onlineScores.motorwayCarResults canvas.carResultThumb{height:38px}
+ #overlay #onlineScores.motorwayCarResults .carResultHead{min-height:21px}
+ #overlay #onlineScores.motorwayCarResults{gap:3px}
+}
+@media (orientation:portrait) {
+ #overlay #result:has(#motorwayTournamentStandings:not([hidden])) .resultLogoBar{display:none}
+}
