@@ -1,10 +1,10 @@
 import {installCircuitTouch} from './circuit-touch.js?v=2';
-import {createCupHud} from './cup-hud.js?v=3';
-import {createCupEventIntro} from './cup-event-intro.js?v=2';
+import {createCupHud} from './cup-hud.js?v=4';
+import {createCupEventIntro} from './cup-event-intro.js?v=3';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=15';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=16';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=32';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19127';
+const mainVersion='19128';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
