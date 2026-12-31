@@ -12,7 +12,7 @@ import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=33';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=19';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged} from './football-motion.js?v=11';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge} from './football-motion.js?v=12';
 import {multiplayerCadence} from './online-motion.js?v=5';
 import {createPerfMeter} from './performance-tools.js?v=4';
 import {readPad} from './game-input.js';
@@ -43,7 +43,7 @@ let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||se
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19140';
+const mainVersion='19141';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -679,18 +679,9 @@ function paintPlayerHudCar(me,choices){
  }
  if($('youCard').hidden)$('youCard').hidden=false;
 }
-function hud(s,now){
- if(!s)return;
- const worldCup=room?.worldCup;show('worldCupHud',!!worldCup&&screen==='match');if(worldCup)status('worldCupHudText',worldCupLabel(worldCup));
- const second=Math.max(0,Math.ceil(s.remaining)),label=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
- const set=(id,v)=>{v=String(v);if($(id).textContent!==v)$(id).textContent=v};
- set('time',label);set('period',s.overtime?'GOLDEN GOAL':'MATCH TIME');set('redScore',s.score.red);set('blueScore',s.score.blue);
- const choices=normaliseTeamColours(s.teamColours||room?.teamColours);
- for(const team of ['red','blue']){const score=document.querySelector('.scoreboard .score.'+team);applyTeamColour(score,team,choices);const label=score.querySelector('span'),text=visibleTeamName(team,choices);if(label.textContent!==text)label.textContent=text}
- const me=s.cars.find(c=>c.id===you);paintPlayerHudCar(me,choices);
- if(mode==='online'){show('connection',true);set('connection',errorCount?'RECONNECTING…':'ONLINE · '+Math.round(roundTrip)+' ms')}else show('connection',false);
- show('driftHud',!!me&&s.phase==='play'&&screen==='match'&&!replaying);
+function paintFootballDriftMeter(me){
  if(me){
+  const set=(id,v)=>{v=String(v);if($(id).textContent!==v)$(id).textContent=v};
   const c=me.charge||0,boost=me.boost||0,over=me.overheat||0,d=FOOTBALL_DRIVE,ready=me.drifting&&c>=d.blueMin&&c<=d.blueMax,hot=me.drifting&&c>d.blueMax;
   const state=boost>0?'boost':over>0||hot?'hot':ready?'ready':me.drifting?'charge':'idle';
   set('driftLabel',boost>0?'BLUE BOOST!':over>0?'OVERHEAT!':ready?'BLUE — ACCELERATE':hot?'TOO HOT':me.drifting?'SKIDDING — COUNTERSTEER':'');
@@ -702,6 +693,19 @@ function hud(s,now){
   edge.classList.toggle('visible',me.drifting&&c>1);edge.classList.toggle('blue',c>=d.blueMin&&c<=d.blueMax);edge.classList.toggle('red',c>d.blueMax);
   meter.classList.toggle('in-blue',ready);meter.classList.toggle('in-red',hot);
  }
+}
+function hud(s,now){
+ if(!s)return;
+ const worldCup=room?.worldCup;show('worldCupHud',!!worldCup&&screen==='match');if(worldCup)status('worldCupHudText',worldCupLabel(worldCup));
+ const second=Math.max(0,Math.ceil(s.remaining)),label=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
+ const set=(id,v)=>{v=String(v);if($(id).textContent!==v)$(id).textContent=v};
+ set('time',label);set('period',s.overtime?'GOLDEN GOAL':'MATCH TIME');set('redScore',s.score.red);set('blueScore',s.score.blue);
+ const choices=normaliseTeamColours(s.teamColours||room?.teamColours);
+ for(const team of ['red','blue']){const score=document.querySelector('.scoreboard .score.'+team);applyTeamColour(score,team,choices);const label=score.querySelector('span'),text=visibleTeamName(team,choices);if(label.textContent!==text)label.textContent=text}
+ const me=s.cars.find(c=>c.id===you);paintPlayerHudCar(me,choices);
+ if(mode==='online'){show('connection',true);set('connection',errorCount?'RECONNECTING…':'ONLINE · '+Math.round(roundTrip)+' ms')}else show('connection',false);
+ show('driftHud',!!me&&s.phase==='play'&&screen==='match'&&!replaying);
+ if(me&&!(ballSmooth&&mode==='online'&&s.phase==='play'&&!replaying))paintFootballDriftMeter(me);
  const intro=cupIntro.update(room,s.phase==='countdown'?s.phaseTime:0,mode==='online'&&screen==='match');
  let title='',sub='';
  if(s.phase==='goal'&&!replaying){paintGoalCard(s.goal);title=visibleTeamName(s.goal.team,choices)+' GOAL!';sub=s.goal.ownGoal?'OWN GOAL':'GOAL SCORED';$('announceMain').style.color=teamColour(s.goal.team,choices)}
@@ -722,7 +726,7 @@ function drawRadar(s,me){
  for(const c of s.cars){radar.fillStyle=c.color||teamColour(c.team,s.teamColours||room?.teamColours);radar.beginPath();radar.arc(X(c.x),Y(c.z),c.id===you?7.5:5.5,0,Math.PI*2);radar.fill();if(c.id===you){radar.strokeStyle='#fff';radar.lineWidth=2.5;radar.stroke()}}
  radar.fillStyle='#fff';radar.beginPath();radar.arc(X(s.ball.x),Y(s.ball.z),4.5,0,Math.PI*2);radar.fill();
 }
-let lastRadar=0,footballPollTimer=0,lastArenaDraw=0,lastGapReset=0;
+let lastRadar=0,lastBoostGauge=0,footballPollTimer=0,lastArenaDraw=0,lastGapReset=0;
 const footballPerf=createPerfMeter();
 function pollFootball(){
  const now=performance.now();
@@ -755,6 +759,7 @@ function loop(now){
  let rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  if(ballSmooth&&mode==='online'&&screen==='match'&&!replay&&state?.phase==='play'){
   const input=control(true);sendTrialInput(now,input);rendered=localFootballFeedback.sample(rendered,latest,you,input,now,roundTrip);
+  if(now-lastBoostGauge>=16){lastBoostGauge=now;paintFootballDriftMeter(footballBoostGauge(latest,you,input,now,lastReceiveAt,roundTrip,FOOTBALL_DRIVE))}
  }else{localFootballFeedback.clear();lastTrialInput=null}
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.

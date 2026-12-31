@@ -167,3 +167,17 @@ export class LocalFootballFeedback{
   return {...state,cars:state.cars.map(c=>c.id===you?{...c,yaw:c.yaw+this.dyaw}:c)};
  }
 }
+
+// The drift window is only ~84ms wide at full steering. Render the charge
+// the server will see when the next accelerator input arrives, rather than
+// the older interpolated pose. Only the meter is forecast; the actual blue
+// boost/overheat flag and every driving rule remain authoritative.
+export function footballBoostGauge(latest,you,input,now,receivedAt,rtt,drive){
+ if(latest?.phase!=='play')return null;
+ const me=latest.cars.find(c=>c.id===you);if(!me)return null;
+ const steer=Math.abs(clamp(input.steer||0,-1,1));
+ if(!me.drifting||me.boost>0||me.overheat>0||steer<=.45||Math.abs(input.throttle||0)>.15||input.brake||Math.hypot(me.vx||0,me.vz||0)<drive.exitDriftSpeed)return me;
+ const age=clamp(Math.max(0,now-receivedAt)+Math.max(0,Number.isFinite(rtt)?rtt:0),0,180)/1000;
+ const charge=clamp((me.charge||0)+age*(drive.chargeRate+steer*drive.steerCharge),0,100);
+ return {...me,charge};
+}

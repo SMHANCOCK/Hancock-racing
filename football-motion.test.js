@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged} from './football-motion.js';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge} from './football-motion.js';
 const state=(tick,phase='play',yaw=3.1)=>({tick,phase,phaseTime:3,ball:{x:tick,z:0,rollX:tick/10,netBack:tick/100},cars:[{id:'a',x:tick,z:0,yaw,charge:tick}]});
 test('solo interpolation smooths between simulation ticks, wraps angle, never mutates state',()=>{
  const a=state(10),b=state(11,'play',-3.1),snap=captureMatchPose(a),original=JSON.stringify(b),r=interpolateMatchPose(snap,b,.5,b);
@@ -15,7 +15,7 @@ test('network rendering does not jump backwards across irregular packet arrivals
  i.push(state(150,'countdown'),780);assert.equal(i.sample(781).tick,150);assert.equal(i.sample(781).phase,'countdown');
 });
 
-import {createMatch,stepMatch,setInput,matchSnapshot} from './online-relay/football-engine.js';
+import {createMatch,stepMatch,setInput,matchSnapshot,FOOTBALL_DRIVE} from './online-relay/football-engine.js';
 test('adaptive jitter buffer keeps authoritative moving cars and ball smooth on delayed/bunched relay snapshots',()=>{
  const sim=createMatch([{id:'r',name:'Red',team:'red',car:'focus'},{id:'b',name:'Blue',team:'blue',car:'fiesta'}],{duration:60,teamSize:1});
  while(sim.phase!=='play')stepMatch(sim);
@@ -217,4 +217,23 @@ test('trial uses quicker bounded full-room poll pace and sends steering changes 
  const source=readFileSync('car-football.js','utf8');const urgent=source.slice(source.indexOf('function sendTrialInput('),source.indexOf('function loop(now)'));
  const calls=[],ctx={ballSmooth:true,mode:'online',screen:'match',latest:{phase:'play',tick:100},transport:{},room:{round:1},transitioning:false,returnRequested:false,pending:0,lastPoll:100,lastTrialInput:{steer:0,throttle:0},footballInputChanged,control:()=>({steer:1,throttle:1}),cachedReplay:null,request:(a,d)=>calls.push([a,d])};
  runInNewContext(urgent,ctx);ctx.sendTrialInput(131,{steer:1,throttle:1});assert.equal(calls.length,1);assert.equal(calls[0][1].input.steer,1);ctx.sendTrialInput(150,{steer:-1,throttle:1});assert.equal(calls.length,1,'rate limit');ctx.pending=3;ctx.sendTrialInput(170,{steer:-1,throttle:1});assert.equal(calls.length,1,'inflight limit');ctx.pending=0;ctx.ballSmooth=false;ctx.sendTrialInput(200,{steer:-1,throttle:1});assert.equal(calls.length,1,'never alters ordinary player input');
+});
+
+test('trial boost gauge anticipates the actual accelerator arrival without awarding a boost',()=>{
+ const d=FOOTBALL_DRIVE,rate=d.chargeRate+d.steerCharge,at=t=>Math.min(100,Math.max(0,t)*rate/1000),gas={steer:1,throttle:0,brake:false};
+ for(const rtt of [40,66,99,120]){
+  let proposed=null,old=null;
+  for(let now=0;now<600;now+=1000/60){
+   const tickMs=Math.floor((now-rtt/2)/50)*50;if(tickMs<0)continue;
+   const car={id:'me',drifting:true,charge:at(tickMs),boost:0,overheat:0,vx:0,vz:14},latest={phase:'play',cars:[car]},copy=JSON.stringify(latest);
+   const gauge=footballBoostGauge(latest,'me',gas,now,tickMs+rtt/2,rtt,d);
+   assert.equal(JSON.stringify(latest),copy);assert.equal(gauge.boost,0);assert.equal(gauge.overheat,0);
+   if(proposed===null&&gauge.charge>=d.blueMin&&gauge.charge<=d.blueMax)proposed=at(now+rtt/2);
+   const delayed=at(now-rtt/2-106);if(old===null&&delayed>=d.blueMin&&delayed<=d.blueMax)old=at(now+rtt/2);
+  }
+  assert.ok(proposed>=d.blueMin&&proposed<=d.blueMax,`RTT ${rtt}: actual arrival charge ${proposed}`);assert.ok(old>d.blueMax,`old meter charge ${old}`);
+  console.log('RTT',rtt,'ms, previous arrival charge',Math.round(old),'→ forecast',Math.round(proposed),'(blue 68–84)');
+ }
+ const car={id:'me',drifting:true,charge:45,boost:0,overheat:0,vx:0,vz:14},latest={phase:'play',cars:[car]};
+ assert.equal(footballBoostGauge(latest,'me',{...gas,throttle:1},500,450,99,d),car);assert.equal(footballBoostGauge(latest,'me',{...gas,steer:0},500,450,99,d),car);assert.equal(footballBoostGauge({...latest,phase:'goal'},'me',gas,500,450,99,d),null);
 });
