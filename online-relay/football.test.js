@@ -385,3 +385,25 @@ test('decisive forward flicks turn sharper while fine steering, reverse and boos
   assert.ok(Math.abs(Math.abs(sample(12,dir,{boost:.68}))-.2519424031476998)<1e-9);
  }
 });
+
+test('ball path opt-in is bounded, authoritative, and independent of host or guest',()=>{
+ let now=10000;const r=new FootballRoom('PATH2345',()=>now,{teamSize:1,duration:60});
+ r.register('a',p('Host'),true);r.register('b',p('Guest'));r.act('a','ready',{ready:true});r.act('b','ready',{ready:true});
+ const start=r.act('a','start');
+ for(let i=0;i<65;i++){now+=50;r.act('a','poll',{round:start.round});r.act('b','poll',{round:start.round})}
+ assert.equal(r.match.phase,'play');
+ // Default rooms do not even record ball history. Enable only the guest.
+ assert.equal(r.match.ballPath.length,0);
+ r.act('b','poll',{round:start.round,ballPathSince:r.match.tick});now+=50;
+ r.act('a','poll',{round:start.round});
+ // A stationary ball does not consume extra bandwidth.
+ let since=r.match.tick;now+=100;
+ assert.equal(r.act('b','poll',{round:start.round,ballPathSince:since}).match.ballPath,undefined);
+ Object.assign(r.match.ball,{x:FIELD.halfWidth-FIELD.ballRadius-.7,z:1,vx:38,vz:2});
+ since=r.match.tick;now+=120;
+ const req={round:start.round,compactFootball:1,ballPathSince:since};
+ const host=r.act('a','poll',req).match,guest=r.act('b','poll',req).match;
+ assert.deepEqual(host.ballPath,guest.ballPath);assert.ok(host.ballPath.length>=5);assert.ok(host.ballPath.every(f=>f[0]>since&&f[0]<host.tick));
+ assert.equal(r.act('a','poll',{round:start.round}).match.ballPath,undefined);
+ now+=1000;const late=r.act('b','poll',{round:start.round,ballPathSince:0}).match;assert.ok((late.ballPath?.length||0)<=24);
+});

@@ -11,13 +11,13 @@ import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=33';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=18';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=6';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=19';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=7';
 import {multiplayerCadence} from './online-motion.js?v=5';
 import {createPerfMeter} from './performance-tools.js?v=2';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=29';
+import {createArena,drawScorerCar} from './car-football-render.js?v=30';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=14';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
@@ -36,10 +36,11 @@ let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=perfo
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const entryParams=new URLSearchParams(location.search);
+let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{};
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19135';
+const mainVersion='19136';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -726,7 +727,7 @@ function pollFootball(){
   const baseInterval=screen==='match'?pacing.interval:screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
   wait=Math.max(16,interval-(now-lastPoll));
-  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1}:{}),input:screen==='match'?control():neutral()},true)}
+  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1,...(ballSmooth?{ballPathSince:latest?.tick??0}:{})}:{}),input:screen==='match'?control():neutral()},true)}
  }
 
  footballPollTimer=setTimeout(pollFootball,wait);

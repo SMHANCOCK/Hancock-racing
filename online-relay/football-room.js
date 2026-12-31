@@ -112,13 +112,13 @@ export class FootballRoom {
   if(!this.teamColourSelection()||Object.values(this.teamColours).some(c=>isWorldCupNation(c)&&(!this.countryTeamKits()||!['england','argentina'].includes(c)&&!this.worldCupSupported())))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
- snapshot(key,knownReplayTick=null,compact=false){
+ snapshot(key,knownReplayTick=null,compact=false,ballPathSince=null){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    exhibitionCoop:this.exhibitionCoop,worldCupSupported:this.worldCupSupported(),worldCupAvailable:this.worldCupAvailable(),...(this.worldCup?{worldCup:{...this.worldCup.snapshot({compact:this.phase==='match'}),started:this.worldCupStarted}}:{}),teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
-   match:this.match?matchSnapshot(this.match,knownReplayTick,{compact}):null};
+   match:this.match?matchSnapshot(this.match,knownReplayTick,{compact,ballPathSince}):null};
  }
  toLobby(){
   this.phase='lobby';this.match=null;this.returnAt=0;this.acc=0;
@@ -144,7 +144,11 @@ export class FootballRoom {
  }
  act(key,action,d={}){
   const p=this.players.get(key);if(!p||p.disconnected)throw Error('Your football session ended.');
-  const now=this.clock();this.advance(now);
+  const now=this.clock();
+  // Only an opting-in receiver needs the extra history. Default and legacy
+  // clients continue to receive precisely the same packets and physics.
+  if(action==='poll'&&this.match&&d.round===this.round&&Number.isInteger(d.ballPathSince)&&d.ballPathSince>=0)this.match.trackBallPath=true;
+  this.advance(now);
   if(action==='leave'){this.drop(key);return {ok:true}}
   if(action==='poll'){
    if(this.phase==='match'&&d.round===this.round){setInput(this.match,p.id,d.input);p.lastInput=now}
@@ -157,7 +161,7 @@ export class FootballRoom {
     if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<350)known=replay.tick;
     else {p.replayRound=this.round;p.replaySentTick=replay.tick;p.replaySentAt=now;}
    }
-   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match');
+   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match',d.ballPathSince);
   }
   if(action==='continue'){
    if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');

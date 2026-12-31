@@ -97,3 +97,40 @@ test('network velocity interpolation follows a curve without changing offline po
  const safe=interpolateMatchPose(a,impact,.5,impact,true);assert.deepEqual(safe,interpolateMatchPose(a,impact,.5,impact));
  assert.deepEqual(interpolateMatchPose(a,b,0,b,true).ball,{...b.ball,x:a.ball.x,z:a.ball.z,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
 });
+
+test('online ball follows precise relay substeps through a bounce instead of cutting across it',()=>{
+ const players=[{id:'r',name:'Red',team:'red',car:'focus'},{id:'b',name:'Blue',team:'blue',car:'fiesta'}];
+ const sim=createMatch(players,{duration:60,teamSize:1});sim.trackBallPath=true;while(sim.phase!=='play')stepMatch(sim);
+ // Make a fast ball rebound in the middle of an 8-tick (congested) poll gap.
+ Object.assign(sim.ball,{x:25,z:1,vx:39,vz:1});
+ const a=matchSnapshot(sim),truth=new Map([[sim.tick,{...sim.ball}]]);
+ for(let k=0;k<8;k++){stepMatch(sim);truth.set(sim.tick,{...sim.ball})}
+ const b=matchSnapshot(sim,null,{compact:true,ballPathSince:a.tick});
+ assert.equal(b.ballPath.length,7);assert.equal(matchSnapshot(sim).ballPath,undefined);
+ const original=JSON.stringify(b),m=new SnapshotInterpolator();m.push(a,0);m.push(b,134);
+ let oldError=0,newError=0;
+ for(let tick=a.tick+1;tick<b.tick;tick++){
+  m.tick=tick;m.lastTime=134;
+  const actual=truth.get(tick),old=interpolateMatchPose(a,b,(tick-a.tick)/(b.tick-a.tick),b,true).ball,now=m.sample(134).ball;
+  oldError+=Math.hypot(actual.x-old.x,actual.z-old.z);newError+=Math.hypot(actual.x-now.x,actual.z-now.z);
+ }
+ assert.ok(oldError>1,`baseline interpolation error ${oldError}`);assert.ok(newError<.01,`new exact path error ${newError}`);
+ assert.equal(JSON.stringify(b),original);assert.ok(b.ballPath.length<=24);console.log('Ball rebound total position error:',oldError.toFixed(3),'→',newError.toFixed(3));
+ // A kickoff reset must not carry any previous trajectory into the next play.
+ sim.phase='countdown';sim.phaseTime=0;stepMatch(sim);assert.equal(matchSnapshot(sim).ballPath,undefined);
+});
+
+test('experimental ball smoothing is opt-in for the current launch only',async()=>{
+ const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
+ const shell=readFileSync('play.html','utf8'),client=readFileSync('car-football.js','utf8');
+ const setup=shell.split('\n').find(l=>l.startsWith('try{if(new URLSearchParams(location.search).get(\'ballSmooth\')'));
+ const choice=client.split('\n').find(l=>l.startsWith('let ballSmooth='));
+ const poll=client.slice(client.indexOf('function pollFootball(){'),client.indexOf('\npollFootball();'));
+ const entries=new Map(),sessionStorage={getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
+ for(const [search,expected] of [['',false],['?ballSmooth=1',true],['',false]]){
+  runInNewContext(setup,{URLSearchParams,location:{search},sessionStorage});
+  const calls=[],ctx={URLSearchParams,entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
+  runInNewContext(choice+'\n'+poll+'\npollFootball();',ctx);
+  assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);if(expected)assert.equal(calls[0].ballPathSince,123);
+ }
+});

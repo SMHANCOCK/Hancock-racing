@@ -33,6 +33,19 @@ export function interpolateMatchPose(a,b,t,base=b,velocityCurve=false){
  });
  return {...base,tick:lerp(a.tick,b.tick,t),ball,cars};
 }
+// The whole match shares one playout clock. When the relay supplies precise
+// intermediate ball ticks, follow that path (including rebounds and impacts)
+// instead of cutting across a collision between the wider car snapshots.
+function sampleBallPath(a,b,tick,ball){
+ const path=b.ballPath;if(!Array.isArray(path)||!path.length||a.phase!=='play'||b.phase!=='play')return;
+ let p=[a.tick,a.ball.x,a.ball.z,a.ball.rollX||0,a.ball.rollZ||0],q=[b.tick,b.ball.x,b.ball.z,b.ball.rollX||0,b.ball.rollZ||0];
+ for(const f of path){if(f[0]<=a.tick||f[0]>=b.tick)continue;if(f[0]<=tick)p=f;else{q=f;break}}
+ // A missing history span is not a known path; keep the existing guarded
+ // interpolation instead. Complete single-tick spans never overshoot.
+ if(q[0]-p[0]>1)return;
+ const t=clamp((tick-p[0])/(q[0]-p[0]),0,1);
+ for(const [i,k] of [[1,'x'],[2,'z'],[3,'rollX'],[4,'rollZ']])ball[k]=lerp(p[i],q[i],t);
+}
 export class SnapshotInterpolator{
  constructor(){this.clear()}
  clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
@@ -79,6 +92,8 @@ export class SnapshotInterpolator{
   this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
   let i=1;while(i<list.length&&list[i].tick<this.tick)i++;
   const p=list[Math.max(0,i-1)],q=list[Math.min(i,list.length-1)];
-  return interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b,true);
+  const pose=interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b,true);
+  if(p.tick!==q.tick)sampleBallPath(p,q,this.tick,pose.ball);
+  return pose;
  }
 }

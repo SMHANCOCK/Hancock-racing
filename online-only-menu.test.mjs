@@ -12,6 +12,6 @@ assert.deepEqual(Object.keys(buttons),['lanHost','lanJoin']);
 await buttons.lanHost();await buttons.lanJoin();assert.deepEqual(calls.slice(1),['host','join']);
 const game={track:()=> 'sunset',sceneryReady:()=>true},shared={};const c=vm.createContext({state,game,shared});vm.runInContext(cut(' const tracks=',' let hostSettings')+';this.available=availableTracks;this.ready=circuitReady;',c);
 assert.deepEqual([...c.available()],['sunset','london','cliff','motorway','football']);for(const id of ['motorway','football'])assert.ok(c.ready({track:id,mode:'online'}));
-assert.doesNotMatch(index,/LOCAL LAN &amp; ONLINE FAMILY/);assert.match(index,/ONLINE PRIVATE ROOMS/);assert.match(shell,/index\.html\?embedded=1&v=19135/);
+assert.doesNotMatch(index,/LOCAL LAN &amp; ONLINE FAMILY/);assert.match(index,/ONLINE PRIVATE ROOMS/);assert.match(shell,/index\.html\?embedded=1&v=19136/);
 assert.doesNotMatch(source,/id="lanLocalMode"|FIND HOSTED MATCHES|request\('rooms'\)/);assert.match(source,/data=\{\.\.\.data,mode:'online'\}/);
 console.log('PASS direct online Host/Join, no WebRTC dependency or LAN discovery, all 5 maps and versioned entry.');

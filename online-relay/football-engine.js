@@ -85,7 +85,7 @@ const TEAM_RESTARTS=[
 ];
 function resetPositions(s,nextKickoff=false){
  if(nextKickoff)s.kickoffIndex++;
- Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();if(s.cupEscapes)s.cupEscapes.clear();s.history=[];s.replay=null;s.goalFlight=null;
+ Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();if(s.cupEscapes)s.cupEscapes.clear();s.history=[];s.ballPath=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team).sort((a,b)=>a.number-b.number),d=direction(team);
   members.forEach((c,i)=>{
@@ -458,6 +458,14 @@ function compileGoalFlight(s,team){
 function finish(s,winner){s.phase='finished';s.winner=winner;s.phaseTime=0;for(const c of s.cars)c.input=neutral()}
 // Small numeric arrays are deliberate: they avoid retransmitting names,
 // car geometry, velocity and other match state with every replay frame.
+// Short authoritative per-tick ball history for live clients. No new physics,
+// replay frames, or network requests: only the missing interior samples of
+// a poll are returned, so a fast impact cannot be skipped by a slow phone.
+function recordBallPath(s){
+ if(!s.trackBallPath)return;
+ const b=s.ball;s.ballPath.push([s.tick,rounded(b.x),rounded(b.z),rounded(b.rollX),rounded(b.rollZ)]);
+ if(s.ballPath.length>24)s.ballPath.shift();
+}
 function recordReplayFrame(s,force=false){
  if(!force&&s.tick%REPLAY_STRIDE!==0)return;
  const frame=replayFrame(s);
@@ -517,7 +525,7 @@ export function stepMatch(s,dt=STEP){
   if(s.phase==='goal'&&s.goalFlight)Object.assign(s.ball,s.goalFlight[Math.min(s.goalFlight.length-1,s.tick-s.goal.tick)]);
   if(s.phaseTime<=1e-6){
    if(s.phase==='goal'){finishGoal(s)}
-   else {s.phase='play';s.goal=null;s.history=[];s.replay=null;recordReplayFrame(s,true)}
+   else {s.phase='play';s.goal=null;s.history=[];s.replay=null;recordBallPath(s);recordReplayFrame(s,true)}
   }
   return s;
  }
@@ -538,11 +546,29 @@ export function stepMatch(s,dt=STEP){
  if(eligible&&Math.abs(b.z)>=FIELD.halfLength+FIELD.ballRadius){
   s.remaining=Math.max(0,s.remaining-dt);score(s,b.z>0?'red':'blue');return s;
  }
- recordReplayFrame(s);advanceClock(s,dt);return s;
+ recordBallPath(s);recordReplayFrame(s);advanceClock(s,dt);return s;
 }
-export function matchSnapshot(s,knownReplayTick=null,{compact=false}={}){
+const mixPath=(a,b,t)=>a+(b-a)*t;
+function missingBallPath(s,since){
+ if(s.phase!=='play'||!Number.isInteger(since)||since<0||since>=s.tick-1)return undefined;
+ const samples=s.ballPath.filter(f=>f[0]>=since);
+ if(samples.length<2)return undefined;
+ // A straight, steady roll already interpolates well. Only send extra
+ // samples when they actually describe a material change in trajectory
+ // (a bounce, contact or abrupt acceleration), keeping ordinary polls small.
+ const first=samples[0],last=samples.at(-1);
+ if(first[0]===since&&last[0]===s.tick){
+  const span=last[0]-first[0];
+  const changed=samples.some(f=>{const t=(f[0]-first[0])/span;return Math.hypot(f[1]-mixPath(first[1],last[1],t),f[2]-mixPath(first[2],last[2],t))>.008||Math.hypot(f[3]-mixPath(first[3],last[3],t),f[4]-mixPath(first[4],last[4],t))>.008});
+  if(!changed)return undefined;
+ }
+ const path=samples.filter(f=>f[0]>since&&f[0]<s.tick);return path.length?path:undefined;
+}
+export function matchSnapshot(s,knownReplayTick=null,{compact=false,ballPathSince=null}={}){
+ const ballPath=missingBallPath(s,ballPathSince);
  return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:rounded(s.phaseTime),remaining:rounded(s.remaining),duration:s.duration,overtime:s.overtime,tick:s.tick,
   score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:wirePose(s.ball),
+  ...(ballPath?{ballPath}:{}),
   ballHits:s.ballHits.filter(h=>s.tick-h[0]<=BALL_HIT_LIVE_TICKS).slice(-8),
   cars:s.cars.map(({input,hl,hw,...c})=>{if(compact&&s.phase==='play'){const {driftDirection,driftHold,driftTwist,liftWindow,wasGas,...render}=c;return wirePose(render)}return wirePose(c)}),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }
