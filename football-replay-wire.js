@@ -33,10 +33,33 @@ export function unpackFootballReplay(wire){
 // position or clock is predicted. Never rewind the recorded clip.
 export class FootballReplayClock{
  constructor(){this.clear()}
- clear(){this.tick=null;this.left=null}
+ clear(){this.tick=null;this.left=null;this.now=null;this.rate=1}
  sample(tick,phaseTime,receivedAt,now){
-  const left=Math.max(0,phaseTime-Math.max(0,now-receivedAt)/1000);
-  if(this.tick!==tick){this.tick=tick;this.left=left}else this.left=Math.min(this.left,left);
-  return this.left;
+  const target=Math.max(0,phaseTime-Math.max(0,now-receivedAt)/1000);
+  if(this.tick!==tick){this.tick=tick;this.left=target;this.now=now;this.rate=1;return this.left}
+  // The recording advances on a continuous local clock. A suddenly late or
+  // early server packet slightly adjusts playback speed, not its position.
+  const dt=Math.max(0,(now-this.now)/1000);this.now=now;
+  const desired=Math.max(.88,Math.min(1.12,1+(this.left-dt-target)*.65));
+  this.rate+=(desired-this.rate)*(1-Math.exp(-dt*5));
+  this.left=Math.max(0,this.left-dt*this.rate);return this.left;
  }
+}
+// Shape-preserving interpolation for the recorded ball only. A cubic joins
+// the 15Hz samples with continuous tangents; it cannot overshoot a recorded
+// bounce or change the path endpoints. Live play and the score are untouched.
+function tangent(a,b,h0,h1){if(!a||!b||Math.sign(a)!==Math.sign(b))return 0;const w1=2*h1+h0,w2=h1+2*h0;return (w1+w2)/(w1/a+w2/b)}
+export function smoothFootballReplayBall(clip,tick,ball){
+ const frames=clip?.frames;if(!ball||!frames||frames.length<2)return ball;
+ let i=1;while(i<frames.length&&frames[i].tick<tick)i++;if(i>=frames.length)return ball;
+ const a=frames[i-1],b=frames[i],p=frames[i-2],q=frames[i+1],h=b.tick-a.tick;if(!(h>0))return ball;
+ const t=Math.max(0,Math.min(1,(tick-a.tick)/h)),t2=t*t,t3=t2*t,out={...ball};
+ for(const [k,key] of [[0,'x'],[1,'z'],[2,'rollX'],[3,'rollZ']]){
+  const x=a.ball[k],y=b.ball[k],d=(y-x)/h;if(!Number.isFinite(d))continue;
+  const hp=p?a.tick-p.tick:0,hq=q?q.tick-b.tick:0;
+  const m0=hp>0?tangent((x-p.ball[k])/hp,d,hp,h):d,m1=hq>0?tangent(d,(q.ball[k]-y)/hq,h,hq):d;
+  const v=x*(2*t3-3*t2+1)+m0*h*(t3-2*t2+t)+y*(-2*t3+3*t2)+m1*h*(t3-t2);
+  out[key]=Math.max(Math.min(x,y),Math.min(Math.max(x,y),v));
+ }
+ return out;
 }

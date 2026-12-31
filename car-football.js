@@ -1,4 +1,4 @@
-import {unpackFootballReplay,FootballReplayClock} from './football-replay-wire.js?v=1';
+import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,worldCupLabel,nationLabel} from './world-cup-ui.js?v=1';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=1';
@@ -44,7 +44,7 @@ let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||se
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19142';
+const mainVersion='19143';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -659,7 +659,8 @@ function replayView(state,now){
  setReplayUI(active);
  if(!active)return null;
  const progress=Math.max(0,Math.min(1,(GOAL_REPLAY_SECONDS-phaseLeft)/(GOAL_REPLAY_SECONDS-.55)));
- const view=sampleGoalReplay(state,clip,progress);
+ let view=sampleGoalReplay(state,clip,progress);
+ if(ballSmooth&&mode==='online')view={...view,ball:smoothFootballReplayBall(clip,view.tick,view.ball)};
  paintGoalCard(state.goal);
  $('replayTeam').textContent=visibleTeamName(state.goal.team,state.teamColours||room?.teamColours)+' TEAM GOAL'+(state.goal.ownGoal?' · OWN GOAL':'');
  $('replayTeam').style.color=teamColour(state.goal.team,state.teamColours||room?.teamColours);
