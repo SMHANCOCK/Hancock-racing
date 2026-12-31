@@ -1,10 +1,10 @@
 import {WORLD_CUP_NATION_PAINTS,WORLD_CUP_ONLINE_CHAMPION,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=2';
+import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=3';
 import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=5';
-import {currentAccount,saveAccountProfile} from './account-client.js?v=3';
-import {ownedPaintFinish} from './paint-finish-ui.js?v=11';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=9';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=34';
+import {currentAccount,saveAccountProfile} from './account-client.js?v=4';
+import {ownedPaintFinish} from './paint-finish-ui.js?v=12';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=10';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=35';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 const BEAN_SKIN='mr-bean-mini';
 export function ownedSkin(value,id,allowLocal=true){const skin=validSkin(value);return skin&&(skin!==BEAN_SKIN||id==='mini')&&hasCosmeticUnlock(skinUnlockFor(skin),allowLocal)?skin:''}

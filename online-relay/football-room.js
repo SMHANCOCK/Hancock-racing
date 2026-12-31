@@ -11,7 +11,7 @@ const validSkin=(skin,car)=>car==='mini'&&skin==='mr-bean-mini'?'mr-bean-mini':[
 function config(d={}){const teamSize=d.teamSize??2,duration=d.duration??180;if(![1,2].includes(teamSize)||!DURATIONS.includes(duration))throw Error('Choose a valid team size and match time.');return {teamSize,duration}}
 export class FootballRoom {
  constructor(code,clock=Date.now,d={}){
-  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.exhibitionCoop=true;this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;this.teamColours={red:'red',blue:'blue'};this.worldCup=null;this.worldCupStarted=false;this.exhibitionSettings=null;
+  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.exhibitionCoop=true;this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;this.teamColours={red:'red',blue:'blue'};this.worldCup=null;this.worldCupNationConfirmed=false;this.worldCupStarted=false;this.exhibitionSettings=null;
  }
  // The first, racing lobby is not a football match. Convert the seated
  // racers to a separate team-selection lobby with the very same player IDs
@@ -26,7 +26,7 @@ export class FootballRoom {
    f.racePlayers.set(key,{...source});
    f.players.set(key,{id:source.id,name:source.name,rosterVersion:source.rosterVersion??0,footballTeamColourVersion:teamColourVersion(source.footballTeamColourVersion),accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   }
-  f.captains();if(room.worldCupEntry&&!cup)f.configureWorldCup({worldCup:true,nation:'england'});return f;
+  f.captains();if(room.worldCupEntry&&!cup)f.configureWorldCup({worldCup:true,nation:'england',chooseNation:true});return f;
  }
  // Return only active connections; earlier race settings and livery are
  // restored, but the roster is allowed to have grown during football.
@@ -63,12 +63,13 @@ export class FootballRoom {
    const next=config({teamSize:2,duration:d.duration??this.duration}),nation=d.nation??this.worldCup?.nation??'england';
    if(!isWorldCupNation(nation))throw Error('Choose a World Cup nation.');
    if(this.worldCupLocked()){
-    if(nation!==this.worldCup.nation||next.duration!==this.duration)throw Error('World Cup settings are locked until the tournament ends.');
+    if(d.chooseNation===true||nation!==this.worldCup.nation||next.duration!==this.duration)throw Error('World Cup settings are locked until the tournament ends.');
     return true;
    }
    if(!this.worldCup)this.exhibitionSettings={teamSize:this.teamSize,teamColours:{...this.teamColours},teams:new Map([...this.players].map(([k,p])=>[k,p.team]))};
    if(!this.worldCup||this.worldCup.complete||nation!==this.worldCup.nation){this.worldCup=new WorldCupSeries(nation,uid());this.worldCupStarted=false;this.resetReady()}
    if(next.duration!==this.duration){this.duration=next.duration;this.resetReady()}
+   const confirmed=d.chooseNation!==true;if(this.worldCupNationConfirmed!==confirmed)this.resetReady();this.worldCupNationConfirmed=confirmed;
    this.syncWorldCupTeams();return true;
   }
   if(this.worldCup&&switching&&d.worldCup===false){
@@ -76,7 +77,7 @@ export class FootballRoom {
    const saved=this.exhibitionSettings||{teamSize:2,teamColours:{red:'red',blue:'blue'},teams:new Map()};
    const next=config({teamSize:d.teamSize??saved.teamSize,duration:d.duration??this.duration});
    if(this.players.size>next.teamSize*2)throw Error('Too many connected players for that match size.');
-   this.worldCup=null;this.worldCupStarted=false;this.exhibitionSettings=null;Object.assign(this,next);this.teamColours=saved.teamColours;
+   this.worldCup=null;this.worldCupNationConfirmed=false;this.worldCupStarted=false;this.exhibitionSettings=null;Object.assign(this,next);this.teamColours=saved.teamColours;
    // Restore former exhibition sides; if a new player joined during setup, balance them.
    let red=0,blue=0;for(const [k,p] of this.players){let team=saved.teams.get(k);if(!validTeam(team)||(team==='red'?red:blue)>=this.teamSize)team=red<=blue?'red':'blue';p.team=team;p.captain=false;if(team==='red')red++;else blue++}
    this.captains();this.resetReady();return true;
@@ -110,7 +111,7 @@ export class FootballRoom {
    if(slot===undefined)throw Error('Football room is full.');
    const source=createRacePlayer(d,slot,this.clock(),id);this.racePlayers.set(key,source);car=source.car;
   }
-  this.players.set(key,{id,name,rosterVersion:[7,8,9].includes(d.rosterVersion)?d.rosterVersion:0,footballTeamColourVersion:teamColourVersion(d.footballTeamColourVersion),accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:validSkin(d.skin,car),car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
+  this.players.set(key,{id,name,rosterVersion:[7,8,9,10].includes(d.rosterVersion)?d.rosterVersion:0,footballTeamColourVersion:teamColourVersion(d.footballTeamColourVersion),accountId:d.accountId||null,accountUsername:d.accountUsername||null,skin:validSkin(d.skin,car),car:FOOTBALL_CARS.includes(car)?car:'fiesta',team,ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   if(!this.teamColourSelection()||Object.values(this.teamColours).some(c=>isWorldCupNation(c)&&(!this.countryTeamKits()||!['england','argentina'].includes(c)&&!this.worldCupSupported())))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
@@ -123,7 +124,7 @@ export class FootballRoom {
   // read-only and never a position claim from the browser.
   if(localPrediction&&match?.phase==='play'){const c=this.match.cars.find(c=>c.id===me.id);if(c){const {id,hl,hw,driftDirection,driftHold,driftTwist,liftWindow,wasGas,input}=c;match.localDrive=wirePose({id,hl,hw,driftDirection,driftHold,driftTwist,liftWindow,wasGas,input})}}
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
-   exhibitionCoop:this.exhibitionCoop,worldCupSupported:this.worldCupSupported(),worldCupAvailable:this.worldCupAvailable(),...(this.worldCup?{worldCup:{...this.worldCup.snapshot({compact:this.phase==='match'}),started:this.worldCupStarted}}:{}),teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
+   exhibitionCoop:this.exhibitionCoop,worldCupSupported:this.worldCupSupported(),worldCupAvailable:this.worldCupAvailable(),...(this.worldCup?{...(this.phase==='lobby'?{worldCupNationConfirmed:this.worldCupNationConfirmed}:{}),worldCup:{...this.worldCup.snapshot({compact:this.phase==='match'}),started:this.worldCupStarted}}:{}),teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match};
  }
@@ -201,6 +202,7 @@ export class FootballRoom {
    if(d.color!==this.teamColours[p.team]){this.teamColours[p.team]=d.color;this.resetReady()}
   }else if(action==='ready'){
    if(this.integrated&&d.ready===true&&d.track!==undefined)throw Error('Choose your team and ready up again in Car Football.');
+   if(d.ready===true&&this.worldCup&&!this.worldCupNationConfirmed)throw Error('The host must confirm a nation first.');
    p.ready=d.ready===true;
   }else if(action==='loadout'){
    if(!FOOTBALL_CARS.includes(d.car))throw Error('Choose a valid car.');
@@ -216,6 +218,8 @@ export class FootballRoom {
    if(key!==this.host)throw Error('Only the host can start the match.');
    if(this.players.size<2&&!(this.worldCup&&this.worldCupStarted&&!this.worldCup.complete&&this.players.size===1))throw Error('At least two human players are required for online matches.');
    if(this.worldCup?.complete)throw Error('Choose a new World Cup to play again.');
+   if(this.worldCup&&!this.worldCupNationConfirmed)throw Error('The host must confirm a nation first.');
+   if([...this.players.values()].some(q=>q.car==='f40')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<10))throw Error('Everyone must open the latest game link to use the Ferrari F40.');
    if([...this.players.values()].some(q=>q.car==='a1')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to use the Audi A1.');
    if([...this.players.values()].some(q=>!q.ready))throw Error('All players need to ready up.');
    if(['red','blue'].some(t=>this.members(t).length>this.teamSize||!this.exhibitionCoop&&this.members(t).length<1))throw Error(this.exhibitionCoop?'Move players so neither team has more than '+this.teamSize+' humans.':'Move players so both teams have 1–'+this.teamSize+' humans.');

@@ -102,3 +102,38 @@ body.offline-football #lobby:has(#worldCupLineup:not([hidden])) .brand{display:n
  body.integrated-football #worldCupLineup .wcStageHeader{display:none}
  body.integrated-football #lobby:has(#worldCupLineup:not([hidden])) .brand .subbrand{display:block;font-size:8px;margin:0}
 }
+/* A full-screen FIFA-style nation carousel before the knockout draw. */
+#worldCupNationPicker[hidden]{display:none!important}
+#worldCupNationPicker{position:fixed;inset:0;z-index:121;display:grid;place-items:center;background:#101824e6;overflow:auto;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#worldCupNationPickerContent{width:min(96vw,1450px);max-height:96dvh;overflow:auto;border:2px solid #c7a451;border-radius:12px;background:#101f30;padding:5px;box-sizing:border-box}
+.wcNationPickerStage{padding:clamp(10px,2vw,30px);background:linear-gradient(110deg,#07172df0,#193751d7 54%,#07182cef),url('hancock-track-art/world-cup.webp') center/cover no-repeat}
+.wcNationCarousel{display:grid;grid-template-columns:1fr minmax(0,2.2fr) 1fr;gap:clamp(7px,2vw,34px);align-items:center;justify-items:center;padding:clamp(8px,3vh,28px) 0}
+.wcNationSelected{display:grid;justify-items:center;gap:clamp(3px,1vh,11px);width:100%;text-align:center;border:1px solid #bf9e51;border-radius:10px;background:radial-gradient(ellipse at 50% 55%,#36536caa,#0b2035d9);padding:clamp(7px,2vh,18px) 8px;box-shadow:inset 0 0 33px #0005}
+.wcNationSelected>small{font:800 clamp(8px,1.1vw,15px) system-ui;letter-spacing:.12em}
+.wcNationSelected h3{font:700 italic clamp(22px,5.7vw,62px)/1 'Hancock Heritage',Impact,sans-serif;text-transform:uppercase;color:#fff0d2;margin:0}
+.wcNationSelected>.wcFlag{width:min(74%,clamp(105px,28vw,330px));border:2px solid #ecd08a;box-shadow:0 9px 19px #0006;border-radius:5px}
+.wcNationTrait{color:#f6d38a;font:850 italic clamp(11px,1.7vw,22px) system-ui;text-transform:uppercase}.wcNationIndex{color:#b5cbd9;font:750 clamp(9px,1.15vw,15px) system-ui;letter-spacing:.15em}
+.wcNationNeighbour{display:grid;gap:clamp(5px,1vh,10px);justify-items:center;text-align:center;width:100%;max-width:200px}
+.wcNationNeighbour .wcFlag{width:clamp(32px,7vw,102px);opacity:.53}
+.wcNationNeighbour small{font:850 clamp(8px,1.2vw,16px) system-ui;color:#b7cad8;text-transform:uppercase}
+.wcNationNeighbour .wcNationArrow{width:clamp(43px,8vw,112px);height:clamp(42px,9.5vh,78px);background:#142b42;border:1px solid #c8a65a;color:#f1cd71;font:700 clamp(30px,5vw,58px)/.7 system-ui;padding:4px;box-shadow:0 2px 8px #0005}
+.wcNationNeighbour .wcNationArrow:focus-visible{outline:3px solid #f5d48b}
+.wcNationDots{display:flex;justify-content:center;gap:6px;margin-bottom:clamp(7px,2vh,18px)}.wcNationDots i{height:6px;width:6px;border-radius:100%;background:#718da3}.wcNationDots i.active{background:#f3c760;transform:scale(1.3)}
+.wcNationFooter{grid-template-columns:1fr 2fr 1.45fr}.wcNationFooter strong{font:800 clamp(8px,1.1vw,15px) system-ui;letter-spacing:.06em;text-align:center}.wcNationFooter .wcButton{min-height:36px}
+#worldCupNationChange{white-space:nowrap}
+#worldCupNationPickerContent .wcStageTitle h2{font-family:'Hancock Heritage',Impact,sans-serif;font-size:clamp(23px,5vw,54px)}
+@media(orientation:landscape) and (max-height:480px){
+ #worldCupNationPickerContent .wcStageHeader .wcBadge{width:37px}
+ #worldCupNationPickerContent .wcStageTitle h2{font-size:27px}
+ .wcNationPickerStage{padding:8px 13px}.wcNationCarousel{padding:5px 0;gap:8px}
+ .wcNationSelected{padding:6px 5px;gap:4px}.wcNationSelected h3{font-size:30px}.wcNationSelected>.wcFlag{width:min(63%,165px)}
+ .wcNationNeighbour .wcNationArrow{height:39px;min-width:44px}.wcNationFooter .wcButton{min-height:33px}
+ .wcNationDots{margin-bottom:5px}
+}
+@media(orientation:portrait){.wcNationCarousel{grid-template-columns:minmax(45px,1fr) minmax(0,3fr) minmax(45px,1fr);gap:4px}.wcNationSelected>.wcFlag{width:90%}.wcNationFooter{grid-template-columns:1fr 1.5fr}.wcNationFooter strong{grid-column:1/-1;grid-row:2;min-height:24px}.wcNationNeighbour small{font-size:8px}.wcNationSelected h3{font-size:26px}}
+#worldCupNationChange[hidden]{display:none!important}
+#worldCupControls:has(#worldCupNationChange:not([hidden])){grid-template-columns:minmax(80px,1fr) auto auto}
+body.offline-football #worldCupControls:has(#worldCupNationChange:not([hidden])){grid-template-columns:1fr 1fr}
+body.offline-football #worldCupControls:has(#worldCupNationChange[hidden]){grid-template-columns:1fr}
+.wcPickerStatus{font:750 11px system-ui;text-align:center;color:#ffbc9a;margin-top:3px}
+.wcPickerStatus:empty{display:none}

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,PASSWORD_ITERATIONS} from './accounts.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,PASSWORD_ITERATIONS} from './accounts.js';
 const origin='https://smhancock.github.io',base='https://relay.test';
 const pw='correct horse battery 92',nextPw='a different password 39';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -17,7 +17,7 @@ function fixture(db=new DatabaseSync(':memory:')){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['cupWins','garage','id','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
+const userKeys=['circuitGpWins','cupWins','garage','id','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -316,5 +316,24 @@ test('World Cup Elite is a separate server-only online championship entitlement'
  assert.equal((await verifyAccount(f.env,token)).garage.skin,skin);
  assert.equal((await f.call('save',{token:other.token,profile:{skin}})).status,403);
  const retry=await grantAchievement(f.env,id,skin);assert.equal(retry.unlocks.filter(v=>v===skin).length,1);
+ }finally{f.close()}
+});
+
+test('Ferrari F40 combines persisted online circuit wins and deduplicated solo GP wins, with no Impreza or metallic cross-credit',async()=>{
+ const f=fixture();try{const a=await register(f,'F40Driver'),b=await register(f,'F40Other'),id=a.profile.id,token=a.token;
+ assert.equal(a.profile.circuitGpWins,0);
+ assert.equal((await f.call('save',{token,profile:{car:'f40'}})).status,403);
+ assert.equal((await f.call('save',{token,profile:{circuitGpWins:10,unlocks:['circuit-gp-wins-10']}})).status,400);
+ assert.equal((await f.call('record-offline-gp-win',{accountId:id,runId:'forged-result'})).status,404);
+ for(let i=0;i<4;i++)await recordRaceCompletion(f.env,id,'f40-online-'+i,true);
+ await recordRaceCompletion(f.env,id,'f40-motorway-win',false);
+ for(let i=0;i<5;i++)await recordOfflineGPWin(f.env,id,'f40-offline-'+i);
+ let p=await verifyAccount(f.env,token);assert.equal(p.circuitGpWins,9);assert.equal(p.onlineCircuitWins,4);assert.equal(p.onlineRacesCompleted,5);assert.ok(!p.unlocks.includes('circuit-gp-wins-10'));
+ assert.equal((await f.call('save',{token,profile:{car:'f40'}})).status,403);
+ const awards=await Promise.all([recordOfflineGPWin(f.env,id,'f40-offline-final'),recordOfflineGPWin(f.env,id,'f40-offline-final')]);
+ assert.ok(awards.every(p=>p.circuitGpWins===10&&p.unlocks.includes('circuit-gp-wins-10')&&!p.unlocks.includes('circuit-wins-10')));
+ assert.equal((await f.call('save',{token,profile:{car:'f40',color:'#cc0000'}})).profile.garage.car,'f40');
+ assert.equal((await verifyAccount(f.env,b.token)).circuitGpWins,0);assert.equal((await f.call('save',{token:b.token,profile:{car:'f40'}})).status,403);
+ const recovered=await f.call('recover',{username:'F40Driver',recoveryCode:a.recoveryCode,password:nextPw});assert.equal(recovered.profile.circuitGpWins,10);assert.equal(recovered.profile.garage.car,'f40');
  }finally{f.close()}
 });

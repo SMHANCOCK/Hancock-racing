@@ -77,3 +77,31 @@ export function renderWorldCupLineup(root,s,{players=[],teamColours={},you,drawC
  const bars=el('div','wcReadyBars');bars.append(el('div','',readyCount+' OF '+humanCount+' PLAYERS READY'),el('div','','OPPOSITION READY'));pitch.append(bars);stage.append(pitch);
  if(onBack||onKickoff){const footer=el('footer','wcStageFooter');footer.append(onBack?button('← Bracket',onBack,'wcSecondary'):el('span',''),el('strong','wcGold',canKickoff?'READY FOR KICK-OFF':'WAITING FOR PLAYERS'),onKickoff?button('Kick-off →',onKickoff,'wcPrimary',!canKickoff):el('span',''));stage.append(footer)}root.append(stage)
 }
+
+export function nextWorldCupNation(nation,direction){
+ const at=WORLD_CUP_NATIONS.indexOf(nation),i=at<0?0:at;
+ return WORLD_CUP_NATIONS[(i+(direction<0?-1:1)+WORLD_CUP_NATIONS.length)%WORLD_CUP_NATIONS.length];
+}
+export function renderWorldCupNationPicker(root,nation,{host=true,online=false,traits={},onStep,onConfirm,onBack,busy=false}={}){
+ if(!root)return;const selected=WORLD_CUP_NATIONS.includes(nation)?nation:WORLD_CUP_NATIONS[0];
+ const stage=el('div','wcStage wcNationPickerStage');
+ stage.append(header('Choose your nation','HANCOCK RACING CO. · CAR FOOTBALL WORLD CUP',online?'ONLINE CO-OP':'SINGLE PLAYER','TEAM SELECTION · 9 NATIONS'));
+ const carousel=el('div','wcNationCarousel'),main=el('div','wcNationSelected');
+ const left=nextWorldCupNation(selected,-1),right=nextWorldCupNation(selected,1);
+ function side(n,dir){
+  const pick=button(dir<0?'‹':'›',()=>onStep?.(dir),'wcNationArrow',!host||busy);
+  pick.setAttribute('aria-label',dir<0?'Previous nation':'Next nation');
+  const wrap=el('div','wcNationNeighbour');wrap.append(pick,worldCupFlag(n),el('small','',nationName(n)));return wrap;
+ }
+ carousel.append(side(left,-1));
+ main.append(el('small','wcGold','REPRESENT YOUR COUNTRY'),el('h3','',nationName(selected)),worldCupFlag(selected));
+ const trait=traits[selected];if(trait)main.append(el('strong','wcNationTrait',trait.label));
+ main.append(el('span','wcNationIndex',(WORLD_CUP_NATIONS.indexOf(selected)+1)+' / '+WORLD_CUP_NATIONS.length));
+ carousel.append(main,side(right,1));stage.append(carousel);
+ const dots=el('div','wcNationDots');for(const n of WORLD_CUP_NATIONS){const dot=el('i',n===selected?'active':'');dots.append(dot)}stage.append(dots);
+ const footer=el('footer','wcStageFooter wcNationFooter');
+ footer.append(onBack?button(host?'‹ Back':'‹ Leave room',onBack,'wcSecondary',busy):el('span',''));
+ footer.append(el('strong','wcGold',host?'WIN THREE ROUNDS TO BECOME WORLD CHAMPIONS':'WAITING FOR THE HOST TO SELECT YOUR NATION'));
+ footer.append(host?button(busy?'Confirming…':'Select '+nationName(selected)+' ›',()=>onConfirm?.(selected),'wcPrimary',busy):el('span',''));
+ stage.append(footer);const status=el('p','wcPickerStatus');status.id='worldCupPickerStatus';status.setAttribute('role','status');stage.append(status);root.replaceChildren(stage);
+}

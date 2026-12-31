@@ -12,9 +12,9 @@ const SKIN_ENTITLEMENTS=new Map([
  ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],[WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_ONLINE_CHAMPION],...WORLD_CUP_NATIONAL_SKINS.map(skin=>[skin,worldCupSkinUnlock(skin)])
 ]);
 const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
-const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5;
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1']);
-const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10']]);
+const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,F40_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5;
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40']);
+const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10'],['f40','circuit-gp-wins-10']]);
 const carUnlocked=(car,unlocks)=>CARS.has(car)&&(!CAR_ENTITLEMENTS.has(car)||unlocks.includes(CAR_ENTITLEMENTS.get(car)));
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
 const WINDOW=15*60*1000,MAX_BODY=4096,MAX_ACCOUNTS=5000;
@@ -146,6 +146,16 @@ export async function recordRaceCompletion(env,accountId,eventId,wonCircuit=fals
  return data.profile;
 }
 
+// Signed-in solo GP results use the client-calculated trust model as solo
+// lap times. One immutable run ID counts once per account. They never
+// count as authoritative online participation or an Impreza win.
+export async function recordOfflineGPWin(env,accountId,runId){
+ if(!validAccountId(accountId)||!validResultId(runId))throw Error('Invalid GP run identity');
+ const r=await internal(env,'record-offline-gp-win',{accountId,runId}),data=await r.json();
+ if(r.status===404)return null;
+ if(!r.ok||!data.ok)throw Error(data.error||'GP result unavailable');
+ return data.profile;
+}
 export class AccountStore{
  constructor(ctx,env){
   this.ctx=ctx;this.sql=ctx.storage.sql;this.kdfTail=Promise.resolve();this.kdfPending=0;
@@ -157,7 +167,7 @@ export class AccountStore{
    car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
    roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
    skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0,
-   online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
+   online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, offline_gp_wins INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
   )`);
   // Existing rows were 600k PBKDF2. Keep their exact algorithm identified
   // and update it only after successful proof of the existing password.
@@ -168,6 +178,7 @@ export class AccountStore{
   if(!columns.has('online_races_completed'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_races_completed INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('online_circuit_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_wins INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('online_circuit_last_places'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_last_places INTEGER NOT NULL DEFAULT 0');
+  if(!columns.has('offline_gp_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN offline_gp_wins INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('paint_finish'))this.sql.exec("ALTER TABLE accounts ADD COLUMN paint_finish TEXT NOT NULL DEFAULT 'standard'");
   this.sql.exec(`CREATE TABLE IF NOT EXISTS account_race_completions (
    account_id TEXT NOT NULL, event_id TEXT NOT NULL, completed_at INTEGER NOT NULL,
@@ -234,9 +245,11 @@ export class AccountStore{
   if(onlineRacesCompleted>=METALLIC_UNLOCK_RACES)unlocks.push('metallic-paint');
   const onlineCircuitWins=Number(row.online_circuit_wins)||0;
   if(onlineCircuitWins>=CIRCUIT_UNLOCK_WINS)unlocks.push('circuit-wins-10');
+  const circuitGpWins=onlineCircuitWins+(Number(row.offline_gp_wins)||0);
+  if(circuitGpWins>=F40_UNLOCK_WINS)unlocks.push('circuit-gp-wins-10');
   const onlineCircuitLastPlaces=Number(row.online_circuit_last_places)||0;
   if(onlineCircuitLastPlaces>=BEAN_UNLOCK_LASTS)unlocks.push('mr-bean-mini');
-  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,onlineCircuitLastPlaces,garage:{
+  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,circuitGpWins,onlineCircuitLastPlaces,garage:{
    car:carUnlocked(row.car,unlocks)?row.car:DEFAULT_GARAGE.car,color:color(row.color)?row.color:DEFAULT_GARAGE.color,
    roofColor:color(row.roof_color)?row.roof_color:DEFAULT_GARAGE.roofColor,stripeColor:color(row.stripe_color)?row.stripe_color:DEFAULT_GARAGE.stripeColor,
    skin:skinUnlocked(row.skin,unlocks,row.car)?row.skin:'default',
@@ -321,7 +334,7 @@ export class AccountStore{
    const profile=this.profile(row),current=profile.garage,g={...current,...data};
    if(g.car!=='mini'&&g.skin==='mr-bean-mini'&&!Object.hasOwn(data,'skin'))g.skin='default';
    if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard'].includes(g.skin)&&!SKIN_ENTITLEMENTS.has(g.skin)))fail('Choose valid garage settings.');
-   if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
+   if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='f40'?'Win ten circuit Grand Prix races (online or offline) to unlock the Ferrari F40.':g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
    if(!['standard','metallic',GOLD_PAINT_FINISH].includes(g.paintFinish))fail('Choose a valid paint finish.');
    if(g.paintFinish===GOLD_PAINT_FINISH&&!profile.unlocks.includes(WORLD_CUP_GOLD_UNLOCK))fail('Win the World Cup to unlock gold paint.',403);
    if(g.paintFinish==='metallic'&&!profile.unlocks.includes('metallic-paint'))fail('Complete five online races to unlock metallic paint.',403);
@@ -368,6 +381,18 @@ export class AccountStore{
    return {ok:true,profile:this.profile(this.byId(d.accountId))};
   });
  }
+ recordOfflineGPWin(d){
+  if(!validAccountId(d.accountId)||!validResultId(d.runId)||d.runId.length>100)fail('Invalid GP run identity.');
+  const eventId='offline-gp:'+d.runId;
+  return this.transaction(()=>{
+   const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
+   if(!this.one('SELECT 1 AS found FROM account_race_completions WHERE account_id=? AND event_id=?',d.accountId,eventId)){
+    this.sql.exec('INSERT INTO account_race_completions(account_id,event_id,completed_at) VALUES(?,?,?)',d.accountId,eventId,Date.now());
+    this.sql.exec('UPDATE accounts SET offline_gp_wins=offline_gp_wins+1 WHERE id=?',d.accountId);
+   }
+   return {ok:true,profile:this.profile(this.byId(d.accountId))};
+  });
+ }
  async fetch(req){
   try{
    if(req.method!=='POST')fail('Account request must use POST.',405);
@@ -377,6 +402,7 @@ export class AccountStore{
    if(action==='recover')return response(await this.recover(d,ip));
    if(action==='grant')return response(this.grant(d));
    if(action==='record-race-completion')return response(this.recordRaceCompletion(d));
+   if(action==='record-offline-gp-win')return response(this.recordOfflineGPWin(d));
    if(action==='grant-achievement')return response(this.grantAchievement(d));
    if(action==='verify')return response(await this.authenticated(d,action));
    if(['profile','save','logout'].includes(action)){await this.rate(ip);return response(await this.authenticated(d,action))}

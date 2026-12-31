@@ -34,6 +34,6 @@ test('Mini paint stays in a single landscape toolbar and accessible trim inputs 
  for(const f of ['index.html','motorway-mayhem.html']){
   const page=readFileSync(f,'utf8');
   assert.match(page,/garageRoofPaint/);assert.match(page,/garageStripePaint/);
-  assert.match(page,/heritage-garage-pause\.css\?v=4/);
+  assert.match(page,/heritage-garage-pause\.css\?v=5/);
  }
 });

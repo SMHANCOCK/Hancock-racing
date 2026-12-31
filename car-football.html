@@ -3,11 +3,11 @@
 <link rel="stylesheet" href="car-football.css?v=17">
 <link rel="stylesheet" href="world-cup.css?v=3">
 <link rel="stylesheet" href="heritage-football-menus.css?v=3">
-<link rel="stylesheet" href="world-cup-flow.css?v=1">
+<link rel="stylesheet" href="world-cup-flow.css?v=2">
 <!-- Before painting, integrated room handoff must not show the standalone menu. -->
 <style>html.football-handoff #menu{display:none!important}html.football-offline #menu{display:none!important}</style>
 <script>{const params=new URLSearchParams(location.search);if(params.get('integrated')==='1')document.documentElement.classList.add('football-handoff');else if(params.get('offline')==='1')document.documentElement.classList.add('football-offline');}</script>
-<link rel="stylesheet" href="heritage-garage-pause.css?v=4">
+<link rel="stylesheet" href="heritage-garage-pause.css?v=5">
 <script defer src="mobile-layout.js?v=4"></script>
 <link rel="manifest" href="hancock.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="menu-assets/app-icons/hrc-192.png"><link rel="apple-touch-icon" href="menu-assets/app-icons/hrc-192.png"><script defer src="pwa-register.js"></script></head><body>
 <main id="arena" aria-label="Snow-covered car football arena"></main>
@@ -74,7 +74,7 @@
  <div class="panel lobbyPanel">
   <header class="brand"><img class="heritageLogo" data-football-logo alt="Hancock Racing Co."><button id="leave" class="small dark back">‹ LEAVE</button><div class="lobbyTitle"><div class="subbrand" id="footballLobbyKicker">HANCOCK RACING CO. / ONLINE FAMILY</div><h1>FOOTBALL LOBBY</h1></div><button id="copyCode" class="roomCode" aria-label="Copy room code"><span id="roomCodeCopyLabel" aria-live="polite">COPY ROOM CODE</span><b id="roomCode">––––</b><span id="roomCodeCopyIcon" class="copyIcon" aria-hidden="true">▢</span></button></header>
   <div class="lobbySettings"><label id="footballDurationLabel"><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label id="footballSizeLabel"><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><input type="hidden" id="lobbyCar"><button type="button" id="lobbyCarButton" class="carSelect" aria-haspopup="dialog"><span id="lobbyCarButtonName" class="carChoiceName"></span><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label></div>
-  <div id="worldCupControls" hidden><label>Event<select id="worldCupMode"><option value="exhibition">EXHIBITION</option><option value="world-cup">WORLD CUP</option></select></label><label id="worldCupNationLabel" hidden>Nation<select id="worldCupNation"></select></label><button id="worldCupBracketOpen" type="button" class="dark" hidden>VIEW BRACKET</button><div id="worldCupSummary" hidden><img src="menu-assets/world-cup-logo.webp?v=1" alt=""><span><span id="worldCupSummaryText"></span><small id="worldCupTrait"></small></span><button id="worldCupReset" type="button" class="dark" hidden>NEW CUP</button></div></div>
+  <div id="worldCupControls" hidden><label>Event<select id="worldCupMode"><option value="exhibition">EXHIBITION</option><option value="world-cup">WORLD CUP</option></select></label><label id="worldCupNationLabel" hidden>Nation<select id="worldCupNation"></select></label><button id="worldCupNationChange" type="button" class="dark" hidden>CHANGE NATION</button><button id="worldCupBracketOpen" type="button" class="dark" hidden>VIEW BRACKET</button><div id="worldCupSummary" hidden><img src="menu-assets/world-cup-logo.webp?v=1" alt=""><span><span id="worldCupSummaryText"></span><small id="worldCupTrait"></small></span><button id="worldCupReset" type="button" class="dark" hidden>NEW CUP</button></div></div>
   <div id="worldCupLineup" hidden></div>
   <div id="footballTeamGrid" class="teamGrid">
    <section class="teamPanel red"><header><h2>RED TEAM</h2><div class="teamCaptainColours" role="group" aria-label="Captain team kit" hidden></div><button data-team="red" class="dark">JOIN RED</button></header><div id="redTeam" class="teamRows"></div></section>
@@ -96,6 +96,7 @@
   <div class="heritageResultStatus"><p id="resultInfo"></p><div id="resultProgress" class="resultProgress" hidden aria-hidden="true"><i></i></div></div><div class="lobbyFooter"><button id="resultBack" class="dark">BACK</button><button id="rematch" class="primary">PLAY AGAIN ›</button></div>
  </div>
 </section>
+<section id="worldCupNationPicker" role="dialog" aria-modal="true" aria-label="Choose your World Cup nation" hidden><div id="worldCupNationPickerContent"></div></section>
 <section id="worldCupBracketModal" role="dialog" aria-modal="true" aria-label="World Cup bracket" hidden><div class="worldCupBracketPanel"><header class="worldCupBracketHeader"><img src="menu-assets/world-cup-logo.webp?v=1" alt=""><strong>WORLD CUP</strong><button id="worldCupBracketClose" type="button" class="dark">× CLOSE</button></header><div id="worldCupBracketContent"></div></div></section>
 <section id="rotateNotice" class="rotateNotice" role="alert" hidden><div class="rotateCard"><div class="rotateIcon" aria-hidden="true">↻</div><h1>ROTATE YOUR PHONE</h1><p id="rotateText">Rotate to landscape to play Car Football.</p><button id="landscapeBtn" class="primary">GO FULLSCREEN</button><button id="rotateExit" class="dark">‹ EXIT MATCH</button></div></section>
 <section id="exitDialog" class="overlay" hidden><div class="panel exitPanel"><h1>LEAVE MATCH?</h1><p id="exitMessage">Return to the Car Football menu.</p><div class="lobbyFooter"><button id="cancelExit" class="dark">KEEP PLAYING</button><button id="confirmExit" class="primary">LEAVE MATCH</button></div></div></section>
@@ -106,5 +107,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=94"></script>
+<script type="module" src="car-football.js?v=95"></script>
 </body></html>

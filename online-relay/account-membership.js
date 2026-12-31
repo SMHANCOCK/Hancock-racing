@@ -11,7 +11,8 @@ export function permittedSkin(requested,account,car){
 }
 export const AYGO_UNLOCK='football-wins-5';
 export const IMPREZA_UNLOCK='circuit-wins-10';
-export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK)))?'mx5':requested;
+export const F40_UNLOCK='circuit-gp-wins-10';
+export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK))||(requested==='f40'&&!account?.unlocks?.includes(F40_UNLOCK)))?'mx5':requested;
 export function permittedPaintFinish(requested,account){return requested===GOLD_PAINT_FINISH&&account?.unlocks?.includes(WORLD_CUP_GOLD_UNLOCK)?GOLD_PAINT_FINISH:requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
 export function completedRaceAccounts(room){
  if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','motorway'].includes(room.track))return [];
@@ -26,7 +27,7 @@ export function completedRaceParticipations(room){
 }
 export function authenticatedRegistration(data,account){
  const clean={...data};
- for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','registered','profile','skin','paintFinish','onlineRacesCompleted','onlineCircuitWins','onlineCircuitLastPlaces','wonCircuit','lastCircuit'])delete clean[k];
+ for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','registered','profile','skin','paintFinish','onlineRacesCompleted','onlineCircuitWins','circuitGpWins','offlineGpWins','onlineCircuitLastPlaces','wonCircuit','lastCircuit'])delete clean[k];
  if(account){clean.name=account.username;clean.accountId=account.id;clean.accountUsername=account.username;}
  clean.car=permittedCar(data.car,account);clean.skin=permittedSkin(data.skin,account,clean.car);clean.paintFinish=permittedPaintFinish(data.paintFinish,account);
  return clean;

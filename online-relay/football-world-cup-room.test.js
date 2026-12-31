@@ -170,7 +170,7 @@ test('main multiplayer World Cup card entry creates a two-teammate room and hand
   await assert.rejects(c.request('join',modern('Third',{code:host.code})),/full/i);
   for(const s of [a,b])await s.request('ready',{ready:true,track:'football',laps:1});
   const lobby=await a.request('start'),peer=await b.request('poll');
-  for(const s of [lobby,peer]){assert.equal(s.code,host.code);assert.equal(s.worldCup.nation,'england');assert.equal(s.worldCup.round,'Quarter-final');assert.ok(s.players.every(p=>p.team==='red'&&!p.ready))}
+  for(const s of [lobby,peer]){assert.equal(s.code,host.code);assert.equal(s.worldCup.nation,'england');assert.equal(s.worldCup.round,'Quarter-final');assert.equal(s.worldCupNationConfirmed,false);assert.ok(s.players.every(p=>p.team==='red'&&!p.ready))}
   assert.equal(peer.you,guest.you);assert.equal(lobby.you,host.you);
   const setup=await a.request('config',{worldCup:true,nation:'brazil',duration:60});assert.equal(setup.worldCup.nation,'brazil');
   const game=await begin(a,b);assert.equal(game.worldCup.phase,'playing');assert.equal(game.match.cars.filter(c=>!c.bot&&c.team==='red').length,2);
@@ -188,4 +188,25 @@ test('World Cup selection can be changed in main room; third human and Sunset ev
   const ordinary=await a.request('config',{track:'football',laps:1,maxPlayers:4,worldCupEntry:false});assert.equal(ordinary.worldCupEntry,undefined);assert.equal(ordinary.maxPlayers,4);
   const cup=await a.request('tournament-config',{events:['football','sunset'],maxPlayers:4});assert.equal(cup.worldCupEntry,undefined);assert.ok(cup.tournament);
  }finally{h.cleanup()}
+});
+
+test('World Cup nation picker blocks readiness until host confirms; reselect resets readiness and locks after start',()=>{
+ const room=new FootballRoom('NATION01',()=>1000,{teamSize:2,duration:60});
+ const profile=n=>({name:n,car:'fiesta',footballProtocol:1,footballTeamColourVersion:3,rosterVersion:9});
+ room.register('a',profile('Host'),true);room.register('b',profile('Guest'));
+ let state=room.act('a','config',{worldCup:true,nation:'england',chooseNation:true});
+ assert.equal(state.worldCupNationConfirmed,false);
+ assert.throws(()=>room.act('b','config',{worldCup:true,nation:'japan'}),/host/i);
+ assert.throws(()=>room.act('a','ready',{ready:true}),/confirm a nation/i);
+ assert.throws(()=>room.act('b','ready',{ready:true}),/confirm a nation/i);
+ state=room.act('a','config',{worldCup:true,nation:'japan'});
+ assert.equal(state.worldCupNationConfirmed,true);assert.equal(state.worldCup.nation,'japan');
+ room.act('a','ready',{ready:true});room.act('b','ready',{ready:true});
+ state=room.act('a','config',{worldCup:true,nation:'japan',chooseNation:true});
+ assert.equal(state.worldCupNationConfirmed,false);assert.ok(state.players.every(p=>!p.ready));
+ state=room.act('a','config',{worldCup:true,nation:'brazil'});
+ assert.equal(state.worldCupNationConfirmed,true);
+ room.act('a','ready',{ready:true});room.act('b','ready',{ready:true});
+ state=room.act('a','start',{});assert.equal(state.phase,'match');assert.equal(state.worldCup.nation,'brazil');
+ assert.throws(()=>room.act('a','config',{worldCup:true,nation:'england',chooseNation:true}),/locked/i);
 });

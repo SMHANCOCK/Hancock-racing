@@ -128,3 +128,18 @@ test('fresh persistent season, real registered account, guest read-only, verifie
  assert.equal((await post(A.token,{category:'motorway_solo',value:1,runId:'throttle'})).status,429);
  assert.equal((await (await leaderboardRoute(new Request(ownURL,{headers:{Authorization:'Bearer '+A.token}}),env)).json()).mine.value,100);
 });
+
+test('signed-in offline circuit GP results are private, constrained to circuit/car/time and deduped against one account run',async()=>{
+ const A=await register('FerrariQA'),base={category:'circuit_gp_win',track:'sunset',car:'fiesta',value:64000,runId:'test-gp-win-001'};
+ assert.equal((await post(null,base)).status,401);assert.equal((await post(A.token,base,'https://untrusted.test')).status,403);
+ assert.equal((await post(A.token,{...base,track:'motorway'})).status,400);
+ assert.equal((await post(A.token,{...base,value:1})).status,400);
+ assert.equal((await post(A.token,{...base,car:'fake'})).status,400);
+ assert.equal((await post(A.token,{...base,car:'f40'})).status,403);
+ let first=await post(A.token,base);assert.equal(first.status,200);assert.equal(first.circuitGpWins,1);assert.equal(first.unlocked,false);
+ let retry=await post(A.token,{...base,track:'london'});assert.equal(retry.circuitGpWins,1);
+ await post(A.token,{...base,category:'circuit_best_lap',value:20000});await post(A.token,{category:'football_solo_wins',runId:'different-solo-win',value:1});
+ for(let i=2;i<=10;i++){const row=await post(A.token,{...base,runId:'test-gp-win-'+i});assert.equal(row.circuitGpWins,i);assert.equal(row.unlocked,i===10)}
+ assert.equal((await post(A.token,{...base,car:'f40',runId:'earned-f40-gp'})).status,200);
+ assert.equal((await leaderboardRoute(new Request(url+'?category=circuit_gp_win&track=sunset'),env)).status,400);
+});

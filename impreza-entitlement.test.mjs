@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const raw=await readFile(new URL('./secret-vehicle.js',import.meta.url),'utf8');
 // The only dependency is account identity; isolate account state in unit tests.
-const source=raw.replace("import {currentAccount} from './account-client.js?v=3';","const currentAccount=()=>null;");
+const source=raw.replace("import {currentAccount} from './account-client.js?v=4';","const currentAccount=()=>null;");
 const {canSelectVehicle,selectableVehicleId,revealVehicleTile,SECRET_VEHICLES,mysteryCondition,createFootballWinProgress}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const roster=['fiesta','aygo','impreza'],owner={unlocks:['circuit-wins-10']},aygoOwner={unlocks:['football-wins-5']};
 test('Impreza is independently gated and existing Aygo award preserved',()=>{
@@ -27,15 +27,15 @@ test('locked mystery tiles remain visible and disabled; actual names restore onl
   getAttribute(k){return this.attrs[k]??null}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}
  }
  const doc={createElement:t=>new El(t,doc),getElementById:()=>null,head:{append(){}}};
- for(const [id,award,name,art] of [['impreza','circuit-wins-10','Subaru Impreza','01'],['aygo','football-wins-5','Toyota Aygo','02']]){
+ for(const [id,award,name,art] of [['impreza','circuit-wins-10','Subaru Impreza','01'],['aygo','football-wins-5','Toyota Aygo','02'],['f40','circuit-gp-wins-10','Ferrari F40','03']]){
   const tile=new El('button',doc);tile.dataset.vehicle=id;
   const label=new El('span',doc);label.textContent=name;tile.append(label);
   assert.equal(revealVehicleTile(tile,false,null),false);
   assert.equal(tile.hidden,false);assert.equal(tile.disabled,true);assert.equal(tile.style.display,undefined);
   assert.match(label.textContent,/LOCKED.*Sign in/);assert.ok(!label.textContent.includes(name));assert.ok(!tile.getAttribute('aria-label').includes(name));
   const img=tile.querySelector('.mysteryCarArt');assert.equal(img.src,'./menu-assets/mystery-car-'+art+'.webp');
-  assert.equal(revealVehicleTile(tile,false,{unlocks:[],onlineCircuitWins:4,onlineFootballWins:2}),false);
-  assert.match(label.textContent,id==='impreza'?/4\/10 online circuit wins/:/2\/5 online football wins/);
+  assert.equal(revealVehicleTile(tile,false,{unlocks:[],onlineCircuitWins:4,onlineFootballWins:2,circuitGpWins:6}),false);
+  assert.match(label.textContent,id==='impreza'?/4\/10 online circuit wins/:id==='f40'?/6\/10 circuit wins/:/2\/5 online football wins/);
   assert.equal(revealVehicleTile(tile,false,{unlocks:[award]}),true);
   assert.equal(tile.hidden,false);assert.equal(tile.disabled,false);assert.equal(label.textContent,name);assert.equal(tile.dataset.mystery,undefined);
   assert.equal(revealVehicleTile(tile,true,{unlocks:[award]}),false);assert.equal(tile.hidden,true);
@@ -56,4 +56,11 @@ test('private career fetch caches by account, deduplicates pending requests and 
  assert.equal(cache.value(a),3);assert.equal(cache.refresh(a),null);
  const old=a;a={id:'two'};assert.equal(cache.value(a),undefined);const two=cache.refresh(a);await Promise.resolve();resolve([]);await two;assert.equal(cache.value(a),0);assert.equal(cache.value(old),3);
  now=16000;const next=cache.refresh(a);await Promise.resolve();a={id:'three'};resolve([{category:'football_online_wins',value:5}]);await next;assert.equal(cache.value(a),undefined);assert.equal(cache.value({id:'two'}),0);
+});
+
+test('F40 uses combined authoritative circuit race progress and unlocks independently',()=>{
+ const a={unlocks:[],onlineCircuitWins:6,circuitGpWins:9};assert.equal(mysteryCondition('f40',a),'9/10 circuit wins (online / GP)');assert.equal(canSelectVehicle('f40',a),false);
+ assert.equal(canSelectVehicle('f40',{unlocks:['circuit-wins-10']}),false);
+ assert.equal(canSelectVehicle('impreza',{unlocks:['circuit-gp-wins-10']}),false);
+ assert.equal(canSelectVehicle('f40',{unlocks:['circuit-gp-wins-10']}),true);
 });

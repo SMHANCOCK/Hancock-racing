@@ -1,7 +1,7 @@
 // Secret models remain in the shared mesh roster for authorised remote
 // competitors. Only a local chooser / favourite is gated by account awards.
-import {currentAccount} from './account-client.js?v=3';
-export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10'});
+import {currentAccount} from './account-client.js?v=4';
+export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10',f40:'circuit-gp-wins-10'});
 export function canSelectVehicle(id,account=currentAccount()){
  return !Object.hasOwn(SECRET_VEHICLES,id)||account?.unlocks?.includes(SECRET_VEHICLES[id])===true;
 }
@@ -13,6 +13,7 @@ export function selectableVehicleId(id,roster,fallback='fiesta',account=currentA
 }
 // These are display-only mystery cards; the real roster and eligibility do not change.
 const MYSTERY_CARDS=Object.freeze({
+ f40:{art:'mystery-car-03.webp',goal:'10 circuit race wins',target:10,progress:'circuitGpWins',unit:'circuit wins (online / GP)'},
  impreza:{art:'mystery-car-01.webp',goal:'10 online circuit wins',target:10,progress:'onlineCircuitWins',unit:'online circuit wins'},
  aygo:{art:'mystery-car-02.webp',goal:'5 online football wins',target:5,progress:'onlineFootballWins',unit:'online football wins'}
 });
@@ -54,7 +55,7 @@ export function createFootballWinProgress({load,identity,now=Date.now,ttl=15000}
  return {value,refresh};
 }
 const footballWinProgress=createFootballWinProgress({
- load:()=>import('./account-career.js?v=6').then(m=>m.fetchCareerRecords()),
+ load:()=>import('./account-career.js?v=7').then(m=>m.fetchCareerRecords()),
  identity:currentAccount
 });
 const tileProgressRequests=new WeakMap();

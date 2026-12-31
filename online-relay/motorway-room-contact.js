@@ -5,7 +5,7 @@ const FRESH_MS=260,POSE_SKEW_MS=150,CLOCK_SKEW_MS=600,EVENT_TTL_MS=2500,MAX_EVEN
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Actual bounding-box dimensions in game units, derived from the roster's
 // rawVehicleFaces and createVehicleVisual's .89 scale, not client claims.
-export const MOTORWAY_COLLISION_DIMS=Object.freeze({"mx5":[1.666,3.599],"mini":[1.393,2.857],"clio":[1.598,3.389],"zx":[1.63,3.712],"sport":[1.905,4.36],"mr2":[1.695,3.778],"estate":[1.905,4.405],"fiesta":[1.705,3.635],"focus":[1.841,3.951],"p406":[1.752,4.208],"synergy":[1.764,4.05],"galaxy":[1.905,4.372],"tiguan":[1.848,4.027],"midget":[1.339,3.135],"aygo":[1.641,3.124],"impreza":[1.707,3.960],"a1":[1.712,3.637]});
+export const MOTORWAY_COLLISION_DIMS=Object.freeze({"mx5":[1.666,3.599],"mini":[1.393,2.857],"clio":[1.598,3.389],"zx":[1.63,3.712],"sport":[1.905,4.36],"mr2":[1.695,3.778],"estate":[1.905,4.405],"fiesta":[1.705,3.635],"focus":[1.841,3.951],"p406":[1.752,4.208],"synergy":[1.764,4.05],"galaxy":[1.905,4.372],"tiguan":[1.848,4.027],"midget":[1.339,3.135],"aygo":[1.641,3.124],"impreza":[1.707,3.960],"a1":[1.712,3.637],"f40":[1.817,3.948]});
 const pairKey=(a,b)=>[a.id,b.id].sort().join('|');
 function aligned(p,elapsed){
  const q=p.contactPose,lead=clamp((elapsed-q.elapsed)/1000,0,POSE_SKEW_MS/1000),[width,length]=MOTORWAY_COLLISION_DIMS[p.car]||[1.8,4.2];
