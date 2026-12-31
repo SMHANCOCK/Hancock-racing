@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=32';
-import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=17';
-import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=33';
+import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=18';
+import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=3';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
 import {createFootballHitCloud} from './football-hit-instanced.js?v=1';
 import {snowHitParticles,createSnowHitTexture} from './football-snow-hit.js?v=1';
@@ -250,9 +250,9 @@ export function createArena(container){
  function sync(state,you){
   for(const [id,c] of cars)if(!state.cars.some(p=>p.id===id)){disposeCar(c);cars.delete(id)}
   for(const c of state.cars){
-   const color=validTeamPaint(c.color,teamColour(c.team,state.teamColours)),number=footballNumber(c.number,c.captain?1:2),key=c.car+'|'+c.team+'|'+color+'|'+number,name=nameTagText(c.name);let old=cars.get(c.id);
+   const color=validTeamPaint(c.color,teamColour(c.team,state.teamColours)),number=footballNumber(c.number,c.captain?1:2),teamKitId=state.teamColours?.[c.team],key=c.car+'|'+c.team+'|'+color+'|'+number+'|'+teamKitId,name=nameTagText(c.name);let old=cars.get(c.id);
    if(old?.key===key){if(old.name!==name){disposeNameTag(old.nameTag);old.nameTag=createNameTag(name);old.group.add(old.nameTag);old.name=name}continue}if(old)disposeCar(old);
-   const group=new THREE.Group();let visual=createVehicleVisual(THREE,c.car,color,{teamLivery:true,number},{animateWheels:true});
+   const group=new THREE.Group();let visual=createVehicleVisual(THREE,c.car,color,{teamLivery:true,number,teamKitId},{animateWheels:true});
    if(!visual)visual=box(group,material(color),0,.6,0,1.7,1.1,3.6);else group.add(visual);
    scene.add(group);const shadow=plane(scene,sm,0,0,3.5,5.3,.04);
    const marker=mesh(scene,new THREE.RingGeometry(1.1,1.22,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,side:THREE.DoubleSide}),0,.057,0);marker.rotation.x=-Math.PI/2;
@@ -331,8 +331,8 @@ export function createArena(container){
    const shade=mesh(garageScene,new THREE.CircleGeometry(1,36),new THREE.MeshBasicMaterial({color:0x15151a,transparent:true,opacity:.43,depthWrite:false}),0,-.025,0);
    shade.rotation.x=-Math.PI/2;shade.scale.set(1.05,2.2,1);
   }
-  const kit=!!livery?.teamLivery,teamPaint=kit?validTeamPaint(livery?.color,paint):paint,number=footballNumber(livery?.number),key=id+'|'+teamPaint+'|'+(kit?'team:'+number:livery?.skin||'');
-  if(key!==garageKey){clearGaragePreview();garageModel=createVehicleVisual(THREE,id,teamPaint,kit?{teamLivery:true,number}:livery);if(!garageModel)return false;garageScene.add(garageModel);garageKey=key}
+  const kit=!!livery?.teamLivery,teamPaint=kit?validTeamPaint(livery?.color,paint):paint,number=footballNumber(livery?.number),teamKitId=livery?.teamKitId,key=id+'|'+teamPaint+'|'+(kit?'team:'+number+':'+teamKitId:livery?.skin||'');
+  if(key!==garageKey){clearGaragePreview();garageModel=createVehicleVisual(THREE,id,teamPaint,kit?{teamLivery:true,number,teamKitId}:livery);if(!garageModel)return false;garageScene.add(garageModel);garageKey=key}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return false;
   const sz=renderer.getSize(new THREE.Vector2()),aspect=sz.x/Math.max(1,sz.y),desired=w/h,viewAspect=Math.min(aspect,desired);
   const bounds=new THREE.Box3().setFromObject(garageModel),dim=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
@@ -409,7 +409,7 @@ function createCanvasArena(container){
 export function drawScorerCar(canvas,id,team,defaultPaint=null,yaw=-.99,zoom=1,livery={}){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!id||!defaultPaint&&!TEAM_COLOURS[team]&&!livery?.color)return false;
- const kit=!!TEAM_COLOURS[team]||!!livery?.teamLivery,paint=kit?validTeamPaint(livery?.color,defaultPaint||teamColour(team,livery?.teamColours)):defaultPaint,faces=rawVehicleFaces(id,paint,kit?{teamLivery:true,number:footballNumber(livery?.number,team==='blue'?2:1)}:livery);
+ const kit=!!TEAM_COLOURS[team]||!!livery?.teamLivery,paint=kit?validTeamPaint(livery?.color,defaultPaint||teamColour(team,livery?.teamColours)):defaultPaint,faces=rawVehicleFaces(id,paint,kit?{teamLivery:true,number:footballNumber(livery?.number,team==='blue'?2:1),teamKitId:livery?.teamKitId||livery?.teamColours?.[team]}:livery);
  if(!faces?.length)return false;
  const sy=Math.sin(yaw),cy=Math.cos(yaw),se=.31,ce=Math.sqrt(1-se*se);
  const rows=[];let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;

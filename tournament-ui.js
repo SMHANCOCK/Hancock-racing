@@ -244,7 +244,7 @@ function installPodiumButton(container,box,t,you,preview){
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
   if(session.opening||session.dispose||!eligible())return;session.opening=true;session.seen=true;clearTimeout(session.timer);
-  try{const {openCupPodium}=await import('./cup-podium.js?v=2');if(!eligible())return;
+  try{const {openCupPodium}=await import('./cup-podium.js?v=3');if(!eligible())return;
    let ended=false;
    const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected)button.focus({preventScroll:true})}});
    if(!eligible()||ended)stop();else session.dispose=stop;

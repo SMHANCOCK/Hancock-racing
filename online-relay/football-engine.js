@@ -1,8 +1,9 @@
 import {wirePose} from './wire-pose.js';
+import {WORLD_CUP_COLOURS} from './world-cup.js';
 // Car Football: shared fixed-step match logic. Browser solo and relay use
 // this exact simulation; renderers are read-only. Units: metres/seconds.
 export const FIELD=Object.freeze({halfWidth:27,halfLength:41,goalHalf:9,goalDepth:5,ballRadius:1.65});
-export const FOOTBALL_TEAM_PALETTE=Object.freeze({red:'#e82032',blue:'#196de3',yellow:'#f1c42b',england:'#ffffff',argentina:'#69b9e9'});
+export const FOOTBALL_TEAM_PALETTE=Object.freeze({red:'#e82032',blue:'#196de3',yellow:'#f1c42b',...WORLD_CUP_COLOURS});
 // Compatibility for existing clients; internal side IDs are always red/blue.
 export const TEAM_COLOURS=Object.freeze({red:FOOTBALL_TEAM_PALETTE.red,blue:FOOTBALL_TEAM_PALETTE.blue});
 const validColour=c=>typeof c==='string'&&Object.hasOwn(FOOTBALL_TEAM_PALETTE,c);
@@ -84,7 +85,7 @@ const TEAM_RESTARTS=[
 ];
 function resetPositions(s,nextKickoff=false){
  if(nextKickoff)s.kickoffIndex++;
- Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();s.history=[];s.replay=null;s.goalFlight=null;
+ Object.assign(s.ball,freshBall());s.lastTouch=null;s.ballHits=[];s.ballHitTicks=new Map();if(s.cupEscapes)s.cupEscapes.clear();s.history=[];s.replay=null;s.goalFlight=null;
  for(const team of ['red','blue']){
   const members=s.cars.filter(c=>c.team===team).sort((a,b)=>a.number-b.number),d=direction(team);
   members.forEach((c,i)=>{
@@ -103,13 +104,13 @@ function resetPositions(s,nextKickoff=false){
   });
  }
 }
-export function createMatch(players,{duration=180,teamSize=2,teamColours={}}={}){
+export function createMatch(players,{duration=180,teamSize=2,teamColours={},difficulty='standard'}={}){
  if(!DURATIONS.includes(duration))duration=180;
  teamSize=teamSize===1?1:2;
  if(!Array.isArray(players)||players.length<2||players.length>4||new Set(players.map(p=>p.id)).size!==players.length||['red','blue'].some(t=>players.filter(p=>p.team===t).length!==teamSize))throw Error('Both teams must have equal numbers of cars.');
  teamColours=normaliseTeamColours(teamColours);
  const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(players.filter(p=>p.team===team))]));
- const s={teamColours,phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,kickoffIndex:0,
+ const s={teamColours,difficulty:difficulty==='world-cup'?'world-cup':'standard',phase:'countdown',phaseTime:3,remaining:duration,duration,teamSize,overtime:false,score:{red:0,blue:0},winner:null,tick:0,kickoffIndex:0,
   goal:null,lastTouch:null,history:[],replay:null,goalFlight:null,ball:freshBall(),cars:players.map(p=>player(p,teamColours,numbers.get(p.id)))};
  resetPositions(s);return s;
 }
@@ -117,6 +118,7 @@ export function setInput(s,id,input){const c=s.cars.find(c=>c.id===id&&!c.bot);i
 // AI moves to a point behind the ball to aim into the opponent goal.
 // A second bot covers a central defensive lane instead of chasing blindly.
 export function botInput(s,c){
+ if(s.difficulty==='world-cup')return worldCupBotInput(s,c);
  const b=s.ball,d=direction(c.team),mates=s.cars.filter(p=>p.id!==c.id&&p.team===c.team);
  const dist=hyp(c.x-b.x,c.z-b.z);
  const teammateCloser=mates.some(p=>hyp(p.x-b.x,p.z-b.z)<dist-2);
@@ -145,10 +147,126 @@ export function botInput(s,c){
  const throttle=reverse?(v> -AI_REVERSE_SPEED+.2?-1:0):(Math.abs(angle)>1.05?(v>7?0:.5):(v<desiredSpeed?1:0));
  return {steer:clamp(-angle*1.65,-1,1),throttle,brake:!reverse&&(Math.abs(angle)>1.18&&v>10||hyp(tx-c.x,tz-c.z)<1.4&&Math.abs(v)>5)};
 }
+// Fictional national football tactics, confined to World Cup bots. Each
+// style has tradeoffs, not a hidden handicap or different collision rules.
+export const WORLD_CUP_TRAITS=Object.freeze({
+ england:Object.freeze({label:'Strong & consistent',description:'Balanced cover, decisive challenges and reliable finishing.'}),
+ argentina:Object.freeze({label:'Aggressive & skilful',description:'Early pressure, sharp attacks and ambitious challenges.'}),
+ spain:Object.freeze({label:'Skilful & delicate',description:'Patient build-up, precise angles and careful shot selection.'}),
+ brazil:Object.freeze({label:'Skill & flair',description:'Creative angles, agile drifts and adventurous attacks.'}),
+ italy:Object.freeze({label:'Defensive',description:'Deep cover, disciplined positioning and timely clearances.'}),
+ france:Object.freeze({label:'Athletic & pacy',description:'Quick acceleration, long runs and rapid counterattacks.'}),
+ japan:Object.freeze({label:'Fast & agile',description:'Quick turns, rapid movement and coordinated positioning.'}),
+ germany:Object.freeze({label:'Organised press',description:'Compact support and coordinated pressure on the ball.'}),
+ portugal:Object.freeze({label:'Attacking finishers',description:'Advanced support and precise shots towards open corners.'})
+});
+const CUP_BALANCED=Object.freeze({look:.64,cover:1,press:.18,wide:.48,shot:3.2,reach:5.2,behind:3.3,corner:4.5,aim:.12,turn:2,pace:1,approach:19,flair:0,launch:1,agility:1});
+// Distinct but restrained tuning within the shared football speed cap.
+const CUP_STYLES=Object.freeze({
+ england:{cover:1.12,defensiveCoverOnly:true},
+ argentina:{look:.68,cover:.90,press:.13,shot:3.5,reach:5.4,turn:2.08,approach:20,launch:1.025,agility:1.025},
+ spain:{look:.69,cover:1.00,wide:.52,shot:2.95,reach:4.9,behind:3.45,corner:4.8,aim:.15,turn:1.98,approach:18.5,agility:1.025},
+ brazil:{corner:5.0,flair:1,agility:1.035},
+ italy:{cover:1.30,defensiveCoverOnly:true},
+ france:{approach:20,launch:1.055},
+ japan:{look:.67,launch:1.065,agility:1.075},
+ germany:{look:.67,cover:.90,press:.22,wide:.43,shot:3.25,approach:19.5,turn:2.03,launch:1.015},
+ portugal:{look:.65,cover:.87,wide:.52,shot:3,reach:5,corner:5.2,aim:.16,approach:19.5,turn:2.04,agility:1.015}
+});
+const CUP_PROFILES=Object.fromEntries(Object.entries(CUP_STYLES).map(([nation,style])=>[nation,Object.freeze({...CUP_BALANCED,...style})]));
+const cupStyle=(s,c)=>CUP_PROFILES[s.teamColours?.[c.team]]||CUP_BALANCED;
+// World Cup bots play the same physical game, but anticipate the ball's
+// motion and split into a challenger and covering player by arrival time.
+// No hidden ball forces, teleporting, speed cap changes, or auto-goals.
+function cupPrediction(b,seconds){
+ const drag=(1-Math.exp(-.31*seconds))/.31,W=FIELD.halfWidth-FIELD.ballRadius,L=FIELD.halfLength-FIELD.ballRadius;
+ let x=b.x+b.vx*drag,z=b.z+b.vz*drag;
+ if(x>W)x=W-(x-W)*.72;else if(x<-W)x=-W+(-W-x)*.72;
+ if(Math.abs(x)>FIELD.goalHalf-FIELD.ballRadius){
+  if(z>L)z=L-(z-L)*.71;else if(z<-L)z=-L+(-L-z)*.71;
+ }
+ return {x:clamp(x,-W,W),z:clamp(z,-FIELD.halfLength,FIELD.halfLength)};
+}
+function cupArrival(c,x,z){
+ const dist=hyp(x-c.x,z-c.z),err=Math.abs(wrap(Math.atan2(x-c.x,z-c.z)-c.yaw));
+ const velocity=dot(Math.sin(c.yaw),Math.cos(c.yaw),c.vx,c.vz);
+ return dist/Math.max(12,Math.min(26,17+velocity*.30))+err*.32;
+}
+function worldCupBotInput(s,c){
+ const b=s.ball,d=direction(c.team),dist=hyp(b.x-c.x,b.z-c.z),style=cupStyle(s,c);
+ const attack=goalSign(c.team),ownGoal=-d*FIELD.halfLength;
+ const intercept=cupPrediction(b,clamp(cupArrival(c,b.x,b.z)*style.look,.10,1.25));
+ const mates=s.cars.filter(p=>p.id!==c.id&&p.team===c.team);
+ const danger=b.z*d<-15&&b.vz*d<-2;
+ const emergency=danger&&b.z*d<-24;
+ const goalLineTime=danger?(Math.abs(ownGoal-b.z)/Math.max(2,Math.abs(b.vz))):Infinity;
+ const predictedGoal=goalLineTime<1.5?cupPrediction(b,goalLineTime):null;
+ const challenger=!mates.some(p=>{
+  const mine=cupArrival(c,intercept.x,intercept.z),other=cupArrival(p,intercept.x,intercept.z);
+  return other<mine-style.press||Math.abs(other-mine)<=style.press&&p.number<c.number;
+ });
+ let tx,tz,desiredSpeed,shoot=false;
+ // A corner scrum cannot be won by endlessly holding the throttle against
+ // the wall. The nearest challenger backs out to create a new approach;
+ // its teammate stays available for a rebound. Store only internal AI state.
+ const corner=Math.abs(b.x)>FIELD.halfWidth-5&&Math.abs(b.z)>FIELD.halfLength-5&&hyp(b.vx,b.vz)<2.5;
+ const escapes=s.cupEscapes||(s.cupEscapes=new Map()),escape=escapes.get(c.id);
+ if(escape&&escape.until<=s.tick)escapes.delete(c.id);
+ if(corner&&challenger&&dist<5&&!escape){
+  escapes.set(c.id,{until:s.tick+72,x:Math.sign(b.x)*12,z:b.z-Math.sign(b.z)*10});
+ }
+ const retreat=escapes.get(c.id);
+ if(retreat){
+  tx=retreat.x;tz=retreat.z;desiredSpeed=23;
+ }else if(!challenger){
+  // A teammate contests the ball; remain goal-side, intercept a threatening
+  // shot, or occupy a central passing lane instead of both cars chasing.
+  if(predictedGoal&&Math.abs(predictedGoal.x)<FIELD.goalHalf+2){
+   tx=clamp(predictedGoal.x,-FIELD.goalHalf+1,FIELD.goalHalf-1);tz=ownGoal+d*4.5;desiredSpeed=27;
+  }else{
+   tx=clamp(intercept.x*style.wide,-13,13);tz=clamp(intercept.z-d*(danger?10:intercept.z*d>5?8:12)*(style.defensiveCoverOnly&&intercept.z*d>0?1:style.cover),-33,33);desiredSpeed=dist>12?27:20;
+  }
+ }else{
+  // Aim at the open half of the goal; near own goal, choose a clearance
+  // away from the goal mouth rather than potentially scoring an own goal.
+  const keeper=s.cars.filter(p=>p.team!==c.team).sort((a,b)=>Math.abs(a.z-attack*41)-Math.abs(b.z-attack*41))[0];
+  const targetX=emergency?Math.sign(intercept.x||c.x||1)*16:keeper&&Math.abs(keeper.z-attack*41)<17?(keeper.x>0?-style.corner:style.corner):clamp(-intercept.x*style.aim,-3,3);
+  const targetZ=emergency?intercept.z+d*18:attack*(FIELD.halfLength+3);
+  const [ax,az]=norm(targetX-intercept.x,targetZ-intercept.z);
+  const bx=intercept.x-ax*style.behind,bz=intercept.z-az*style.behind;
+  const along=dot(ax,az,c.x-intercept.x,c.z-intercept.z),cross=(c.x-intercept.x)*az-(c.z-intercept.z)*ax;
+  const wallBlocked=Math.abs(bx)>FIELD.halfWidth-2.2||Math.abs(bz)>FIELD.halfLength-1.2;
+  if(emergency&&dist<9&&along<2.5||wallBlocked&&dist<8||along<-.5&&(Math.abs(cross)<style.shot||dist<style.reach)){
+   tx=intercept.x+ax*2;tz=intercept.z+az*2;desiredSpeed=27;shoot=true;
+  }else if(along>-.8&&dist<11){
+   const sign=cross>=0?1:-1;
+   tx=bx+az*sign*4.6;tz=bz-ax*sign*4.6;desiredSpeed=20;
+   // Choose the inside route when a wall blocks the outside turn.
+   if(Math.abs(tx)>FIELD.halfWidth-1.5)tx=bx-az*sign*4;
+  }else{
+   tx=bx;tz=bz;desiredSpeed=dist>9?27:style.approach;
+  }
+ }
+ tx=clamp(tx,-FIELD.halfWidth+1.8,FIELD.halfWidth-1.8);tz=clamp(tz,-FIELD.halfLength+1.6,FIELD.halfLength-1.6);
+ const err=wrap(Math.atan2(tx-c.x,tz-c.z)-c.yaw),v=dot(...forward(c),c.vx,c.vz),range=hyp(tx-c.x,tz-c.z);
+ const reverse=!shoot&&Math.abs(err)>2.50&&range<7.5;
+ const angle=reverse?wrap(err+Math.PI):err,steer=clamp(-angle*style.turn,-1,1);
+ if(reverse)return {steer,throttle:v>-10.5? -1:0,brake:false};
+ // Use the existing blue drift charge and release, never an invented boost.
+ if(c.drifting&&c.charge>=FOOTBALL_DRIVE.blueMin)return {steer,throttle:1,brake:false};
+ const turn=Math.abs(angle);
+ const speedTarget=(turn>1.12?Math.min(desiredSpeed,10):turn>.68?Math.min(desiredSpeed,style.approach):desiredSpeed)*style.pace;
+ // Flair plans the ordinary drift/boost release on a safe angled approach.
+ // It still must earn the same blue meter; never award a free boost.
+ if(style.flair&&c.wasGas&&!c.drifting&&c.boost<=0&&v>10&&turn>.63&&turn<.82&&range>12&&!shoot)return {steer,throttle:0,brake:false};
+ const brake=!shoot&&(turn>1.4&&v>13||range<1.3&&Math.abs(v)>6);
+ const throttle=brake?0:v<speedTarget?1:0;
+ return {steer,throttle,brake};
+}
 // Circuit lift-off timing and charge model; speed and acceleration are
 // proportionally scaled for the arena, with world-space ice momentum retained.
-function drive(c,u,dt){
- const d=FOOTBALL_DRIVE,oldForward=forward(c),reverseLimit=c.bot?AI_REVERSE_SPEED:d.reverseSpeed;
+function drive(c,u,dt,elite=null){
+ const d=FOOTBALL_DRIVE,oldForward=forward(c),reverseLimit=c.bot?(elite?10.5:AI_REVERSE_SPEED):d.reverseSpeed;
  let v=dot(...oldForward,c.vx,c.vz);
  const steerSign=Math.abs(u.steer)>.45?Math.sign(u.steer):0;
  const gas=u.throttle>.15&&!u.brake,reverse=u.throttle<-.15,brake=reverse||u.brake;
@@ -175,7 +293,7 @@ function drive(c,u,dt){
  c.wasGas=gas;
  let target=gas?d.speed:reverse?-reverseLimit:Math.max(0,v-d.coastDrop);
  let acceleration=gas?d.acceleration:brake?d.brakeAcceleration:d.coastAcceleration;
- if(!c.bot&&gas&&v>=0&&c.boost<=0&&!c.drifting)acceleration*=1+PLAYER_LAUNCH_BONUS*clamp(1-v/PLAYER_LAUNCH_TAPER,0,1);
+ if((!c.bot||elite)&&gas&&v>=0&&c.boost<=0&&!c.drifting)acceleration*=(1+PLAYER_LAUNCH_BONUS*clamp(1-v/PLAYER_LAUNCH_TAPER,0,1))*(elite?.launch??1);
  if(c.boost>0&&!brake){target=d.boostSpeed;acceleration=d.boostAcceleration}
  if(c.drifting&&!brake&&c.boost<=0){target=Math.min(target,d.driftSpeed);acceleration=Math.max(acceleration,d.driftAcceleration)}
  if(u.brake&&!reverse)target=0;
@@ -192,14 +310,14 @@ function drive(c,u,dt){
  // release; reverse steering and the boost meter stay unchanged.
  // The existing bot planner was tuned around its original skid radius;
  // this is a responsiveness adjustment to player input, not AI difficulty.
- const skidTurn=c.drifting?(c.bot?.79:1.06+.14*clamp(1-c.driftHold/.30,0,1)):1;
+ const skidTurn=c.drifting?(c.bot&&!elite?.79:1.06+.14*clamp(1-c.driftHold/.30,0,1)):1;
  // The slight extra forward steering response is for ordinary human
  // driving only; keep reverse, skidding, boosted handling and AI unchanged.
  // Sharpen a decisive full-button flick without changing gentle analogue or
  // keyboard/gamepad fine steering. Fade the extra authority at cruising speed.
  const flick=clamp((Math.abs(u.steer)-.35)/.65,0,1)*(1-.45*high);
- const response=!c.bot&&!reverse&&v>=0&&!c.drifting&&c.boost<=0?PLAYER_TURN_RESPONSE*(1+PLAYER_FLICK_BONUS*flick):1;
- const turn=(.62+2.4*low)*(1-.45*high)*skidTurn*response;
+ const response=(!c.bot||elite)&&!reverse&&v>=0&&!c.drifting&&c.boost<=0?PLAYER_TURN_RESPONSE*(1+PLAYER_FLICK_BONUS*flick):1;
+ const turn=(.62+2.4*low)*(1-.45*high)*skidTurn*response*(1+((elite?.agility??1)-1)*clamp(1-v/24,0,1));
  const travelSign=Math.abs(v)>.05?Math.sign(v):reverse?-1:1;
  c.yaw=wrap(c.yaw-u.steer*turn*travelSign*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);
@@ -404,7 +522,7 @@ export function stepMatch(s,dt=STEP){
   return s;
  }
  while(s.ballHits.length&&s.tick-s.ballHits[0][0]>REPLAY_LOOKBACK_SECONDS/STEP+30)s.ballHits.shift();
- for(const c of s.cars)drive(c,c.bot?botInput(s,c):c.input,dt);
+ for(const c of s.cars)drive(c,c.bot?botInput(s,c):c.input,dt,c.bot&&s.difficulty==='world-cup'?cupStyle(s,c):null);
  // Two collision passes distribute contact forces and prevent interpenetration.
  for(let pass=0;pass<2;pass++){
   for(let i=0;i<s.cars.length;i++)for(let j=i+1;j<s.cars.length;j++)overlapCars(s.cars[i],s.cars[j]);

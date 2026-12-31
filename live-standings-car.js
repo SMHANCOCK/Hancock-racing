@@ -1,6 +1,6 @@
 // Small side/three-quarter portraits from our actual vehicle geometry.
 // Unlike the garage renderer this never changes the gameplay WebGL canvas.
-import {rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=32';
+import {rawVehicleFaces,vehicleLiveryKey} from './vehicle-roster.js?v=33';
 const cache=new Map(),YAW=-1.08,SY=Math.sin(YAW),CY=Math.cos(YAW),SE=.29,CE=Math.sqrt(1-SE*SE);
 export function drawLiveStandingsCar(canvas,racer){
  const id=racer.car,color=racer.color,key=[id,color,vehicleLiveryKey(id,racer),canvas.width,canvas.height].join('|');

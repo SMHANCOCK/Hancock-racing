@@ -4,6 +4,7 @@ import {LeaderboardStore,leaderboardRoute,recordOnlineResults,storedFootballAchi
 import {authenticatedRegistration,permittedCar,permittedSkin,permittedPaintFinish,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
 export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
+import {worldCupNationUnlock} from '../world-cup-rewards.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
 
 const ORIGIN='https://smhancock.github.io';
@@ -42,7 +43,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -52,7 +53,7 @@ export default {async fetch(request,env){
 }};
 
 export class FamilyRoom {
- constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set();this.teamKitCandidates=new Set();this.aygoCandidates=new Set();this.raceCompletions=new Map()}
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set();this.teamKitCandidates=new Set();this.aygoCandidates=new Set();this.worldCupCandidates=new Map();this.raceCompletions=new Map()}
  fetch(request){
   const code=roomCode(new URL(request.url).pathname);
   if(!code||request.headers.get('Origin')!==ORIGIN||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'Invalid connection'},403);
@@ -109,6 +110,7 @@ export class FamilyRoom {
     this.persistAchievements();
    })
   }
+  this.collectWorldCupRewards(room);
   this.persistAchievements();
   const cup=this.tournament;
   if(!this.env.ACCOUNTS||!cup||cup.phase!=='complete'||cup.reason||cup.results.length!==cup.events.length)return;
@@ -139,10 +141,28 @@ export class FamilyRoom {
    });
   }
  }
+ // Championship rewards are earned only by the actual connected human
+ // teammates who completed all three World Cup rounds. Simulated bracket
+ // results and any client-provided outcome or flag can never nominate them.
+ collectWorldCupRewards(room){
+  if(!this.env.ACCOUNTS||room.kind!=='football'||room.phase!=='results'||room.match?.phase!=='finished'||room.match.winner!=='red')return;
+  const cup=room.worldCup,achievement=worldCupNationUnlock(cup?.nation);
+  if(!achievement||!room.worldCupStarted||cup.phase!=='champion'||cup.played!==3||cup.champion!==cup.nation)return;
+  for(const p of room.players.values()){
+   if(!p.accountId||p.disconnected||p.team!=='red'||!room.match.cars.some(c=>c.id===p.id&&c.team==='red'&&!c.bot))continue;
+   const key='achievement:'+p.accountId+':'+achievement;
+   if(!this.persistence.get(key)?.done&&!this.worldCupCandidates.has(key))this.worldCupCandidates.set(key,{accountId:p.accountId,achievement});
+  }
+ }
  // Achievement candidates are read from the relay-owned cumulative
  // online leaderboard, not from a browser-provided score.
  persistAchievements(){
   if(!this.env.ACCOUNTS)return;
+  for(const [key,{accountId,achievement}] of this.worldCupCandidates){
+   this.persist(key,async()=>{const profile=await grantAchievement(this.env,accountId,achievement);if(!profile)throw Error('Account unavailable');return profile},profile=>{
+    this.applyAccountUnlock(accountId,achievement,profile);this.worldCupCandidates.delete(key);
+   });
+  }
   for(const [achievement,candidates] of [['football-10',this.achievementCandidates],['football-25',this.teamKitCandidates],['football-wins-5',this.aygoCandidates]])for(const id of candidates){
    this.persist('achievement:'+id+':'+achievement,async()=>{const profile=await grantAchievement(this.env,id,achievement);if(!profile)throw Error('Account unavailable');return profile},profile=>{
     this.applyAccountUnlock(id,achievement,profile);candidates.delete(id);

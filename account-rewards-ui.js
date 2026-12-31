@@ -1,3 +1,4 @@
+import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
 import {currentAccount,refreshAccount} from './account-client.js?v=3';
 
 export const REWARD_DETAILS=Object.freeze({
@@ -7,7 +8,10 @@ export const REWARD_DETAILS=Object.freeze({
  'football-wins-5':{name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',heading:'SECRET CAR UNLOCKED'},
  'circuit-wins-10':{name:'Legend',description:'Subaru Impreza WRC · Won ten online circuit races',preview:'impreza',heading:'SECRET CAR UNLOCKED'},
  'mr-bean-mini':{name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',heading:'LIVERY UNLOCKED'},
- 'metallic-paint':{name:'Metallic Paint',description:'Completed five online races',preview:'metallic',heading:'PAINT UNLOCKED'}
+ 'metallic-paint':{name:'Metallic Paint',description:'Completed five online races',preview:'metallic',heading:'PAINT UNLOCKED'},
+ 'world-cup-finish':{name:'World Cup',description:'Completed the World Cup',preview:'worldcup',heading:'ACHIEVEMENT UNLOCKED',garage:false},
+ 'world-cup-gold':{name:'WC Champ',description:'Won the World Cup',preview:'gold',heading:'PAINT UNLOCKED'},
+ ...Object.fromEntries(Object.entries(WORLD_CUP_NATION_PAINTS).map(([nation,colour])=>[worldCupNationUnlock(nation),{name:worldCupNationName(nation),description:'Won the World Cup with '+worldCupNationName(nation),preview:'nation',colour}]))
 });
 const seen=new Set(),pending=new Map(),queue=[];
 let showing=false,sequence=0;
@@ -20,12 +24,14 @@ function install(){
  .accountRewardToast .rewardToastDescription{color:#62564a;font:650 11px/1.2 system-ui,sans-serif}
  .rewardToastPreview{height:58px;border:1px solid #aa915f;border-radius:6px;box-shadow:inset 0 1px 3px #fff5;display:grid;place-items:center}
  .rewardToastPreview.sunset{background:linear-gradient(90deg,#d69d32 0 28%,#25262a 28% 40%,#e5b54a 40% 60%,#25262a 60% 72%,#d69d32 72%)}
- .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#fff 60% 80%,#69b9e9 80%);position:relative;overflow:hidden}
+ .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#f1c42b 60% 100%);position:relative;overflow:hidden}
  .rewardToastPreview.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:14px;transform:rotate(-24deg);box-shadow:0 0 3px #0003}
  .rewardToastPreview.aygo{background: url("menu-assets/aygo-unlock.webp") center/contain no-repeat,linear-gradient(145deg,#e7eff2,#738ea0);border-color:#56778b}
  .rewardToastPreview.impreza{background:url('menu-assets/impreza-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#e7eff2,#7390a6);border-color:#56778b}
  .rewardToastPreview.bean{background:url('menu-assets/mr-bean-mini-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f9f7eb,#b5bd9f);border-color:#959b72}
  .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
+ .rewardToastPreview.gold{background:linear-gradient(155deg,#643c07,#b77b12 20%,#ffe49c 39%,#fff9de 44%,#e9b844 54%,#ae6b09 75%,#5b3507)}
+ .rewardToastPreview.worldcup{background:url(menu-assets/world-cup.svg) center/contain no-repeat,#e7e1d1}
  .rewardToastPreview.number{background:linear-gradient(135deg,#243f52,#44677e)}
  .rewardToastPreview.number span{display:grid;place-items:center;background:white;color:#1f2428;font:900 italic 21px/1 system-ui,sans-serif;width:41px;height:41px;border-radius:50%;border:2px solid #e6e1d7}
  .accountRewardToast button{align-self:start;border:0!important;background:transparent!important;color:#6b5c4b!important;padding:2px!important;min-width:24px;min-height:24px;box-shadow:none!important;font:900 18px/1 system-ui}
@@ -37,11 +43,12 @@ function install(){
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function next(){
  if(showing||!queue.length||typeof document==='undefined')return;
- showing=true;install();const {skin}=queue.shift(),data=REWARD_DETAILS[skin],id=++sequence;
+ showing=true;install();const {skin,local}=queue.shift(),data=REWARD_DETAILS[skin],id=++sequence;
  const toast=el('aside','accountRewardToast');toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');
  const preview=el('div','rewardToastPreview '+data.preview);preview.setAttribute('aria-label',data.name+' livery preview');
+ if(data.colour)preview.style.background='linear-gradient(145deg,#fff5,transparent 50%),'+data.colour;
  if(data.preview==='number')preview.append(el('span','','10'));
- const text=el('div','');text.append(el('small','',data.heading||'LIVERY UNLOCKED'),el('strong','',data.name),el('div','rewardToastDescription',data.description+' · Added to your garage'));
+ const text=el('div','');text.append(el('small','',data.heading||'LIVERY UNLOCKED'),el('strong','',data.name),el('div','rewardToastDescription',data.description+(local?' · Saved on this device':data.garage===false?'':' · Added to your garage')));
  const close=el('button','','×');close.type='button';close.setAttribute('aria-label','Dismiss reward notification');
  toast.append(preview,text,close);document.body.append(toast);
  const dismiss=()=>{if(id!==sequence||!showing)return;toast.remove();showing=false;setTimeout(next,170)};
@@ -64,3 +71,5 @@ export function syncRoomAccountRewards(snapshot){
   next();
  }).catch(()=>{});
 }
+
+export function showLocalWorldCupRewards(result){for(const skin of result?.earned||[])if(REWARD_DETAILS[skin])queue.push({skin,local:true});next()}

@@ -1,9 +1,10 @@
+import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=1';
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=3';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=32';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=6';
-import {skinUnlockFor} from './champion-livery.js?v=3';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=33';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=7';
+import {skinUnlockFor} from './champion-livery.js?v=4';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=3';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=4';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);
@@ -163,10 +164,10 @@ function favouritePreview(id,body,livery){
  return canvas;
 }
 function favouriteDetails(p){
- const saved=p.garage||{},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
+ const saved={...(p.garage||{}),...localWorldCupGarage(p)},id=selectableVehicleId(saved.car,VEHICLE_ROSTER,'mx5',p),car=vehicleInfo(id),allowed=id===saved.car;
  const body=validPaint(allowed?saved.color:null,car.color),livery=miniLivery(id,allowed?saved:{});
- if(!p.unlocks?.includes(skinUnlockFor(livery.skin))||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;
- if(!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
+ if(!hasCosmeticUnlock(skinUnlockFor(livery.skin),true,p)||livery.skin==='mr-bean-mini'&&id!=='mini')delete livery.skin;
+ if(livery.paintFinish==='gold'?!hasCosmeticUnlock('world-cup-gold',true,p):!p.unlocks?.includes('metallic-paint'))delete livery.paintFinish;
  return {id,car,body,livery};
 }
 function favouriteAvatar(p){
@@ -182,9 +183,9 @@ function profileDriverView(p){
  const {id,car,body,livery}=favouriteDetails(p),details=make('div','accountFavouriteName');
  details.append(make('small','','FAVOURITE CAR'),make('strong','',car.name));
  const paint=make('div','accountDriverPaint'),chips=make('span','accountDriverSwatches');
- const colours=[['Body',body]];if(id==='mini'){colours.push(['Roof',livery.roofColor]);if(livery.stripeColor!==livery.roofColor)colours.push(['Stripes',livery.stripeColor])}
+ const colours=[['Body',livery.paintFinish==='gold'?'#d6a72e':body]];if(id==='mini'){colours.push(['Roof',livery.roofColor]);if(livery.stripeColor!==livery.roofColor)colours.push(['Stripes',livery.stripeColor])}
  for(const [name,colour] of colours){const swatch=make('i','');swatch.style.backgroundColor=colour;swatch.title=name+' '+colour.toUpperCase();swatch.setAttribute('aria-label',swatch.title);chips.append(swatch)}
- paint.append(chips,make('span','',id==='mini'?'Body · Roof & stripes':livery.paintFinish==='metallic'?'Metallic paint':factorySilverFinish(id,body,livery)?'Factory metallic silver':'Standard paint'));
+ paint.append(chips,make('span','',livery.paintFinish==='gold'?'WC Champ':id==='mini'?'Body · Roof & stripes':livery.paintFinish==='metallic'?'Metallic paint':factorySilverFinish(id,body,livery)?'Factory metallic silver':'Standard paint'));
  const edit=button('EDIT FAVOURITE CAR','accountFavouriteEdit',editFavourite);edit.append(make('span','accountDriverArrow','›'));
  panel.append(top,favouriteAvatar(p),details,paint);
  if(livery.skin){const match=CAREER_ACHIEVEMENTS.find(a=>a.id===skinUnlockFor(livery.skin));if(match)panel.append(make('small','accountDriverSkin',match.name+' livery'))}
@@ -232,11 +233,12 @@ function cupCabinetView(p){
 }
 function achievementsView(p){
  const card=make('section','accountAchievements'),heading=make('div','accountSectionTitle');heading.append(careerHeading('ACHIEVEMENTS'));
- const earned=CAREER_ACHIEVEMENTS.filter(a=>p.unlocks?.includes(a.id));heading.append(make('b','accountAchievementCount',String(earned.length)));card.append(heading);
+ const earned=CAREER_ACHIEVEMENTS.filter(a=>hasCosmeticUnlock(a.id,true,p));heading.append(make('b','accountAchievementCount',String(earned.length)));card.append(heading);
  if(!earned.length){const empty=make('div','accountAchievementEmpty');empty.append(make('strong','','None unlocked yet'),note('Complete challenges online to earn new cars, liveries and finishes.','accountCareerEmpty'));card.append(empty)}
  const list=make('div','accountAchievementList');for(const a of earned){const item=make('div','accountAchievementItem'),icon=make('div','accountAchievementIcon '+a.preview);
+  if(a.colour)icon.style.background='linear-gradient(145deg,#fff5,transparent),'+a.colour;
   if(a.icon){const img=make('img','');img.src=a.icon;img.alt='';icon.append(img)}else if(a.preview==='number')icon.append(make('span','','10'));
-  const details=make('div','');details.append(make('strong','',a.name),make('small','',a.description));item.append(icon,details);list.append(item)}if(earned.length)card.append(list);
+  const details=make('div','');details.append(make('strong','',a.name),make('small','',a.description+(p.unlocks?.includes(a.id)?'':' · Offline only')));item.append(icon,details);list.append(item)}if(earned.length)card.append(list);
  return card;
 }
 function nextRewardView(p){

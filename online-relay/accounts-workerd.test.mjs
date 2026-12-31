@@ -25,7 +25,7 @@ function instance(persist){
  return new Miniflare({
   telemetry:{enabled:false},enableDevRegistry:false,logRequests:false,resourcePersistencePath:persist,
   workers:[{config:{name:'accounts-test',compatibilityDate:'2026-12-01',
-   manifest:{mainModule:'fixture.js',modulesRoot:here,modules:{'fixture.js':{type:'esm',contents:fixture},'accounts.js':{type:'esm',contents:source}}},
+   manifest:{mainModule:'online-relay/fixture.js',modulesRoot:dirname(here),modules:{'online-relay/fixture.js':{type:'esm',contents:fixture},'online-relay/accounts.js':{type:'esm',contents:source},'world-cup-rewards.js':{type:'esm',contents:readFileSync(join(here,'..','world-cup-rewards.js'),'utf8')}}},
    env:{ACCOUNTS:{type:'durable-object',worker:'accounts-test',exportName:'AccountStore'}},
    exports:{AccountStore:{type:'durable-object',storage:'sqlite'}}
   }}]
@@ -85,6 +85,11 @@ test('actual workerd/SQLite: scrypt, persistent accounts and sessions across res
   assert.equal((await call(mf,'v1/accounts/recover',{username:'WorkerdDriver',recoveryCode,password:pw})).status,401);
   assert.equal((await call(mf,'v1/accounts/login',{username:'WorkerdDriver',password:pw})).status,401);
   const fresh=await call(mf,'v1/accounts/login',{username:'WorkerdDriver',password:newPw});assert.equal(fresh.status,200);assert.equal(fresh.body.profile.garage.skin,'sunset-cup');assert.equal(fresh.body.profile.garage.paintFinish,'metallic');
+  const worldCup={accountId:profile.id,achievementId:'world-cup-nation-brazil'};
+  assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{skin:'football-brazil-kit',paintFinish:'gold'}})).status,403);
+  const gold=await call(mf,'test-only-achievement',worldCup);assert.ok(gold.body.unlocks.includes('world-cup-gold'));assert.ok(gold.body.unlocks.includes('world-cup-nation-brazil'));assert.ok(!gold.body.unlocks.includes('world-cup-nation-england'));
+  const goldSave=await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{skin:'football-brazil-kit',paintFinish:'gold'}});assert.equal(goldSave.status,200);assert.equal(goldSave.body.profile.garage.paintFinish,'gold');
+  await mf.dispose();mf=instance(dir);const worldRestored=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(worldRestored.body.profile.garage.skin,'football-brazil-kit');assert.equal(worldRestored.body.profile.garage.paintFinish,'gold');
   const invalidOrigin=await call(mf,'v1/accounts/profile',{token:fresh.body.token},'https://evil.test');assert.equal(invalidOrigin.status,403);
   const forbidden=await call(mf,'v1/accounts/grant',reward);assert.equal(forbidden.status,404);assert.equal((await call(mf,'v1/accounts/grant-achievement',achievement)).status,404);
   assert.equal((await call(mf,'v1/accounts/record-race-completion',race)).status,404);

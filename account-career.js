@@ -1,3 +1,5 @@
+import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
+import {hasCosmeticUnlock} from './world-cup-local.js?v=1';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
@@ -11,7 +13,7 @@ export const CAREER_COUNTERS=Object.freeze([
  {key:'motorway_solo',name:'Most motorway overtakes',detail:'Solo',format:'count'},
  {key:'motorway_online',name:'Best motorway points',detail:'Online',format:'count'}
 ]);
-export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0}]);
+export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0},{id:'world-cup',name:'World Cup',icon:'menu-assets/world-cup.svg',wins:p=>hasCosmeticUnlock('world-cup-gold',true,p)?1:0}]);
 export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'sunset-cup',name:'Sunset Cup Champion',description:'Won the Sunset Cup',preview:'sunset',icon:'menu-assets/sunset-cup-logo.svg?v=2'},
  {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
@@ -19,7 +21,10 @@ export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'football-wins-5',name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',icon:'menu-assets/aygo-unlock.webp'},
  {id:'circuit-wins-10',name:'Legend',description:'Subaru Impreza WRC · Won ten online circuit races',preview:'impreza',icon:'menu-assets/impreza-unlock.webp'},
  {id:'mr-bean-mini',name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',icon:'menu-assets/mr-bean-mini-unlock.webp'},
- {id:'metallic-paint',name:'Metallic Paint',description:'Completed five online races',preview:'metallic'}
+ {id:'metallic-paint',name:'Metallic Paint',description:'Completed five online races',preview:'metallic'},
+ {id:'world-cup-finish',name:'World Cup',description:'Completed the World Cup',preview:'worldcup',icon:'menu-assets/world-cup.svg'},
+ {id:'world-cup-gold',name:'WC Champ',description:'Won the World Cup',preview:'gold'},
+ ...Object.entries(WORLD_CUP_NATION_PAINTS).map(([nation,colour])=>({id:worldCupNationUnlock(nation),name:worldCupNationName(nation),description:'Won the World Cup with '+worldCupNationName(nation),preview:'nation',colour}))
 ]);
 export function careerRecord(records,category,track=null){
  const entry=records?.find(r=>r?.category===category&&(r.track||null)===track);

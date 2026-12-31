@@ -368,3 +368,5 @@
  #hancockAccountDialog[data-view="profile"] .accountAchievementEmpty p{font-size:8px;margin-top:2px}
  #hancockAccountDialog[data-view="profile"] .accountProfileActions button{min-height:30px;padding:4px 8px}
 }
+
+#hancockAccountDialog .accountAchievementIcon.gold{background:linear-gradient(155deg,#643c07,#b77b12 20%,#ffe49c 39%,#fff9de 44%,#e9b844 54%,#ae6b09 75%,#5b3507);border:1px solid #b48a33}

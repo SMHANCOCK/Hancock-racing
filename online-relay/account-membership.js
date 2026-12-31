@@ -1,16 +1,18 @@
+import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_NATIONAL_SKINS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
 // Account identity is issued by the account authority, never by a game packet.
 export const CHAMPION_SKIN='sunset-cup';
 export const FOOTBALL_TEN_SKIN='football-10';
-export const TEAM_KIT_SKINS=new Set(["football-red-kit","football-blue-kit","football-yellow-kit","football-england-kit","football-argentina-kit"]);
-export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS,"mr-bean-mini"]);
+export const TEAM_KIT_SKINS=new Set(["football-red-kit","football-blue-kit","football-yellow-kit"]);
+export const NATIONAL_KIT_SKINS=new Set(WORLD_CUP_NATIONAL_SKINS);
+export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS,...NATIONAL_KIT_SKINS,"mr-bean-mini"]);
 export function permittedSkin(requested,account,car){
  if(requested==="mr-bean-mini"&&car!=="mini")return "";
- return REWARD_SKINS.has(requested)&&account?.unlocks?.includes(TEAM_KIT_SKINS.has(requested)?"football-25":requested)?requested:'';
+ return REWARD_SKINS.has(requested)&&account?.unlocks?.includes(NATIONAL_KIT_SKINS.has(requested)?worldCupSkinUnlock(requested):TEAM_KIT_SKINS.has(requested)?"football-25":requested)?requested:'';
 }
 export const AYGO_UNLOCK='football-wins-5';
 export const IMPREZA_UNLOCK='circuit-wins-10';
 export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK)))?'mx5':requested;
-export function permittedPaintFinish(requested,account){return requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
+export function permittedPaintFinish(requested,account){return requested===GOLD_PAINT_FINISH&&account?.unlocks?.includes(WORLD_CUP_GOLD_UNLOCK)?GOLD_PAINT_FINISH:requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
 export function completedRaceAccounts(room){
  if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','motorway'].includes(room.track))return [];
  return [...room.players.values()].filter(p=>p.accountId&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>p.accountId);

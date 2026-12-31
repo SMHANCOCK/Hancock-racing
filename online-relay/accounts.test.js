@@ -138,7 +138,7 @@ test('metallic paint at fifth completed race only, unique retry, account isolati
   const r=await register(f,'Finisher'),other=await register(f,'OtherFinisher'),{token}=r,id=r.profile.id;
   assert.equal(r.profile.onlineRacesCompleted,0);assert.equal(r.profile.garage.paintFinish,'standard');
   assert.equal((await f.call('save',{token,profile:{paintFinish:'metallic'}})).status,403);
-  assert.equal((await f.call('save',{token,profile:{paintFinish:'gold'}})).status,400);
+  assert.equal((await f.call('save',{token,profile:{paintFinish:'gold'}})).status,403);
   assert.equal((await f.call('save',{token,profile:{onlineRacesCompleted:5}})).status,400);
   assert.equal((await f.call('record-race-completion',{accountId:id,eventId:'race-completion-001'})).status,404);
   await assert.rejects(grantAchievement(f.env,id,'metallic-paint'),/Invalid achievement identity/);
@@ -179,7 +179,7 @@ test('additive metallic migrations restore existing scrypt account, sessions and
 test('25-goal unlock allows exact three team kits, persists with football-10 and metallic through recovery, no public grants',async()=>{
  const f=fixture();try{
   const r=await register(f,'TeamKits'),other=await register(f,'OtherTeamKits'),{token}=r,id=r.profile.id;
-  const kits=['football-red-kit','football-blue-kit','football-yellow-kit','football-england-kit','football-argentina-kit'];
+  const kits=['football-red-kit','football-blue-kit','football-yellow-kit'];
   for(const skin of kits)assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
   await grantAchievement(f.env,id,'football-10');
   for(const skin of kits)assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
@@ -291,5 +291,17 @@ test('Audi A1 is a standard saveable car with no metallic achievement bypass',as
   const denied=await f.call('save',{token:r.token,profile:{car:'a1',color:'#d92727',paintFinish:'metallic'}});
   assert.equal(denied.status,403);
   assert.equal((await verifyAccount(f.env,r.token)).garage.paintFinish,'standard');
+ }finally{f.close()}
+});
+
+test('World Cup awards only winning nation, gold and completion, persisted and server-only',async()=>{
+ const f=fixture();try{const r=await register(f,'WorldWinner'),other=await register(f,'WorldOther'),id=r.profile.id,token=r.token;
+ await grantAchievement(f.env,id,'football-25');
+ for(const skin of ['football-england-kit','football-argentina-kit','football-brazil-kit'])assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
+ await grantAchievement(f.env,id,'world-cup-finish');assert.equal((await f.call('save',{token,profile:{paintFinish:'gold'}})).status,403);
+ const result=await grantAchievement(f.env,id,'world-cup-nation-brazil');assert.ok(result.unlocks.includes('world-cup-gold'));assert.ok(result.unlocks.includes('world-cup-finish'));assert.ok(result.unlocks.includes('world-cup-nation-brazil'));assert.ok(!result.unlocks.includes('world-cup-nation-england'));
+ const saved=await f.call('save',{token,profile:{skin:'football-brazil-kit',paintFinish:'gold'}});assert.equal(saved.status,200);assert.equal(saved.profile.garage.paintFinish,'gold');assert.equal(saved.profile.garage.skin,'football-brazil-kit');
+ assert.equal((await f.call('save',{token,profile:{skin:'football-england-kit'}})).status,403);assert.equal((await f.call('save',{token:other.token,profile:{skin:'football-brazil-kit',paintFinish:'gold'}})).status,403);
+ assert.equal((await f.call('grant-achievement',{accountId:other.profile.id,achievementId:'world-cup-gold'})).status,404);assert.equal((await verifyAccount(f.env,token)).garage.paintFinish,'gold');
  }finally{f.close()}
 });

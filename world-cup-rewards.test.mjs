@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {grantLocalWorldCupReward,localWorldCupUnlocks,hasCosmeticUnlock,rememberLocalWorldCupGarage,localWorldCupGarage} from './world-cup-local.js';
+import {worldCupNationUnlock,WORLD_CUP_NATIONAL_SKINS,GOLD_PAINT_COLOUR} from './world-cup-rewards.js';
+import {skinUnlockFor} from './champion-livery.js';
+import {rawVehicleFaces,miniLivery,vehicleLiveryKey} from './vehicle-roster.js';
+import {configureMetallicMaterial,validPaintFinish} from './metallic-paint.js';
+import {permittedSkin,permittedPaintFinish} from './online-relay/account-membership.js';
+const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+test('local wins isolate each account and guest; no online claim',()=>{
+ const alice={id:'alice',unlocks:[]},bob={id:'bob',unlocks:[]};
+ assert.deepEqual(grantLocalWorldCupReward({nation:'brazil',complete:true,won:false},alice).earned,['world-cup-finish']);
+ assert.deepEqual(grantLocalWorldCupReward({nation:'brazil',complete:true,won:true},alice).earned,['world-cup-gold','world-cup-nation-brazil']);
+ assert.deepEqual(grantLocalWorldCupReward({nation:'brazil',complete:true,won:true},alice).earned,[]);
+ assert.equal(hasCosmeticUnlock('world-cup-gold',true,alice),true);assert.equal(hasCosmeticUnlock('world-cup-gold',false,alice),false);
+ assert.equal(hasCosmeticUnlock('world-cup-nation-england',true,alice),false);
+ assert.equal(rememberLocalWorldCupGarage(alice,{skin:'football-brazil-kit',paintFinish:'gold'}),true);
+ assert.deepEqual(localWorldCupGarage(alice),{skin:'football-brazil-kit',paintFinish:'gold'});
+ assert.deepEqual(localWorldCupGarage(bob),{});assert.deepEqual(localWorldCupUnlocks(bob),[]);
+ assert.deepEqual(localWorldCupUnlocks(null),[]);assert.equal(permittedSkin('football-brazil-kit',alice,'mini'),'');assert.equal(permittedPaintFinish('gold',alice),'standard');
+ assert.equal(grantLocalWorldCupReward({nation:'england',complete:false,won:true},null).persisted,false);
+ assert.equal(grantLocalWorldCupReward({nation:'unknown',complete:true,won:true},null).persisted,false);
+ assert.deepEqual(grantLocalWorldCupReward({nation:'england',complete:true,won:true},null).earned,['world-cup-finish','world-cup-gold','world-cup-nation-england']);
+ assert.equal(hasCosmeticUnlock('world-cup-nation-england',true,alice),false);
+ for(const skin of WORLD_CUP_NATIONAL_SKINS)assert.equal(skinUnlockFor(skin),worldCupNationUnlock(skin.slice(9,-4)));
+});
+test('gold is a true body finish with separate shader cache key; national teams retain colour',()=>{
+ assert.equal(validPaintFinish('gold'),'gold');assert.equal(miniLivery('fiesta',{paintFinish:'gold'}).paintFinish,'gold');
+ assert.notEqual(vehicleLiveryKey('fiesta',{paintFinish:'gold'}),vehicleLiveryKey('fiesta',{paintFinish:'metallic'}));
+ const stock=rawVehicleFaces('fiesta','#ff0000',{}),gold=rawVehicleFaces('fiesta','#ff0000',{paintFinish:'gold'});
+ assert.equal(stock.length,gold.length);assert.ok(gold.some(f=>f.c.toLowerCase()===GOLD_PAINT_COLOUR));
+ const kit=rawVehicleFaces('fiesta','#ff0000',{paintFinish:'gold',skin:'football-brazil-kit'});assert.ok(!kit.some(f=>f.c.toLowerCase()===GOLD_PAINT_COLOUR));
+ const material={};configureMetallicMaterial(material,true,'gold');assert.match(material.customProgramCacheKey(),/gold/);const shader={vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <opaque_fragment>'};material.onBeforeCompile(shader);assert.match(shader.fragmentShader,/0\.095/);assert.match(shader.fragmentShader,/goldGlint/);
+});

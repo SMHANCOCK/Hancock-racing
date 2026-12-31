@@ -1,0 +1,46 @@
+#worldCupControls{display:grid;grid-template-columns:minmax(104px,1fr) minmax(104px,1fr) auto;gap:8px;align-items:end;padding:8px 10px;border:1px solid #b5a47e;border-radius:8px;background:#f3e7ca;color:#2d261b}
+#worldCupSummary[hidden],#worldCupNationLabel[hidden],#worldCupBracketOpen[hidden],#worldCupControls[hidden],#worldCupBracketModal[hidden],#worldCupResultBracket[hidden],#worldCupNext[hidden],#worldCupReset[hidden],#worldCupHud[hidden]{display:none!important}
+#worldCupControls label{display:grid;gap:3px;font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#6e5030}
+#worldCupControls select{width:100%;min-width:0;font:800 12px system-ui;padding:6px;border-radius:5px;background:#fffaf0;color:#282019;border:1px solid #aa9770}
+#worldCupControls button{font-size:11px;min-height:31px;padding:6px 10px}
+#worldCupSummary{grid-column:1/-1;display:flex;gap:7px;align-items:center;font:900 12px system-ui;letter-spacing:.02em}
+#worldCupSummary img{height:34px;width:34px;object-fit:contain}
+#worldCupSummary>span{flex:1;min-width:0}#worldCupSummaryText{display:block}#worldCupTrait{display:block;color:#76511e;font:700 10px system-ui}
+#worldCupBracketModal{position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:#111822d9;padding:8px;overflow:auto}
+.worldCupBracketPanel{max-width:900px;width:min(96vw,900px);max-height:96dvh;overflow:auto;background:#f5ecda;color:#2a241c;border:2px solid #b9995a;border-radius:10px;padding:14px}
+.worldCupBracketHeader{display:flex;justify-content:space-between;align-items:center;gap:8px}.worldCupBracketHeader img{width:44px;height:44px}.worldCupBracketHeader strong{font:950 italic 20px system-ui;flex:1}
+.worldCupBracketGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+#worldCupBracketContent h3,#worldCupResultBracket h3{margin:6px 0;color:#96232d;font:900 italic 14px system-ui;text-align:center}
+.worldCupBracketRound{display:flex;flex-direction:column;justify-content:space-around;gap:4px}
+.worldCupBracketRound h4{margin:0;text-align:center;font:900 11px system-ui;font-style:italic;text-transform:uppercase;color:#544b3b}
+.worldCupFixture{border:1px solid #c5b58e;border-radius:6px;padding:3px;background:#fffaf0;min-width:0}
+.worldCupFixture.yourNation{border-color:#9d252b;border-width:2px}.currentWorldCupFixture{box-shadow:0 0 0 1px #b58d35}
+.worldCupFixtureRow{display:grid;grid-template-columns:8px minmax(0,1fr) 12px;align-items:center;gap:3px;font:700 10px system-ui;color:#4a4032;line-height:1.2;padding:2px}
+.worldCupFixtureRow i{display:block;height:8px;border:1px solid #958574;border-radius:2px}
+.worldCupFixtureRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.worldCupFixtureRow strong{text-align:right}
+.worldCupFixtureRow.fixtureWinner{font-weight:900;color:#214c37}
+#worldCupResultBracket{border:1px solid #b6a37b;border-radius:7px;padding:5px;background:#f1e8d5;margin-top:5px}
+#worldCupHud{position:absolute;top:8px;left:50%;transform:translateX(-50%);margin-top:74px;display:flex;align-items:center;gap:4px;background:#111a24d9;border:1px solid #c5a565;border-radius:5px;padding:2px 6px;font:850 9px system-ui;letter-spacing:.05em;color:#f8e9bc;pointer-events:none;z-index:5}
+#worldCupHud img{width:23px;height:23px}
+@media(max-height:450px){#worldCupControls{padding:4px 7px;gap:4px}#worldCupSummary img{height:25px;width:25px}#worldCupSummary{font-size:10px}#worldCupControls select{padding:4px}#worldCupHud{margin-top:54px}#worldCupHud img{width:18px;height:18px}}
+@media(max-width:480px){.worldCupFixtureRow{font-size:9px}.worldCupBracketGrid{gap:3px}.worldCupBracketPanel{padding:7px}.worldCupFixture{padding:2px}}
+/* Keep both Ready and Start visible without scrolling in the landscape lobby. */
+#lobby:has(#worldCupControls:not([hidden])) .lobbySettings{margin:5px 0;gap:7px}
+#lobby:has(#worldCupControls:not([hidden])) .lobbySettings label{padding:4px 8px}
+#lobby:has(#worldCupControls:not([hidden])) .teamRows{gap:4px}
+#lobby:has(#worldCupControls:not([hidden])) .member{padding:3px 7px;min-height:0}
+#lobby:has(#worldCupControls:not([hidden])) .memberCar{height:clamp(26px,8vh,49px)}
+#lobby:has(#worldCupControls:not([hidden])) .lobbyFooter{margin-top:6px;gap:6px}
+#lobby:has(#worldCupControls:not([hidden])) .lobbyFooter>*{min-height:clamp(32px,6vh,44px);padding:4px 8px}
+#worldCupControls:has(#worldCupNationLabel[hidden]){grid-template-columns:minmax(150px,1fr);padding:5px 8px}
+@media(orientation:landscape) and (max-height:450px){
+ #worldCupControls{grid-template-columns:1fr 1fr auto;padding:3px 5px;gap:3px}
+ #worldCupControls label{font-size:9px;gap:1px}#worldCupControls select{padding:2px 4px;font-size:10px}
+ #worldCupControls button{min-height:25px;padding:3px 6px;font-size:10px}
+ #worldCupSummary img{height:21px;width:21px}#worldCupTrait{font-size:9px}
+ #lobby:has(#worldCupControls:not([hidden])) .memberCar{height:clamp(23px,7.5vh,34px)}
+ #lobby:has(#worldCupControls:not([hidden])) .member{padding:2px 4px}
+ #lobby:has(#worldCupControls:not([hidden])) .teamPanel header{padding:3px 6px;margin-bottom:3px}
+ #lobby:has(#worldCupControls:not([hidden])) .lobbyFooter>*{min-height:30px}
+ #lobby:has(#worldCupControls:not([hidden])) .lobbyPanel .status{padding-top:2px;font-size:10px}
+}

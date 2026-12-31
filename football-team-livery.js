@@ -9,10 +9,14 @@ export const ENGLAND_RED='#cf142b';
 export const ENGLAND_WHITE='#ffffff';
 export const ARGENTINA_BLUE='#69b9e9';
 export const ENGLAND_BUILD_PAINT='#ce1fc7'; // colour provenance marker, never rendered
+export const WORLD_CUP_NATIONAL_PAINTS=Object.freeze({
+ brazil:'#f8d117',spain:'#c60b1e',italy:'#0066ad',france:'#123d80',
+ japan:'#f8f8f4',germany:'#f4f1e8',portugal:'#a81925'
+});
 export function footballKitStyle(paint,style){
- if(style==='england'||style==='argentina')return style;
+ if(style==='england'||style==='argentina'||Object.hasOwn(WORLD_CUP_NATIONAL_PAINTS,style))return style;
  const c=typeof paint==='string'?paint.toLowerCase():'';
- return c===ENGLAND_WHITE?'england':c===ARGENTINA_BLUE?'argentina':'standard';
+ return c===ENGLAND_WHITE?'england':c===ARGENTINA_BLUE?'argentina':Object.keys(WORLD_CUP_NATIONAL_PAINTS).find(id=>WORLD_CUP_NATIONAL_PAINTS[id]===c)||'standard';
 }
 export const footballNumber=(value,fallback=1)=>value===2?2:value===1?1:fallback===2?2:1;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -122,6 +126,69 @@ function nationalPanels(faces,d,paint,style){
  }
  return out;
 }
+// Seven new original national race kits. Conformal polygon splits use the
+// pre-existing paint provenance mask, so no glass, wheels, lights or extra
+// 3D objects are recoloured and every model remains a single batched mesh.
+export const WORLD_CUP_KIT_GRAPHICS=Object.freeze({
+ brazil:['#009739','#21468b'],spain:['#ffc400'],
+ italy:['#009246','#ffffff','#ce2b37'],france:['#ffffff','#ed2939'],
+ japan:['#bc002d'],germany:['#171717','#dd0000','#ffce00'],portugal:['#046a38','#ffcd00']
+});
+function worldCupPanels(faces,d,paint,style){
+ const out=[],half=d.w*.5,colors=WORLD_CUP_KIT_GRAPHICS[style],primary=WORLD_CUP_NATIONAL_PAINTS[style],neutral=style==='japan'||style==='germany';
+ const sideX=v=>v[0]/d.len,sideY=v=>v[1]/d.h,sideZ=v=>v[2]/half;
+ const grayBase=c=>{const a=rgb(c),b=rgb(paint),base=rgb(primary);if(!a||!b||!base)return primary;const f=clamp(Math.max(...a)/Math.max(...b),.18,1);return '#'+base.map(x=>Math.round(x*f).toString(16).padStart(2,'0')).join('')};
+ const emit=(f,p,c,graphic=false)=>{if(p.length>=3)out.push({...f,p,c,...(graphic?{footballPanel:true,footballKitStyle:style}:{})})};
+ function stripes(f,p,q,edges,palette,base){
+  for(let i=0;i<=edges.length;i++){let poly=p;if(i>0)poly=split(poly,q,edges[i-1],true);if(i<edges.length)poly=split(poly,q,edges[i],false);const c=palette[i];emit(f,poly,c||base,!!c)}
+ }
+ // Disk projected directly into original panel polygons. Convex clipping
+ // emits the white exterior once per edge, and a single red interior.
+ function disc(f,p,u,v,base,red){let inside=p;const count=12,rad=Math.cos(Math.PI/count);for(let k=0;k<count;k++){const a=(k+.5)*2*Math.PI/count,q=x=>u(x)*Math.cos(a)+v(x)*Math.sin(a);emit(f,split(inside,q,rad,true),base);inside=split(inside,q,rad,false);if(inside.length<3)return}emit(f,inside,red,true)}
+ for(const f of faces){const p=f.p;if(!p||p.length<3||f.group||f.unlit||!(f.metallicPaint||f.c===paint||(neutral&&isPaint(f.c,paint)))){out.push(f);continue}const base=neutral?grayBase(f.c):f.c;
+  if(p.every(v=>v[1]<.24)){emit(f,p,base);continue}
+  const n=normal(p),side=n[2]>.48&&n[1]<.68,top=n[1]>.33||n[0]>.6;
+  if(!side&&!top){emit(f,p,base);continue}
+  switch(style){
+   case 'brazil':{
+    // Canary yellow body with lush green sweep and flag-blue central accent.
+    const q=side?v=>sideX(v)+.52*(sideY(v)-.5):sideZ;
+    stripes(f,p,q,side?[-.36,-.20,-.12,.03]:[-.37,-.12,.12,.37],[null,colors[0],colors[1],colors[0],null],base);break;
+   }
+   case 'spain':{
+    // Strong red/gold/red, broad Spanish flag centre band.
+    const q=side?sideY:sideZ;
+    stripes(f,p,q,side?[.38,.67]:[-.42,.42],[null,colors[0],null],base);break;
+   }
+   case 'italy':{
+    // Azzurri racing blue, thin but unmistakable tricolore stripe.
+    const q=side?v=>sideX(v)+.46*(sideY(v)-.5):sideZ;
+    stripes(f,p,q,side?[-.36,-.25,-.14,-.03]:[-.30,-.10,.10,.30],[null,...colors,null],base);break;
+   }
+   case 'france':{
+    // Flag tricolour: deep blue front, bright white diagonal and red tail.
+    const q=v=>sideX(v)+(side?.38:0)*(sideY(v)-.5);
+    stripes(f,p,q,[-.30,-.03],[colors[1],colors[0],null],base);break;
+   }
+   case 'japan':{
+    // Japanese sun on white, placed behind door number and on the bonnet.
+    if(side)disc(f,p,v=>(sideX(v)+.245)/.115,v=>(sideY(v)-.57)/.235,base,colors[0]);
+    else disc(f,p,v=>(sideX(v)-.255)/.119,v=>sideZ(v)/.43,base,colors[0]);
+    break;
+   }
+   case 'germany':{
+    // White race shell, bold Schwarz-Rot-Gold sloping speed bands.
+    const q=side?v=>sideX(v)+.52*(sideY(v)-.5):sideZ;
+    stripes(f,p,q,side?[-.40,-.28,-.16,-.04]:[-.38,-.12,.12,.38],[null,...colors,null],base);break;
+   }
+   case 'portugal':{
+    // Flag split: red forward body; forest green tail and gold seam.
+    const q=v=>sideX(v)+(side?.35:0)*(sideY(v)-.5);
+    stripes(f,p,q,[-.21,-.17],[colors[0],colors[1],null],base);break;
+   }
+  }
+ }return out;
+}
 // Project onto real side/roof triangles (including curvature, rather than
 // flat floating badges). This preserves the car's longitudinal/lateral bounds.
 function surfaceProjector(faces,axes,sign,center,radius){
@@ -163,14 +230,14 @@ function numberedRoundel(faces,axes,sign,center,radius,number,flip=1,roundel=tru
 }
 export function applyFootballTeamLivery(faces,def,paint,number=1,kitStyle){
  number=footballNumber(number);const style=footballKitStyle(paint,kitStyle),national=style!=='standard';
- const panels=national?nationalPanels(faces,def,paint,style):kitPanels(faces,def,paint);
+ const worldCup=Object.hasOwn(WORLD_CUP_NATIONAL_PAINTS,style),panels=worldCup?worldCupPanels(faces,def,paint,style):national?nationalPanels(faces,def,paint,style):kitPanels(faces,def,paint);
  const doorRadius=Math.min(.29,Math.max(.205,def.h*.30)),doorY=Math.max(.43,def.h*.54),doorX=def.len*.085;
- const left=numberedRoundel(faces,[0,1,2],1,[doorX,doorY],doorRadius,number,1,!national);
- const right=numberedRoundel(faces,[0,1,2],-1,[doorX,doorY],doorRadius,number,-1,!national);
+ const left=numberedRoundel(faces,[0,1,2],1,[doorX,doorY],doorRadius,number,1,!national||worldCup);
+ const right=numberedRoundel(faces,[0,1,2],-1,[doorX,doorY],doorRadius,number,-1,!national||worldCup);
  // A small roof/bonnet roundel improves player identification in the chase
  // camera without reducing the strong visible team colour on the body sides.
  const open=def.style==='mx5'||def.style==='midget',roofRadius=Math.min(.27,def.w*.17);
- const roof=numberedRoundel(faces,[2,0,1],1,[0,open?def.len*.26:-def.len*.076],roofRadius,number,1,!national);
+ const roof=numberedRoundel(faces,[2,0,1],1,[0,open?def.len*.26:-def.len*.076],roofRadius,number,1,!national||worldCup);
  return panels.concat(left,right,roof);
 }
 
@@ -191,11 +258,24 @@ export function addKartFootballKit(THREE,group,style='standard'){
   for(const z of [1.16,1.46,-1.48,-1.24])plate(.88,.14,0,.903,z,-Math.PI/2);
   plate(.26,.18,-.25,.651,-1.778,0,Math.PI);plate(.26,.18,.25,.651,-1.778,0,Math.PI);
   for(const side of [-1,1])for(const z of [-.29,.21])plate(.19,.27,side*1.108,.65,z,0,side*Math.PI/2);
+ }else if(Object.hasOwn(WORLD_CUP_NATIONAL_PAINTS,style)){
+  // Same colours on original kart's painted wing and side sill. The national
+  // reward is usable in circuit/garage even though Football uses road cars.
+  const graphics=WORLD_CUP_KIT_GRAPHICS[style].map(color=>new THREE.MeshStandardMaterial({color,roughness:.6}));
+  if(style==='japan'){
+   for(const z of [1.31,-1.36]){const m=new THREE.Mesh(new THREE.CircleGeometry(.17,20),graphics[0]);m.position.set(-.39,.907,z);m.rotation.x=-Math.PI/2;group.add(m)}
+   for(const side of [-1,1]){const m=new THREE.Mesh(new THREE.CircleGeometry(.13,20),graphics[0]);m.position.set(side*1.11,.65,-.45);m.rotation.y=side*Math.PI/2;group.add(m)}
+  }else{
+   for(const [z,l] of [[1.31,.47],[-1.36,.36]])for(let i=0;i<graphics.length;i++){
+    const span=.84/graphics.length,dx=(i-(graphics.length-1)/2)*span;plate(span,l,dx,.903,z,-Math.PI/2,0,graphics[i]);
+   }
+   for(const side of [-1,1])for(let i=0;i<graphics.length;i++){const span=.9/graphics.length,z=-.44+(i-(graphics.length-1)/2)*span;plate(span,.22,side*1.109,.65,z,0,side*Math.PI/2,graphics[i])}
+  }
  }else{
   plate(.88,.47,0,.903,1.31,-Math.PI/2);plate(.88,.36,0,.903,-1.36,-Math.PI/2);
   plate(.88,.18,0,.651,-1.778,0,Math.PI);
  }
- const key=style==='standard'?'roundel':'number';
+ const key=style==='standard'||Object.hasOwn(WORLD_CUP_NATIONAL_PAINTS,style)?'roundel':'number';
  if(!kartFootballNumbers.has(key)){const canvas=document.createElement('canvas');canvas.width=canvas.height=96;const c=canvas.getContext('2d');if(key==='roundel'){c.fillStyle=FOOTBALL_WHITE;c.beginPath();c.arc(48,48,46,0,Math.PI*2);c.fill()}c.fillStyle=FOOTBALL_INK;c.font='900 56px Arial';c.textBaseline='middle';c.textAlign='center';c.fillText('1',48,51);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;kartFootballNumbers.set(key,tex)}
  for(const side of [0,-1,1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(side===0?.43:.35,side===0?.43:.35),new THREE.MeshBasicMaterial({map:kartFootballNumbers.get(key),transparent:true,depthWrite:false,side:THREE.DoubleSide}));if(!side){m.position.set(0,.909,1.31);m.rotation.x=-Math.PI/2}else{m.position.set(side*1.112,.65,0);m.rotation.y=side*Math.PI/2}group.add(m)}
 }

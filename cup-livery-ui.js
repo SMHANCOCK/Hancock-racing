@@ -1,27 +1,31 @@
-import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=3';
+import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
+import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=1';
+import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=4';
 import {currentAccount,saveAccountProfile} from './account-client.js?v=3';
-import {ownedPaintFinish} from './paint-finish-ui.js?v=9';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=32';
+import {ownedPaintFinish} from './paint-finish-ui.js?v=10';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=33';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 const BEAN_SKIN='mr-bean-mini';
-export function ownedSkin(value,id){const skin=validSkin(value);return skin&&(skin!==BEAN_SKIN||id==='mini')&&currentAccount()?.unlocks?.includes(skinUnlockFor(skin))===true?skin:''}
-export function ownedLivery(id,source={}){const result=miniLivery(id,source);delete result.skin;delete result.paintFinish;const skin=ownedSkin(source?.skin,id),finish=ownedPaintFinish(source?.paintFinish);if(skin)result.skin=skin;if(finish==='metallic')result.paintFinish=finish;return result}
-export function accountGarage(){
+export function ownedSkin(value,id,allowLocal=true){const skin=validSkin(value);return skin&&(skin!==BEAN_SKIN||id==='mini')&&hasCosmeticUnlock(skinUnlockFor(skin),allowLocal)?skin:''}
+export function ownedLivery(id,source={},allowLocal=true){const result=miniLivery(id,source);delete result.skin;delete result.paintFinish;const skin=ownedSkin(source?.skin,id,allowLocal),finish=ownedPaintFinish(source?.paintFinish,allowLocal);if(skin)result.skin=skin;if(finish!=='standard')result.paintFinish=finish;return result}
+export function accountGarage(allowLocal=true){
  const a=currentAccount();if(!a)return null;
- const p=a.garage??a.profile??a,car=p.car??a.car;
+ const p={...(a.garage??a.profile??a),...(allowLocal?localWorldCupGarage(a):{})},car=p.car??a.car;
  if(!VEHICLE_ROSTER.some(v=>v.id===car)||!canSelectVehicle(car,a))return null;
- return {id:car,color:validPaint(p.color??a.color,vehicleInfo(car).color),...ownedLivery(car,{...a,...p}),skin:ownedSkin(p.skin??a.skin,car),paintFinish:ownedPaintFinish(p.paintFinish??a.paintFinish)};
+ return {id:car,color:validPaint(p.color??a.color,vehicleInfo(car).color),...ownedLivery(car,{...a,...p},allowLocal),skin:ownedSkin(p.skin??a.skin,car,allowLocal),paintFinish:ownedPaintFinish(p.paintFinish??a.paintFinish,allowLocal)};
 }
 const GUEST='hancock-guest-garage-v1';
-function guestSelection(){try{const p=JSON.parse(localStorage.getItem(GUEST)||'null');return p&&VEHICLE_ROSTER.some(v=>v.id===p.id)&&canSelectVehicle(p.id,null)?{...p,skin:'',paintFinish:'standard'}:null}catch{return null}}
-export function rememberGuestGarage(p){if(currentAccount()||!p?.id||!canSelectVehicle(p.id,null))return;try{localStorage.setItem(GUEST,JSON.stringify({...p,skin:'',paintFinish:'standard'}))}catch{}}
-export function garagePreference(){return accountGarage()||guestSelection()}
-export function saveCupGarage(p){
+function guestSelection(allowLocal=true){try{const p=JSON.parse(localStorage.getItem(GUEST)||'null');return p&&VEHICLE_ROSTER.some(v=>v.id===p.id)&&canSelectVehicle(p.id,null)?{...p,skin:ownedSkin(p.skin,p.id,allowLocal),paintFinish:ownedPaintFinish(p.paintFinish,allowLocal)}:null}catch{return null}}
+export function rememberGuestGarage(p){if(currentAccount()||!p?.id||!canSelectVehicle(p.id,null))return;try{localStorage.setItem(GUEST,JSON.stringify({...p,skin:ownedSkin(p.skin,p.id),paintFinish:ownedPaintFinish(p.paintFinish)}))}catch{}}
+export function garagePreference(allowLocal=true){return accountGarage(allowLocal)||guestSelection(allowLocal)}
+export function saveCupGarage(p,{allowLocal=true}={}){
  if(!p?.id||!canSelectVehicle(p.id))return;
- if(!currentAccount()){rememberGuestGarage(p);return}
- const l=ownedLivery(p.id,p);
- try{Promise.resolve(saveAccountProfile({car:p.id,color:p.color,...l,skin:ownedSkin(p.skin,p.id),paintFinish:ownedPaintFinish(p.paintFinish??accountGarage()?.paintFinish)})).catch(e=>console.warn('Garage profile save failed',e))}catch(e){console.warn('Garage profile save failed',e)}
+ const a=currentAccount();if(!a){if(allowLocal)rememberGuestGarage(p);return}
+ const skin=ownedSkin(p.skin,p.id,allowLocal),paintFinish=ownedPaintFinish(p.paintFinish??accountGarage(allowLocal)?.paintFinish,allowLocal);
+ if(allowLocal)rememberLocalWorldCupGarage(a,{skin,paintFinish});
+ const serverSkin=ownedSkin(skin,p.id,false),serverFinish=ownedPaintFinish(paintFinish,false),l=ownedLivery(p.id,p,false);
+ try{Promise.resolve(saveAccountProfile({car:p.id,color:p.color,...l,skin:serverSkin,paintFinish:serverFinish})).catch(e=>console.warn('Garage profile save failed',e))}catch(e){console.warn('Garage profile save failed',e)}
 }
 // Apply only when not racing. A logout restores the guest selection; an
 // account refresh with an identical profile does not reset a deliberate draft.
@@ -30,12 +34,12 @@ export function watchCupAccount({get,apply,available,refresh=()=>{}}){
  if(!guestSelection()){const p=get();if(p?.id&&canSelectVehicle(p.id,null))try{localStorage.setItem(GUEST,JSON.stringify({...p,skin:'',paintFinish:'standard'}))}catch{}}
  function sync(force=false){
   const a=currentAccount(),p=a?accountGarage():guestSelection();
-  const signature=JSON.stringify([!!a,a?.id??a?.accountId??a?.username??a?.email??'',p,a?.unlocks??[]]);
+  const signature=JSON.stringify([!!a,a?.id??a?.accountId??a?.username??a?.email??'',p,a?.unlocks??[],localWorldCupUnlocks(a)]);
   if(!force&&signature===last&&!pending)return;
   if(a&&!accountSeen&&!guestSelection())rememberGuestGarage(get());
   if(a)accountSeen=true;
   if(!available()){pending=true;return}
-  last=signature;pending=false;if(p)apply(p);else{const cur=get();if(cur?.id&&!canSelectVehicle(cur.id)){const id=selectableVehicleId(cur.id,VEHICLE_ROSTER,'fiesta');apply({id,color:vehicleInfo(id).color,skin:'',paintFinish:'standard'})}else if(cur?.skin||cur?.paintFinish==='metallic')apply({...cur,skin:'',paintFinish:'standard'})}
+  last=signature;pending=false;if(p)apply(p);else{const cur=get();if(cur?.id&&!canSelectVehicle(cur.id)){const id=selectableVehicleId(cur.id,VEHICLE_ROSTER,'fiesta');apply({id,color:vehicleInfo(id).color,skin:'',paintFinish:'standard'})}else if(cur?.skin||cur?.paintFinish&&cur.paintFinish!=='standard')apply({...cur,skin:'',paintFinish:'standard'})}
   refresh();
  }
  window.addEventListener('hancock-account-changed',()=>sync());return sync;
@@ -46,12 +50,13 @@ export const GARAGE_LIVERIES=Object.freeze([
  Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',requirement:'Win the Sunset Cup online to unlock',swatch:'sunset',unlock:CHAMPION_SKIN}),
  Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',requirement:'Score 10 online football goals to unlock',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
  Object.freeze({id:BEAN_SKIN,title:'Mr Bean',description:'Finished last in 5 online circuit races',requirement:'Finish last in 5 online circuit races to unlock',swatch:'mr-bean',unlock:BEAN_SKIN,vehicle:'mini'}),
- ...['red','blue','yellow','england','argentina'].map(color=>Object.freeze({id:'football-'+color+'-kit',title:color==='england'?'England':color==='argentina'?'Argentina':'Football '+color[0].toUpperCase()+color.slice(1),description:'Scored 25 online football goals',requirement:'Score 25 online football goals to unlock',swatch:'football-'+color,unlock:FOOTBALL_KIT_UNLOCK})),
+ ...['red','blue','yellow'].map(color=>Object.freeze({id:'football-'+color+'-kit',title:'Football '+color[0].toUpperCase()+color.slice(1),description:'Scored 25 online football goals',requirement:'Score 25 online football goals to unlock',swatch:'football-'+color,unlock:FOOTBALL_KIT_UNLOCK})),
+ ...Object.keys(WORLD_CUP_NATION_PAINTS).map(nation=>Object.freeze({id:'football-'+nation+'-kit',title:worldCupNationName(nation),description:'Won the World Cup with '+worldCupNationName(nation),requirement:'Win the World Cup with '+worldCupNationName(nation)+' to unlock',swatch:'football-'+nation,unlock:worldCupNationUnlock(nation)})),
 ]);
-const liveryUnlocked=l=>!l.unlock||currentAccount()?.unlocks?.includes(l.unlock)===true;
+const liveryUnlocked=(l,allowLocal=true)=>!l.unlock||hasCosmeticUnlock(l.unlock,allowLocal);
 const applicableLiveries=id=>GARAGE_LIVERIES.filter(l=>!l.vehicle||l.vehicle===id);
 let cssAdded=false;
-export function installCupSkinControl(parent,getDraft,onChange){
+export function installCupSkinControl(parent,getDraft,onChange,allowLocal=()=>true){
  if(!cssAdded){cssAdded=true;const css=document.createElement('style');css.textContent=`
  #vehiclePicker .cupSkinChoice{display:flex;justify-content:flex-end;align-items:center;min-width:0;max-width:100%;box-sizing:border-box;margin-inline-start:auto;flex:0 1 auto}
  #vehiclePicker .cupSkinChoice .cupLiveryOpen{display:flex;align-items:center;gap:8px;padding:5px 12px;min-height:44px;min-width:118px;box-sizing:border-box;border:1px solid #948b7c;border-radius:6px;background:#24292e;color:#fff8e8;font:800 clamp(10px,1.7vh,14px)/1.1 system-ui,sans-serif;white-space:nowrap;box-shadow:none}
@@ -69,6 +74,13 @@ export function installCupSkinControl(parent,getDraft,onChange){
  #vehiclePicker .cupLiverySwatch[data-design="football-yellow"]{--kit-color:#f1c42b}
  #vehiclePicker .cupLiverySwatch[data-design="football-england"]{background:linear-gradient(90deg,transparent 41%,#d01832 41% 59%,transparent 59%),linear-gradient(0deg,#fffdf1 39%,#d01832 39% 61%,#fffdf1 61%)}
  #vehiclePicker .cupLiverySwatch[data-design="football-argentina"]{background:linear-gradient(0deg,#69b9e9 0 33%,#fffdf1 33% 67%,#69b9e9 67%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-brazil"]{background:linear-gradient(35deg,#009d45 33%,#f8d117 33% 67%,#009d45 67%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-spain"]{background:linear-gradient(0deg,#c60b1e 27%,#ffc400 27% 73%,#c60b1e 73%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-italy"]{background:linear-gradient(90deg,#009246 33%,#fffdf1 33% 67%,#ce2b37 67%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-france"]{background:linear-gradient(90deg,#123d80 33%,#fffdf1 33% 67%,#ed2939 67%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-japan"]{background:radial-gradient(circle,#bc002d 36%,#fffdf1 37%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-germany"]{background:linear-gradient(0deg,#ffce00 33%,#dd0000 33% 67%,#17191c 67%)}
+ #vehiclePicker .cupLiverySwatch[data-design="football-portugal"]{background:linear-gradient(90deg,#046a38 40%,#a81925 40%)}
  #vehiclePicker .cupLiverySwatch[data-design^="football-"]::after{content:'1';display:grid;place-items:center;width:40%;max-width:25px;aspect-ratio:1;border-radius:50%;background:#fffdf1;color:#171c22;font:900 clamp(9px,1.8vh,14px)/1 Arial,sans-serif}
  #vehiclePicker .cupLiverySwatch[data-design="mr-bean"]{background:linear-gradient(0deg,#e7f000 0 64%,#171a1c 64% 100%)}
  #vehiclePicker .cupLiverySwatch[data-design="sunset"]{background:linear-gradient(90deg,#c69731 0 23%,#ffe6a0 23% 25%,#202329 25% 40%,#ffe6a0 40% 42%,#c69731 42% 58%,#ffe6a0 58% 60%,#202329 60% 75%,#ffe6a0 75% 77%,#c69731 77%)}
@@ -106,17 +118,17 @@ export function installCupSkinControl(parent,getDraft,onChange){
  const layer=document.createElement('div');layer.className='cupLiveryLayer';layer.id='garageLiveryDialog';layer.hidden=true;
  layer.innerHTML='<section class="cupLiveryPanel" role="dialog" aria-modal="true" aria-labelledby="garageLiveryTitle"><header class="cupLiveryHeader"><div><small>HANCOCK RACING CO. / GARAGE</small><h2 id="garageLiveryTitle">Choose livery</h2></div><button type="button" class="cupLiveryClose" aria-label="Close liveries">×</button></header><div class="cupLiveryList" role="group" aria-label="All liveries and unlock requirements"></div><p class="cupLiveryHint">Your selection will be saved when you confirm your car.</p></section>';
  picker.append(layer);const list=layer.querySelector('.cupLiveryList'),closeButton=layer.querySelector('.cupLiveryClose');let wasInert=false;
- function activeDesign(){const draft=getDraft(),skin=ownedSkin(draft?.skin,draft?.id);return applicableLiveries(draft?.id).find(l=>l.id===skin&&liveryUnlocked(l))||GARAGE_LIVERIES[0]}
+ function activeDesign(){const draft=getDraft(),skin=ownedSkin(draft?.skin,draft?.id,allowLocal());return applicableLiveries(draft?.id).find(l=>l.id===skin&&liveryUnlocked(l,allowLocal()))||GARAGE_LIVERIES[0]}
  function paintSwatch(el,l){el.dataset.design=l.swatch;const color=getDraft()?.color;el.style.setProperty('--base-paint',typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)?color:'#858b91')}
  function renderList(){
   const active=activeDesign(),scroll=list.scrollTop,focused=document.activeElement?.dataset?.livery;list.replaceChildren();
   for(const l of applicableLiveries(getDraft()?.id)){
-   const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.livery=l.id;row.disabled=!liveryUnlocked(l);
+   const row=document.createElement('button');row.type='button';row.className='cupLiveryItem';row.dataset.livery=l.id;row.disabled=!liveryUnlocked(l,allowLocal());
    row.setAttribute('aria-pressed',String(l.id===active.id));
    const swatch=document.createElement('i');swatch.className='cupLiverySwatch';swatch.setAttribute('aria-hidden','true');paintSwatch(swatch,l);
-   const label=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small');name.textContent=l.title;description.textContent=row.disabled?l.requirement:l.description;label.append(name,description);
+   const label=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small');name.textContent=l.title;description.textContent=row.disabled?l.requirement:l.description+(l.unlock&&!hasCosmeticUnlock(l.unlock,false)?' · Offline only':'');label.append(name,description);
    const check=document.createElement('span');check.className='cupLiveryCheck';check.textContent=row.disabled?'🔒':l.id===active.id?'✓':'';check.setAttribute('aria-hidden','true');row.append(swatch,label,check);
-   row.onclick=()=>{if(row.disabled||!getDraft()||!liveryUnlocked(l)||(l.vehicle&&getDraft()?.id!==l.vehicle))return;close();onChange(l.id);sync()};list.append(row);
+   row.onclick=()=>{if(row.disabled||!getDraft()||!liveryUnlocked(l,allowLocal())||(l.vehicle&&getDraft()?.id!==l.vehicle))return;close();onChange(l.id);sync()};list.append(row);
   }
   layer.querySelector('.cupLiveryHint').textContent=currentAccount()?'Your selection will be saved when you confirm your car.':'Sign in before playing online to earn and save rewards.';
   list.scrollTop=scroll;

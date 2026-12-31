@@ -518,7 +518,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
    <input id="paint" type="color" hidden tabindex="-1" aria-hidden="true">
   </div>
   <div class="homeActions"><button id="start" type="button" disabled><svg class="raceIcon homeFlag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V3m0 1c3-2 6-2 9 0s5 2 7 0v10c-2 2-4 2-7 0s-6-2-9 0"/><path d="M5 4.1c1.1-.6 2.3-.9 3.5-.8v4.1a9 9 0 0 0-3.5.8zm3.5 3.3c1.6 0 3 .5 4.5 1.4v4.1c-1.5-.9-2.9-1.4-4.5-1.4zm4.5-2.8c1.5.9 2.8 1.4 4.5 1.4v4.2c-1.7-.1-3-.5-4.5-1.4zM17.5 10V14c.8 0 1.5-.2 2.1-.5V9.4c-.6.4-1.4.6-2.1.6Z" fill="currentColor" stroke="none"/></svg><span id="startLabel">LOADING…</span><svg class="raceIcon startArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button id="leaderboardBtn" type="button"><svg class="raceIcon trophyGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.3 3.5h9.4v6.3c0 3.6-2.1 5.7-4.7 5.7s-4.7-2.1-4.7-5.7z" fill="currentColor" stroke="none"/><path d="M7.2 5.3H3.4v2.6c0 3.2 2 5 5 5.2M16.8 5.3h3.8v2.6c0 3.2-2 5-5 5.2M12 14.6v5.3M8.2 21h7.6" stroke-width="2.1"/></svg>LEADERBOARD</button><p id="loadStatus">Preparing the motorway and vehicles…</p></div>
-  <footer class="homeFooter"><a href="play.html?v=19134" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
+  <footer class="homeFooter"><a href="play.html?v=19135" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
  </div>
 </section>
 <section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2 id="boardTitle">Motorway leaderboard</h2><p id="motorwayRankStatus" class="micro" role="status"></p><label class="motorwayRankFilter">RANKING <select id="motorwayRankCategory" aria-label="Leaderboard ranking"><option value="motorway_solo">SOLO SURVIVAL</option><option value="motorway_bots">AI RIVALS</option><option value="motorway_online">ONLINE</option></select></label><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
@@ -561,19 +561,19 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
  </div>
 </section>
 <script type="module">
-import {createCupHud} from './cup-hud.js?v=4';
-import {createCupEventIntro} from './cup-event-intro.js?v=3';
+import {createCupHud} from './cup-hud.js?v=5';
+import {createCupEventIntro} from './cup-event-intro.js?v=4';
 import {createMotorwaySceneryBatch} from './motorway-scenery.js?v=1';
 import {updateVehicleWheels,resetVehicleWheels,registerRigidWheels} from './vehicle-wheel-motion.js?v=1';
 import {createLiveStandings} from './live-standings.js?v=1';
-import {drawLiveStandingsCar} from './live-standings-car.js?v=2';
+import {drawLiveStandingsCar} from './live-standings-car.js?v=3';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {currentAccount} from './account-client.js?v=3';
-import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
+import {syncRoomAccountRewards} from './account-rewards-ui.js?v=4';
 import {fetchLeaderboard,submitRankedScore,newRankedRun,rankedStatus,rankingLocalKey,loadRankedPersonalBest,flushRankedScores} from './leaderboard-client.js?v=4';
-import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=32';
+import {MOTORWAY_VEHICLES,vehicleInfo,validPaint,createVehicleVisual,rawVehicleFaces,miniLivery,vehicleLiveryKey,motorwaySelection} from './vehicle-roster.js?v=33';
 import {createGameInput} from './game-input.js';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=16';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView} from './tournament-ui.js?v=17';
 import {sampleSharedTraffic,sharedGrid,validMotorwayPose,predictMotorwayPose,smoothMotorwayPose,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration,motorwayDriverWakeLinks,motorwayWakeSegments} from './motorway-shared.js?v=12';
 import {motorwayCatchupStep} from './motorway-catchup.js?v=1';
 import {createRaceStream,multiplayerCadence} from './online-motion.js?v=5';
@@ -629,11 +629,11 @@ const elapsedOnline=()=>Math.max(0,Date.now()+onlineClock-onlineRoom.startAt);
 function syncOnlineClock(r,started){if(!Number.isFinite(r.serverTime))return;const end=Date.now(),rtt=end-started,estimate=r.serverTime-(started+end)/2;onlineLatency=onlineLatency?onlineLatency*.8+rtt*.2:rtt;if(rtt<=onlineClockBest+65){onlineClockBest=Math.min(onlineClockBest,rtt);onlineClock+=Math.max(-3,Math.min(3,(estimate-onlineClock)*.12))}}
 
 function trafficRandom(){if(!online)return Math.random();rngState=(rngState+0x6d2b79f5)>>>0;let v=rngState;v=Math.imul(v^(v>>>15),v|1);v^=v+Math.imul(v^(v>>>7),v|61);return ((v^(v>>>14))>>>0)/4294967296}
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=13';
-import {installPaintFinishControl,ownedPaintFinish} from './paint-finish-ui.js?v=9';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
-import {metallicShade} from './metallic-paint.js?v=2';
-import {footballKitPaint,footballKitStyle} from './champion-livery.js?v=3';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=14';
+import {installPaintFinishControl,ownedPaintFinish} from './paint-finish-ui.js?v=10';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
+import {metallicShade} from './metallic-paint.js?v=3';
+import {footballKitPaint,footballKitStyle} from './champion-livery.js?v=4';
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},rnd=(a,b)=>a+trafficRandom()*(b-a),pick=a=>a[Math.floor(trafficRandom()*a.length)],hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 const LANE=3.55,ROAD=LANE*1.5,LANES=[-LANE,0,LANE],SHOULDER=2.85,CYCLE=1600,DRAW=420,STEP=5,CRUISE=45.6;
 const BOT_MODE='hancock-motorway-ai-enabled-v1',CAR_KEY='hancock-vehicle-test-selection-v1',NAME='hancock-racer-name';
@@ -1130,7 +1130,7 @@ class CanvasRoadRenderer{
   c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
  }c.stroke()}
  function cuboid(s,x,y,ww,hh,len,col){let a=s-len/2,b=s+len/2,l=x-ww/2,r=x+ww/2;let A=project(a,l,y),B=project(a,r,y),C=project(b,r,y),D=project(b,l,y),E=project(a,l,y+hh),F=project(a,r,y+hh),G=project(b,r,y+hh),H=project(b,l,y+hh);poly([E,F,G,H],shade(col,1.12));poly([D,A,E,H],shade(col,.82));poly([B,C,G,F],shade(col,.73));poly([A,B,F,E],shade(col,.87))}
- function drawVehicle(v,isPlayer=false){let s=v.s,x=v.x,len=v.len,ww=v.width,type=['synergy','galaxy','tiguan'].includes(v.modelId)?'van':v.type,kit=footballKitPaint(v.skin),col=kit|| (v.skin==='sunset-cup'?'#c69731':v.color);let a=project(s,x,0);if(a[1]>h+150||a[2]<.85)return;let shadowW=ww*a[2]*.67,shadowH=len*a[2]*.16;c.beginPath();c.ellipse(a[0],a[1],shadowW,shadowH,0,0,Math.PI*2);c.fillStyle='#1520254f';c.fill();if(type==='lorry'){cuboid(s+3.8,x,.48,ww*.92,2.45,2.35,0xf1f2ed);cuboid(s-.7,x,.50,ww,2.87,len-2.4,col);cuboid(s-.7,x,.39,ww*.91,.20,len-2.4,0x242a2c);cuboid(s-len*.44,x,1.05,ww*.85,.13,.10,0xf3cd58)}else{
+ function drawVehicle(v,isPlayer=false){let s=v.s,x=v.x,len=v.len,ww=v.width,type=['synergy','galaxy','tiguan'].includes(v.modelId)?'van':v.type,kit=footballKitPaint(v.skin),col=kit|| (v.skin==='sunset-cup'?'#c69731':v.paintFinish==='gold'?'#d6a72e':v.color);let a=project(s,x,0);if(a[1]>h+150||a[2]<.85)return;let shadowW=ww*a[2]*.67,shadowH=len*a[2]*.16;c.beginPath();c.ellipse(a[0],a[1],shadowW,shadowH,0,0,Math.PI*2);c.fillStyle='#1520254f';c.fill();if(type==='lorry'){cuboid(s+3.8,x,.48,ww*.92,2.45,2.35,0xf1f2ed);cuboid(s-.7,x,.50,ww,2.87,len-2.4,col);cuboid(s-.7,x,.39,ww*.91,.20,len-2.4,0x242a2c);cuboid(s-len*.44,x,1.05,ww*.85,.13,.10,0xf3cd58)}else{
  for(let sign of [-1,1]){cuboid(s-len*.30,x+sign*ww*.43,.02,.29,.57,.65,0x24292b);cuboid(s+len*.30,x+sign*ww*.43,.02,.29,.57,.65,0x24292b)}
  cuboid(s,x,.27,ww,.65,len,col);let roofH=v.modelId==='tiguan'?.66:v.modelId==='galaxy'?.68:type==='van'?1.16:type==='kart'?.35:['mx5','mr2','p406','midget'].includes(v.modelId)?.43:['mini','fiesta','clio'].includes(v.modelId)?.70:.56;let roofL=type==='van'||v.modelId==='estate'?len*.72:['mx5','midget'].includes(v.modelId)?len*.31:v.modelId==='mini'?len*.67:len*.54;cuboid(s-.30,x,.92,ww*.83,roofH,roofL,0x4b6878);cuboid(s-.30,x,.92+roofH,ww*.82,.09,roofL*.92,col);if(v.paintFinish==='metallic'){const base=new THREE.Color(col),shine='#'+base.lerp(new THREE.Color('#e9f0f6'),.42).getHexString();for(const side of [-1,1])cuboid(s-.30,x+side*ww*.33,.92+roofH+.091,ww*.045,.012,roofL*.78,shine)}if(v.skin==='sunset-cup')for(const side of [-1,1]){cuboid(s-.30,x+side*ww*.15,.92+roofH+.09,ww*.11,.014,roofL*.88,0x202329);cuboid(s+len*.39,x+side*ww*.15,.923,ww*.11,.014,len*.18,0x202329);cuboid(s-len*.43,x+side*ww*.15,.923,ww*.11,.014,len*.12,0x202329)}cuboid(s-len*.46,x,.30,ww*.91,.12,.18,0x252b30);if(kit){const style=footballKitStyle(v.skin),stripe=style==='england'?0xd01832:0xfffdf1; cuboid(s-.30,x,.92+roofH+.091,ww*(style==='england'?.15:.37),.014,roofL*.91,stripe);if(style==='england')cuboid(s-.30,x,.92+roofH+.092,ww*.79,.014,roofL*.19,stripe);cuboid(s+len*.39,x,.923,ww*(style==='england'?.15:.37),.014,len*.18,stripe);cuboid(s-len*.43,x,.923,ww*(style==='england'?.15:.37),.014,len*.12,stripe)}if(kit||v.skin==='football-10'){const number=kit?'1':'10',radius=Math.min(ww*.25,.37),cy=.92+roofH+.105,center=project(s-.3,x,cy),pts=[];for(let j=0;j<24;j++){const a=j*Math.PI/12;pts.push(project(s-.3+Math.sin(a)*radius,x+Math.cos(a)*radius,cy))}poly(pts,'#fffdf2');c.fillStyle='#15191e';c.textAlign='center';c.textBaseline='middle';c.font='900 '+Math.max(5,center[2]*radius*1.02)+'px Arial';c.fillText(number,center[0],center[1]);for(const side of [-1,1]){const q=project(s,x+side*(ww*.52),.64),rr=radius*.72,door=[];for(let j=0;j<24;j++){const a=j*Math.PI/12;door.push(project(s+Math.cos(a)*rr,x+side*(ww*.52),.64+Math.sin(a)*rr))}poly(door,'#fffdf2');if(q[2]>12){c.fillStyle='#15191e';c.font='900 '+Math.max(4,q[2]*rr*.65)+'px Arial';c.fillText(number,q[0],q[1])}}}if(v.modelId==='tiguan')for(const sign of [-1,1])cuboid(s-.3,x+sign*ww*.30,.92+roofH+.10,.045,.055,roofL*.66,0xbfc5c9)}
  if(v.profile==='cautious'&&!isPlayer){let head=project(s-.30-len*.27,x+.30,1.43);fill(head[0]-head[2]*.12,head[1]-head[2]*.12,head[2]*.24,head[2]*.20,'#b7bfbb')}
@@ -1492,13 +1492,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend('RETURNING TO RACE LOBBY');sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19134');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19135');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19134');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19135');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round,...(onlineStarted&&!onlineFinished?{compactCup:1,compactRace:1}:{})};

@@ -10,7 +10,7 @@ test('local car HUD depicts the real team, number and car, with a cached render'
  const ctx={$:get,teamColour:(team,choices)=>choices[team],visibleTeamName:(team,choices)=>choices.name,vehicleInfo:id=>({name:id}),paintCar:(...args)=>calls.push(args)};
  vm.createContext(ctx);vm.runInContext(code,ctx);
  const me={id:'one',car:'mini',team:'red',color:'#e82032',number:1,captain:true},colours={red:'#e82032',name:'RED'};
- ctx.paintPlayerHudCar(me,colours);assert.equal(get('youNumber').textContent,'#1');assert.equal(get('youLabel').textContent,'RED TEAM');assert.equal(get('youCard').hidden,false);assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(1),['mini','red','','#e82032',1]);
+ ctx.paintPlayerHudCar(me,colours);assert.equal(get('youNumber').textContent,'#1');assert.equal(get('youLabel').textContent,'RED TEAM');assert.equal(get('youCard').hidden,false);assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(1),['mini','red','','#e82032',1,'#e82032']);
  ctx.paintPlayerHudCar(me,colours);assert.equal(calls.length,1);
  ctx.paintPlayerHudCar({...me,number:2,captain:false},colours);assert.equal(calls.length,2);assert.equal(get('youNumber').textContent,'#2');
  ctx.paintPlayerHudCar({...me,team:'blue',color:'#196de3',number:2}, {blue:'#196de3',name:'BLUE'});assert.equal(get('youLabel').textContent,'BLUE TEAM');assert.equal(calls.length,3);assert.equal(get('youCard').style.borderColor,'#196de3');
