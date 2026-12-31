@@ -33,15 +33,31 @@ test('idle green, late press, and released final-light press are ordinary starts
  const release=createCircuitLaunch();release.observe(.5,true);release.observe(.1,false);assert.equal(release.finish(false).kind,'normal');
  const rearm=createCircuitLaunch();rearm.observe(.5,true);rearm.observe(.4,false);rearm.observe(.2,true);assert.equal(rearm.finish(true).kind,'normal');
 });
-test('circuit entry uses same controller, touch and keyboard held state, authoritative countdown, offline GP reward only, one-shot visual BOSH',()=>{
+test('circuit entry uses same controller, touch and keyboard held state, authoritative countdown, offline GP reward only, colour-only release',()=>{
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8'),garage=readFileSync(new URL('./garage-client.js',import.meta.url),'utf8');
  const lights=html.slice(html.indexOf('<div id="startLights"'),html.indexOf('<div id="hud">'));
  assert.equal((lights.match(/class="launch-col/g)||[]).length,5);
  assert.equal((lights.match(/class="launch-bulb"/g)||[]).length,10);
- assert.ok(lights.includes('BOSH!'));assert.ok(!/HOLD NOW|TOO EARLY|TOO SLOW|GO!/.test(lights));
+ assert.equal(lights.replace(/<[^>]*>/g,'').trim(),'');assert.ok(!/BOSH|HOLD NOW|TOO EARLY|TOO SLOW|GO!/.test(lights));
  assert.match(html,/keys\.ArrowUp\|\|keys\.KeyW\|\|touch\.gas\|\|gameControls\?\.drive\?\.gas/);
  assert.match(html,/mode==='race'\)void submitOfflineCircuitLaunch/);
  assert.match(html,/mode==='lan'\)countdown=lan\.countdown/);
  assert.match(html,/starting\)return \{launchEvidence:launchTracker\.evidence\(\)\}/);
  assert.match(html,/launchAttempt&&raceTime<3/);assert.match(garage,/syncCircuitLaunchProgress\(r\)/);
+});
+
+test('only the final green column flashes blue or red; normal and countdown reset all colours',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8'),css=readFileSync(new URL('./circuit-launch.css',import.meta.url),'utf8');
+ const script=html.slice(html.indexOf('function showStartLights(n)'),html.indexOf('function heldLaunchPedal'));
+ const lamps=Array.from({length:5},()=>({classes:new Set(),classList:{toggle(k,v){if(v)this.owner.classes.add(k);else this.owner.classes.delete(k)}}}));
+ lamps.forEach(l=>l.classList.owner=l);
+ const el={style:{display:'none'},dataset:{},querySelectorAll:()=>lamps};
+ let launchOutcome={kind:'perfect'};
+ const show=new Function('$','launchOutcome',script+';return showStartLights')(()=>el,launchOutcome);
+ show(5);assert.ok(lamps.every(l=>l.classes.has('on')));
+ show(0);assert.ok(lamps.slice(0,4).every(l=>l.classes.has('green')));assert.deepEqual([...lamps[4].classes],['launch-blue']);
+ show(2);assert.ok(!lamps.some(l=>l.classes.has('launch-blue')||l.classes.has('launch-red')||l.classes.has('green')));
+ launchOutcome.kind='early';show(0);assert.deepEqual([...lamps[4].classes],['launch-red']);
+ show(3);launchOutcome.kind='normal';show(0);assert.ok(lamps.every(l=>l.classes.has('green')));
+ assert.match(css,/launchResultFlash .24s ease-in-out 3/);assert.match(css,/prefers-reduced-motion:reduce/);assert.doesNotMatch(css,/launch-bosh/);
 });

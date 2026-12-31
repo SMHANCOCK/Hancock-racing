@@ -9,6 +9,11 @@
 #startLights .launch-col.on .launch-bulb{background:radial-gradient(circle at 33% 29%,#ffc59a 0%,#ff4245 35%,#be121b 80%);border-color:#ff7880;box-shadow:0 0 8px #fa203c,0 0 12px #fa203c66}
 #startLights .launch-col.green .launch-bulb{background:radial-gradient(circle at 33% 29%,#e8ffe8 0%,#50f383 35%,#199349 80%);border-color:#b0ffc3;box-shadow:0 0 8px #39ff8d,0 0 12px #39ff8d66}
 #startLights .launch-col.target{outline:2px solid #f5d09b;outline-offset:1px}
-#startLights .launch-bosh{display:inline-block;font:900 clamp(21px,4vw,32px)/1 Arial,sans-serif;letter-spacing:.04em;color:#b4f9ff;background:#172029ee;padding:8px 15px;margin-top:9px;border-left:4px solid #12d9ff;border-radius:4px;box-shadow:0 3px 8px #0007}
-#startLights .launch-bosh[hidden]{display:none}
+/* Only the final release column communicates the result. The preceding
+   four lamps stay green; a normal release stays entirely green. */
+#startLights .launch-col.launch-blue .launch-bulb{background:radial-gradient(circle at 33% 29%,#e8fcff 0%,#36cfff 35%,#0967d9 80%);border-color:#97efff;box-shadow:0 0 8px #16bdff,0 0 16px #16bdff99}
+#startLights .launch-col.launch-red .launch-bulb{background:radial-gradient(circle at 33% 29%,#ffc59a 0%,#ff4245 35%,#be121b 80%);border-color:#ff7880;box-shadow:0 0 8px #fa203c,0 0 16px #fa203c99}
+#startLights .launch-col.launch-blue .launch-bulb,#startLights .launch-col.launch-red .launch-bulb{animation:launchResultFlash .24s ease-in-out 3}
+@keyframes launchResultFlash{0%,100%{opacity:1}50%{opacity:.48}}
+@media(prefers-reduced-motion:reduce){#startLights .launch-col.launch-blue .launch-bulb,#startLights .launch-col.launch-red .launch-bulb{animation:none}}
 @media(max-height:360px){#startLights{padding-top:38px}#startLights .launch-gantry{padding:6px;gap:4px}#startLights .launch-col{padding:3px;gap:3px}}
