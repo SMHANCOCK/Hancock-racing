@@ -1,4 +1,4 @@
-import {factorySilverFinish} from './vehicle-roster.js?v=35';
+import {factorySilverFinish} from './vehicle-roster.js?v=36';
 import {currentAccount} from './account-client.js?v=4';
 import {METALLIC_PAINT_UNLOCK,validPaintFinish,GOLD_PAINT_FINISH,GOLD_PAINT_COLOUR,WORLD_CUP_GOLD_UNLOCK} from './metallic-paint.js?v=4';
 import {hasCosmeticUnlock} from './world-cup-local.js?v=3';

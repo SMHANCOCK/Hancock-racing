@@ -38,7 +38,7 @@ async function send(record){
   if(!r.ok)throw Error('Score service unavailable.');
   if(record.category==='circuit_gp_win'&&record.accountId===profile()?.id){
    const result=await r.json().catch(()=>null);
-   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=7').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
+   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=8').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
   }
   return true;
  }finally{clearTimeout(timer)}

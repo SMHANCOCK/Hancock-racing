@@ -3568,10 +3568,22 @@ function buildF40(){
  const archDist=x=>Math.min(...axles.map(a=>Math.abs(x-a)));
  function bottom(x){const d=archDist(x);let y=.153+.018*smooth((Math.abs(x)-1.8)/.39);if(d<arch+.00001)y=Math.max(y,R+Math.sqrt(Math.max(0,arch*arch-d*d)));else if(d<arch+.012)y=lerp(R,y,smooth((d-arch)/.012));return Math.min(y,top(x)-.04)}
  function plan(x,y,z){const q=Math.abs(z)/W,f=smooth((Math.abs(x)-1.78)/(L-1.78));return x-Math.sign(x)*f*(x>0?.113*q*q:.012*q*q)}
- function section(x){const b=bottom(x),h=top(x)-b,w=hw(x),waist=smooth((x+.87)/.24)*smooth((.88-x)/.23);return [[b,w*.930],[b+.14*h,w*.986],[b+.40*h,w*.975-.043*waist],[b+.72*h,w],[b+.91*h,w*.992],[b+h,w*.911]]}
+ function section(x){
+  const b=bottom(x),h=top(x)-b,w=hw(x),waist=smooth((x+.87)/.18)*smooth((.88-x)/.17);
+  // F40 door is a red sculpted surface: a sharp shoulder line slopes down
+  // from the mirror to the aft intake, and a second recessed triangular
+  // section deepens toward the rear wheel. These are actual shell sections,
+  // not an oversized X-shaped black painted graphic.
+  const aft=smooth((-.14-x)/.65)*waist,crest=clamp(.535+.18*smooth((x+.66)/1.42),b+.51*h,b+.89*h);
+  const low=clamp(.395-.060*smooth((x+.82)/.60),b+.22*h,b+.43*h);
+  const below=clamp(crest-.020,b+.46*h,crest-.006);
+  return [[b,w*.930],[b+.13*h,w*.986],[low-.018*Math.min(1,h/.35),w*.979],[low,w*.975-.048*aft],
+   [below,w*.985-.049*waist],[crest,w],
+   [b+.94*h,w*.990],[b+h,w*.911]];
+ }
  function side(x,y,s,o=0){const r=section(x),w=station(r,clamp(y,r[0][0],r.at(-1)[0]));return [plan(x,y,s*w),y,s*(w+o)]}
  const deck=(x,u,s,o=0)=>{const z=s*hw(x)*.911*u,y=top(x)+.025*(1-u*u)+o;return [plan(x,y,z),y,z]};
- const xs=[...new Set([...shell.map(r=>r[0]),...Array.from({length:27},(_,i)=>-L+2*L*i/26),...axles.flatMap(a=>[...Array.from({length:17},(_,i)=>a+arch*Math.cos(i*Math.PI/16)),a-arch-.012,a+arch+.012])].map(x=>clamp(x,-L,L).toFixed(5)))].map(Number).sort((a,b)=>a-b);
+ const xs=[...new Set([...shell.map(r=>r[0]),...Array.from({length:19},(_,i)=>-L+2*L*i/18),...axles.flatMap(a=>[...Array.from({length:15},(_,i)=>a+arch*Math.cos(i*Math.PI/14)),a-arch-.012,a+arch+.012])].map(x=>clamp(x,-L,L).toFixed(5)))].map(Number).sort((a,b)=>a-b);
  const sill=colorMix(paint,ink,.14),seam=colorMix(paint,ink,.61);
  for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],A=section(a),B=section(b);for(const s of [-1,1]){
   for(let j=0;j<A.length-1;j++)face([side(a,A[j][0],s),side(b,B[j][0],s),side(b,B[j+1][0],s),side(a,A[j+1][0],s)],j===0?sill:paint);
@@ -3631,13 +3643,18 @@ function buildF40(){
  const rw=x=>cw(x)-.214*Math.max(0,roof(x)-base(x));
  const cp=(x,t,s,o=0)=>[x,lerp(base(x),roof(x)-.012,t),s*(lerp(cw(x),rw(x),t)+o)];
  const rp=(x,u,s,o=0)=>[x,roof(x)-.017*u*u+o,s*rw(x)*u];
- const cx=[...new Set([...cab.map(p=>p[0]),...Array.from({length:26},(_,i)=>-1.66+2.64*i/25),-1.41,-1.06,-.91,-.82,-.73,-.68,.27,.33,.71,.88,.94].map(x=>x.toFixed(5)))].map(Number).sort((a,b)=>a-b);
- const win=x=>x>=-1.16&&x<=.80;
+ const cx=[...new Set([...cab.map(p=>p[0]),...Array.from({length:26},(_,i)=>-1.66+2.64*i/25),-1.41,-1.22,-1.16,-1.06,-.91,-.82,-.74,-.65,.27,.33,.71,.79,.88,.94].map(x=>x.toFixed(5)))].map(Number).sort((a,b)=>a-b);
  for(let i=0;i<cx.length-1;i++){const a=cx[i],b=cx[i+1],m=(a+b)/2;for(const s of [-1,1]){
-  // The F40 has large triangular forward side glass, thin black divider,
-  // and a narrowing rear quarter window below its red flying buttress.
-  const glassHere=win(m)&&!(m>-.78&&m<-.70);const levels=glassHere?[0,.10,.15,.85,.90,1]:[0,1],cols=glassHere?[paint,ink,m<-.77?rearGlass:glass,ink,paint]:[paint];
-  for(let j=0;j<cols.length;j++)face([cp(a,levels[j],s),cp(b,levels[j],s),cp(b,levels[j+1],s),cp(a,levels[j+1],s)],cols[j]);
+  // Main front door glass and a genuine tapered triangular rear quarter,
+  // separated by a visible body-red sloping C-pillar, with slim black seals.
+  const quarter=m> -1.16&&m<-.74,main=m>-.65&&m<.79;
+  const levels=x=>{
+   if(quarter){const r=smooth((x+1.16)/.42),lo=.12+.10*(1-r),hi=lerp(lo+.035,.86,r);return [0,lo,Math.min(lo+.035,hi-.004),Math.max(lo+.036,hi-.035),hi,1]}
+   if(main){const taper=smooth((.79-x)/.13),lo=.10,hi=.28+.64*taper;return [0,lo,lo+.035,hi-.037,hi,1]}
+   return [0,1];
+  };
+  const A=levels(a),B=levels(b),cols=quarter||main?[paint,ink,quarter?rearGlass:glass,ink,paint]:[paint];
+  for(let j=0;j<cols.length;j++)face([cp(a,A[j],s),cp(b,B[j],s),cp(b,B[j+1],s),cp(a,A[j+1],s)],cols[j]);
   for(const [u,v] of [[0,.52],[.52,.84],[.84,.92],[.92,1]]){const screen=m>.34&&m<.89,rear=m<-1.03&&m>-1.60;face([rp(a,u,s),rp(b,u,s),rp(b,v,s),rp(a,v,s)],screen||rear?v<=.84?(screen?glass:rearGlass):v<=.92?ink:paint:paint)}
  }}
  // Rear slatted clear engine cover. Dark cross louvers run across the
@@ -3645,24 +3662,40 @@ function buildF40(){
  for(let i=0;i<9;i++){const x=-1.58+i*.057;face([rp(x,.82,-1,.010),rp(x,.82,1,.010),rp(x+.025,.82,1,.010),rp(x+.025,.82,-1,.010)],ink)}
  for(const s of [-1,1]){
   const sl=(pts,w,c,o=.014)=>curveLine(pts.map(([x,y])=>side(x,y,s,o)),w,c);
-  // Thin black beltline/door cut, door sill and large behind-door intake.
-  sl([[-2.12,.48],[-1.78,.48],[-1.02,.48],[-.45,.49],[.51,.49],[1.56,.49],[2.08,.49]],.014,ink,.017);
-  sl([[-.76,.765],[-.74,.51],[-.66,.27],[.56,.27],[.78,.37],[.89,.763]],.010,seam,.017);
-  sl([[-.53,.704],[-.36,.704]],.022,ink,.022);sl([[-.51,.711],[-.38,.711]],.009,paint,.026);
-  const sp=(x,y,o=.022)=>side(x,y,s,o);
-  face([sp(-.50,.64),sp(-.66,.77),sp(-.855,.77),sp(-.865,.48),sp(-.69,.49)],ink);
-  face([sp(-.53,.638,.027),sp(-.81,.52,.027),sp(-.84,.74,.027)],'#394145');
-  // Lower rear air-scoop and three high vertical cooling vents.
-  face([sp(-.42,.28),sp(-.61,.47),sp(-.865,.47),sp(-.85,.27)],ink);
-  face([sp(-.44,.29,.028),sp(-.60,.43,.028),sp(-.83,.43,.028),sp(-.82,.30,.028)],'#31393d');
-  for(let i=0;i<3;i++){const x=-2.01+i*.090;face([sp(x,.532),sp(x+.035,.536),sp(x+.055,.754),sp(x+.020,.763)],ink)}
+  // Fine straight black beltline and red door-panel contours.
+  sl([[-2.12,.463],[-1.78,.463],[-1.02,.463],[-.45,.463],[.51,.463],[1.56,.463],[2.08,.463]],.010,ink,.014);
+  sl([[-.76,.765],[-.74,.515],[-.66,.255],[.55,.255],[.69,.325],[.78,.755]],.009,seam,.015);
+  const sp=(x,y,o=.018)=>side(x,y,s,o);
+  // Conformal surface patches are subdivided along the original shell so
+  // the curved panels and subtle shadows do not cut through wheel arches.
+  function inset(pts,c,o=.019){const cx=pts.reduce((n,p)=>n+p[0],0)/pts.length,cy=pts.reduce((n,p)=>n+p[1],0)/pts.length;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.080));for(let j=0;j<n;j++)face([sp(cx,cy,o),sp(lerp(a[0],b[0],j/n),lerp(a[1],b[1],j/n),o),sp(lerp(a[0],b[0],(j+1)/n),lerp(a[1],b[1],(j+1)/n),o)],c)}}
+  // Signature narrow vertical black air channel directly behind front
+  // wheel reaches the mirror; it does NOT intrude into the tyre opening.
+  inset([[.734,.205],[.835,.215],[.861,.708],[.795,.774],[.731,.744],[.744,.45]],ink,.020);
+  inset([[.76,.235],[.80,.244],[.819,.70],[.785,.744],[.769,.711]],'#30383b',.023);
+  sl([[.728,.223],[.73,.467],[.725,.735]],.009,colorMix(paint,ink,.25),.024);
+  // Upper door flowing diagonal from mirror to small aft-side intake:
+  // predominantly red recessed wedge, with only the compact entry black.
+  sl([[.70,.736],[.28,.678],[-.13,.611],[-.52,.560],[-.70,.553]],.015,colorMix(paint,ink,.43),.021);
+  inset([[-.63,.720],[-.82,.724],[-.85,.582],[-.67,.581]],ink,.024);
+  inset([[-.78,.701],[-.827,.71],[-.842,.597],[-.800,.60]],'#3c4446',.028);
+  sl([[-.63,.708],[-.48,.708]],.023,ink,.022);
+  sl([[-.61,.714],[-.49,.714]],.009,paint,.027);
+  // Lower characteristic triangular sheet-metal recess: painted red walls
+  // and a narrow dark vertical entry only at the far end, no black X.
+  inset([[-.20,.278],[-.58,.425],[-.86,.425],[-.85,.271]],colorMix(paint,ink,.18),.032);
+  inset([[-.775,.385],[-.858,.421],[-.852,.284],[-.79,.284]],ink,.039);
+  sl([[-.25,.280],[-.59,.402],[-.78,.401]],.008,colorMix(paint,'#f0d1ba',.10),.038);
+  for(let i=0;i<3;i++){const x=-2.01+i*.090;inset([[x,.532],[x+.035,.536],[x+.055,.754],[x+.020,.763]],ink,.022)}
   // Door mirror on slim mount, and sculpted red front fender arch rim.
   box(.73,.824,s*.811,.070,.038,.20,ink);box(.70,.867,s*.931,.16,.080,.18,paint);
   for(const a of axles){sl(Array.from({length:17},(_,i)=>{const t=i*Math.PI/16;return [a+(arch+.006)*Math.cos(t),R+(arch+.006)*Math.sin(t)]}),.009,colorMix(paint,'#eec9a8',.08),.006)}
   // Integrated F40 wing: tall angled buttresses sit at the rear shoulders,
   // with full-width aerofoil perched just below the roof line.
-  const z=s*.883,inner=s*.809,outer=s*.939,p=[[-2.125,.813,z],[-1.76,.825,z],[-1.82,1.015,z],[-1.97,1.117,z],[-2.158,1.115,z]];
-  const a=p.map(([x,y])=>[x,y,inner]),b=p.map(([x,y])=>[x,y,outer]);face(a,paint);face(b,paint);for(let i=0;i<a.length;i++)face([a[i],a[(i+1)%a.length],b[(i+1)%a.length],b[i]],paint);
+  const p=[[-2.129,.817],[-1.765,.825],[-1.79,.861],[-1.88,.998],[-1.962,1.099],[-1.991,1.117],[-2.154,1.115],[-2.169,1.100],[-2.144,.839]];
+  const edge=(x,y,outer)=>[x,y,s*((outer?.946:.866)-.020*smooth((y-.85)/.267))];
+  const a=p.map(([x,y])=>edge(x,y,false)),b=p.map(([x,y])=>edge(x,y,true));
+  face(a,paint);face(b,paint);for(let i=0;i<a.length;i++)face([a[i],a[(i+1)%a.length],b[(i+1)%a.length],b[i]],i===4||i===5?colorMix(paint,'#f2cbba',.055):paint);
  }
  box(-2.057,1.103,0,.244,.046,1.879,paint);
  box(-2.173,1.112,0,.028,.026,1.88,colorMix(paint,'#efd8c3',.035));

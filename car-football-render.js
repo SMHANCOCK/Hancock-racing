@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=35';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=36';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=21';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=3';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';

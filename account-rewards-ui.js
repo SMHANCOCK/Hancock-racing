@@ -29,7 +29,7 @@ function install(){
  .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#f1c42b 60% 100%);position:relative;overflow:hidden}
  .rewardToastPreview.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:14px;transform:rotate(-24deg);box-shadow:0 0 3px #0003}
  .rewardToastPreview.aygo{background: url("menu-assets/aygo-unlock.webp") center/contain no-repeat,linear-gradient(145deg,#e7eff2,#738ea0);border-color:#56778b}
- .rewardToastPreview.f40{background:url('menu-assets/f40-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f8edda,#d5ab83);border-color:#ab513b}
+ .rewardToastPreview.f40{background:url('menu-assets/f40-unlock.webp?v=2') center/contain no-repeat,linear-gradient(145deg,#f8edda,#d5ab83);border-color:#ab513b}
  .rewardToastPreview.impreza{background:url('menu-assets/impreza-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#e7eff2,#7390a6);border-color:#56778b}
  .rewardToastPreview.bean{background:url('menu-assets/mr-bean-mini-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f9f7eb,#b5bd9f);border-color:#959b72}
  .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
