@@ -168,16 +168,26 @@ export class LocalFootballFeedback{
  }
 }
 
-// The drift window is only ~84ms wide at full steering. Render the charge
-// the server will see when the next accelerator input arrives, rather than
-// the older interpolated pose. Only the meter is forecast; the actual blue
-// boost/overheat flag and every driving rule remain authoritative.
-export function footballBoostGauge(latest,you,input,now,receivedAt,rtt,drive){
+// Predict the *release tick*: the authority advances the old input before
+// applying gas, so the display must compensate both directions of the trip
+// and the bounded wait for the next eligible urgent poll. This is HUD-only.
+export function footballBoostGauge(latest,you,input,now,receivedAt,rtt,drive,timing={}){
  if(latest?.phase!=='play')return null;
  const me=latest.cars.find(c=>c.id===you);if(!me)return null;
  const steer=Math.abs(clamp(input.steer||0,-1,1));
- if(!me.drifting||me.boost>0||me.overheat>0||steer<=.45||Math.abs(input.throttle||0)>.15||input.brake||Math.hypot(me.vx||0,me.vz||0)<drive.exitDriftSpeed)return me;
- const age=clamp(Math.max(0,now-receivedAt)+Math.max(0,Number.isFinite(rtt)?rtt:0),0,180)/1000;
+ const forward=(me.vx||0)*Math.sin(me.yaw||0)+(me.vz||0)*Math.cos(me.yaw||0);
+ if(!me.drifting||me.boost>0||me.overheat>0||steer<=.45||Math.abs(input.throttle||0)>.15||input.brake||forward<drive.exitDriftSpeed)return me;
+ const up=Math.max(0,Number.isFinite(rtt)?rtt:0)/2;
+ const down=Math.max(0,Number.isFinite(timing.snapshotRtt)?timing.snapshotRtt:rtt||0)/2;
+ const wait=clamp(timing.dispatchDelay||0,0,80);
+ const age=clamp(Math.max(0,now-receivedAt)+down+up+wait,0,220)/1000;
  const charge=clamp((me.charge||0)+age*(drive.chargeRate+steer*drive.steerCharge),0,100);
  return {...me,charge};
+}
+// The accelerator is especially time-sensitive (the blue zone spans just
+// five physics ticks). Only its rising edge gets the shorter send gate;
+// steering, braking, packet limits and authority stay exactly as before.
+export function footballBoostDispatchDelay(now,lastPoll,pending,rtt){
+ const gate=Math.max(0,16-(now-lastPoll));
+ return pending>=3?Math.max(gate,clamp((Number.isFinite(rtt)?rtt:0)/2,8,65)):gate;
 }

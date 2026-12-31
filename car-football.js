@@ -13,7 +13,7 @@ import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=33';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=20';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge} from './football-motion.js?v=12';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge,footballBoostDispatchDelay} from './football-motion.js?v=13';
 import {multiplayerCadence} from './online-motion.js?v=5';
 import {createPerfMeter} from './performance-tools.js?v=4';
 import {readPad} from './game-input.js';
@@ -44,7 +44,7 @@ let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||se
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19145';
+const mainVersion='19146';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -430,7 +430,8 @@ async function leaveRoom(){
 }
 $('leave').onclick=()=>{if(integrated&&!window.confirm(room?.host?'Leave the multiplayer room? This will end the room for everyone.':'Leave the multiplayer room?'))return;leaveRoom()};
 $('lobbyMainReturn').onclick=()=>{if(offlineEntry)leaveOfflineGame();else returnPressed()};
-function accept(s){
+let boostSnapshotRtt=0;
+function accept(s,sampleRtt=roundTrip){
  if(transitioning)return;syncRoomAccountRewards(s);
  if(integrated&&s?.footballProtocol!==FOOTBALL_PROTOCOL&&s?.mode==='online'&&s.phase==='lobby'){returnMainLobby(s);return}
  if(s?.footballProtocol!==FOOTBALL_PROTOCOL)throw Error('Wrong room type. Please create a Car Football room.');
@@ -448,7 +449,7 @@ function accept(s){
   if(s.match&&(!latest||s.match.tick>=latest.tick)){
    if(s.match.replay?.tick===s.match.goal?.tick&&s.match.replay?.frames?.length)cachedReplay=s.match.replay;
    if(ballSmooth&&s.match.replayPacked?.tick===s.match.goal?.tick&&cachedReplay?.tick!==s.match.goal?.tick){const clip=unpackFootballReplay(s.match.replayPacked);if(clip)cachedReplay=clip}
-   if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
+   if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();boostSnapshotRtt=sampleRtt;smoother.push(latest,lastReceiveAt)}
   }
   if(s.phase==='results'&&!resultShown&&s.match){showResults(s.match)}
   if(integrated&&s.phase==='results'&&resultShown)paintResultReturn(s);
@@ -465,7 +466,7 @@ async function request(action,data={},silent=false){
   // During play use the persistent socket's independent low-latency pose
   // polls. Lobby/results commands remain serialized by the main shell.
   const result=await(integrated&&silent&&action==='poll'&&screen==='match'&&typeof t.racePoll==='function'?t.racePoll(data):t.request(action,data));
-  roundTrip=roundTrip?roundTrip*.8+(performance.now()-sent)*.2:performance.now()-sent;
+  const measuredRtt=performance.now()-sent;roundTrip=roundTrip?roundTrip*.8+measuredRtt*.2:measuredRtt;
   if(gen!==connectionGeneration)return;
   // A valid main-lobby snapshot always wins over an in-flight football poll.
   if(integrated&&result?.footballProtocol!==FOOTBALL_PROTOCOL&&result?.mode==='online'&&result.phase==='lobby'){
@@ -474,7 +475,7 @@ async function request(action,data={},silent=false){
   if(seq<=lastReceivedSeq)return;
   lastReceivedSeq=seq;
   const recovering=errorCount>0;
-  accept(result);
+  accept(result,measuredRtt);
   if(gen!==connectionGeneration)return;
   if(['return-lobby','tournament-next'].includes(action)&&integrated){returnRequested=false;lobbyKey='';if(screen==='lobby')paintLobby();else if(screen==='results')paintResultReturn(room);connectionStatus('Still in football. Returning again is safe.')}
   if((!silent||recovering)&&screen==='lobby'&&!returnRequested)status('lobbyStatus','');
@@ -746,7 +747,9 @@ function pollFootball(){
 }
 pollFootball();
 function sendTrialInput(now,input){
- if(!ballSmooth||mode!=='online'||screen!=='match'||latest?.phase!=='play'||!transport||!room||transitioning||returnRequested||pending>=3||now-lastPoll<30||!footballInputChanged(input,lastTrialInput))return;
+ if(!ballSmooth||mode!=='online'||screen!=='match'||latest?.phase!=='play'||!transport||!room||transitioning||returnRequested||pending>=3||!footballInputChanged(input,lastTrialInput))return;
+ const release=input.throttle>.15&&(lastTrialInput?.throttle||0)<=.15&&!input.brake&&latest.cars?.find(c=>c.id===you)?.drifting;
+ if(now-lastPoll<(release?16:30))return;
  lastPoll=now;const actual=control();lastTrialInput=actual;
  request('poll',{round:room.round,replayTick:cachedReplay?.tick,compactCup:1,compactFootball:1,ballPathSince:latest.tick,compactReplay:1,input:actual},true);
 }
@@ -762,7 +765,7 @@ function loop(now){
  let rendered=mode==='solo'&&state&&!paused&&!rotationBlocked?interpolateMatchPose(soloPrevious,state,acc/STEP,state):state;
  if(ballSmooth&&mode==='online'&&screen==='match'&&!replay&&state?.phase==='play'){
   const input=control(true);sendTrialInput(now,input);rendered=localFootballFeedback.sample(rendered,latest,you,input,now,roundTrip);
-  if(now-lastBoostGauge>=16){lastBoostGauge=now;paintFootballDriftMeter(footballBoostGauge(latest,you,input,now,lastReceiveAt,roundTrip,FOOTBALL_DRIVE))}
+  if(now-lastBoostGauge>=16){lastBoostGauge=now;paintFootballDriftMeter(footballBoostGauge(latest,you,input,now,lastReceiveAt,roundTrip,FOOTBALL_DRIVE,{snapshotRtt:boostSnapshotRtt,dispatchDelay:footballBoostDispatchDelay(now,lastPoll,pending,roundTrip)}))}
  }else{localFootballFeedback.clear();lastTrialInput=null}
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.

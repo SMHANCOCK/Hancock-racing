@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge} from './football-motion.js';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge,footballBoostDispatchDelay} from './football-motion.js';
 const state=(tick,phase='play',yaw=3.1)=>({tick,phase,phaseTime:3,ball:{x:tick,z:0,rollX:tick/10,netBack:tick/100},cars:[{id:'a',x:tick,z:0,yaw,charge:tick}]});
 test('solo interpolation smooths between simulation ticks, wraps angle, never mutates state',()=>{
  const a=state(10),b=state(11,'play',-3.1),snap=captureMatchPose(a),original=JSON.stringify(b),r=interpolateMatchPose(snap,b,.5,b);
@@ -236,4 +236,35 @@ test('trial boost gauge anticipates the actual accelerator arrival without award
  }
  const car={id:'me',drifting:true,charge:45,boost:0,overheat:0,vx:0,vz:14},latest={phase:'play',cars:[car]};
  assert.equal(footballBoostGauge(latest,'me',{...gas,throttle:1},500,450,99,d),car);assert.equal(footballBoostGauge(latest,'me',{...gas,steer:0},500,450,99,d),car);assert.equal(footballBoostGauge({...latest,phase:'goal'},'me',gas,500,450,99,d),null);
+});
+
+
+test('trial meter accounts for packet-specific travel and the next eligible accelerator send',()=>{
+ const d=FOOTBALL_DRIVE,rate=d.chargeRate+d.steerCharge,car={id:'me',drifting:true,charge:51,boost:0,overheat:0,vx:0,vz:14,yaw:0};
+ const latest={phase:'play',cars:[car]},input={steer:1,throttle:0,brake:false};
+ // Snapshot travelled 35ms, the next send takes 25ms one way, and a fresh
+ // poll just sent means a 16ms gate. The player sees exactly the charge
+ // predicted for the real release tick instead of the earlier charge.
+ const wait=footballBoostDispatchDelay(1000,1000,1,50);
+ assert.equal(wait,16);
+ const actual=51+(35+25+16+15)*rate/1000;
+ const gauge=footballBoostGauge(latest,'me',input,1000,985,50,d,{snapshotRtt:70,dispatchDelay:wait});
+ assert.ok(Math.abs(gauge.charge-actual)<1e-8);
+ assert.equal(gauge.boost,0);
+ assert.equal(footballBoostDispatchDelay(1030,1000,3,100),50);
+ assert.equal(footballBoostDispatchDelay(1030,1000,1,100),0);
+ assert.equal(footballBoostGauge({...latest,cars:[{...car,vx:14,vz:0}]},'me',input,1000,985,50,d).charge,51,'lateral speed does not imply a valid forward drift');
+});
+
+test('only a confirmed drift accelerator rising edge uses the shorter dispatch gate',async()=>{
+ const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
+ const source=readFileSync('car-football.js','utf8'),urgent=source.slice(source.indexOf('function sendTrialInput('),source.indexOf('function loop(now)'));
+ const calls=[],ctx={you:'me',ballSmooth:true,mode:'online',screen:'match',latest:{phase:'play',tick:100,cars:[{id:'me',drifting:true}]},transport:{},room:{round:1},transitioning:false,returnRequested:false,pending:0,lastPoll:100,lastTrialInput:{steer:1,throttle:0},footballInputChanged,control:()=>({steer:1,throttle:1}),cachedReplay:null,request:(a,d)=>calls.push([a,d])};
+ runInNewContext(urgent,ctx);
+ ctx.sendTrialInput(115,{steer:1,throttle:1});assert.equal(calls.length,0);
+ ctx.sendTrialInput(116,{steer:1,throttle:1});assert.equal(calls.length,1);
+ ctx.sendTrialInput(133,{steer:-1,throttle:1});assert.equal(calls.length,1);
+ ctx.sendTrialInput(149,{steer:-1,throttle:1});assert.equal(calls.length,2);
+ ctx.lastTrialInput={steer:1,throttle:0};ctx.latest.cars[0].drifting=false;
+ ctx.sendTrialInput(165,{steer:1,throttle:1});assert.equal(calls.length,2,'no shorter gate outside the drift');
 });
