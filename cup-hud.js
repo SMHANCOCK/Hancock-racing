@@ -16,7 +16,7 @@ const css=`
 #hud .cupHudBadge small{display:block;color:#e4d6b8;font:800 8px/1.05 system-ui,sans-serif;letter-spacing:.07em}
 #hud .cupHudBadge b{display:block;color:#fff8e9;font:900 clamp(12px,3.1vh,16px)/1.05 system-ui,sans-serif;letter-spacing:.01em;font-variant-numeric:tabular-nums}
 html[data-hrc-page="circuit"] #hud .cupHudBadge{top:calc(var(--hrc-safe-t,env(safe-area-inset-top,0px)) + clamp(8px,2vh,21px));left:calc(var(--hrc-safe-l,env(safe-area-inset-left,0px)) + clamp(75px,9.8vw,136px))}
-html[data-hrc-page="football"] #hud .cupHudBadge{top:calc(var(--hrc-safe-t,env(safe-area-inset-top,0px)) + 5px);left:calc(var(--hrc-safe-l,env(safe-area-inset-left,0px)) + 9px)}
+html[data-hrc-page="football"] #hud .cupHudBadge{top:calc(var(--hud-top,7px) + var(--football-corner-height,32px) + 6px);left:var(--hud-side,12px)}
 html[data-hrc-page="motorway"] #hud .cupHudBadge{top:calc(100% + 6px);right:calc(var(--hm-safe-r,env(safe-area-inset-right,0px)) + var(--hm-edge,7px))}
 @media(max-height:420px){#hud .cupHudBadge img{width:25px;height:25px}#hud .cupHudBadge{gap:4px;padding:2px 5px 2px 3px}}
 @media(orientation:portrait) and (pointer:coarse){html[data-hrc-page="circuit"] #hud .cupHudBadge{display:none!important}}

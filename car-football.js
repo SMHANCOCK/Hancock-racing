@@ -1,5 +1,5 @@
 import {installCircuitTouch} from './circuit-touch.js?v=2';
-import {createCupHud} from './cup-hud.js?v=1';
+import {createCupHud} from './cup-hud.js?v=2';
 import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
@@ -8,13 +8,13 @@ import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=31';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=14';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=15';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
 import {multiplayerCadence} from './online-motion.js?v=4';
 import {createPerfMeter} from './performance-tools.js?v=1';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=23';
+import {createArena,drawScorerCar} from './car-football-render.js?v=24';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=12';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19122';
+const mainVersion='19123';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

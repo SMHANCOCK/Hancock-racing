@@ -21,6 +21,9 @@ export const STEP=1/60;
 const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEED;
 // Bots deliberately reverse more cautiously in tight ball-planning manoeuvres.
 const AI_REVERSE_SPEED=15*DRIVE_SCALE;
+// Small human-control refinement: launch a little more eagerly, but blend
+// completely back to the established acceleration before cruising speed.
+const PLAYER_LAUNCH_BONUS=.09,PLAYER_LAUNCH_TAPER=12,PLAYER_TURN_RESPONSE=1.04;
 export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:13.5,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
 export const NET_FLIGHT_SECONDS=1.1;
 const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
@@ -172,6 +175,7 @@ function drive(c,u,dt){
  c.wasGas=gas;
  let target=gas?d.speed:reverse?-reverseLimit:Math.max(0,v-d.coastDrop);
  let acceleration=gas?d.acceleration:brake?d.brakeAcceleration:d.coastAcceleration;
+ if(!c.bot&&gas&&v>=0&&c.boost<=0&&!c.drifting)acceleration*=1+PLAYER_LAUNCH_BONUS*clamp(1-v/PLAYER_LAUNCH_TAPER,0,1);
  if(c.boost>0&&!brake){target=d.boostSpeed;acceleration=d.boostAcceleration}
  if(c.drifting&&!brake&&c.boost<=0){target=Math.min(target,d.driftSpeed);acceleration=Math.max(acceleration,d.driftAcceleration)}
  if(u.brake&&!reverse)target=0;
@@ -185,11 +189,14 @@ function drive(c,u,dt){
  // not feel less responsive than turning under grip. Give the opening
  // .30s extra turn-in, then taper to a steady skid authority. Both directions
  // (including countersteer) stay proportional to input, never auto-spin on
- // release, and ordinary/reverse steering and the boost meter stay unchanged.
+ // release; reverse steering and the boost meter stay unchanged.
  // The existing bot planner was tuned around its original skid radius;
  // this is a responsiveness adjustment to player input, not AI difficulty.
  const skidTurn=c.drifting?(c.bot?.79:1.06+.14*clamp(1-c.driftHold/.30,0,1)):1;
- const turn=(.62+2.4*low)*(1-.45*high)*skidTurn;
+ // The slight extra forward steering response is for ordinary human
+ // driving only; keep reverse, skidding, boosted handling and AI unchanged.
+ const response=!c.bot&&!reverse&&v>=0&&!c.drifting&&c.boost<=0?PLAYER_TURN_RESPONSE:1;
+ const turn=(.62+2.4*low)*(1-.45*high)*skidTurn*response;
  const travelSign=Math.abs(v)>.05?Math.sign(v):reverse?-1:1;
  c.yaw=wrap(c.yaw-u.steer*turn*travelSign*dt);
  const [fx,fz]=forward(c),[sx,sz]=side(c);

@@ -211,8 +211,9 @@ test('a short player skid tap turns the nose promptly, releases cleanly and can 
   const normal=setup();setInput(normal.s,'r',{throttle:1,steer});
   for(let i=0;i<6;i++)stepMatch(normal.s);
   assert.equal(normal.c.drifting,false);
-  // Established non-skid yaw for this exact 100ms fixture is unchanged.
-  assert.ok(Math.abs(Math.abs(normal.c.yaw)-.22281823244552063)<1e-9);
+  // Ordinary human steering has only the requested small response increase.
+  const oldYaw=.22281823244552063;
+  assert.ok(Math.abs(normal.c.yaw)/oldYaw>1.035&&Math.abs(normal.c.yaw)/oldYaw<1.045);
   const {s,c}=setup();setInput(s,'r',{steer});
   for(let i=0;i<6;i++)stepMatch(s);
   const yaw=c.yaw,twist=c.driftTwist;
@@ -330,4 +331,29 @@ test('the authoritative four-human room and shared local engine choose identical
  const authority=r.snapshot('a').match;
  assert.deepEqual(authority,matchSnapshot(local));
  for(const key of keys)assert.deepEqual(r.snapshot(key).match,authority);
+});
+
+test('human launch is fractionally quicker, tapering away before cruising; boost and reverse are unchanged',()=>{
+ function setup(vz=0){
+  const s=play(),c=s.cars[0];c.x=0;c.z=-23;c.yaw=0;c.vx=0;c.vz=vz;
+  s.ball.x=-20;s.cars[1].x=20;return {s,c};
+ }
+ const {s,c}=setup();setInput(s,'r',{throttle:1});stepMatch(s);
+ assert.ok(Math.abs(c.vz/(FOOTBALL_DRIVE.acceleration*STEP)-1.09)<1e-10);
+ for(let i=1;i<30;i++)stepMatch(s);
+ // 0.5s straight-line launch was 8.237m/s: a modest, tapered gain.
+ assert.ok(c.vz>8.65&&c.vz<8.78);
+ for(let i=30;i<120;i++)stepMatch(s);
+ assert.equal(c.vz,FOOTBALL_DRIVE.speed);
+
+ for(const initial of [12,20]){
+  const ordinary=setup(initial);setInput(ordinary.s,'r',{throttle:1});stepMatch(ordinary.s);
+  assert.ok(Math.abs(ordinary.c.vz-initial-FOOTBALL_DRIVE.acceleration*STEP)<1e-10);
+ }
+ const boost=setup(8);boost.c.boost=FOOTBALL_DRIVE.boostSeconds;
+ setInput(boost.s,'r',{throttle:1});stepMatch(boost.s);
+ assert.ok(Math.abs(boost.c.vz-8-FOOTBALL_DRIVE.boostAcceleration*STEP)<1e-10);
+ assert.ok(Math.abs(boost.c.boost-(FOOTBALL_DRIVE.boostSeconds-STEP))<1e-10);
+ const rev=setup();setInput(rev.s,'r',{throttle:-1});stepMatch(rev.s);
+ assert.ok(Math.abs(rev.c.vz+FOOTBALL_DRIVE.brakeAcceleration*STEP)<1e-10);
 });

@@ -501,3 +501,38 @@ body.football-playing #driveControls [data-drive]{-webkit-appearance:none;appear
  #lobby .teamPanel header:has(.teamCaptainColours:not([hidden]))>button[data-team]{grid-column:2;grid-row:1}
  #lobby .teamPanel header:has(.teamCaptainColours:not([hidden])) .teamCaptainColours{grid-column:1/-1;grid-row:2;justify-content:flex-start}
 }
+
+/* Keep navigation pinned to the top corners rather than floating alongside
+   the scoreboard. The centre scoreboard remains beneath the Hancock crest;
+   gameplay controls and the field/radar stay in their established positions. */
+html[data-hrc-page="football"] #hud{
+ --hud-top:max(7px,env(safe-area-inset-top),var(--hrc-safe-t,0px));
+ --hud-side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right),var(--hrc-safe-l,0px),var(--hrc-safe-r,0px));
+ --football-crest-height:clamp(32px,10.5vh,91px);
+ --football-score-height:clamp(41px,8.7vh,73px);
+ --football-score-gap:5px;
+ --football-corner-height:clamp(32px,6.7vh,54px);
+}
+html[data-hrc-page="football"] #hud .matchHud{
+ top:var(--hud-top);left:var(--hud-side);right:var(--hud-side);
+ align-items:flex-start;min-height:var(--football-corner-height);
+}
+html[data-hrc-page="football"] #hud .matchHud .scoreboard{
+ top:calc(var(--football-crest-height) + var(--football-score-gap));
+ height:var(--football-score-height);
+}
+html[data-hrc-page="football"] #hud .matchHud button{
+ min-height:var(--football-corner-height);position:relative;z-index:1;
+}
+html[data-hrc-page="football"] #hud .matchInfo,
+html[data-hrc-page="football"] #hud #minimap,
+html[data-hrc-page="football"] #hud #ballArrow,
+html[data-hrc-page="football"] #hud .replayTag{
+ top:calc(var(--hud-top) + var(--football-crest-height) + var(--football-score-height) + 13px);
+}
+@media(orientation:landscape) and (max-height:470px){
+ html[data-hrc-page="football"] #hud{
+  --football-score-height:clamp(39px,11vh,54px);
+  --football-score-gap:3px;
+ }
+}
