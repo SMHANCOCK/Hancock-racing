@@ -1,6 +1,6 @@
 // Secret models remain in the shared mesh roster for authorised remote
 // competitors. Only a local chooser / favourite is gated by account awards.
-import {currentAccount} from './account-client.js?v=6';
+import {currentAccount} from './account-client.js?v=7';
 export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10',f40:'circuit-gp-wins-10',skyline:'motorway-overtakes-100',modely:'circuit-launch-boosts-20'});
 export function canSelectVehicle(id,account=currentAccount()){
  return !Object.hasOwn(SECRET_VEHICLES,id)||account?.unlocks?.includes(SECRET_VEHICLES[id])===true;
@@ -80,7 +80,7 @@ export function createFootballWinProgress({load,identity,now=Date.now,ttl=15000}
  return {value,refresh};
 }
 const footballWinProgress=createFootballWinProgress({
- load:()=>import('./account-career.js?v=10').then(m=>m.fetchCareerRecords()),
+ load:()=>import('./account-career.js?v=11').then(m=>m.fetchCareerRecords()),
  identity:currentAccount
 });
 const tileProgressRequests=new WeakMap();

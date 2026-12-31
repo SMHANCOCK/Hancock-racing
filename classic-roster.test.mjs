@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const THREE=await import(process.env.THREE_MODULE||'./three.module.js');
@@ -8,7 +9,7 @@ import {sampleSharedTraffic} from './motorway-shared.js';
 const specs={
  mx5:{color:'#c42128',length:3.98,width:1.68,wb:2.27,height:1.22,details:['#080c0e','#f0c579','#b32635','#bfc8ca','#435b65']},
  mini:{color:'#e5d9b9',length:3.05,width:1.41,wb:2.04,height:1.38,details:['#d2d6d0','#dce0db','#c88447','#d5d9d3','#a72c35']},
- clio:{color:'#1e3e63',length:3.71,width:1.64,wb:2.47,height:1.42,details:['#e5dbc0','#d5dddc','#b79b50','#dac16f','#a82732']}
+ clio:{color:'#1e3e63',length:3.712,width:1.64,wb:2.47,height:1.42,details:['#e5dbc0','#d5dddc','#b79b50','#dac16f','#a82732']}
 };
 const reflect=(p,m=false)=>p.map(([x,y,z])=>[x,y,m?-z:z].map(n=>Math.abs(n)<1e-8?'0.00000000':n.toFixed(8)).join(',')).sort().join(';');
 assert.equal(VEHICLE_ROSTER.length,31);
@@ -28,7 +29,7 @@ for(const [id,d] of Object.entries(specs)){
  }
  const centers=[...new Set(f.filter(q=>q.group).map(q=>q.group.center[0]))].sort((a,b)=>a-b);assert.deepEqual(centers,[-d.wb/2,d.wb/2]);
  assert.equal(new Set(f.filter(q=>q.group).map(q=>JSON.stringify(q.group.center))).size,4);
- const model=createVehicleVisual(THREE,id),s=model.geometry.boundingBox.getSize(new THREE.Vector3());
+ const model=createVehicleVisual(THREE,id),s=model.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale(id));
  assert.ok(s.x>d.width*.80&&s.x<d.width*.89+.35,id+' width '+s.x);
  assert.ok(s.z>d.length*.86&&s.z<d.length*.89+.16,id+' length '+s.z);
  assert.ok(s.y>(d.height-.09)*.89&&s.y<(d.height+.10)*.89,id+' height '+s.y);
@@ -68,5 +69,5 @@ for(const side of [-1,1]){
  assert.ok(rearPts.some(([x,y])=>x>-.46&&y>1.28),'rear quarter glass reaches the B-pillar');
 }
 const road=readFileSync('motorway-mayhem.html','utf8');for(const id of Object.keys(specs))assert.match(road,new RegExp("const garageRoadModels=\\[[^\\]]*'"+id+"'"));
-for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=41'));
+for(const page of ['index.html','motorway-mayhem.html'])assert.ok(readFileSync(page,'utf8').includes('vehicle-roster.js?v=42'));
 console.log('All three revised models share the existing garage and traffic roster.');

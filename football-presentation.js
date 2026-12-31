@@ -1,6 +1,6 @@
 // Open team lineups for the shared results and champion screens. The roster
 // canvases are rendered only on a result/lobby change, never in gameplay RAF.
-import {worldCupFlag} from './world-cup-ui.js?v=4';
+import {worldCupFlag} from './world-cup-ui.js?v=5';
 import {WORLD_CUP_COLOURS,nationName} from './online-relay/world-cup.js';
 const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 export function teamInk(hex){
@@ -18,7 +18,7 @@ function driver(p,kit,side,opts,stats=true){
  const el=element('div','fpDriver'),canvas=element('canvas','fpCar');
  canvas.width=500;canvas.height=255;canvas.setAttribute('aria-label',(p.name||'Driver')+' car');
  const paint=p.color||opts.teamPaint(side),number=p.number??(p.captain?1:2);
- opts.drawCar(canvas,p.car,side,paint,opts.mirror??(side==='red'?-.99:.99),1,{teamLivery:true,color:paint,number,teamKitId:kit});
+ opts.drawCar(canvas,p.car,side,paint,opts.mirror??(side==='red'?-.99:.99),1,{teamLivery:true,color:paint,number,teamKitId:kit,relativeScale:true});
  const who=(p.name||'Driver')+(p.id===opts.you?' (YOU)':'');
  el.append(canvas,element('b','fpNumber','#'+number),element('strong','fpDriverName',who),element('small','fpVehicle',opts.vehicleName(p.car)));
  if(stats){

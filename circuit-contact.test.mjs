@@ -1,3 +1,4 @@
+import {vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CIRCUIT_DIMS,circuitOverlap,sweptCircuitContact,circuitPairContact,applyCircuitVelocity,separateCircuitRender,currentCircuitPose,consumeCircuitContacts} from './circuit-contact.js';
@@ -9,8 +10,8 @@ test('collision dimensions correspond to actual circuit models',()=>{
   if(car==='original')continue;
   const pts=rawVehicleFaces(car).flatMap(f=>f.p);
   const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[2]);
-  assert.ok(Math.abs(l-(Math.max(...xs)-Math.min(...xs))*.89)<.025,car+' length');
-  assert.ok(Math.abs(w-(Math.max(...zs)-Math.min(...zs))*.89)<.025,car+' width');
+  assert.ok(Math.abs(l-(Math.max(...xs)-Math.min(...xs))*vehicleWorldScale(car))<.025,car+' length');
+  assert.ok(Math.abs(w-(Math.max(...zs)-Math.min(...zs))*vehicleWorldScale(car))<.025,car+' width');
  }
 });
 test('side shunt separates both cars, victim is displaced, instigator pays speed',()=>{

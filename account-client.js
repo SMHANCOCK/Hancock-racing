@@ -123,7 +123,7 @@ async function flushOfflineLaunches(){
 }
 export function submitOfflineCircuitLaunch({eventId,track,pressOffsetMs,heldAtGreen}={}){
  const id=currentAccount()?.id;
- if(!id||typeof eventId!=='string'||eventId.length<8||!['sunset','london','cliff'].includes(track)||!Number.isFinite(pressOffsetMs)||pressOffsetMs< -600||pressOffsetMs>=0||heldAtGreen!==true)return Promise.resolve(null);
+ if(!id||typeof eventId!=='string'||eventId.length<8||!['sunset','london','cliff','topgear'].includes(track)||!Number.isFinite(pressOffsetMs)||pressOffsetMs< -600||pressOffsetMs>=0||heldAtGreen!==true)return Promise.resolve(null);
  if(!launchQueue.some(x=>x.id===id&&x.proof?.eventId===eventId)){
   launchQueue.push({id,proof:{eventId,track,pressOffsetMs,heldAtGreen}});if(launchQueue.length>100)launchQueue.shift();storeLaunchQueue();
  }

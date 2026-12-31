@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,MOTORWAY_VEHICLES,vehicleInfo,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
 import {FOOTBALL_TEN_SKIN} from './champion-livery.js?v=6';
@@ -10,7 +11,7 @@ test('1967 Shelby dimensions, original striped mesh and independent four wheels'
  assert.equal(group.length,4);assert.ok(Math.abs(Math.max(...group.map(w=>w[0]))-Math.min(...group.map(w=>w[0]))-2.7432)<1e-6);
  assert.ok(f.some(f=>f.c==='#eeeade')&&f.some(f=>f.c===v.color));
  assert.ok(f.filter(f=>f.c==='#b72a2d').length>=12);
- const car=createVehicleVisual(THREE,id,v.color,{}, {animateWheels:true});const size=car.geometry.boundingBox.getSize(new THREE.Vector3());assert.ok(car.userData.triangleCount<8500&&car.userData.triangleCount>6000);
+ const car=createVehicleVisual(THREE,id,v.color,{}, {animateWheels:true});const size=car.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale(id));assert.ok(car.userData.triangleCount<8500&&car.userData.triangleCount>6000);
  assert.ok(Math.abs(size.x-1.618690)<.002&&Math.abs(size.y-1.166790)<.002&&Math.abs(size.z-4.284353)<.002);assert.equal(new Set(car.geometry.getAttribute('hrcWheelIndex').array).size,5)
 });
 test('repaint, stripes preserved on Number Ten, overridden for football and gold',()=>{

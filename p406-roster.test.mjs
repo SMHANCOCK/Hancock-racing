@@ -8,7 +8,7 @@ import {sampleSharedTraffic} from './motorway-shared.js';
 
 const car=vehicleInfo('p406'),repaint='#bfc5c9';
 assert.equal(car.name,'Peugeot 406 Coupé');
-assert.equal(car.color,'#4d8eaf');assert.equal(car.length,4.62);
+assert.equal(car.color,'#4d8eaf');assert.equal(car.length,4.615);
 assert.equal(VEHICLE_ROSTER.filter(v=>v.id==='p406').length,1);
 const f=rawVehicleFaces('p406'),r=rawVehicleFaces('p406',repaint);
 assert.ok(f.length>2500);assert.equal(f.length,r.length);

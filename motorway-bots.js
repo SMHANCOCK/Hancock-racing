@@ -1,3 +1,4 @@
+import {ROAD_COLLISION_DIMS,roadCollisionDims} from './vehicle-scale.js?v=2';
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
 import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=12';
@@ -10,16 +11,15 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function roadExtra(s){const t=part(s),shoulder=2.85*Math.min(smooth((t-180)/85),smooth((940-t)/75)),edge=-ROAD-shoulder,center=sharedRampCenter(s),connected=((t>=40&&t<465)||(t>=625&&t<1470))&&center+LANE*.5>=edge-.12;return shoulder+(connected?Math.max(0,edge-(center-LANE*.5)):0)}
 function onPavedRoad(r){return !r.stationary&&Math.abs(r.x)<=ROAD+roadExtra(r.s)}
 const closingAhead=(s,l)=>l===0&&[0,28,55,90].some(d=>closes(s+d));
-const lengthByModel={gt40:4.1783,shelbygt500:4.74,enzo:4.702,chiron:4.544,mclarenf1:4.287,veyron:4.462,porsche911:4.147,countach:4.14,etype:4.463,db9:4.697,modely:4.79,mini:3.05,fiesta:3.95,focus:4.35,estate:4.8,sport:4.55,zx:4.07,clio:3.75,synergy:4.45,galaxy:4.65,p406:4.6,mx5:3.95,mr2:4.17,tiguan:4.5,midget:3.5,a1:3.973};
 export const MOTORWAY_BOT_PROFILES=Object.freeze([
  {id:'ai-riley',name:'RILEY · AI',car:'clio',color:'#457dcb',lane:1,s:18,pace:62.0,reaction:.13,look:142,aggression:.64},
  {id:'ai-morgan',name:'MORGAN · AI',car:'p406',color:'#a82939',lane:2,s:8,pace:64.0,reaction:.12,look:132,aggression:.95},
  {id:'ai-casey',name:'CASEY · AI',car:'mx5',color:'#21845e',lane:0,s:12,pace:60.5,reaction:.15,look:150,aggression:.43}
 ]);
 export function createMotorwayBots(){
- return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:1.88,length:lengthByModel[p.car]||4.3,points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,laneHoldUntil:0,bump:0,stun:0,attackUntil:3.2,targetSpeed:0,pedal:"gas",pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
+ return MOTORWAY_BOT_PROFILES.map(p=>({...p,x:LANES[p.lane],speed:45.6,steer:0,width:roadCollisionDims(p.car)[0],length:roadCollisionDims(p.car)[1],points:0,passed:0,seen:new Set(),out:false,finish:null,draftStrength:0,draftHold:0,decision:0,laneHoldUntil:0,bump:0,stun:0,attackUntil:3.2,targetSpeed:0,pedal:"gas",pressureAt:4.3+p.reaction*3,maneuver:"cruise"}));
 }
-function dimensions(v){return [v.type==='lorry'?2.45:v.type==='van'?2.06:1.88,v.type==='lorry'?10.8:v.type==='van'?5.1:lengthByModel[v.modelId]||4.3]}
+function dimensions(v){return ROAD_COLLISION_DIMS[v.modelId]||[v.type==='lorry'?2.45:v.type==='van'?2.06:1.88,v.type==='lorry'?10.8:v.type==='van'?5.1:4.3]}
 export function motorwayOfflineLeader(racers){
  const active=racers.filter(r=>!r.out&&Number.isFinite(r.s)).sort((a,b)=>b.s-a.s);
  return active.length>=2&&active[0].s-active[1].s>.5?active[0].id:null;

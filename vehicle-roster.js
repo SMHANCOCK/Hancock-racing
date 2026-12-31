@@ -1,3 +1,4 @@
+import {vehicleWorldScale,ROAD_VEHICLE_SPECS} from './vehicle-scale.js?v=2';
 import {isFreeVehicleSkin,freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
 import {CHAMPION_GOLD,CHAMPION_SKIN,FOOTBALL_TEN_SKIN,MR_BEAN_SKIN,MR_BEAN_YELLOW,MR_BEAN_BONNET,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BUILD_PAINT,applyOnlineChampionLivery,validSkin,footballKitPaint,applyChampionStripes,applyNumberTenRoundels} from './champion-livery.js?v=6';
 import {applyFootballTeamLivery,footballNumber,footballKitStyle,ENGLAND_BUILD_PAINT} from './football-team-livery.js?v=3';
@@ -6312,7 +6313,7 @@ if(d.style==='mr2'){box(-L*.43,.94,0,.24,.047,w*1.78,paint);for(let s of [-1,1])
 
 export const VEHICLE_ROSTER=Object.freeze([
  {id:'original',name:'Original Racing Kart',color:'#ff5a3c',thumb:null,description:'The existing Hancock Racing Co. kart.'},
- ...defs.map((d,i)=>({id:d.style,name:d.n,color:d.col,thumb:thumbs[i],description:d.d,length:d.len})).sort((a,b)=>Number(['aygo','impreza'].includes(a.id))-Number(['aygo','impreza'].includes(b.id)))
+ ...defs.map((d,i)=>({id:d.style,name:d.n,color:d.col,thumb:thumbs[i],description:d.d,length:ROAD_VEHICLE_SPECS[d.style]?.[0]??d.len})).sort((a,b)=>Number(['aygo','impreza'].includes(a.id))-Number(['aygo','impreza'].includes(b.id)))
 ]);
 export const MOTORWAY_VEHICLES=Object.freeze(VEHICLE_ROSTER.filter(v=>v.id!=='original'));
 export function vehicleInfo(id){return VEHICLE_ROSTER.find(d=>d.id===id)||VEHICLE_ROSTER[0]}
@@ -6330,7 +6331,7 @@ export function rawVehicleFaces(id,colour,livery){
 export function createVehicleVisual(THREE,id,colour,livery,{animateWheels=false}={}){
  const faces=rawVehicleFaces(id,colour,livery);if(!faces.length)return null;
  const paintFinish=livery?.teamLivery||(id==='mini'&&livery?.skin==='mini-rally-26'||id==='porsche911'&&livery?.skin==='porsche-carrera-green')?'standard':livery?.skin===ONLINE_CHAMPION_SKIN?'gold':validPaintFinish(livery?.paintFinish)==='gold'?'gold':validPaintFinish(livery?.paintFinish)==='metallic'||factorySilverFinish(id,colour,livery)?'metallic':'standard';
- const pos=[],colors=[],paintMask=[],wheelIndices=[],metallic=paintFinish!=='standard',scale=.89,blueprint=animateWheels?wheelBlueprintGroups(faces,scale):null;
+ const pos=[],colors=[],paintMask=[],wheelIndices=[],metallic=paintFinish!=='standard',scale=vehicleWorldScale(id),blueprint=animateWheels?wheelBlueprintGroups(faces,scale):null;
  for(const f of faces){
   if(!f.p||f.p.length<3||typeof f.c!=='string')continue;
   const col=new THREE.Color(f.c);

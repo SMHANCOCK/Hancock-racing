@@ -71,7 +71,7 @@
  font:800 clamp(9px,min(1vw,2vh),14px)/1.2 system-ui,sans-serif;letter-spacing:.08em;
 }
 #menu:not(.finished) #mapMenu .mapHeritageFooter{padding:clamp(5px,1vh,12px) clamp(8px,1.2vw,18px);background:#f2eee4;border:1px solid var(--ht-line);border-radius:5px;}
-#menu:not(.finished) #mapMenu .mapGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:var(--ht-gap);padding:0!important;align-items:stretch}
+#menu:not(.finished) #mapMenu .mapGrid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:var(--ht-gap);padding:0!important;align-items:stretch}
 #menu:not(.finished) #mapMenu .mapCard{
  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:clamp(3px,1vh,8px);
  width:100%!important;min-width:0;grid-column:auto!important;justify-self:stretch!important;
@@ -85,6 +85,7 @@
 #menu:not(.finished) #mapMenu .mapArt::after{content:'01';position:absolute;top:8px;left:8px;background:#242529e0;border-radius:4px;color:#fff;padding:5px 9px;font:700 clamp(10px,2vh,14px)/1 system-ui,sans-serif;}
 #menu:not(.finished) #mapMenu #chooseLondon .mapArt::after{content:'02'}
 #menu:not(.finished) #mapMenu #chooseCliff .mapArt::after{content:'03'}
+#menu:not(.finished) #mapMenu #chooseTopgear .mapArt::after{content:'04'}
 #menu:not(.finished) #mapMenu .mapName{
  color:var(--ht-ink)!important;font:italic 700 clamp(20px,min(2.6vw,5vh),36px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif!important;letter-spacing:0;text-shadow:none!important;
  white-space:normal;margin:clamp(3px,.6vh,7px) clamp(5px,.8vw,12px) 0;

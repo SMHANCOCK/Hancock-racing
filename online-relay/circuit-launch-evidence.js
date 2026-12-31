@@ -1,7 +1,7 @@
 // Launch timing is checked against the room's own clock, never a client green time.
 export const LAUNCH_WINDOW_MS=600;
 export const validLaunchOffset=x=>Number.isFinite(x)&&x>=-LAUNCH_WINDOW_MS&&x<0;
-export const validCircuitTrack=x=>['sunset','london','cliff'].includes(x);
+export const validCircuitTrack=x=>['sunset','london','cliff','topgear'].includes(x);
 // A client clock estimate can be off by 100 ms; allow 500 ms transit. Require
 // released baseline, an independently observed press, and no later release.
 // This validates reported controls, not physical hardware authenticity.

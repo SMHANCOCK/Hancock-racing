@@ -51,7 +51,7 @@ function carCanvas(p,n,team,index,drawCar){
  if(drawCar&&paint){
   const saved=cache.get(key);
   if(saved)canvas.getContext('2d').drawImage(saved,0,0);
-  else{drawCar(canvas,car,team,paint,team==='red'?-.99:.99,1,{teamLivery:true,teamKitId:n,number,color:paint});const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);cache.set(key,copy);if(cache.size>48)cache.delete(cache.keys().next().value)}
+  else{drawCar(canvas,car,team,paint,team==='red'?-.99:.99,1,{teamLivery:true,teamKitId:n,number,color:paint,relativeScale:true});const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);cache.set(key,copy);if(cache.size>48)cache.delete(cache.keys().next().value)}
  }return canvas;
 }
 export function renderWorldCupLineup(root,s,{players=[],teamColours={},you,drawCar,vehicleName=id=>id,onReady,onBack,onKickoff,canKickoff=false,online=false,duration=180}={}){

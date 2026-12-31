@@ -58,7 +58,7 @@ test('all online modes accept A1 and block starting with obsolete clients',()=>{
  for(const version of [8,9]){
   const r=soccer(version);for(const k of ['h','g'])r.act(k,'ready',{ready:true});
   if(version===8)assert.throws(()=>r.act('h','start'),/latest game link.*Audi A1/);
-  else{r.act('h','start');assert.equal(r.match.cars[0].car,id);assert.equal(r.match.cars[0].hl,1.82)}
+  else{r.act('h','start');assert.equal(r.match.cars[0].car,id);assert.equal(r.match.cars[0].hl,MOTORWAY_COLLISION_DIMS[id][1]/2)}
  }
  assert.ok(createMatch(makeTeams([{id:'a',car:id,team:'red'}],1),{teamSize:1}).cars.some(c=>c.car===id));
  for(const page of ['index.html','motorway-mayhem.html','football-garage-badges.js']){

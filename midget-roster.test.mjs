@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,MOTORWAY_VEHICLES,vehicleInfo,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
 const car=vehicleInfo('midget'),repaint='#3e7298';
-assert.equal(car.name,'MG Midget 1500');assert.equal(car.color,'#e84b16');assert.equal(car.length,3.48);
+assert.equal(car.name,'MG Midget 1500');assert.equal(car.color,'#e84b16');assert.equal(car.length,3.6);
 assert.equal(VEHICLE_ROSTER.filter(v=>v.id==='midget').length,1);assert.equal(MOTORWAY_VEHICLES.filter(v=>v.id==='midget').length,1);
 assert.match(car.thumb,/^data:image\/svg\+xml,/);
 const f=rawVehicleFaces('midget'),r=rawVehicleFaces('midget',repaint);

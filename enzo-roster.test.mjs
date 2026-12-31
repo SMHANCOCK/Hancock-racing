@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
@@ -10,7 +11,7 @@ test('2002 Ferrari Enzo original owner-manual geometry and 3D budget',()=>{
  const ax=[...new Set(groups.map(p=>p.center[0]))].sort((a,b)=>a-b);
  assert.ok(Math.abs(ax[1]-ax[0]-2.650)<.0001);const y=Math.max(...f.flatMap(p=>p.p.map(q=>q[1])));assert.ok(Math.abs(y-1.147)<.0001);
  const m=createVehicleVisual(THREE,'enzo',undefined,{}, {animateWheels:true});assert.ok(m.userData.triangleCount>=8000&&m.userData.triangleCount<=8500);
- const b=m.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();assert.ok(Math.abs(b[0]-1.81026)<.002);assert.ok(Math.abs(b[2]-4.27645)<.002);
+ const b=m.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale('enzo')).toArray();assert.ok(Math.abs(b[0]-1.81026)<.002);assert.ok(Math.abs(b[2]-4.27645)<.002);
  assert.ok(Object.keys(m.geometry.attributes).some(k=>/wheel/i.test(k)));
 });
 test('Enzo repaint, sculpted grilles, wheels and reward/team liveries retain native details',()=>{

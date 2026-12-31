@@ -1,3 +1,4 @@
+import {vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
@@ -10,7 +11,7 @@ test('1973 Carrera RS longhood blueprint proportions, ducktail and working anima
  const groups=[...new Set(a.filter(f=>f.group).map(f=>f.group))]; assert.equal(groups.length,4);
  const centers=[...new Set(groups.map(g=>g.center[0]))].sort((a,b)=>a-b);assert.ok(Math.abs(centers[1]-centers[0]-2.271)<1e-8);
  const m=createVehicleVisual(THREE,v.id,v.color,{}, {animateWheels:true}),sz=m.geometry.boundingBox.getSize(new THREE.Vector3());
- assert.ok(m.userData.triangleCount<8500);assert.ok(Math.abs(sz.y/.89-1.32)<.001);assert.ok(Math.abs(sz.z/.89-4.147)<.09);
+ assert.ok(m.userData.triangleCount<8500);assert.ok(Math.abs(sz.y/vehicleWorldScale(v.id)-1.32)<.001);assert.ok(Math.abs(sz.z/vehicleWorldScale(v.id)-4.147)<.09);
  assert.ok(a.filter(f=>f.c==='#394d55').length>20);assert.ok(a.filter(f=>f.c==='#b32528').length>10);
  assert.ok(a.filter(f=>f.c===v.color&&f.p.some(p=>p[0]<-1.65&&p[1]>.9)).length>10);
 });

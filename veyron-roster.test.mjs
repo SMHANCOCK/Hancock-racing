@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,MOTORWAY_VEHICLES,vehicleInfo,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
 const id='veyron',v=vehicleInfo(id);
@@ -9,7 +10,7 @@ test('manufacturer 2005 Veyron proportions, original two-tone mesh and four anim
  assert.equal(group.length,4);assert.ok(Math.abs(Math.max(...group.map(w=>w[0]))-Math.min(...group.map(w=>w[0]))-2.710)<1e-6);
  assert.ok(f.some(f=>f.c==='#121419')&&f.some(f=>f.c===v.color));assert.ok(f.filter(f=>f.c==='#c92235').length>=60,'four tail lamps');
  assert.ok(f.filter(f=>f.c==='#c9d0d4').length>20,'chrome horseshoe grille');assert.ok(f.filter(f=>f.c==='#d4d9db').length>5,'paired engine scoops');
- const car=createVehicleVisual(THREE,id,v.color,{}, {animateWheels:true}),size=car.geometry.boundingBox.getSize(new THREE.Vector3());
+ const car=createVehicleVisual(THREE,id,v.color,{}, {animateWheels:true}),size=car.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale(id));
  assert.ok(car.userData.triangleCount<8500&&car.userData.triangleCount>6500);assert.ok(Math.abs(size.x-1.812040)<.002&&Math.abs(size.y-1.069829)<.002&&Math.abs(size.z-4.065399)<.002);
  assert.equal(new Set(car.geometry.getAttribute('hrcWheelIndex').array).size,5);
 });

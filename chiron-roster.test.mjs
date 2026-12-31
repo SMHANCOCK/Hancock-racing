@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,rawVehicleFaces,createVehicleVisual} from './vehicle-roster.js';
@@ -9,7 +10,7 @@ assert.ok(r.every(f=>f.p.length>=3&&f.p.every(p=>p.every(Number.isFinite))));
 const groups=[...new Set(r.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
 assert.equal(groups.length,4);
 assert.ok(Math.abs(Math.max(...groups.map(g=>g[0]))-Math.min(...groups.map(g=>g[0]))-2.711)<1e-7);
-const m=createVehicleVisual(THREE,id,undefined,undefined,{animateWheels:true}),bounds=m.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
+const m=createVehicleVisual(THREE,id,undefined,undefined,{animateWheels:true}),bounds=m.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale(id)).toArray();
 assert.ok(m.userData.triangleCount<=8500&&m.userData.triangleCount>=6500);
 for(let i=0;i<3;i++)assert.ok(Math.abs(bounds[i]-[1.97936,1.09507,4.13773][i])<.002);
 assert.ok(m.geometry.getAttribute('hrcWheelIndex'));

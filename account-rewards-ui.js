@@ -1,5 +1,5 @@
 import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {currentAccount,refreshAccount,syncMotorwayProgress,syncCircuitLaunchProgress} from './account-client.js?v=6';
+import {currentAccount,refreshAccount,syncMotorwayProgress,syncCircuitLaunchProgress} from './account-client.js?v=7';
 
 export const REWARD_DETAILS=Object.freeze({
  'sunset-cup':{name:'Sunset',description:'Won the Sunset Cup',preview:'sunset'},

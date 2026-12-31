@@ -1,3 +1,4 @@
+import {ROAD_MAX_LENGTH,ROAD_WORLD_SCALE} from './vehicle-scale.js?v=2';
 import {createPodiumSunset,addPodiumGroundConfetti,GOLD_CONFETTI_TONES} from './cup-podium-sunset.js?v=2';
 // Sunset Cup awards ceremony. Everything here is lazy and scoped to its open dialog.
 export function podiumPositions(awards){
@@ -64,7 +65,7 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   world.append(row);
  }
  try{
-  const [T,{createVehicleVisual,vehicleInfo},{addKartNumberTen,footballKitPaint,footballKitStyle,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BODY,addKartOnlineChampion},{addKartFootballKit},{configureMetallicMaterial}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),import('./vehicle-roster.js?v=41'),import('./champion-livery.js?v=6'),import('./football-team-livery.js?v=3'),import('./metallic-paint.js?v=4')]);if(closed||!visible()){dispose();return dispose}
+  const [T,{createVehicleVisual,vehicleInfo},{addKartNumberTen,footballKitPaint,footballKitStyle,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BODY,addKartOnlineChampion},{addKartFootballKit},{configureMetallicMaterial}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),import('./vehicle-roster.js?v=42'),import('./champion-livery.js?v=6'),import('./football-team-livery.js?v=3'),import('./metallic-paint.js?v=4')]);if(closed||!visible()){dispose();return dispose}
   renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.6,devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
   world.replaceChildren(renderer.domElement);scene=new T.Scene();scene.background=new T.Color('#e2ac83');scene.fog=new T.Fog('#dba381',65,120);
   const camera=new T.PerspectiveCamera(42,1,.1,360);
@@ -82,7 +83,7 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
    mesh(new T.CylinderGeometry(2.45,2.55,y,40),metal,x,y/2+.2,0);mesh(new T.CylinderGeometry(2.57,2.57,.16,40),dark,x,.29,0);mesh(new T.CylinderGeometry(2.48,2.48,.15,40),stone,x,y+.2,0);
    const n=document.createElement('canvas');n.width=n.height=128;const c=n.getContext('2d');c.fillStyle='#292721';c.fillRect(0,0,128,128);c.font='900 88px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff0c9';c.fillText(String(p.rank),64,69);const tex=new T.CanvasTexture(n);mesh(new T.PlaneGeometry(.84,.84),new T.MeshBasicMaterial({map:tex}),x,.2+y*.55,2.61);
    const v=p.vehicle||preview?.fallback?.(p.id),model=v?.car==='original'?kart(v):v?.car?createVehicleVisual(T,v.car,v.color||vehicleInfo(v.car).color,v):null;
-   if(model){const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),factor=4.0/Math.max(size.x,size.z,1);model.scale.setScalar(factor);model.position.set(x,y+.3-bounds.min.y*factor,0);model.rotation.y=.12;scene.add(model)}
+   if(model){const bounds=new T.Box3().setFromObject(model),factor=4.0/(ROAD_MAX_LENGTH*ROAD_WORLD_SCALE);model.scale.setScalar(factor);model.position.set(x,y+.3-bounds.min.y*factor,0);model.rotation.y=.12;scene.add(model)}
    const label=make('div','cupPodiumLabel');label.append(make('strong','',p.name+(p.id===you?' (YOU)':'')),make('small','',p.label+' · '+p.points+' PTS'));labels.append(label);markers.push({label,pos:new T.Vector3(x,y+2.55,0)});
   }
   // Original gold cup sculpture, behind rather than obscuring the winning cars.

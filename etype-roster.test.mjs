@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
@@ -14,7 +15,7 @@ test('1961 E-Type 3.8 FHC is an original period body with registered wheelbase a
  const maxY=Math.max(...f.flatMap(p=>p.p.map(a=>a[1])));assert.equal(maxY,1.227);
  const visual=createVehicleVisual(THREE,'etype',undefined,{}, {animateWheels:true});
  assert.ok(visual.userData.triangleCount>=7000&&visual.userData.triangleCount<=8500);
- const box=visual.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
+ const box=visual.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale('etype')).toArray();
  assert.ok(Math.abs(box[0]-1.47384)<.002);assert.ok(Math.abs(box[2]-4.04718)<.002);
  assert.ok(visual.geometry.attributes.hrcWheelIndex||visual.geometry.attributes.wheelIndex||Object.keys(visual.geometry.attributes).some(k=>/wheel/i.test(k)));
 });

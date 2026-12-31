@@ -1,3 +1,4 @@
+import {ROAD_WORLD_SCALE,vehicleWorldScale} from './vehicle-scale.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from './three.module.js';
@@ -14,7 +15,7 @@ assert.equal(groups.length,4);
 assert.equal(Math.max(...groups.map(p=>p[0]))-Math.min(...groups.map(p=>p[0])),2.74);
 const v=createVehicleVisual(THREE,id,info.color,{},{animateWheels:true});
 assert.ok(v.userData.triangleCount>=6000&&v.userData.triangleCount<=8500);
-const bounds=v.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
+const bounds=v.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(ROAD_WORLD_SCALE/vehicleWorldScale(id)).toArray();
 for(let i=0;i<3;i++)assert.ok(Math.abs(bounds[i]-[1.82450,1.14098,4.23473][i])<.002);
 assert.ok(v.geometry.getAttribute('hrcWheelIndex'));
 assert.ok(raw.some(f=>f.c==='#36515e'&&f.p.every(p=>p[1]>.9)),'actual shaped side glazing');

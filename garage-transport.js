@@ -6,7 +6,7 @@ const ONLINE_PREFIX='hancock-family-v1-',CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTU
 export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
 export function createOnlineCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>CODE_CHARS[b%CODE_CHARS.length]).join('')}
 const onlineId=code=>ONLINE_PREFIX+code;
-const TRACKS=new Set(['sunset','london','cliff']);
+const TRACKS=new Set(['sunset','london','cliff','topgear']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
 const SLOTS=4;
