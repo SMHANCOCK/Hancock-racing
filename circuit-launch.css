@@ -1,7 +1,7 @@
 /* Compact original gantry, no textual countdown cues or false-start labels. */
 #startLights{inset:0;pointer-events:none;align-items:flex-start!important;justify-content:center!important;padding-top:clamp(48px,13vh,66px);background:none!important}
 #startLights .lightbox{padding:0!important;border:0!important;width:clamp(210px,35vw,295px);text-align:center;position:relative}
-#startLights .launch-gantry{display:flex;gap:6px;padding:9px;background:linear-gradient(165deg,#29323a,#11171d);border:1px solid #515963;border-radius:10px;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a;justify-content:center;position:relative}
+#startLights .launch-gantry{display:flex;gap:6px;padding:9px;background:linear-gradient(165deg,#29323a,#11171d);border:3px solid #515963;border-radius:10px;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a;justify-content:center;position:relative}
 #startLights .launch-gantry:before,#startLights .launch-gantry:after{position:absolute;content:'';width:12px;height:5px;top:-6px;background:#727b7d;border-radius:2px}
 #startLights .launch-gantry:before{left:14%}#startLights .launch-gantry:after{right:14%}
 #startLights .launch-col{background:#080d12;border:1px solid #4b535b;border-radius:5px;padding:5px;display:flex;flex:1;gap:4px;flex-direction:column;align-items:center}
@@ -18,12 +18,20 @@
 @media(prefers-reduced-motion:reduce){#startLights .launch-col.launch-blue .launch-bulb,#startLights .launch-col.launch-red .launch-bulb{animation:none}}
 @media(max-height:360px){#startLights{padding-top:38px}#startLights .launch-gantry{padding:6px;gap:4px}#startLights .launch-col{padding:3px;gap:3px}}
 
-/* The outside casing echoes the release colour without obscuring the road.
-   Countdown remains a quieter red halo; only success/failure pulsates. */
-#startLights[data-result="countdown"] .launch-gantry{border-color:#96505a;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 6px #fa203c55,0 0 15px #fa203c27}
-#startLights[data-result="normal"] .launch-gantry{border-color:#67ed98;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 10px #39ff8da6,0 0 24px #39ff8d55}
-#startLights[data-result="perfect"] .launch-gantry{--launch-edge:#97efff;--launch-halo:#16bdffb8;--launch-diffuse:#16bdff70;--launch-low:#16bdff37;--launch-low-diffuse:#16bdff1c}
-#startLights[data-result="early"] .launch-gantry{--launch-edge:#ff7880;--launch-halo:#fa203cb8;--launch-diffuse:#fa203c70;--launch-low:#fa203c37;--launch-low-diffuse:#fa203c1c}
-#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{border-color:var(--launch-edge);box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 11px var(--launch-halo),0 0 25px var(--launch-diffuse);animation:launchBoxFlash .24s ease-in-out 3}
-@keyframes launchBoxFlash{0%,100%{box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 11px var(--launch-halo),0 0 25px var(--launch-diffuse)}50%{box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 5px var(--launch-low),0 0 12px var(--launch-low-diffuse)}}
+/* A broad luminous gantry rim and visible colour spill into the
+   surrounding scene. The solid rim is bright even in the pulse trough;
+   the light still sits at the top of the viewport, outside the road centre. */
+#startLights[data-result="countdown"] .launch-gantry{--launch-edge:#ff8b91;--launch-core:#ff6370;--launch-halo:#ff283ed9;--launch-diffuse:#fa203c80;--launch-spill:#fa203c44}
+#startLights[data-result="normal"] .launch-gantry{--launch-edge:#d5ffe5;--launch-core:#8affb9;--launch-halo:#31ff7be8;--launch-diffuse:#1fff79b8;--launch-spill:#22ff775c}
+#startLights[data-result="perfect"] .launch-gantry{--launch-edge:#e1f9ff;--launch-core:#7fe9ff;--launch-halo:#00bafff5;--launch-diffuse:#08a9ffcc;--launch-spill:#09a7ff72;--launch-low:#13c6ffbd;--launch-low-diffuse:#08a9ff91;--launch-low-spill:#09a7ff47}
+#startLights[data-result="early"] .launch-gantry{--launch-edge:#ffe1e1;--launch-core:#ff9095;--launch-halo:#ff3645f5;--launch-diffuse:#ff273bcc;--launch-spill:#ff263c72;--launch-low:#ff4855bd;--launch-low-diffuse:#ff273b91;--launch-low-spill:#ff263c47}
+#startLights[data-result="countdown"] .launch-gantry,#startLights[data-result="normal"] .launch-gantry,#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{
+ border-color:var(--launch-edge);
+ box-shadow:0 6px 18px #0009,inset 0 0 9px var(--launch-core),0 0 3px 2px var(--launch-core),0 0 13px 5px var(--launch-halo),0 0 32px 9px var(--launch-diffuse),0 0 64px 14px var(--launch-spill);
+}
+#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{animation:launchBoxFlash .24s ease-in-out 3}
+@keyframes launchBoxFlash{
+ 0%,100%{box-shadow:0 6px 18px #0009,inset 0 0 9px var(--launch-core),0 0 3px 2px var(--launch-core),0 0 13px 5px var(--launch-halo),0 0 32px 9px var(--launch-diffuse),0 0 64px 14px var(--launch-spill)}
+ 50%{box-shadow:0 6px 18px #0009,inset 0 0 6px var(--launch-core),0 0 3px 1px var(--launch-core),0 0 9px 3px var(--launch-low),0 0 25px 6px var(--launch-low-diffuse),0 0 48px 10px var(--launch-low-spill)}
+}
 @media(prefers-reduced-motion:reduce){#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{animation:none}}
