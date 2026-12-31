@@ -9,8 +9,8 @@
 #gpModeBack{font:800 clamp(10px,1.4vw,16px) Arial;background:#26272b;border:1px solid #25262b;color:white;border-radius:5px;padding:8px 12px;box-shadow:none;min-height:32px}
 .gpModeCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:clamp(8px,1.3vw,22px)}
 .gpModeCard{min-width:0;display:block;padding:0!important;background:#fffaf0!important;color:#272728!important;border:1px solid #b7ad9e!important;border-radius:7px;overflow:hidden;text-align:left;box-shadow:0 4px 12px #362b1c24;white-space:normal}
-.gpModeCard .gpArt{height:clamp(112px,44vh,400px);background-position:center;background-size:cover;display:grid;place-items:center}
-.gpModeCard .gpArt img{height:78%;width:55%;object-fit:contain;filter:drop-shadow(0 4px 8px #000a)}
+.gpModeCard .gpArt{height:clamp(112px,44vh,400px);background-position:center;background-size:cover;display:grid;place-items:center;position:relative;overflow:hidden}
+.gpModeCard .gpArt img{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:block;height:76%;width:76%;max-height:76%;max-width:76%;object-fit:contain;filter:drop-shadow(0 4px 8px #000a);pointer-events:none}
 .gpModeCard .gpDetail{position:relative;display:grid;gap:4px;border-top:4px solid #b50d20;padding:clamp(8px,1.4vw,18px);padding-right:clamp(55px,12vw,145px)}
 .gpModeCard[data-cup] .gpDetail{border-color:#c29c42}
 .gpModeCard small{font:800 clamp(8px,1vw,13px) Arial;color:#7b6953;letter-spacing:.06em}
