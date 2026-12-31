@@ -70,3 +70,30 @@ test('bursty reliable mobile packets retain continuous authoritative playback at
   assert.ok(maxGap<=2,`visible freeze at ${interval}ms: ${maxGap} frames`);
  }
 });
+
+test('steady playout clock avoids packet-by-packet speed pulses on ordinary jitter',()=>{
+ const packets=[],interval=40,jitter=[35,45,75,30,40,90,35,41,80,36,60,31,48,28,35,70,45,36];
+ let lastArrival=0;
+ for(let t=0;t<30000;t+=interval){
+  lastArrival=Math.max(lastArrival,t+jitter[packets.length%jitter.length]);
+  packets.push({at:lastArrival,state:state(Math.round(t*.06))});
+ }
+ const motion=new SnapshotInterpolator();let i=0,prev=null,previousStep=null,n=0,squared=0,lag=0;
+ for(let now=0;now<29500;now+=1000/60){
+  while(packets[i]?.at<=now){const p=packets[i++];motion.push(p.state,p.at)}
+  const s=motion.sample(now);if(!s)continue;
+  if(now>1000&&prev!==null){const step=s.tick-prev;if(previousStep!==null){squared+=(step-previousStep)**2;n++;lag+=now-s.tick*1000/60}previousStep=step}
+  prev=s.tick;
+ }
+ assert.ok(n>1500);assert.ok(Math.sqrt(squared/n)<.065,'packet-to-packet speed variation');assert.ok(lag/n<170,'bounded average playout lag');
+});
+
+test('network velocity interpolation follows a curve without changing offline poses or overshooting impacts',()=>{
+ const span=6,seconds=span/60,omega=3,radius=12,pose=at=>({x:radius*Math.sin(at*omega),z:radius*(1-Math.cos(at*omega)),vx:radius*omega*Math.cos(at*omega),vz:radius*omega*Math.sin(at*omega),yaw:at*omega});
+ const a={...state(0),ball:pose(0),cars:[{id:'a',...pose(0)}]},b={...state(span),ball:pose(seconds),cars:[{id:'a',...pose(seconds)}]};
+ const expected=pose(seconds/2),linear=interpolateMatchPose(a,b,.5,b),curved=interpolateMatchPose(a,b,.5,b,true);
+ for(const k of ['ball','cars']){const x=k==='cars'?curved[k][0]:curved[k],y=k==='cars'?linear[k][0]:linear[k];assert.ok(Math.hypot(x.x-expected.x,x.z-expected.z)<Math.hypot(y.x-expected.x,y.z-expected.z)*.08)}
+ const impact={...b,ball:{...b.ball,vx:-15,vz:-3},cars:[{...b.cars[0],vx:-15,vz:-3}]};
+ const safe=interpolateMatchPose(a,impact,.5,impact,true);assert.deepEqual(safe,interpolateMatchPose(a,impact,.5,impact));
+ assert.deepEqual(interpolateMatchPose(a,b,0,b,true).ball,{...b.ball,x:a.ball.x,z:a.ball.z,rollX:0,rollZ:0,netBack:0,netSide:0,netX:0,netZ:0});
+});

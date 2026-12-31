@@ -3,57 +3,82 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>(a||0)+((b||0)-(a||0))*t;
 const angle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export const captureMatchPose=s=>({phase:s.phase,tick:s.tick,ball:{...s.ball},cars:s.cars.map(c=>({...c}))});
-export function interpolateMatchPose(a,b,t,base=b){
+// Interpolate the real velocity curve between authoritative ticks. Use a
+// straight segment for impacts and discontinuities instead of inventing
+// a curved path through the ball, wall or other cars.
+function smoothPosition(a,b,t,seconds,out){
+ const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+ if(!(seconds>0&&seconds<=.28&&d>.006)||![a.vx,a.vz,b.vx,b.vz].every(Number.isFinite))return;
+ const va=Math.hypot(a.vx,a.vz),vb=Math.hypot(b.vx,b.vz);
+ if(a.vx*dx+a.vz*dz<0||b.vx*dx+b.vz*dz<0||(a.vx*b.vx+a.vz*b.vz<0)||
+    Math.max(va,vb)*seconds>d*1.9||Math.min(va,vb)*seconds<d*.25)return;
+ const t2=t*t,t3=t2*t,h01=3*t2-2*t3,h10=t3-2*t2+t,h11=t3-t2;
+ const x=a.x+dx*h01+seconds*(a.vx*h10+b.vx*h11),z=a.z+dz*h01+seconds*(a.vz*h10+b.vz*h11);
+ const correction=Math.hypot(x-out.x,z-out.z),cap=Math.min(.35,d*.25);
+ const k=correction>cap?cap/correction:1;
+ out.x+=(x-out.x)*k;out.z+=(z-out.z)*k;
+}
+export function interpolateMatchPose(a,b,t,base=b,velocityCurve=false){
  if(!a||a.phase!==b.phase)return b===base?b:{...base,ball:b.ball,cars:b.cars,tick:b.tick};
  t=clamp(t,0,1);
  const ball={...b.ball};
  for(const k of ['x','z','rollX','rollZ','netBack','netSide','netX','netZ'])ball[k]=lerp(a.ball[k],b.ball[k],t);
+ if(velocityCurve&&b.phase==='play')smoothPosition(a.ball,b.ball,t,(b.tick-a.tick)/60,ball);
  const cars=b.cars.map(c=>{
   const p=a.cars.find(q=>q.id===c.id);if(!p)return c;
   const r={...c,yaw:angle(p.yaw,c.yaw,t)};
   for(const k of ['x','z','vx','vz','skid','boost','charge','overheat'])r[k]=lerp(p[k],c[k],t);
+  if(velocityCurve&&b.phase==='play')smoothPosition(p,c,t,(b.tick-a.tick)/60,r);
   return r;
  });
  return {...base,tick:lerp(a.tick,b.tick,t),ball,cars};
 }
 export class SnapshotInterpolator{
  constructor(){this.clear()}
- clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=4.5;this.maxArrivalGap=0}
+ clear(){this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
  push(s,now){
   let last=this.samples.at(-1);
   // Round changes are cleared by caller; stale snapshots cannot rewind.
   if(last&&s.tick<last.tick)return;
   if(last&&s.phase!==last.phase){this.clear();last=null}
   if(last?.tick===s.tick)return;
+  const ms=1000/60,observed=now-s.tick*ms;
+  if(this.offset===null)this.offset=observed;
+  this.observed.push(observed);if(this.observed.length>48)this.observed.shift();
   if(last){
    this.maxArrivalGap=Math.max(this.maxArrivalGap,now-this.arrival);
-   const spacing=(s.tick-last.tick)*1000/60;
-   const variation=Math.min(120,Math.abs(now-this.arrival-spacing));
-   this.jitter+=.18*(variation-this.jitter);
-   this.gap+=.22*((s.tick-last.tick)-this.gap);
-   const wanted=clamp(Math.max(4,this.gap+1.5)+this.jitter*.12,4,14);
-   this.delay+=(wanted>this.delay?.35:.08)*(wanted-this.delay);
+   const spacing=(s.tick-last.tick)*ms;
+   const variation=Math.min(180,Math.abs(now-this.arrival-spacing));
+   this.jitter+=.16*(variation-this.jitter);
+   this.gap+=.18*((s.tick-last.tick)-this.gap);
+   // The latest arrival minus the preceding authoritative tick is the
+   // actual minimum playout lag that would have bridged that packet gap.
+   this.required.push(now-last.tick*ms);if(this.required.length>48)this.required.shift();
+   const sorted=[...this.observed].sort((a,b)=>a-b),requirements=[...this.required].sort((a,b)=>a-b);
+   const floor=sorted[Math.floor((sorted.length-1)*.15)];
+   const high=requirements[Math.ceil((requirements.length-1)*.90)];
+   this.offset+=clamp(floor-this.offset,-3,3)*.14;
+   const wanted=clamp(Math.max(1.65*this.gap+1,(high-this.offset)/ms+1.3),5,18);
+   this.delay+=(wanted>this.delay?.12:.035)*(wanted-this.delay);
   }
-  this.samples.push(s);if(this.samples.length>24)this.samples.shift();
+  this.samples.push(s);if(this.samples.length>48)this.samples.shift();
   this.arrival=now;
  }
  sample(now){
   const list=this.samples,b=list.at(-1);if(!b)return null;
   if(this.tick===null){this.tick=Math.max(list[0].tick,b.tick-this.delay);this.lastTime=now}
-  const dt=clamp((now-this.lastTime)/1000,0,.15);this.lastTime=now;
-  // Advance the render clock between snapshots; adaptive buffer absorbs
-  // jitter while positions always remain within authoritative samples.
-  const elapsed=clamp((now-this.arrival)*.06,0,Math.max(9,this.delay+this.gap));
-  const target=b.tick+elapsed-this.delay;
+  const dt=clamp((now-this.lastTime)/1000,0,.25);this.lastTime=now;
+  // Keep a steady independent 60 Hz playout clock; incoming packets update
+  // the estimate of its offset and reserve, not the rendered position.
+  const target=(now-this.offset)*.06-this.delay;
   const buffered=Math.max(0,b.tick-this.tick);
-  const pace=clamp(1+(target-this.tick)*.04,.84,1.16);
-  // As the buffer drains, slow progressively rather than sprinting into
-  // the newest packet and freezing until another arrives.
-  const reserve=3+Math.min(2,Math.max(this.jitter/18,(now-this.arrival-this.gap*1000/60)/45));
-  const speed=Math.min(pace,buffered/reserve);
+  const wanted=clamp(1+(target-this.tick-dt*60)*.025,.84,1.16);
+  this.rate+=(wanted-this.rate)*(1-Math.exp(-dt*5));
+  const reserve=1.9+Math.min(3,Math.max(this.jitter/22,(now-this.arrival-this.gap*1000/60)/50));
+  const speed=Math.min(this.rate,buffered/reserve);
   this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
   let i=1;while(i<list.length&&list[i].tick<this.tick)i++;
   const p=list[Math.max(0,i-1)],q=list[Math.min(i,list.length-1)];
-  return interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b);
+  return interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b,true);
  }
 }

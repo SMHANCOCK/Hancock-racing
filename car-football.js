@@ -9,7 +9,7 @@ import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=32';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=17';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=5';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=6';
 import {multiplayerCadence} from './online-motion.js?v=5';
 import {createPerfMeter} from './performance-tools.js?v=2';
 import {readPad} from './game-input.js';
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19132';
+const mainVersion='19133';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -673,7 +673,7 @@ function drawRadar(s,me){
  for(const c of s.cars){radar.fillStyle=c.color||teamColour(c.team,s.teamColours||room?.teamColours);radar.beginPath();radar.arc(X(c.x),Y(c.z),c.id===you?7.5:5.5,0,Math.PI*2);radar.fill();if(c.id===you){radar.strokeStyle='#fff';radar.lineWidth=2.5;radar.stroke()}}
  radar.fillStyle='#fff';radar.beginPath();radar.arc(X(s.ball.x),Y(s.ball.z),4.5,0,Math.PI*2);radar.fill();
 }
-let lastRadar=0,footballPollTimer=0,lastArenaDraw=0;
+let lastRadar=0,footballPollTimer=0,lastArenaDraw=0,lastGapReset=0;
 const footballPerf=createPerfMeter();
 function pollFootball(){
  const now=performance.now();
@@ -702,7 +702,8 @@ function loop(now){
  drawGarage();
  // Render live gameplay every frame, but keep the animated menu at 24fps.
  if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
- footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:Math.max(smoother.maxArrivalGap,now-smoother.arrival),buffer:smoother.delay*1000/60});
+ footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:smoother.samples.length?Math.max(smoother.maxArrivalGap,now-smoother.arrival):0,buffer:smoother.tick===null?0:Math.max(0,(smoother.samples.at(-1).tick-smoother.tick)*1000/60)});
+ if(now-lastGapReset>=1500){lastGapReset=now;smoother.maxArrivalGap=0}
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);
  else if(mode==='online'&&screen==='results'&&room?.returnAt&&errorCount===0){
