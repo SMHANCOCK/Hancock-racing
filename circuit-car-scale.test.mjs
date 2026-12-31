@@ -8,9 +8,9 @@ const ctx={THREE:{Group:fakeGroup,Mesh:function(){this.rotation={};this.position
 vm.createContext(ctx);vm.runInContext(part,ctx);
 for(const id of ['original','fiesta','invalid']){
  const race=ctx.kart('#fff',id,{},true),garage=ctx.kart('#fff',id,{},false);
- assert.equal(race.group.scale.value,1.05);assert.equal(garage.group.scale.value,1);
- assert.ok(Math.abs(race.vfxAxle.half/garage.vfxAxle.half-1.05)<1e-12);
- assert.ok(Math.abs(race.vfxAxle.rear/garage.vfxAxle.rear-1.05)<1e-12);
+ assert.equal(race.group.scale.value,1.155);assert.equal(garage.group.scale.value,1);
+ assert.ok(Math.abs(race.vfxAxle.half/garage.vfxAxle.half-1.155)<1e-12);
+ assert.ok(Math.abs(race.vfxAxle.rear/garage.vfxAxle.rear-1.155)<1e-12);
 }
 assert.match(source,/const player=\{\.\.\.kart\(/);assert.match(source,/ais\.push\(\{\.\.\.kart\(/);assert.match(source,/spawn:\(p,slot\)=>\{const v=kart\(/);
 assert.match(source,/preview=kart\(draft.color,draft.id,draft,false\)/);assert.match(source,/const car=kart\(color,v.id,livery,false\)/);

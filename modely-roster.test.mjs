@@ -51,7 +51,7 @@ test('side glass stays continuous with narrow swept black pillars and graphite a
  const sideGlass=faces.filter(f=>f.c==='#263c49'&&f.p.every(p=>Math.abs(p[2])>.60&&p[1]>.96));
  for(const s of [-1,1]){
   const q=sideGlass.filter(f=>Math.sign(f.p[0][2])===s).flatMap(f=>f.p);
-  assert.ok(q.length>100);assert.ok(Math.min(...q.map(p=>p[1]))>=1.13,'side glazing ends at mirror beltline');assert.ok(Math.min(...q.map(p=>p[0]))<-1.81&&Math.max(...q.map(p=>p[0]))>1.22);
+  assert.ok(q.length>100);assert.ok(Math.min(...q.map(p=>p[1]))>=1.07,'measured front glass edge');assert.ok(Math.abs(Math.min(...q.map(p=>p[0]))+1.66)<.02&&Math.abs(Math.max(...q.map(p=>p[0]))-.955)<.02,'blueprint registered glass tips');const rear=q.filter(p=>p[0]<-1.40);assert.ok(Math.min(...rear.map(p=>p[1]))>1.25,'rear quarter lower edge curves up');
  }
  assert.ok(faces.filter(f=>f.c==='#697782').length>15,'TESLA glyph strokes');
  assert.ok(faces.filter(f=>f.c==='#5d6c78').length>25,'DUAL MOTOR glyph strokes');
@@ -69,4 +69,15 @@ test('rocker stays straight, wheel trim is a concentric band with tucked tyres',
    assert.ok(lip.length>=20,'concentric circular wheel-arch trim');
   }
  }
+});
+test('Juniper rear lamp forms a connected wraparound lens and bonnet has a broad raised crown',()=>{
+ const faces=rawVehicleFaces(id),red=faces.filter(f=>f.c==='#f13b44');
+ const key=p=>p.map(v=>v.toFixed(4)).join(',');
+ const points=red.map(f=>new Set(f.p.map(key))),seen=new Set([0]),queue=[0];
+ while(queue.length){const i=queue.pop();for(let j=0;j<points.length;j++)if(!seen.has(j)&&[...points[i]].some(p=>points[j].has(p))){seen.add(j);queue.push(j)}}
+ assert.equal(seen.size,red.length,'red bar and quarter wedges share patch vertices');
+ for(const s of [-1,1])assert.ok(red.some(f=>f.p.every(p=>Math.sign(p[2])===s&&Math.abs(p[2])>.75)&&f.p.some(p=>p[0]>-2.10)),'red lens wraps round quarter');
+ const painted=faces.filter(f=>f.c===color).flatMap(f=>f.p).filter(p=>p[0]>1.77&&p[0]<1.95);
+ const height=(a,b)=>Math.max(...painted.filter(p=>Math.abs(p[2])>=a&&Math.abs(p[2])<b).map(p=>p[1]));
+ assert.ok(height(0,.1)-height(.65,.92)>.09,'broad centre hood crown above shoulders');
 });
