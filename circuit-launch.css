@@ -17,3 +17,13 @@
 @keyframes launchResultFlash{0%,100%{opacity:1}50%{opacity:.48}}
 @media(prefers-reduced-motion:reduce){#startLights .launch-col.launch-blue .launch-bulb,#startLights .launch-col.launch-red .launch-bulb{animation:none}}
 @media(max-height:360px){#startLights{padding-top:38px}#startLights .launch-gantry{padding:6px;gap:4px}#startLights .launch-col{padding:3px;gap:3px}}
+
+/* The outside casing echoes the release colour without obscuring the road.
+   Countdown remains a quieter red halo; only success/failure pulsates. */
+#startLights[data-result="countdown"] .launch-gantry{border-color:#96505a;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 6px #fa203c55,0 0 15px #fa203c27}
+#startLights[data-result="normal"] .launch-gantry{border-color:#67ed98;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 10px #39ff8da6,0 0 24px #39ff8d55}
+#startLights[data-result="perfect"] .launch-gantry{--launch-edge:#97efff;--launch-halo:#16bdffb8;--launch-diffuse:#16bdff70;--launch-low:#16bdff37;--launch-low-diffuse:#16bdff1c}
+#startLights[data-result="early"] .launch-gantry{--launch-edge:#ff7880;--launch-halo:#fa203cb8;--launch-diffuse:#fa203c70;--launch-low:#fa203c37;--launch-low-diffuse:#fa203c1c}
+#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{border-color:var(--launch-edge);box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 11px var(--launch-halo),0 0 25px var(--launch-diffuse);animation:launchBoxFlash .24s ease-in-out 3}
+@keyframes launchBoxFlash{0%,100%{box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 11px var(--launch-halo),0 0 25px var(--launch-diffuse)}50%{box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a,0 0 5px var(--launch-low),0 0 12px var(--launch-low-diffuse)}}
+@media(prefers-reduced-motion:reduce){#startLights[data-result="perfect"] .launch-gantry,#startLights[data-result="early"] .launch-gantry{animation:none}}

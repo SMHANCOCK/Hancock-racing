@@ -54,10 +54,17 @@ test('only the final green column flashes blue or red; normal and countdown rese
  const el={style:{display:'none'},dataset:{},querySelectorAll:()=>lamps};
  let launchOutcome={kind:'perfect'};
  const show=new Function('$','launchOutcome',script+';return showStartLights')(()=>el,launchOutcome);
- show(5);assert.ok(lamps.every(l=>l.classes.has('on')));
- show(0);assert.ok(lamps.slice(0,4).every(l=>l.classes.has('green')));assert.deepEqual([...lamps[4].classes],['launch-blue']);
+ show(5);assert.equal(el.dataset.result,'countdown');assert.ok(lamps.every(l=>l.classes.has('on')));
+ show(0);assert.equal(el.dataset.result,'perfect');assert.ok(lamps.slice(0,4).every(l=>l.classes.has('green')));assert.deepEqual([...lamps[4].classes],['launch-blue']);
  show(2);assert.ok(!lamps.some(l=>l.classes.has('launch-blue')||l.classes.has('launch-red')||l.classes.has('green')));
- launchOutcome.kind='early';show(0);assert.deepEqual([...lamps[4].classes],['launch-red']);
- show(3);launchOutcome.kind='normal';show(0);assert.ok(lamps.every(l=>l.classes.has('green')));
+ launchOutcome.kind='early';show(0);assert.equal(el.dataset.result,'early');assert.deepEqual([...lamps[4].classes],['launch-red']);
+ show(3);launchOutcome.kind='normal';show(0);assert.equal(el.dataset.result,'normal');assert.ok(lamps.every(l=>l.classes.has('green')));
  assert.match(css,/launchResultFlash .24s ease-in-out 3/);assert.match(css,/prefers-reduced-motion:reduce/);assert.doesNotMatch(css,/launch-bosh/);
+});
+
+test('outside gantry glows in all states and flashes in sync with final bulb',()=>{
+ const css=readFileSync(new URL('./circuit-launch.css',import.meta.url),'utf8');
+ for(const kind of ['countdown','normal','perfect','early'])assert.ok(css.includes('[data-result="'+kind+'"] .launch-gantry'));
+ assert.match(css,/launchBoxFlash .24s ease-in-out 3/);assert.match(css,/launchResultFlash .24s ease-in-out 3/);
+ assert.match(css,/prefers-reduced-motion:reduce.*launch-gantry\{animation:none\}/);
 });
