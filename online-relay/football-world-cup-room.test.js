@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker,{FamilyRoom} from './worker.js';
 import {FootballRoom} from './football-room.js';
 import {createSocketTransport} from '../online-socket.js';
-import {worldCupNationUnlock,WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK} from '../world-cup-rewards.js';
+import {worldCupNationUnlock,WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION} from '../world-cup-rewards.js';
 
 const pause=()=>new Promise(r=>setTimeout(r,5));
 const ids=['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002'];
@@ -21,7 +21,7 @@ function harness(){
  const ACCOUNTS={idFromName:x=>x,get:()=>({fetch:async(request,init)=>{
   const r=typeof request==='string'?new Request(request,init):request,d=await r.json(),path=new URL(r.url).pathname;
   if(path==='/verify'){const profile=profiles[tokens.indexOf(d.token)];return Response.json(profile?{ok:true,profile}:{ok:false},{status:profile?200:401})}
-  if(path==='/grant-achievement'){const profile=profiles.find(p=>p.id===d.accountId);assert.ok(profile);assert.match(d.achievementId,/^world-cup-nation-/);awards.push([d.accountId,d.achievementId]);profile.unlocks=[...new Set([...profile.unlocks,d.achievementId,WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK])];return Response.json({ok:true,profile})}
+  if(path==='/grant-achievement'){const profile=profiles.find(p=>p.id===d.accountId);assert.ok(profile);assert.ok(d.achievementId===WORLD_CUP_ONLINE_CHAMPION||/^world-cup-nation-/.test(d.achievementId));awards.push([d.accountId,d.achievementId]);profile.unlocks=[...new Set([...profile.unlocks,d.achievementId,WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK])];return Response.json({ok:true,profile})}
   throw Error(path)
  }})};
  class Client extends Socket{
@@ -80,15 +80,15 @@ test('integrated World Cup keeps room/code, compacts live snapshots, progresses 
     await assert.rejects(a.request('config',{duration:120}),/locked/);
    }else{
     assert.equal(result.worldCup.phase,'champion');assert.equal(result.worldCup.champion,'japan');assert.equal(result.worldCup.complete,true);
-    const unlocks=[worldCupNationUnlock('japan'),WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK];
+    const unlocks=[worldCupNationUnlock('japan'),WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION];
     assert.deepEqual(new Set(result.accountUnlocks),new Set(unlocks));
     assert.deepEqual(new Set((await b.request('poll')).accountUnlocks),new Set(unlocks));
-    assert.deepEqual(h.awards.sort(),ids.map(id=>[id,worldCupNationUnlock('japan')]).sort());
+    assert.deepEqual(h.awards.sort(),ids.flatMap(id=>[[id,worldCupNationUnlock('japan')],[id,WORLD_CUP_ONLINE_CHAMPION]]).sort());
     jump();const returned=await a.request('poll');assert.equal(returned.worldCup.phase,'champion');
     await assert.rejects(a.request('start'),/new World Cup/);
     const again=await a.request('config',{worldCup:true,nation:'brazil'});assert.equal(again.worldCup.played,0);assert.equal(again.worldCup.started,false);
     const exhibition=await a.request('config',{worldCup:false});assert.equal(exhibition.worldCup,undefined);assert.equal(exhibition.teamSize,1);assert.deepEqual(exhibition.players.map(p=>p.team),['red','blue']);
-    assert.equal(h.awards.length,2);
+    assert.equal(h.awards.length,4);
    }
   }
  }finally{h.cleanup()}
@@ -140,7 +140,7 @@ test('disconnected World Cup teammate becomes AI and cannot receive championship
    const match=await begin(a);assert.equal(match.match.cars.filter(c=>c.bot&&c.team==='red').length,1);
    const jump=finishMatch(room,2,0);await a.request('poll');jump();await a.request('poll');
   }
-  await pause();assert.deepEqual(h.awards,[[ids[0],worldCupNationUnlock('spain')]]);
+  await pause();assert.deepEqual(h.awards.sort(),[[ids[0],worldCupNationUnlock('spain')],[ids[0],WORLD_CUP_ONLINE_CHAMPION]].sort());
  }finally{h.cleanup()}
 });
 

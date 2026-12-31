@@ -1,4 +1,4 @@
-import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
+import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
 import {currentAccount,refreshAccount} from './account-client.js?v=3';
 
 export const REWARD_DETAILS=Object.freeze({
@@ -10,6 +10,7 @@ export const REWARD_DETAILS=Object.freeze({
  'mr-bean-mini':{name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',heading:'LIVERY UNLOCKED'},
  'metallic-paint':{name:'Metallic Paint',description:'Completed five online races',preview:'metallic',heading:'PAINT UNLOCKED'},
  'world-cup-finish':{name:'World Cup',description:'Completed the World Cup',preview:'worldcup',heading:'ACHIEVEMENT UNLOCKED',garage:false},
+ 'world-cup-online-champion':{name:'World Cup Elite',description:'Won the World Cup online',preview:'worldcup-elite',heading:'EXCLUSIVE LIVERY UNLOCKED'},
  'world-cup-gold':{name:'WC Champ',description:'Won the World Cup',preview:'gold',heading:'PAINT UNLOCKED'},
  ...Object.fromEntries(Object.entries(WORLD_CUP_NATION_PAINTS).map(([nation,colour])=>[worldCupNationUnlock(nation),{name:worldCupNationName(nation),description:'Won the World Cup with '+worldCupNationName(nation),preview:'nation',colour}]))
 });
@@ -31,6 +32,7 @@ function install(){
  .rewardToastPreview.bean{background:url('menu-assets/mr-bean-mini-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f9f7eb,#b5bd9f);border-color:#959b72}
  .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
  .rewardToastPreview.gold{background:linear-gradient(155deg,#643c07,#b77b12 20%,#ffe49c 39%,#fff9de 44%,#e9b844 54%,#ae6b09 75%,#5b3507)}
+ .rewardToastPreview.worldcup-elite{background:url(menu-assets/world-cup-online-champion.svg) center/contain no-repeat,#171a20;border-color:#d7ab44}
  .rewardToastPreview.worldcup{background:url(menu-assets/world-cup-logo.webp?v=1) center/contain no-repeat,#e7e1d1}
  .rewardToastPreview.number{background:linear-gradient(135deg,#243f52,#44677e)}
  .rewardToastPreview.number span{display:grid;place-items:center;background:white;color:#1f2428;font:900 italic 21px/1 system-ui,sans-serif;width:41px;height:41px;border-radius:50%;border:2px solid #e6e1d7}
@@ -72,4 +74,4 @@ export function syncRoomAccountRewards(snapshot){
  }).catch(()=>{});
 }
 
-export function showLocalWorldCupRewards(result){for(const skin of result?.earned||[])if(REWARD_DETAILS[skin])queue.push({skin,local:true});next()}
+export function showLocalWorldCupRewards(result){for(const skin of result?.earned||[])if(skin!=='world-cup-online-champion'&&REWARD_DETAILS[skin])queue.push({skin,local:true});next()}

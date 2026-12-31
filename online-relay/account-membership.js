@@ -1,10 +1,10 @@
-import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_NATIONAL_SKINS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
+import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
 // Account identity is issued by the account authority, never by a game packet.
 export const CHAMPION_SKIN='sunset-cup';
 export const FOOTBALL_TEN_SKIN='football-10';
 export const TEAM_KIT_SKINS=new Set(["football-red-kit","football-blue-kit","football-yellow-kit"]);
 export const NATIONAL_KIT_SKINS=new Set(WORLD_CUP_NATIONAL_SKINS);
-export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS,...NATIONAL_KIT_SKINS,"mr-bean-mini"]);
+export const REWARD_SKINS=new Set([CHAMPION_SKIN,FOOTBALL_TEN_SKIN,...TEAM_KIT_SKINS,...NATIONAL_KIT_SKINS,WORLD_CUP_ONLINE_CHAMPION,"mr-bean-mini"]);
 export function permittedSkin(requested,account,car){
  if(requested==="mr-bean-mini"&&car!=="mini")return "";
  return REWARD_SKINS.has(requested)&&account?.unlocks?.includes(NATIONAL_KIT_SKINS.has(requested)?worldCupSkinUnlock(requested):TEAM_KIT_SKINS.has(requested)?"football-25":requested)?requested:'';

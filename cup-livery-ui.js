@@ -1,10 +1,10 @@
-import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
-import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=1';
-import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=4';
+import {WORLD_CUP_NATION_PAINTS,WORLD_CUP_ONLINE_CHAMPION,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
+import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocalWorldCupGarage} from './world-cup-local.js?v=2';
+import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=5';
 import {currentAccount,saveAccountProfile} from './account-client.js?v=3';
-import {ownedPaintFinish} from './paint-finish-ui.js?v=10';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=8';
-import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=33';
+import {ownedPaintFinish} from './paint-finish-ui.js?v=11';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=9';
+import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=34';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 const BEAN_SKIN='mr-bean-mini';
 export function ownedSkin(value,id,allowLocal=true){const skin=validSkin(value);return skin&&(skin!==BEAN_SKIN||id==='mini')&&hasCosmeticUnlock(skinUnlockFor(skin),allowLocal)?skin:''}
@@ -48,6 +48,7 @@ export function watchCupAccount({get,apply,available,refresh=()=>{}}){
 export const GARAGE_LIVERIES=Object.freeze([
  Object.freeze({id:'',title:'Standard',description:'Original paint',swatch:'standard'}),
  Object.freeze({id:CHAMPION_SKIN,title:'Sunset',description:'Won the Sunset Cup',requirement:'Win the Sunset Cup online to unlock',swatch:'sunset',unlock:CHAMPION_SKIN}),
+ Object.freeze({id:WORLD_CUP_ONLINE_CHAMPION,title:'World Cup Elite',description:'Won the World Cup online',requirement:'Win the online World Cup to unlock',swatch:'world-cup-elite',unlock:WORLD_CUP_ONLINE_CHAMPION}),
  Object.freeze({id:FOOTBALL_TEN_SKIN,title:'Number 10',description:'Scored 10 online football goals',requirement:'Score 10 online football goals to unlock',swatch:'number10',unlock:FOOTBALL_TEN_SKIN}),
  Object.freeze({id:BEAN_SKIN,title:'Mr Bean',description:'Finished last in 5 online circuit races',requirement:'Finish last in 5 online circuit races to unlock',swatch:'mr-bean',unlock:BEAN_SKIN,vehicle:'mini'}),
  ...['red','blue','yellow'].map(color=>Object.freeze({id:'football-'+color+'-kit',title:'Football '+color[0].toUpperCase()+color.slice(1),description:'Scored 25 online football goals',requirement:'Score 25 online football goals to unlock',swatch:'football-'+color,unlock:FOOTBALL_KIT_UNLOCK})),
@@ -83,6 +84,7 @@ export function installCupSkinControl(parent,getDraft,onChange,allowLocal=()=>tr
  #vehiclePicker .cupLiverySwatch[data-design="football-portugal"]{background:linear-gradient(90deg,#046a38 40%,#a81925 40%)}
  #vehiclePicker .cupLiverySwatch[data-design^="football-"]::after{content:'1';display:grid;place-items:center;width:40%;max-width:25px;aspect-ratio:1;border-radius:50%;background:#fffdf1;color:#171c22;font:900 clamp(9px,1.8vh,14px)/1 Arial,sans-serif}
  #vehiclePicker .cupLiverySwatch[data-design="mr-bean"]{background:linear-gradient(0deg,#e7f000 0 64%,#171a1c 64% 100%)}
+ #vehiclePicker .cupLiverySwatch[data-design="world-cup-elite"]{background:url(menu-assets/world-cup-online-champion.svg) center/contain no-repeat,#171a20;border-color:#cc9f37}
  #vehiclePicker .cupLiverySwatch[data-design="sunset"]{background:linear-gradient(90deg,#c69731 0 23%,#ffe6a0 23% 25%,#202329 25% 40%,#ffe6a0 40% 42%,#c69731 42% 58%,#ffe6a0 58% 60%,#202329 60% 75%,#ffe6a0 75% 77%,#c69731 77%)}
  #vehiclePicker .cupLiveryLayer[hidden]{display:none!important}
  #vehiclePicker .cupLiveryLayer{position:absolute;inset:0;z-index:99;display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));box-sizing:border-box;background:#10151bc9;overscroll-behavior:contain}

@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en" data-hrc-page="football"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
 <link rel="stylesheet" href="car-football.css?v=17">
-<link rel="stylesheet" href="world-cup.css?v=2">
+<link rel="stylesheet" href="world-cup.css?v=3">
 <link rel="stylesheet" href="heritage-football-menus.css?v=3">
+<link rel="stylesheet" href="world-cup-flow.css?v=1">
 <!-- Before painting, integrated room handoff must not show the standalone menu. -->
 <style>html.football-handoff #menu{display:none!important}html.football-offline #menu{display:none!important}</style>
 <script>{const params=new URLSearchParams(location.search);if(params.get('integrated')==='1')document.documentElement.classList.add('football-handoff');else if(params.get('offline')==='1')document.documentElement.classList.add('football-offline');}</script>
@@ -59,13 +60,23 @@
   </div>
  </div>
 </section>
+<section id="offlineModes" class="overlay" aria-label="Offline Car Football modes" hidden>
+ <div class="offlineModePanel">
+  <header><img data-football-logo alt="Hancock Racing Co."><div><small>HANCOCK RACING CO. / OFFLINE</small><h1>CAR FOOTBALL</h1></div><button id="offlineModeBack" type="button" class="dark">‹ MAIN MENU</button></header>
+  <div class="offlineModeGrid">
+   <button id="offlineExhibition" class="offlineModeCard" type="button"><div class="offlineModeArt exhibitionArt"></div><div class="offlineModeDetails"><small>QUICK MATCH</small><h2>EXHIBITION</h2><span>Choose your team and play against AI.</span><b>PLAY ›</b></div></button>
+   <button id="offlineWorldCup" class="offlineModeCard offlineWorldCupCard" type="button"><div class="offlineModeArt cupArt"><img src="menu-assets/world-cup-logo.webp?v=1" alt=""></div><div class="offlineModeDetails"><small>THREE KNOCKOUT ROUNDS</small><h2>WORLD CUP</h2><span>Represent your nation. Win the gold finish and your national kit.</span><b>ENTER ›</b></div></button>
+  </div>
+ </div>
+</section>
 <section id="lobby" class="overlay iceScreen" hidden>
  <div class="iceCrest crest"><img data-football-logo alt="Hancock Racing Co."></div>
  <div class="panel lobbyPanel">
   <header class="brand"><img class="heritageLogo" data-football-logo alt="Hancock Racing Co."><button id="leave" class="small dark back">‹ LEAVE</button><div class="lobbyTitle"><div class="subbrand" id="footballLobbyKicker">HANCOCK RACING CO. / ONLINE FAMILY</div><h1>FOOTBALL LOBBY</h1></div><button id="copyCode" class="roomCode" aria-label="Copy room code"><span id="roomCodeCopyLabel" aria-live="polite">COPY ROOM CODE</span><b id="roomCode">––––</b><span id="roomCodeCopyIcon" class="copyIcon" aria-hidden="true">▢</span></button></header>
-  <div class="lobbySettings"><label><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><input type="hidden" id="lobbyCar"><button type="button" id="lobbyCarButton" class="carSelect" aria-haspopup="dialog"><span id="lobbyCarButtonName" class="carChoiceName"></span><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label></div>
+  <div class="lobbySettings"><label id="footballDurationLabel"><span>◷ &nbsp; MATCH LENGTH</span><select id="lobbyDuration"></select></label><label id="footballSizeLabel"><span>♟ &nbsp; TEAMS</span><select id="lobbySize"></select></label><label><span>▰ &nbsp; YOUR CAR</span><input type="hidden" id="lobbyCar"><button type="button" id="lobbyCarButton" class="carSelect" aria-haspopup="dialog"><span id="lobbyCarButtonName" class="carChoiceName"></span><canvas id="lobbyCarPreview" width="240" height="128" aria-hidden="true"></canvas></button></label></div>
   <div id="worldCupControls" hidden><label>Event<select id="worldCupMode"><option value="exhibition">EXHIBITION</option><option value="world-cup">WORLD CUP</option></select></label><label id="worldCupNationLabel" hidden>Nation<select id="worldCupNation"></select></label><button id="worldCupBracketOpen" type="button" class="dark" hidden>VIEW BRACKET</button><div id="worldCupSummary" hidden><img src="menu-assets/world-cup-logo.webp?v=1" alt=""><span><span id="worldCupSummaryText"></span><small id="worldCupTrait"></small></span><button id="worldCupReset" type="button" class="dark" hidden>NEW CUP</button></div></div>
-  <div class="teamGrid">
+  <div id="worldCupLineup" hidden></div>
+  <div id="footballTeamGrid" class="teamGrid">
    <section class="teamPanel red"><header><h2>RED TEAM</h2><div class="teamCaptainColours" role="group" aria-label="Captain team kit" hidden></div><button data-team="red" class="dark">JOIN RED</button></header><div id="redTeam" class="teamRows"></div></section>
    <section class="teamPanel blue"><header><h2>BLUE TEAM</h2><div class="teamCaptainColours" role="group" aria-label="Captain team kit" hidden></div><button data-team="blue" class="dark">JOIN BLUE</button></header><div id="blueTeam" class="teamRows"></div></section>
   </div>
@@ -95,5 +106,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=93"></script>
+<script type="module" src="car-football.js?v=94"></script>
 </body></html>

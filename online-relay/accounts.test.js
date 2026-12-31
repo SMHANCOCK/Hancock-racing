@@ -305,3 +305,16 @@ test('World Cup awards only winning nation, gold and completion, persisted and s
  assert.equal((await f.call('grant-achievement',{accountId:other.profile.id,achievementId:'world-cup-gold'})).status,404);assert.equal((await verifyAccount(f.env,token)).garage.paintFinish,'gold');
  }finally{f.close()}
 });
+
+test('World Cup Elite is a separate server-only online championship entitlement',async()=>{
+ const f=fixture();try{const r=await register(f,'WorldElite'),other=await register(f,'WorldSolo'),id=r.profile.id,token=r.token,skin='world-cup-online-champion';
+ await grantAchievement(f.env,id,'world-cup-nation-brazil');await grantAchievement(f.env,other.profile.id,'world-cup-nation-japan');
+ assert.equal((await f.call('save',{token,profile:{skin}})).status,403);
+ assert.equal((await f.call('grant-achievement',{accountId:id,achievementId:skin})).status,404);
+ const result=await grantAchievement(f.env,id,skin);assert.ok(result.unlocks.includes(skin));assert.ok(result.unlocks.includes('world-cup-gold'));assert.ok(result.unlocks.includes('world-cup-nation-brazil'));
+ assert.equal((await f.call('save',{token,profile:{skin,paintFinish:'gold'}})).status,200);
+ assert.equal((await verifyAccount(f.env,token)).garage.skin,skin);
+ assert.equal((await f.call('save',{token:other.token,profile:{skin}})).status,403);
+ const retry=await grantAchievement(f.env,id,skin);assert.equal(retry.unlocks.filter(v=>v===skin).length,1);
+ }finally{f.close()}
+});

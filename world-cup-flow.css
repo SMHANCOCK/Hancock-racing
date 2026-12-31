@@ -1,0 +1,104 @@
+/* Offline mode selection and pre-match integration. Gameplay HUD unchanged. */
+#offlineModes[hidden],#worldCupLineup[hidden],#footballTeamGrid[hidden],#footballSizeLabel[hidden],#start[hidden]{display:none!important}
+#offlineModes{position:fixed;inset:0;color:#24272c;background:radial-gradient(ellipse at 50% 4%,#7794ae,#0e1b2a 76%);overflow:auto;padding:max(7px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));align-items:safe center;justify-content:safe center}
+.offlineModePanel{width:min(94vw,1516px);padding:clamp(10px,2.2vw,32px);background:linear-gradient(130deg,#e7e2d7,#f8f2e7);border:1px solid #b9b1a2;border-top:5px solid #b50d20;border-radius:9px;box-shadow:0 13px 45px #0009;box-sizing:border-box}
+.offlineModePanel>header{display:flex;align-items:center;gap:clamp(8px,1.6vw,22px);margin-bottom:clamp(9px,2.4vh,24px)}
+.offlineModePanel>header img{width:clamp(36px,9vh,74px);height:clamp(36px,9vh,74px);object-fit:contain}
+.offlineModePanel>header div{flex:1}.offlineModePanel>header small{font-size:clamp(8px,1vw,13px);font-weight:900;letter-spacing:.13em;color:#68615a}
+.offlineModePanel h1,.offlineModePanel h2{font-family:'Hancock Heritage',Impact,'Arial Narrow',sans-serif;font-style:italic;line-height:1;letter-spacing:.025em;text-shadow:none;font-weight:700}
+.offlineModePanel h1{font-size:clamp(26px,7.4vh,56px);color:#272728}
+.offlineModePanel>header button{font-size:clamp(10px,1.3vw,15px);padding:7px 12px;background:#292b30;color:white;border-radius:6px;box-shadow:none}
+.offlineModeGrid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(9px,1.8vw,26px)}
+.offlineModeCard{border:1px solid #b7ad9e;background:#fffaf0;padding:0;overflow:hidden;border-radius:8px;text-align:left;display:block;box-shadow:0 4px 12px #362b1c24;color:#272728;min-width:0;white-space:normal}
+.offlineModeCard:focus-visible{outline:3px solid #b50d20;outline-offset:2px}
+.offlineModeArt{height:clamp(110px,43vh,440px);background-size:cover;background-position:center;position:relative}
+.exhibitionArt{background-image:url('hancock-track-art/football-exhibition.webp')}
+.cupArt{background-image:linear-gradient(90deg,#10182215,#10182222),url('hancock-track-art/world-cup.webp');display:grid;place-items:center}
+.cupArt img{height:78%;width:48%;object-fit:contain;filter:drop-shadow(0 4px 10px #000a)}
+.offlineModeDetails{position:relative;padding:clamp(8px,1.5vw,22px);padding-right:clamp(60px,11vw,135px);border-top:4px solid #b50d20;display:grid;gap:4px}
+.offlineWorldCupCard .offlineModeDetails{border-color:#c29c42}
+.offlineModeDetails small{font:bold clamp(8px,.9vw,14px) system-ui;letter-spacing:.08em;color:#776553}
+.offlineModeDetails h2{font-size:clamp(25px,5vh,44px);color:#24272b}
+.offlineModeDetails span{font:600 clamp(10px,1.12vw,17px) system-ui;color:#5a554e}
+.offlineModeDetails b{position:absolute;right:clamp(6px,1.4vw,18px);top:50%;transform:translateY(-50%);background:#b50d20;color:#fff;border-radius:5px;padding:clamp(7px,1.2vw,15px);font:800 clamp(11px,1.5vw,20px) system-ui}
+.offlineWorldCupCard .offlineModeDetails b{background:#b08a36;color:#171b21}
+#lobby:has(#worldCupLineup:not([hidden]))>.panel{border-top-color:#c8a358;padding-top:clamp(5px,1.25vh,12px);padding-bottom:clamp(5px,1.25vh,12px)}
+#lobby:has(#worldCupLineup:not([hidden])) .brand{margin-bottom:2px;padding-bottom:2px}
+#lobby:has(#worldCupLineup:not([hidden])) .brand h1{font-size:clamp(20px,5.5vh,42px)}
+#lobby:has(#worldCupLineup:not([hidden])) .heritageLogo{height:clamp(28px,7vh,52px);width:clamp(28px,7vh,52px)}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbySettings{grid-template-columns:.8fr 1.2fr;margin:3px 0}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbySettings label:last-child{grid-column:auto}
+#lobby:has(#worldCupLineup:not([hidden])) #worldCupControls{margin:3px 0}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyFooter{margin-top:3px}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyFooter>*{min-height:27px}
+#lobby:has(#worldCupLineup:not([hidden])) #lobbyStatus{min-height:0;padding:2px 0}
+body.offline-football #worldCupControls label:first-child{display:none}
+body.offline-football #worldCupControls:has(#worldCupNationLabel:not([hidden])){grid-template-columns:1fr auto}
+@media(orientation:portrait){.offlineModeGrid{grid-template-columns:1fr}.offlineModeArt{height:clamp(120px,24vh,260px)}.offlineModePanel{width:100%}.offlineModeDetails h2{font-size:30px}}
+@media(orientation:landscape) and (max-height:480px){
+ .offlineModePanel{padding:8px 13px}.offlineModePanel>header{margin-bottom:6px}.offlineModeArt{height:clamp(100px,41vh,190px)}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel{display:grid;grid-template-columns:1fr 1.22fr;column-gap:6px}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand,#worldCupLineup,#lobby:has(#worldCupLineup:not([hidden])) .lobbyFooter,#lobby:has(#worldCupLineup:not([hidden])) #lobbyStatus{grid-column:1/-1}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings{grid-column:1;grid-template-columns:.8fr 1.2fr;gap:3px;margin:2px 0}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings label{padding:2px 4px;gap:1px;font-size:8px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings .carChoiceName,#lobby:has(#worldCupLineup:not([hidden])) .lobbySettings select{font-size:10px}
+ #lobby:has(#worldCupLineup:not([hidden])) #worldCupControls{grid-column:2;margin:2px 0;align-self:stretch;align-content:center}
+ #lobby:has(#worldCupLineup:not([hidden])) #worldCupControls select{font-size:10px;min-height:23px}
+ #lobby:has(#worldCupLineup:not([hidden])) .roomCode{padding:2px 5px}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand .back{min-height:25px;font-size:10px}
+}
+/* The scene is the focus; compact setup controls sit above it without
+   duplicating the title or placing any Ready control below the viewport. */
+#worldCupBracketModal .worldCupBracketPanel{width:min(97vw,1570px);max-width:1570px;padding:clamp(5px,1vw,13px);overflow:auto}
+#worldCupBracketModal .worldCupBracketHeader{height:30px;justify-content:flex-end;margin-bottom:3px}
+#worldCupBracketModal .worldCupBracketHeader img,#worldCupBracketModal .worldCupBracketHeader strong{display:none}
+#worldCupBracketClose{min-height:26px;padding:3px 10px;font-size:12px}
+#worldCupBracketModal .worldCupBracketGrid{height:clamp(145px,55dvh,460px);min-height:0;aspect-ratio:auto}
+#worldCupBracketModal .wcStageFooter{grid-template-columns:minmax(0,.6fr) minmax(0,2fr) minmax(0,1.35fr)}
+#worldCupLineup .wcLineupPitch{background:linear-gradient(180deg,#132d46d4 0%,#284962c9 35%,#c2dbe5 69%,#8dacc5 100%)}
+#worldCupLineup .wcLineupPitch::before{content:"";position:absolute;inset:0 0 40%;z-index:-1;background:linear-gradient(#122d47b3,#274967cd),url('hancock-track-art/world-cup.webp') center top/cover;filter:blur(3px);opacity:.65;mask-image:linear-gradient(#000 55%,transparent)}
+#worldCupLineup .wcLineupCar{max-height:clamp(85px,25vh,240px)}
+#worldCupLineup .wcDriver .wcButton{min-height:clamp(30px,5.7vh,48px)}
+body.offline-football #lobby:has(#worldCupLineup:not([hidden])) .brand{display:none}
+@media(orientation:landscape){
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:max-content;grid-auto-rows:max-content;align-content:start;gap:4px 8px}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand,#worldCupLineup,#lobby:has(#worldCupLineup:not([hidden])) .lobbyFooter,#lobby:has(#worldCupLineup:not([hidden])) #lobbyStatus{grid-column:1/-1}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand{grid-row:auto;min-height:32px;margin:0;padding:0}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings{grid-column:1;margin:0;gap:5px}
+ #lobby:has(#worldCupLineup:not([hidden])) #worldCupControls{grid-column:2;margin:0;align-content:center;align-items:center}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings label{padding:3px 6px}
+ #lobby:has(#worldCupLineup:not([hidden])) #worldCupControls select{padding:4px;font-size:clamp(10px,1.4vw,18px)}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings :is(.carChoiceName,select){font-size:clamp(10px,1.4vw,18px)}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings .carSelect canvas{max-height:clamp(24px,6vh,42px)}
+ #worldCupLineup .wcStageHeader .wcBadge,#worldCupBracketModal .wcStageHeader .wcBadge{width:clamp(34px,9vh,76px)}
+ #worldCupLineup .wcStageTitle h2,#worldCupBracketModal .wcStageTitle h2{font-size:clamp(20px,5.1vh,42px)}
+}
+@media(orientation:landscape) and (max-height:480px){
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel{gap:2px 6px}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand .subbrand{display:none}
+ #lobby:has(#worldCupLineup:not([hidden])) .brand h1{font-size:18px}
+ #worldCupLineup .wcStageHeader,#worldCupBracketModal .wcStageHeader{padding-bottom:4px;gap:5px}
+ #worldCupLineup .wcStageTitle h2,#worldCupBracketModal .wcStageTitle h2{font-size:20px}
+ #worldCupLineup .wcStageHeader .wcBadge,#worldCupBracketModal .wcStageHeader .wcBadge{width:34px}
+ #worldCupLineup .wcLineupTeams{padding:2px 5px}
+ #worldCupLineup .wcNation h3{font-size:19px}
+ #worldCupLineup .wcNation .wcFlag{width:40px}
+ #worldCupLineup .wcLineupCar{max-height:clamp(66px,19vh,92px)}
+ #worldCupLineup .wcDriver .wcButton{min-height:31px;height:31px;padding:3px;max-width:150px}
+ #worldCupLineup .wcReadyBars>div{padding:2px}
+ #worldCupBracketModal .worldCupBracketHeader{height:24px}
+ #worldCupBracketModal .wcStageFooter{padding-top:3px}
+ #worldCupBracketModal .worldCupBracketGrid{height:clamp(130px,52dvh,235px);margin:4px 0}
+}
+@media(orientation:landscape) and (min-height:481px){
+ #worldCupLineup .wcLineupCar{max-height:clamp(85px,21vh,220px)}
+ #worldCupLineup .wcNation .wcFlag{width:clamp(26px,6.5vh,72px)}
+ #worldCupLineup .wcNation h3{font-size:clamp(18px,4.7vh,38px)}
+ #worldCupLineup .wcStageHeader{padding-bottom:5px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbySettings .carSelect canvas{max-height:32px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ body.integrated-football #worldCupLineup .wcLineupCar{max-height:clamp(60px,17vh,82px)}
+ body.integrated-football #worldCupLineup .wcStageHeader{display:none}
+ body.integrated-football #lobby:has(#worldCupLineup:not([hidden])) .brand .subbrand{display:block;font-size:8px;margin:0}
+}

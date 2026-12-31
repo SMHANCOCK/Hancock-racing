@@ -1,15 +1,15 @@
 import {scrypt,pbkdf2} from 'node:crypto';
-import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_NATIONAL_SKINS,WORLD_CUP_NATION_UNLOCKS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
+import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,WORLD_CUP_NATION_UNLOCKS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
 // Persistent account authority for Hancock Racing. No email, no external
 // identity provider, and no plaintext passwords, tokens or recovery codes.
 const GAME_ORIGIN='https://smhancock.github.io';
 const ACCOUNT_OBJECT='hancock-accounts-v1';
 const API_PREFIX='/v1/accounts/';
 const PUBLIC_ACTIONS=new Set(['register','login','recover','profile','save','logout']);
-const ACHIEVEMENTS=new Set(['football-10','football-25','football-wins-5',WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,...WORLD_CUP_NATION_UNLOCKS]);
+const ACHIEVEMENTS=new Set(['football-10','football-25','football-wins-5',WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,...WORLD_CUP_NATION_UNLOCKS]);
 const SKIN_ENTITLEMENTS=new Map([
  ['sunset-cup','sunset-cup'],['football-10','football-10'],
- ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],...WORLD_CUP_NATIONAL_SKINS.map(skin=>[skin,worldCupSkinUnlock(skin)])
+ ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],[WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_ONLINE_CHAMPION],...WORLD_CUP_NATIONAL_SKINS.map(skin=>[skin,worldCupSkinUnlock(skin)])
 ]);
 const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
 const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5;
@@ -328,7 +328,7 @@ export class AccountStore{
    if(g.skin==='sunset-cup'&&!profile.unlocks.includes(g.skin))fail('Win the Sunset Cup to unlock that skin.',403);
    if(g.skin==='mr-bean-mini'&&g.car!=='mini')fail('The Mr Bean livery can only be used on the Mini.',403);
    if(g.skin==='mr-bean-mini'&&!profile.unlocks.includes('mr-bean-mini'))fail('Finish last in five online circuit races to unlock the Mr Bean livery.',403);
-   if(SKIN_ENTITLEMENTS.has(g.skin)&&!skinUnlocked(g.skin,profile.unlocks,g.car))fail(WORLD_CUP_NATION_UNLOCKS.includes(SKIN_ENTITLEMENTS.get(g.skin))?'Win the World Cup with that nation to unlock its livery.':SKIN_ENTITLEMENTS.get(g.skin)==='football-25'?'Score 25 online football goals to unlock team kits.':'Earn the football achievement to unlock that skin.',403);
+   if(SKIN_ENTITLEMENTS.has(g.skin)&&!skinUnlocked(g.skin,profile.unlocks,g.car))fail(WORLD_CUP_NATION_UNLOCKS.includes(SKIN_ENTITLEMENTS.get(g.skin))?'Win the World Cup with that nation to unlock its livery.':g.skin===WORLD_CUP_ONLINE_CHAMPION?'Win the World Cup online to unlock this exclusive livery.':SKIN_ENTITLEMENTS.get(g.skin)==='football-25'?'Score 25 online football goals to unlock team kits.':'Earn the football achievement to unlock that skin.',403);
    this.sql.exec('UPDATE accounts SET car=?,color=?,roof_color=?,stripe_color=?,skin=?,paint_finish=? WHERE id=?',g.car,g.color.toLowerCase(),g.roofColor.toLowerCase(),g.stripeColor.toLowerCase(),skinUnlocked(g.skin,profile.unlocks,g.car)?g.skin:'default',g.paintFinish,row.id);
    return {ok:true,profile:this.profile(this.byId(row.id))};
   });

@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=33';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=34';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=20';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=3';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
@@ -416,11 +416,11 @@ export function drawScorerCar(canvas,id,team,defaultPaint=null,yaw=-.99,zoom=1,l
  const shadeCache=new Map(),col=new THREE.Color();
  for(const f of faces){
   if(!f.p||f.p.length<3||typeof f.c!=='string')continue;
-  const decal=kit&&f.footballSurface;
+  const decal=(kit&&f.footballSurface)||f.worldCupChampionSurface;
   // The fallback icon renderer is a painter's algorithm: drawn late on the
   // visible panel only, a decal remains legible without the far-side number
   // bleeding through or a large body triangle obscuring the little glyph.
-  if(decal==='left'&&sy>=-.08||decal==='right'&&sy<=.08)continue;
+  if(decal==='left'&&sy>=-.08||decal==='right'&&sy<=.08||decal==='bonnet'&&cy<=.08)continue;
   const pts=f.p.map(p=>{
    const x=-p[2],y=p[1],z=p[0],r=x*sy+z*cy;
    const u=x*cy-z*sy,v=y*ce-r*se,d=y*se+r*ce;

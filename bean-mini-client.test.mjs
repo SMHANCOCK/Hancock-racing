@@ -3,7 +3,7 @@ let raw=await readFile(new URL('./cup-livery-ui.js',import.meta.url),'utf8');
 // Exercise exact client entitlement and persistence with controlled account and registry stubs.
 const stub=`
 const CHAMPION_SKIN='sunset-cup',FOOTBALL_TEN_SKIN='football-10',FOOTBALL_KIT_UNLOCK='football-25';
-const WORLD_CUP_NATION_PAINTS={},worldCupNationName=v=>v,worldCupNationUnlock=v=>v,hasCosmeticUnlock=v=>globalThis.beanTestAccount?.unlocks.includes(v),localWorldCupUnlocks=()=>[],localWorldCupGarage=()=>({}),rememberLocalWorldCupGarage=()=>{};
+const WORLD_CUP_ONLINE_CHAMPION='world-cup-online-champion',WORLD_CUP_NATION_PAINTS={},worldCupNationName=v=>v,worldCupNationUnlock=v=>v,hasCosmeticUnlock=v=>globalThis.beanTestAccount?.unlocks.includes(v),localWorldCupUnlocks=()=>[],localWorldCupGarage=()=>({}),rememberLocalWorldCupGarage=()=>{};
 const validSkin=v=>typeof v==='string'?v:'',skinUnlockFor=v=>v;
 const currentAccount=()=>globalThis.beanTestAccount,saveAccountProfile=p=>globalThis.beanTestSaved.push(p);
 const ownedPaintFinish=()=> 'standard',canSelectVehicle=()=>true,selectableVehicleId=v=>v,revealVehicleTile=()=>true;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {GARAGE_LIVERIES} from './cup-livery-ui.js';
-assert.equal(GARAGE_LIVERIES.length,16);
+assert.equal(GARAGE_LIVERIES.length,17);
 assert.equal(GARAGE_LIVERIES[0].id,'');
 for(const l of GARAGE_LIVERIES.slice(1)){assert.ok(l.unlock&&l.requirement&&l.swatch);}
 assert.equal(GARAGE_LIVERIES.filter(l=>l.unlock==='football-25').length,3);

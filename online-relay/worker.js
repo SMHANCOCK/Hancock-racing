@@ -4,7 +4,7 @@ import {LeaderboardStore,leaderboardRoute,recordOnlineResults,storedFootballAchi
 import {authenticatedRegistration,permittedCar,permittedSkin,permittedPaintFinish,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
 export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
-import {worldCupNationUnlock} from '../world-cup-rewards.js';
+import {worldCupNationUnlock,WORLD_CUP_ONLINE_CHAMPION} from '../world-cup-rewards.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
 
 const ORIGIN='https://smhancock.github.io';
@@ -43,7 +43,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,worldCupEliteVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -150,8 +150,12 @@ export class FamilyRoom {
   if(!achievement||!room.worldCupStarted||cup.phase!=='champion'||cup.played!==3||cup.champion!==cup.nation)return;
   for(const p of room.players.values()){
    if(!p.accountId||p.disconnected||p.team!=='red'||!room.match.cars.some(c=>c.id===p.id&&c.team==='red'&&!c.bot))continue;
-   const key='achievement:'+p.accountId+':'+achievement;
-   if(!this.persistence.get(key)?.done&&!this.worldCupCandidates.has(key))this.worldCupCandidates.set(key,{accountId:p.accountId,achievement});
+   // Both winners' existing national rewards and the distinct online-only
+   // cosmetic are persisted through the same authenticated, idempotent path.
+   for(const award of [achievement,WORLD_CUP_ONLINE_CHAMPION]){
+    const key='achievement:'+p.accountId+':'+award;
+    if(!this.persistence.get(key)?.done&&!this.worldCupCandidates.has(key))this.worldCupCandidates.set(key,{accountId:p.accountId,achievement:award});
+   }
   }
  }
  // Achievement candidates are read from the relay-owned cumulative

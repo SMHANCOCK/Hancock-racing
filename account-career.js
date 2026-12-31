@@ -1,5 +1,5 @@
-import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=1';
-import {hasCosmeticUnlock} from './world-cup-local.js?v=1';
+import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
+import {hasCosmeticUnlock} from './world-cup-local.js?v=2';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
@@ -23,6 +23,7 @@ export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'mr-bean-mini',name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',icon:'menu-assets/mr-bean-mini-unlock.webp'},
  {id:'metallic-paint',name:'Metallic Paint',description:'Completed five online races',preview:'metallic'},
  {id:'world-cup-finish',name:'World Cup',description:'Completed the World Cup',preview:'worldcup',icon:'menu-assets/world-cup-logo.webp?v=1'},
+ {id:'world-cup-online-champion',name:'World Cup Elite',description:'Won the World Cup online · Exclusive livery',preview:'worldcup-elite',icon:'menu-assets/world-cup-online-champion.svg'},
  {id:'world-cup-gold',name:'WC Champ',description:'Won the World Cup',preview:'gold'},
  ...Object.entries(WORLD_CUP_NATION_PAINTS).map(([nation,colour])=>({id:worldCupNationUnlock(nation),name:worldCupNationName(nation),description:'Won the World Cup with '+worldCupNationName(nation),preview:'nation',colour}))
 ]);

@@ -1,4 +1,4 @@
-import {GOLD_PAINT_FINISH,GOLD_PAINT_COLOUR,WORLD_CUP_GOLD_UNLOCK} from './world-cup-rewards.js?v=1';
+import {GOLD_PAINT_FINISH,GOLD_PAINT_COLOUR,WORLD_CUP_GOLD_UNLOCK} from './world-cup-rewards.js?v=2';
 export {GOLD_PAINT_FINISH,GOLD_PAINT_COLOUR,WORLD_CUP_GOLD_UNLOCK};
 // Cosmetic paint finish: account ownership is checked by UI/server; this
 // module only renders the already validated selection.
