@@ -1,4 +1,4 @@
-import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=6';
+import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=7';
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,renderWorldCupLineup,renderWorldCupNationPicker,nextWorldCupNation,worldCupLabel,nationLabel} from './world-cup-ui.js?v=4';
@@ -21,7 +21,7 @@ import {createPerfMeter,createRenderLimiter} from './performance-tools.js?v=5';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
 import {createArena,drawScorerCar} from './car-football-render.js?v=37';
-import {brandLogos,brandInfo} from './football-garage-badges.js?v=7';
+import {brandLogos,brandInfo} from './football-garage-badges.js?v=8';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=21';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
@@ -49,7 +49,7 @@ const offlineFootballCup=offlineEntry?activeOfflineCup('football',entryParams):n
 const staleFootballCup=offlineEntry?staleOfflineCupEntry('football',entryParams):null;if(staleFootballCup)location.replace(cupHubURL(staleFootballCup.cup,staleFootballCup.view));
 function leaveFootballCup(view='lobby'){if(!offlineFootballCup)return false;if(offlineFootballCup.phase==='event'&&view==='lobby')retryOfflineCup(offlineFootballCup);saveOfflineCup(offlineFootballCup);location.assign(cupHubURL(offlineFootballCup,view));return true}
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19160';
+const mainVersion='19161';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
