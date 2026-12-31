@@ -536,3 +536,25 @@ html[data-hrc-page="football"] #hud .replayTag{
   --football-score-gap:3px;
  }
 }
+
+/* The local player identity lives alongside the radar below Ball Cam.
+   A cached car image and squad number replace the old captain banner. */
+html[data-hrc-page="football"] #hud .matchInfo{
+ position:absolute;top:calc(var(--hud-top) + var(--football-corner-height) + 6px);
+ left:auto;right:var(--hud-side);width:clamp(96px,14vw,168px);display:flex;flex-direction:column;align-items:flex-end;gap:5px;
+}
+html[data-hrc-page="football"] #hud #youCard{
+ width:100%;min-height:clamp(44px,12vh,66px);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:3px;
+ padding:4px 5px;border:2px solid #e82032;border-radius:8px;background:#082439e8;box-shadow:0 2px 6px #071b3c65;color:white;
+}
+html[data-hrc-page="football"] #hud #youCard[hidden]{display:none!important}
+html[data-hrc-page="football"] #hud #youCar{display:block;width:100%;height:auto;max-height:clamp(35px,9vh,56px);object-fit:contain;background:transparent;min-width:0}
+html[data-hrc-page="football"] #hud .youCardDetails{display:grid;gap:2px;min-width:0;align-items:center;justify-items:center;text-align:center}
+html[data-hrc-page="football"] #hud #youNumber{font:900 italic clamp(17px,5vh,27px)/.98 system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff8e9}
+html[data-hrc-page="football"] #hud #youLabel{padding:0;max-width:100%;border:0;border-radius:0;background:none;box-shadow:none;color:#f4f6ff;font:850 clamp(8px,1.45vw,12px)/1.04 system-ui,Arial,sans-serif;white-space:normal;overflow-wrap:anywhere;text-align:center}
+html[data-hrc-page="football"] #hud .matchInfo #minimap{
+ position:static;right:auto;top:auto;width:clamp(63px,10vw,140px);max-width:100%;max-height:31vh;height:auto;object-fit:contain;
+}
+html[data-hrc-page="football"] #hud .matchInfo #connection{
+ font-size:clamp(8px,1.05vw,12px);max-width:100%;padding:3px 5px;text-align:right;white-space:normal;
+}

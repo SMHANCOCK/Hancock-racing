@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-hrc-page="football"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=16">
+<link rel="stylesheet" href="car-football.css?v=17">
 <link rel="stylesheet" href="heritage-football-menus.css?v=3">
 <!-- Before painting, integrated room handoff must not show the standalone menu. -->
 <style>html.football-handoff #menu{display:none!important}html.football-offline #menu{display:none!important}</style>
@@ -16,8 +16,11 @@
   <div class="scoreboard"><div class="score red"><span>RED</span><strong id="redScore">0</strong></div><div class="clock"><strong id="time">3:00</strong><span id="period">MATCH TIME</span></div><div class="score blue"><strong id="blueScore">0</strong><span>BLUE</span></div></div>
   <button id="camera" class="small dark" aria-label="Ball Cam active. Switch to Free View" aria-pressed="true">▣ BALL CAM ↔</button>
  </header>
- <div class="matchInfo"><span id="youLabel"></span><span id="connection" hidden></span></div>
- <canvas id="minimap" width="190" height="244" aria-label="Radar showing the cars, ball and goals"></canvas>
+ <aside class="matchInfo" aria-label="Your car and radar">
+  <div id="youCard" hidden><canvas id="youCar" width="240" height="128" aria-hidden="true"></canvas><div class="youCardDetails"><strong id="youNumber">#1</strong><span id="youLabel"></span></div></div>
+  <canvas id="minimap" width="190" height="244" aria-label="Radar showing the cars, ball and goals"></canvas>
+  <span id="connection" hidden></span>
+ </aside>
  <div id="replayBanner" hidden aria-live="polite"><div class="replayTag"><span class="replayDot"></span> INSTANT REPLAY</div><div class="replayCard"><div id="replayTeam">GOAL</div><div class="goalPlayer"><canvas id="replayCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="replayScorer"></strong><small id="replayCarName"></small></div></div><div class="replayTrack"><i id="replayProgress"></i></div></div></div>
  <div id="announcement" role="status" aria-live="polite" hidden><strong id="announceMain"></strong><span id="announceSub"></span><div id="announceCarCard" class="goalPlayer announceCarCard" hidden><canvas id="announceCar" width="320" height="180" aria-label="Scoring car"></canvas><div><strong id="announceScorer"></strong><small id="announceCarName"></small></div></div></div>
  <div id="ballArrow" hidden>▲ BALL</div>
@@ -88,5 +91,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=68"></script>
+<script type="module" src="car-football.js?v=69"></script>
 </body></html>

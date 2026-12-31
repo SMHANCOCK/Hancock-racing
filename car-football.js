@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19123';
+const mainVersion='19124';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -616,6 +616,21 @@ function replayView(state,now){
  $('replayProgress').style.transform='scaleX('+Math.max(0,Math.min(1,1-phaseLeft/GOAL_REPLAY_SECONDS))+')';
  return view;
 }
+// Paint the player's actual team-kit car only when its identity or livery
+// changes. Regular score/HUD updates never redraw the thumbnail.
+let playerHudCarKey='';
+function paintPlayerHudCar(me,choices){
+ if(!me){$('youCard').hidden=true;playerHudCarKey='';return}
+ const number=me.number??(me.captain?1:2),paint=me.color||teamColour(me.team,choices),team=visibleTeamName(me.team,choices);
+ const key=JSON.stringify([me.id,me.car,me.team,team,paint,number]);
+ if(key!==playerHudCarKey){
+  playerHudCarKey=key;paintCar($('youCar'),me.car,me.team,'',paint,number);
+  $('youNumber').textContent='#'+number;$('youLabel').textContent=team+' TEAM';
+  $('youCard').style.borderColor=teamColour(me.team,choices);
+  $('youCard').setAttribute('aria-label',vehicleInfo(me.car).name+', number '+number+', '+team+' team');
+ }
+ if($('youCard').hidden)$('youCard').hidden=false;
+}
 function hud(s,now){
  if(!s)return;
  const second=Math.max(0,Math.ceil(s.remaining)),label=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
@@ -623,7 +638,7 @@ function hud(s,now){
  set('time',label);set('period',s.overtime?'GOLDEN GOAL':'MATCH TIME');set('redScore',s.score.red);set('blueScore',s.score.blue);
  const choices=normaliseTeamColours(s.teamColours||room?.teamColours);
  for(const team of ['red','blue']){const score=document.querySelector('.scoreboard .score.'+team);applyTeamColour(score,team,choices);const label=score.querySelector('span'),text=visibleTeamName(team,choices);if(label.textContent!==text)label.textContent=text}
- const me=s.cars.find(c=>c.id===you);if(me){set('youLabel',(me.captain?'👑 ':'')+visibleTeamName(me.team,choices)+' TEAM · #'+(me.number??(me.captain?1:2))+(me.captain?' · CAPTAIN':''));$('youLabel').style.borderColor=teamColour(me.team,choices)}
+ const me=s.cars.find(c=>c.id===you);paintPlayerHudCar(me,choices);
  if(mode==='online'){show('connection',true);set('connection',errorCount?'RECONNECTING…':'ONLINE · '+Math.round(roundTrip)+' ms')}else show('connection',false);
  show('driftHud',!!me&&s.phase==='play'&&screen==='match'&&!replaying);
  if(me){

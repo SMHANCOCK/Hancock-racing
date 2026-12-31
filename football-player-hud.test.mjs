@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const src=readFileSync('car-football.js','utf8'),html=readFileSync('car-football.html','utf8'),css=readFileSync('car-football.css','utf8');
+test('local car HUD depicts the real team, number and car, with a cached render',()=>{
+ const code=src.slice(src.indexOf("let playerHudCarKey=''"),src.indexOf('function hud(s,now)'));
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},hidden:true,textContent:'',setAttribute(k,v){this[k]=v}});return nodes.get(id)};
+ let calls=[];
+ const ctx={$:get,teamColour:(team,choices)=>choices[team],visibleTeamName:(team,choices)=>choices.name,vehicleInfo:id=>({name:id}),paintCar:(...args)=>calls.push(args)};
+ vm.createContext(ctx);vm.runInContext(code,ctx);
+ const me={id:'one',car:'mini',team:'red',color:'#e82032',number:1,captain:true},colours={red:'#e82032',name:'RED'};
+ ctx.paintPlayerHudCar(me,colours);assert.equal(get('youNumber').textContent,'#1');assert.equal(get('youLabel').textContent,'RED TEAM');assert.equal(get('youCard').hidden,false);assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(1),['mini','red','','#e82032',1]);
+ ctx.paintPlayerHudCar(me,colours);assert.equal(calls.length,1);
+ ctx.paintPlayerHudCar({...me,number:2,captain:false},colours);assert.equal(calls.length,2);assert.equal(get('youNumber').textContent,'#2');
+ ctx.paintPlayerHudCar({...me,team:'blue',color:'#196de3',number:2}, {blue:'#196de3',name:'BLUE'});assert.equal(get('youLabel').textContent,'BLUE TEAM');assert.equal(calls.length,3);assert.equal(get('youCard').style.borderColor,'#196de3');
+ ctx.paintPlayerHudCar(null,colours);assert.equal(get('youCard').hidden,true);
+ assert.match(html,/<div id="youCard" hidden><canvas id="youCar"/);
+ assert.match(src,/paintPlayerHudCar\(me,choices\)/);
+ assert.match(css,/#hud \.matchInfo\{\s*position:absolute;top:calc\(var\(--hud-top\) \+ var\(--football-corner-height\) \+ 6px\)/);
+ assert.match(css,/#hud \.matchInfo #minimap\{\s*position:static/);
+});
