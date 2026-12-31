@@ -143,6 +143,7 @@ export class FootballRoom {
    if([...this.players.values()].some(q=>!q.ready))throw Error('All players need to ready up.');
    if(['red','blue'].some(t=>this.members(t).length<1||this.members(t).length>this.teamSize))throw Error('Move players so both teams have 1–'+this.teamSize+' humans.');
    this.captains();this.round++;this.match=createMatch(makeTeams([...this.players.values()],this.teamSize,this.teamColours),{duration:this.duration,teamSize:this.teamSize,teamColours:this.teamColours});
+   this.match.phaseTime+=this.cupIntroSeconds||0;
    this.lastTick=now;this.acc=0;this.phase='match';this.returnAt=0;
    for(const q of this.players.values()){q.lastInput=now;q.continued=false}
   }else throw Error('Unknown football action.');

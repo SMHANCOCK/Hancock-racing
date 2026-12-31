@@ -1,3 +1,4 @@
+import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
@@ -15,7 +16,7 @@ import {createArena,drawScorerCar} from './car-football-render.js?v=22';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=11';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
-const cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
+const cupIntro=createCupEventIntro(),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
 function save(k,v){try{localStorage.setItem(k,v)}catch{}}
@@ -33,7 +34,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19118';
+const mainVersion='19119';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -226,7 +227,7 @@ function switchScreen(next){
  if(next!=='lobby')cupEventsViewer.close();
  if(screen!==next){closeGarage(false,false);clearInput();phaseKey='';screen=next}
  show('menu',next==='menu');show('lobby',next==='lobby');show('hud',next==='match'||next==='results');show('result',next==='results');
- if(next!=='match'){show('announcement',false);show('ballArrow',false)}
+ if(next!=='match'){cupIntro.hide();show('announcement',false);show('ballArrow',false)}
  if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;smoother.clear();soloPrevious=null;paused=false;exitOpen=false;show('exitDialog',false)}
  syncOrientation();
  if(next!=='match'){resetFootballMenuScroll(true);scheduleFootballMenuCenter()}
@@ -644,13 +645,14 @@ function hud(s,now){
   edge.classList.toggle('visible',me.drifting&&c>1);edge.classList.toggle('blue',c>=d.blueMin&&c<=d.blueMax);edge.classList.toggle('red',c>d.blueMax);
   meter.classList.toggle('in-blue',ready);meter.classList.toggle('in-red',hot);
  }
+ const intro=cupIntro.update(room,s.phase==='countdown'?s.phaseTime:0,mode==='online'&&screen==='match');
  let title='',sub='';
  if(s.phase==='goal'&&!replaying){paintGoalCard(s.goal);title=visibleTeamName(s.goal.team,choices)+' GOAL!';sub=s.goal.ownGoal?'OWN GOAL':'GOAL SCORED';$('announceMain').style.color=teamColour(s.goal.team,choices)}
  else if(s.phase==='countdown'){title=s.phaseTime>0?String(Math.max(1,Math.ceil(s.phaseTime))):'GO!';sub=s.overtime?'GOLDEN GOAL':'KICK OFF';$('announceMain').style.color='white'}
  else if(s.phase==='play'&&phaseKey==='countdown'){goalFlashUntil=now+650}
  if(s.phase==='play'&&now<goalFlashUntil){title='GO!';sub='';$('announceMain').style.color='white'}
  show('announceCarCard',s.phase==='goal'&&!replaying&&!!s.goal?.scorer);
- phaseKey=s.phase;show('announcement',!!title&&screen==='match');if(title){set('announceMain',title);set('announceSub',sub);$('announceSub').hidden=!sub}
+ phaseKey=s.phase;show('announcement',!intro&&!!title&&screen==='match');if(title){set('announceMain',title);set('announceSub',sub);$('announceSub').hidden=!sub}
  if(me&&s.phase==='play'&&cameraMode==='chase'){const a=Math.atan2(s.ball.x-me.x,s.ball.z-me.z)-me.yaw,relative=Math.atan2(Math.sin(a),Math.cos(a));show('ballArrow',Math.abs(relative)>.66);$('ballArrow').textContent=Math.abs(relative)>2.35?'▼ BALL BEHIND':relative>0?'◀ BALL':'BALL ▶'}else show('ballArrow',false);
  drawRadar(s,me);
 }

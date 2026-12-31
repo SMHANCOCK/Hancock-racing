@@ -34,7 +34,7 @@ test('actual Worker RPC mixed circuit, motorway and football tournament: same ro
   const code=initial.code;assert.equal(initial.tournament.phase,'setup');assert.equal(initial.tournament.events.length,4);
   for(const [i,name] of ['Josie','Edith','Evie'].entries())await clients[i+1].request('join',profile(name,{code}));
   const server=h.rooms.get(code),keys=[...server.sockets.values()].map(x=>x.key);
-  let start=await readyStart(clients,'sunset',1);assert.equal(start.tournament.phase,'event');const ids=start.players.map(x=>x.id);
+  let start=await readyStart(clients,'sunset',1);assert.equal(start.tournament.phase,'event');assert.ok(start.startAt-start.serverTime>=7400&&start.startAt-start.serverTime<=7500);const ids=start.players.map(x=>x.id);
   let {s,jump}=await finishCircuit(h,code,clients,[1,0,2,3],start);
   assert.equal(s.tournament.phase,'results');assert.equal(s.tournament.completed,1);assert.deepEqual(standings(s),{Josie:10,Steve:6,Edith:3,Evie:1});
   assert.equal(s.tournament.lastResult.placements[0].id,ids[1]);
@@ -45,7 +45,7 @@ test('actual Worker RPC mixed circuit, motorway and football tournament: same ro
   // Beyond normal 12-second circuit result timer still frozen, no duplicate points.
   jump(70000);for(const client of clients){s=await client.request('poll');assert.equal(s.phase,'race');assert.equal(s.tournament.completed,1)}
   s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.track,'motorway');assert.equal(s.tournament.index,1);assert.equal(s.tournament.phase,'ready');assert.deepEqual(s.players.map(p=>p.id),ids);assert.ok(s.players.every(p=>!p.ready));
-  start=await readyStart(clients,'motorway',1);
+  start=await readyStart(clients,'motorway',1);assert.ok(start.startAt-start.serverTime>=11900&&start.startAt-start.serverTime<=12000);
   let now=start.startAt+1000;server.room.clock=()=>now;
   for(const [i,score] of [8,2,12,5].entries()){
    now+=100;s=await clients[i].request('poll',{round:start.round,state:{score,elapsed:now-start.startAt,distance:30*i,offset:i*2,speed:45,steer:0,finished:true}})
@@ -56,7 +56,7 @@ test('actual Worker RPC mixed circuit, motorway and football tournament: same ro
   start=await readyStart(clients,'football',1);assert.equal(start.integrated,true);assert.equal(start.phase,'lobby');assert.equal(start.tournament.index,2);assert.deepEqual(start.players.map(x=>x.id),ids);
   await assert.rejects(host.request('return-lobby'),/Finish the tournament/);
   for(const client of clients)await client.request('ready',{ready:true});
-  s=await host.request('start');assert.equal(s.phase,'match');const football=server.room;let ft=now+50;football.clock=()=>ft;football.lastTick=ft-50;football.match.phase='play';football.match.score.red=2;football.match.score.blue=1;football.match.remaining=.001;
+  s=await host.request('start');assert.equal(s.phase,'match');assert.equal(s.match.phaseTime,6);assert.equal((await b.request('poll')).match.phase,'countdown');const football=server.room;let ft=now+50;football.clock=()=>ft;football.lastTick=ft-50;football.match.phase='play';football.match.score.red=2;football.match.score.blue=1;football.match.remaining=.001;
   s=await b.request('poll');assert.equal(s.phase,'results');assert.equal(s.tournament.completed,3);assert.deepEqual(standings(s),{Edith:23,Steve:22,Josie:17,Evie:10});assert.equal(s.tournament.lastResult.winnerTeam,'red');
   ft+=70000;assert.equal((await c.request('poll')).phase,'results');
   s=await host.request('tournament-next');assert.equal(s.track,'london');assert.equal(s.phase,'lobby');assert.deepEqual(s.players.map(x=>x.id),ids);assert.equal(s.tournament.index,3);
