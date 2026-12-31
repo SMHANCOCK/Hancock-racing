@@ -518,7 +518,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
    <input id="paint" type="color" hidden tabindex="-1" aria-hidden="true">
   </div>
   <div class="homeActions"><button id="start" type="button" disabled><svg class="raceIcon homeFlag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V3m0 1c3-2 6-2 9 0s5 2 7 0v10c-2 2-4 2-7 0s-6-2-9 0"/><path d="M5 4.1c1.1-.6 2.3-.9 3.5-.8v4.1a9 9 0 0 0-3.5.8zm3.5 3.3c1.6 0 3 .5 4.5 1.4v4.1c-1.5-.9-2.9-1.4-4.5-1.4zm4.5-2.8c1.5.9 2.8 1.4 4.5 1.4v4.2c-1.7-.1-3-.5-4.5-1.4zM17.5 10V14c.8 0 1.5-.2 2.1-.5V9.4c-.6.4-1.4.6-2.1.6Z" fill="currentColor" stroke="none"/></svg><span id="startLabel">LOADING…</span><svg class="raceIcon startArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button id="leaderboardBtn" type="button"><svg class="raceIcon trophyGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.3 3.5h9.4v6.3c0 3.6-2.1 5.7-4.7 5.7s-4.7-2.1-4.7-5.7z" fill="currentColor" stroke="none"/><path d="M7.2 5.3H3.4v2.6c0 3.2 2 5 5 5.2M16.8 5.3h3.8v2.6c0 3.2-2 5-5 5.2M12 14.6v5.3M8.2 21h7.6" stroke-width="2.1"/></svg>LEADERBOARD</button><p id="loadStatus">Preparing the motorway and vehicles…</p></div>
-  <footer class="homeFooter"><a href="play.html?v=19128" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
+  <footer class="homeFooter"><a href="play.html?v=19129" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
  </div>
 </section>
 <section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2 id="boardTitle">Motorway leaderboard</h2><p id="motorwayRankStatus" class="micro" role="status"></p><label class="motorwayRankFilter">RANKING <select id="motorwayRankCategory" aria-label="Leaderboard ranking"><option value="motorway_solo">SOLO SURVIVAL</option><option value="motorway_bots">AI RIVALS</option><option value="motorway_online">ONLINE</option></select></label><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
@@ -675,19 +675,33 @@ const keys={},touch={left:false,right:false,gas:false,brake:false};
 /* Detect mobile independently of viewport size, so resizing a desktop never locks its orientation. */
 function isMotorwayMobile(nav=window.navigator,coarse=window.matchMedia?.('(pointer: coarse) and (hover: none)')?.matches){
  const ua=String(nav?.userAgent||''),touch=Number(nav?.maxTouchPoints||0);
- return !!(nav?.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile|IEMobile|Silk/i.test(ua)||(/Macintosh|MacIntel/.test(ua+' '+String(nav?.platform||''))&&touch>1)||(coarse&&touch>0&&!/Windows NT|CrOS|X11/.test(ua)));
+ // Phones using "Desktop site" can present an X11 or desktop Chrome UA.
+ // A touch-only coarse pointer is stronger evidence than the desktop UA.
+ return !!(nav?.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile|IEMobile|Silk/i.test(ua)||(/Macintosh|MacIntel/.test(ua+' '+String(nav?.platform||''))&&touch>1)||(coarse&&touch>0));
 }
 function physicalLandscape(win=window){
- const kind=win.screen?.orientation?.type;
+ // The actual game viewport is authoritative. Android desktop-site mode,
+ // iOS Safari and an inherited fullscreen orientation lock can report a
+ // stale screen.orientation.type even when the game is visibly landscape.
+ let top=win;try{if(win.parent&&win.parent!==win&&win.parent.location.origin===win.location.origin)top=win.parent}catch{}
+ const w=Number(top.innerWidth||win.innerWidth||0),h=Number(top.innerHeight||win.innerHeight||0);
+ const kind=top.screen?.orientation?.type||win.screen?.orientation?.type;
+ if(w>0&&h>0&&w!==h){
+  // Don't interrupt the name field when a portrait keyboard temporarily
+  // reduces the visible height, but recheck immediately on Start.
+  const editing=win.document?.activeElement?.matches?.('input,textarea,[contenteditable=true]');
+  if(editing&&kind?.startsWith('portrait')&&w>h)return false;
+  return w>h;
+ }
  if(typeof kind==='string'&&/^(portrait|landscape)/.test(kind))return kind.startsWith('landscape');
  if(typeof win.orientation==='number')return Math.abs(win.orientation)%180===90;
- return win.matchMedia?.('(orientation: landscape)')?.matches??(win.innerWidth>win.innerHeight);
+ return win.matchMedia?.('(orientation: landscape)')?.matches??false;
 }
 let motorwayMobile=false,orientationBlocked=false,portraitLockPending=false,portraitLocked=false,fullscreenAttempted=false;
 function syncPortraitGuard(){
  const blocked=motorwayMobile&&physicalLandscape()&&!(online&&(onlineLeaving||!!onlineRoom?.returnAt));
- if(blocked===orientationBlocked)return;
- orientationBlocked=blocked;if(online&&blocked)onlineHiddenAt=Date.now();
+ if(blocked===orientationBlocked&&$('portraitGuard').hidden===!blocked)return;
+ orientationBlocked=blocked;if(blocked)portraitLocked=false;if(online&&blocked)onlineHiddenAt=Date.now();
  clearInput();
  $('portraitGuard').hidden=!blocked;
  for(const id of ['overlay','hud','vehiclePicker'])$(id).inert=blocked;
@@ -696,7 +710,7 @@ function syncPortraitGuard(){
 }
 async function tryPortraitLock(allowFullscreen=false,explicit=false){
  const orientation=window.screen?.orientation;
- if(!motorwayMobile||portraitLockPending||(!explicit&&(!orientation?.lock||portraitLocked)))return;
+ if(!motorwayMobile||portraitLockPending||(!explicit&&!allowFullscreen&&!orientation?.lock)||(!explicit&&portraitLocked&&!physicalLandscape()))return;
  portraitLockPending=true;
  const status=$('portraitFullscreenStatus');
  if(explicit)status.hidden=true;
@@ -715,7 +729,8 @@ async function tryPortraitLock(allowFullscreen=false,explicit=false){
  finally{portraitLockPending=false;syncPortraitGuard()}
 }
 function setupPortraitGuard(){
- motorwayMobile=isMotorwayMobile();
+ let inheritedMobile=false;try{inheritedMobile=!!(window.parent!==window&&window.parent.hancockViewport?.mobile)}catch{}
+ motorwayMobile=isMotorwayMobile()||inheritedMobile||document.documentElement.classList.contains('hrc-mobile');
  document.body.classList.toggle('motorway-mobile',motorwayMobile);
  if(!motorwayMobile)return;
  const lock=$('portraitLockBtn');
@@ -723,10 +738,20 @@ function setupPortraitGuard(){
  lock.onclick=()=>tryPortraitLock(true,true);
  window.addEventListener('resize',syncPortraitGuard);
  window.addEventListener('orientationchange',syncPortraitGuard);
+ window.addEventListener('pageshow',syncPortraitGuard);
+ window.visualViewport?.addEventListener('resize',syncPortraitGuard,{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPortraitGuard()});
+ window.addEventListener('message',event=>{if(event.origin===location.origin&&event.source===window.parent&&event.data?.hancockViewportChanged)syncPortraitGuard()});
  window.screen?.orientation?.addEventListener?.('change',syncPortraitGuard);
- document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)portraitLocked=false;syncPortraitGuard()});
+ const fullscreenChanged=()=>{portraitLocked=false;syncPortraitGuard()};
+ document.addEventListener('fullscreenchange',fullscreenChanged);
+ document.addEventListener('webkitfullscreenchange',fullscreenChanged);
+ try{if(window.parent!==window){window.parent.document.addEventListener('fullscreenchange',fullscreenChanged);window.addEventListener('pagehide',()=>window.parent.document.removeEventListener('fullscreenchange',fullscreenChanged),{once:true})}}catch{}
  window.addEventListener('pagehide',()=>{if(portraitLocked){try{window.screen?.orientation?.unlock?.()}catch{}}});
- syncPortraitGuard();
+ // Clear the circuit's previous landscape orientation before trying portrait,
+ // so a denied fullscreen lock still permits manual rotation.
+ try{window.screen?.orientation?.unlock?.()}catch{}
+ portraitLocked=false;syncPortraitGuard();
  // Installed web apps can sometimes lock without fullscreen; normal browsers use the fallback.
  tryPortraitLock(false);
 }
@@ -1035,7 +1060,7 @@ function resetSimulation(active){raceStandings.hide();if(player?.userData.wheelR
   // Normal barrier collisions remain active as soon as the race begins.
   const startLimit=Math.max(0,ROAD-playerWidth-.30);
   offset=clamp(sharedGrid(mine?.slot,onlineRoom.players),-startLimit,startLimit);updateSharedTraffic(0);road();sceneryUpdate();placePlayer(1/60)}else if(scene&&botRace){setupBotRacers();updateSharedTraffic(0);road();sceneryUpdate();placePlayer(1/60);placeBotRacers()}else if(scene){makeTraffic(73,0,'car','normal','normal',false);makeTraffic(92,2,'lorry');makeTraffic(133,0,'car','normal','cautious');makeTraffic(150,1,'car','normal','normal',pick(['fiesta','focus','estate','zx','galaxy','tiguan']));makeTraffic(200,2,'car','normal','normal','tiguan');road();sceneryUpdate();placePlayer(1/60)}}
-function startRun(fromOnline=false){if(!renderer||online&&!fromOnline||orientationBlocked&&!online)return;tryPortraitLock(true);clearInput();runName=playerName();runCar=$('vehicle').value;try{if(!currentAccount()){localStorage.setItem(NAME,runName);localStorage.setItem('hancock-racer-name-backup',runName)}}catch{};motorwayRankRun=online?null:newRankedRun();runBest=personalBest();replacePlayer();resetSimulation(true);state='countdown';countdown=online?Math.max(0,(onlineRoom.startAt-Date.now()-onlineClock)/1000):3;screen(null);$('count').hidden=false;$('count').textContent=Math.max(1,Math.ceil(countdown));hudUpdate(true)}
+function startRun(fromOnline=false){syncPortraitGuard();if(!renderer||online&&!fromOnline||orientationBlocked&&!online){if(orientationBlocked&&!online)tryPortraitLock(true,true);return}tryPortraitLock(true);clearInput();runName=playerName();runCar=$('vehicle').value;try{if(!currentAccount()){localStorage.setItem(NAME,runName);localStorage.setItem('hancock-racer-name-backup',runName)}}catch{};motorwayRankRun=online?null:newRankedRun();runBest=personalBest();replacePlayer();resetSimulation(true);state='countdown';countdown=online?Math.max(0,(onlineRoom.startAt-Date.now()-onlineClock)/1000):3;screen(null);$('count').hidden=false;$('count').textContent=Math.max(1,Math.ceil(countdown));hudUpdate(true)}
 function finish(reason){if(runEnded)return;runEnded=true;state='result';if(online){finishOnline(reason);return}if(botRace){finishBotRace(reason);return}clearInput();$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),180);let old=runBest;rememberMotorwayBest('motorway_solo',score);void submitRankedScore(motorwayRankRun,'motorway_solo',score,undefined,runCar);motorwayRankRun=null;$('recordNotice').hidden=score<=old;$('reason').textContent=reason;$('finalScore').textContent=score;$('finalBest').textContent=Math.max(score,old);for(const id of ['finalScore','finalBest'])$(id).dataset.digits=Math.min(4,$(id).textContent.length);$('toast').classList.remove('on');screen('result')}
 function scoreCheck(){let leftBound=-ROAD-shoulder(distance)-slip(distance),rightBound=ROAD;if(offset-playerWidth*.87<leftBound||offset+playerWidth*.87>rightBound){finish(offset<0?'You left the motorway or reached the end of the hard shoulder.':'You hit the central barrier.');return}
  if(works(distance)&&offset<-LANE/2-playerWidth*.20){finish('You hit a closed roadworks lane.');return}
@@ -1451,13 +1476,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19128');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19129');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19128');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19129');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};
