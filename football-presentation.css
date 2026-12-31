@@ -1,0 +1,100 @@
+/* Full-time and champions: same ice stage as pre-match, not tiny report rows. */
+#result{background:#102437;color:#f6f2df;padding:max(5px,env(safe-area-inset-top),var(--hrc-safe-t,0px)) max(10px,env(safe-area-inset-right),var(--hrc-safe-r,0px)) max(5px,env(safe-area-inset-bottom),var(--hrc-safe-b,0px)) max(10px,env(safe-area-inset-left),var(--hrc-safe-l,0px));}
+#result>.resultPanel{--ink:#f6f2df;--muted:#b6ccda;--line:#627c8e;--accent:#bd172b;--gap:clamp(4px,1vh,9px);background:radial-gradient(ellipse at 50% 10%,#2a4961,transparent 75%),#102437;border:0;border-top:3px solid #bd172b;border-radius:0;box-shadow:none;width:100%;max-width:1800px;max-height:100%;padding:clamp(5px,1.2vh,11px) clamp(4px,.8vw,12px);display:flex;flex-direction:column;gap:var(--gap);color:#f6f2df}
+#result:has(#resultPlayers:not([hidden]))>.resultPanel{height:100%;overflow:hidden}
+#result .heritageResultHeader{flex:none;margin:0;padding-bottom:var(--gap);border-bottom:1px solid #8196a966;gap:clamp(6px,1vw,15px)}
+#result .fullTimeBadge{color:#f3d17e;border:0;padding:0;max-width:35vw;text-align:right;font-size:clamp(11px,1.5vw,21px)}
+#result .heritageResultHeader .heritageLogo{width:clamp(30px,9vh,60px);height:clamp(30px,9vh,60px)}
+#result .heritageResultHeader h1{font-size:clamp(25px,7vh,47px)}
+#result .finalScore{display:grid;grid-template-columns:minmax(0,1fr) minmax(75px,.28fr) minmax(0,1fr);gap:var(--gap);margin:0;flex:none}
+#result .finalScore>div{grid-row:1;min-height:0;height:clamp(39px,11vh,75px);display:flex;align-items:center;gap:clamp(5px,1vw,15px);padding:2px clamp(9px,1.7vw,24px);color:var(--team-ink,#fffaf0);border:1px solid #8196a9;box-shadow:none;overflow:hidden}
+#result .finalScore>div.red{grid-column:1}
+#result .finalScore>div.blue{grid-column:3}
+#result .finalScore>div:after{content:none}
+#result .finalScore>div.fpScoreWinner{border:2px solid #f0c566}
+#result .finalScore>div>span:not(.fpFlag){font-size:clamp(16px,4.8vh,34px);line-height:1;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:inherit;text-shadow:none}
+#result .finalScore strong{font-size:clamp(27px,8.5vh,59px);color:inherit;text-shadow:none}
+#result .finalScore>.red strong{margin-left:auto}
+#result .finalScore>.blue strong{margin-right:auto;order:-1}
+#result .finalScore>.red .fpFlag{order:-2}
+#result .finalScore>.blue .fpFlag{order:3}
+#result .finalScore:before{content:'FINAL SCORE';grid-column:2;grid-row:1;display:grid;place-items:center;border:1px solid #58758c;border-radius:6px;background:#203a4f;color:#f3d17e;font:800 clamp(8px,1.1vw,15px) Arial;letter-spacing:.03em}
+.fpFlag{display:inline-flex!important;width:clamp(24px,4vw,55px)!important;aspect-ratio:3/2;flex:none;overflow:hidden;border:1px solid #8299ad;border-radius:4px;box-shadow:0 2px 4px #0005}
+.fpFlag svg{width:100%;height:100%;display:block}
+#result .resultPlayers{display:block;flex:1;min-height:0;overflow:hidden;margin:0}
+#result .resultPlayers[hidden]{display:none!important}
+#result .resultPlayers>.fpResultPitch,.fpChampPitch{height:100%;min-height:0;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,1.8vw,24px);padding:clamp(5px,1.4vh,12px) clamp(5px,1vw,14px);border:1px solid #87a7bc;border-radius:9px;background:linear-gradient(180deg,#112b43f2,#28475ce9 30%,#9bb8cbdc 54%,#e9f1f2 59%,#b0d0de),url('hancock-track-art/car-football.webp') center/cover;overflow:hidden;isolation:isolate}
+#result .resultPlayers>.fpResultPitch{grid-column:auto;grid-row:auto;align-items:stretch;min-height:0;border-left:1px solid #87a7bc}
+.fpResultPitch:before,.fpChampPitch:before{content:'';position:absolute;inset:60% 0 -30%;background:linear-gradient(90deg,transparent 49.8%,#f7fcfdaa 50%,transparent 50.2%),repeating-linear-gradient(0deg,transparent 0 32px,#f8fcff40 33px 34px);transform:perspective(700px) rotateX(36deg);transform-origin:top;z-index:-1}
+.fpResultTeam{display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;gap:3px}
+.fpResultTeamHead{display:grid;justify-items:center;gap:2px;text-align:center;flex:none;color:#f5eddc}
+#result .fpResultTeamHead h2{font-size:clamp(15px,4.1vh,30px);line-height:1;font-family:'Hancock Heritage',Impact,sans-serif}
+.fpResultTeamHead small{font:800 clamp(8px,1.12vw,14px) Arial;color:#c8dce7;text-transform:uppercase}
+.fpGold{color:#f2ca70!important}
+.fpResultDrivers{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--fp-count,2),minmax(0,1fr));gap:clamp(3px,.65vw,10px);align-items:stretch}
+.fpDriver{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto auto;justify-items:center;align-items:center;text-align:center;gap:2px;color:#142b3d}
+.fpCar{width:100%;height:100%;min-height:0;max-height:165px;object-fit:contain;filter:drop-shadow(0 5px 3px #102d4066)}
+.fpNumber{background:#1c374d;color:white;border-radius:3px;padding:2px 6px;font:850 clamp(9px,1.15vw,14px) Arial}
+.fpDriverName{color:#142b3d;font:700 italic clamp(13px,3.5vh,27px)/1 'Hancock Heritage',Impact,sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;padding:1px 0}
+.fpVehicle{color:#31495d;font:700 clamp(8px,1.05vw,14px)/1.14 Arial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.fpStats{display:flex;justify-content:center;gap:clamp(5px,1vw,15px);width:100%;padding:clamp(3px,.8vh,8px) 2px;border:1px solid #94b0c0;border-radius:5px;background:#edf6f8ec;margin-top:2px;color:#152f43;white-space:nowrap}
+.fpStats span{display:flex;align-items:baseline;gap:3px;color:#152f43!important;font-size:inherit!important;margin:0!important}
+#result .fpStats b{font:850 clamp(12px,2.5vh,22px) Arial;color:#152f43}
+.fpStats small{font:800 clamp(7px,.8vw,11px) Arial;text-transform:uppercase;color:#45667a}
+#result .heritageResultStatus{flex:none;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;margin:0;background:#172e41;border:1px solid #557287;padding:clamp(4px,1.1vh,10px)}
+#result #resultInfo{color:#d5e4e9;font:800 clamp(10px,1.15vw,16px) Arial;letter-spacing:.035em;text-align:center}
+#result .resultProgress{background:#4f6979;border-radius:5px;overflow:hidden;height:clamp(3px,1.1vh,7px);margin:2px auto 0;max-width:80%;width:80%}
+#result .resultProgress i{background:#eac258}
+#result .lobbyFooter{flex:none;margin:0;gap:6px}
+#result .lobbyFooter:has(#resultBack[hidden]):has(#rematch[hidden]){display:none}
+#result .lobbyFooter:has(#fpViewBracket:not([hidden])){display:flex!important;justify-content:center}
+#result #fpViewBracket[hidden]{display:none!important}
+#result .lobbyFooter button,#result .lobbyFooter .dark{background:#213b50;color:#f7f1dc;border:1px solid #8296a5;padding:5px 12px;min-height:clamp(27px,7vh,48px);font-size:clamp(10px,1.35vw,17px)}
+#result .lobbyFooter .primary{background:#b80d23;color:white;border-color:#cb4250}
+#result .lobbyFooter button:disabled{opacity:.45}
+#result:has(#resultPlayers[hidden])>.resultPanel{overflow:auto;height:auto;max-height:100%}
+#result:has(#resultPlayers[hidden]) .finalScore{margin:0}
+#result:has(#resultPlayers[hidden]) #footballTournamentStandings{min-height:0;overflow:auto}
+#footballChampions[hidden]{display:none!important}
+#lobby:has(#footballChampions:not([hidden])){background:#102437;padding:max(5px,env(safe-area-inset-top),var(--hrc-safe-t,0px)) max(10px,env(safe-area-inset-right),var(--hrc-safe-r,0px)) max(5px,env(safe-area-inset-bottom),var(--hrc-safe-b,0px)) max(10px,env(safe-area-inset-left),var(--hrc-safe-l,0px))}
+#lobby:has(#footballChampions:not([hidden]))>:not(#footballChampions){display:none!important}
+#footballChampions{width:100%;height:100%;max-width:1800px;min-height:0;color:#f6f2df;font-family:Arial,sans-serif}
+.fpChampStage{display:grid;height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr) auto auto;gap:clamp(4px,1.35vh,12px);padding:clamp(4px,1.5vh,12px) clamp(4px,.8vw,12px);border-top:3px solid #edc260;background:radial-gradient(ellipse at 50% 15%,#2a4961,transparent 75%),#102437}
+.fpChampHeader{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border-bottom:1px solid #8196a960;gap:clamp(5px,1.3vw,17px);padding-bottom:clamp(4px,1.1vh,8px)}
+.fpChampBadge{width:clamp(32px,9vh,68px);height:auto}
+.fpChampHeader small{display:block;font:800 clamp(8px,1vw,13px) Arial;letter-spacing:.09em;color:#b6ccda;margin-bottom:2px}
+#lobby .fpChampHeader h1{font:700 italic clamp(24px,7vh,52px)/1 'Hancock Heritage',Impact,sans-serif;color:#f6f2df}
+.fpChampMeta{text-align:right;white-space:nowrap}.fpChampMeta strong{font-size:clamp(13px,2.6vh,24px)}.fpChampMeta small{font-size:clamp(7px,.8vw,12px)}
+.fpChampPitch{grid-template-columns:1fr .95fr 1fr;gap:clamp(3px,1vw,14px);border-color:#bca05b;background:linear-gradient(180deg,#0c2035db,#24465cdc 40%,#a3bfd0e2 67%,#d3e8ed 72%,#b0cbd8),url('hancock-track-art/world-cup.webp') center/cover;align-items:stretch}
+.fpChampPitch .fpDriver{grid-template-rows:minmax(0,1fr) auto auto auto;padding:2px 0 clamp(5px,2vh,16px)}.fpChampPitch .fpCar{max-height:190px}
+.fpChampHero{min-width:0;min-height:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(3px,.8vh,7px);z-index:2}
+.fpChampHero img{width:min(75%,clamp(60px,25vh,145px));max-height:46%;object-fit:contain;filter:drop-shadow(0 3px 9px #f4c65b60)}
+#lobby .fpChampHero h2{font:700 italic clamp(22px,6vh,47px)/1 'Hancock Heritage',Impact,sans-serif;color:#ffdb74;text-shadow:0 3px 4px #071d2e;text-align:center}
+.fpChampHero small{font:800 clamp(7px,.9vw,12px) Arial;text-align:center;color:#142b3d;background:#edf2e8d9;border-radius:4px;padding:3px 5px}
+.fpConfetti{position:absolute;inset:0;pointer-events:none;z-index:1}.fpConfetti i{position:absolute;width:clamp(3px,.5vw,7px);height:clamp(2px,.3vw,4px);opacity:.85}
+.fpAwards{display:flex;gap:clamp(5px,1vw,12px)}
+.fpAward{display:flex;flex:1;min-width:0;align-items:center;gap:clamp(5px,1vw,13px);background:#1e374c;border:1px solid #aa9458;border-radius:6px;padding:clamp(4px,1vh,8px) clamp(7px,1vw,15px)}
+.fpAward strong{display:block;font-size:clamp(10px,1.25vw,17px);color:#f5edda}.fpAward small{display:block;font:800 clamp(7px,.85vw,11px) Arial;letter-spacing:.05em}
+.fpGoldSample,.fpElite{height:clamp(20px,5.6vh,34px);width:clamp(27px,4vw,46px);flex:none;border-radius:4px;background:linear-gradient(140deg,#a27017,#fff0a0,#e1ab23,#ffe484,#8e5915);box-shadow:0 2px 5px #0005}.fpElite{object-fit:contain;background:#162638}
+.fpChampFooter{display:grid;grid-template-columns:1fr 1fr 1fr;gap:clamp(5px,1vw,14px)}
+#footballChampions button{min-height:clamp(27px,7vh,48px);border:1px solid #8296a5;border-radius:5px;background:#213b50;color:#f7f1dc;padding:4px 9px;font:800 clamp(10px,1.45vw,17px) Arial;box-shadow:none}
+#footballChampions .fpPrimary{background:#b80d23;border-color:#cb4250}
+#footballChampions .fpCopy{font-size:clamp(8px,.9vw,12px);min-height:22px;margin:3px 0 0;padding:2px 7px}
+.fpWaiting{display:grid;place-items:center;color:#c7d9e4;font-size:clamp(9px,1.2vw,15px);text-align:center}
+@media(orientation:portrait){#result>.resultPanel,#result:has(#resultPlayers:not([hidden]))>.resultPanel{height:auto;min-height:100%;overflow:auto}.fpResultPitch{min-height:340px!important}.fpChampStage{min-height:420px}.fpAwards{flex-wrap:wrap}}
+/* World Cup HUD mirrors Sunset Cup's corner badge rather than crowding the clock. */
+html[data-hrc-page="football"] #hud #worldCupHud{top:calc(var(--hud-top,7px) + var(--football-corner-height,32px) + 6px);left:var(--hud-side,12px);right:auto;transform:none;margin:0;padding:3px 5px;max-width:clamp(94px,18vw,185px);gap:5px;line-height:1.12;white-space:normal;text-align:left}
+html[data-hrc-page="football"] #hud #worldCupHud img{flex:none;width:clamp(21px,6vh,32px);height:clamp(21px,6vh,32px)}
+html[data-hrc-page="football"] #hud #worldCupHud span{font:800 clamp(8px,1vw,12px)/1.15 Arial}
+html[data-hrc-page="football"] #hud .scoreboard .score[data-colour]{color:var(--team-ink,#fffaf0)!important;text-shadow:0 1px 2px #0004}
+html[data-hrc-page="football"] #hud .scoreboard .score[data-colour] :is(span,strong){color:var(--team-ink,#fffaf0)!important}
+html[data-hrc-page="football"] #hud .scoreboard .score:is([data-colour=japan],[data-colour=germany],[data-colour=brazil],[data-colour=yellow],[data-colour=england],[data-colour=argentina]) :is(span,strong){text-shadow:none}
+#hud .replayCard #replayTeam{color:#fffaf0!important;border-bottom:2px solid var(--replay-team,#e2c15f);padding-bottom:3px;text-shadow:0 1px 2px #0007}
+
+#result .resultPlayers .fpNumber{color:white;font:850 clamp(9px,1.15vw,14px)/1 Arial}
+#result .finalScore>div{width:100%;max-width:none;min-width:0;justify-self:stretch}
+/* After the full-time reveal, use the whole results screen for the Cup
+   standings rather than squeezing both result views into the same height. */
+#result:has(#resultPlayers[hidden]):has(#footballTournamentStandings:not([hidden]))>.resultPanel{height:100%;overflow:hidden}
+#result:has(#resultPlayers[hidden]):has(#footballTournamentStandings:not([hidden])) :is(.heritageResultHeader,.finalScore){display:none}
+#result:has(#resultPlayers[hidden]) #footballTournamentStandings:not([hidden]){flex:1;overflow:auto}

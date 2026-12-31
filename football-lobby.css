@@ -1,0 +1,124 @@
+/* Private-room and offline pre-match stage only. Retains native controls,
+   real car kit previews and all existing room/ready authority. */
+#lobby:not(:has(.football-champion-lobby)){background:radial-gradient(ellipse at 50% 0%,#2c4e61,#102537 78%);padding:0;align-items:stretch;justify-content:stretch;color-scheme:dark}
+#lobby:not(:has(.football-champion-lobby))>.lobbyPanel{--ink:#f8efd9;--muted:#b4cbd7;--paper:#1d374a;--line:#7595ab;--accent:#bc1830;--gap:clamp(4px,1.35vh,14px);--pad:clamp(7px,1.7vw,33px);display:flex;flex-direction:column;width:100%;max-width:none;height:100%;max-height:none;border:0;border-top:clamp(3px,.8vh,8px) solid #b7172e;border-radius:0;background:transparent;box-shadow:none;padding:clamp(5px,1.35vh,18px) max(var(--pad),var(--football-safe-x,0px));overflow-y:auto;color:var(--ink)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .brand{flex:none;position:relative;border-bottom:1px solid #7a99aa65;padding-bottom:var(--gap);margin:0;column-gap:clamp(5px,1vw,16px)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .brand h1{font-size:clamp(19px,7vh,74px);line-height:.95;color:var(--ink)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .heritageLogo{height:clamp(32px,10.5vh,104px);width:clamp(32px,10.5vh,104px)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .brand .back,#lobby .lobbyPanel:not(.football-champion-lobby) .roomCode{background:#19354b;color:#f8efd9;border-color:#6e8ca0;min-height:0}
+#lobby .lobbyPanel:not(.football-champion-lobby) .roomCode{min-width:clamp(75px,15vw,235px);padding:3px 6px}
+#lobby .lobbyPanel:not(.football-champion-lobby) .roomCode #roomCode{color:#f8efd9}
+#lobby .lobbyPanel:not(.football-champion-lobby) .brand::after{content:attr(data-mode);justify-self:end;color:#fff2d9;font-size:clamp(9px,1.6vw,27px);font-weight:900;letter-spacing:.01em;white-space:nowrap}
+body.offline-football #lobby .lobbyPanel:not(.football-champion-lobby) .brand{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:'logo title mode'}
+#lobby .lobbyPanel:not(.football-champion-lobby) .brand::after{grid-area:mode}
+body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .brand{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:'logo title mode mode' 'logo title back code'}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings{flex:none;grid-template-columns:1fr 1fr 1fr!important;margin:var(--gap) 0;gap:var(--gap)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-width:0;background:#223d50;color:#b8cfdb;border-color:#6e8b9d;padding:clamp(3px,.65vh,9px) clamp(5px,1vw,18px);gap:4px}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings label>span{font-size:clamp(8px,1.2vw,19px);white-space:nowrap}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings :is(select,.carChoiceName){width:auto;min-width:0;color:#f8efd9!important;font-size:clamp(10px,1.5vw,26px);background:none;white-space:nowrap}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings select option{color:white;background:#19354b}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings .carSelect{display:flex;min-width:0;width:auto;max-width:60%;background:none;align-items:center;padding:0}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings .carSelect canvas{display:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) .carChoiceName{overflow:hidden;text-overflow:ellipsis;padding-right:4px!important}
+#lobby .lobbyPanel:not(.football-champion-lobby) .carChoiceName:after{content:' ›';color:#f8e9bc}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupControls{flex:none;padding:3px 6px;background:#1c364a;border:1px solid #7391a6;color:#ecf3f5;margin-bottom:var(--gap)}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupControls label{color:#bed3df}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupControls select{color:#f8efd9;background:#29495d;border-color:#7391a6}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:not([hidden]){display:grid;flex:1 0 auto;position:relative;grid-template-columns:1fr 1fr!important;gap:clamp(19px,5.7vw,108px);padding:clamp(3px,1vh,12px);min-height:0;align-items:stretch;border:1px solid #90adbf;border-radius:8px;background:linear-gradient(180deg,#09283ed9 0%,#244d64d4 39%,#d9edf4ef 68%,#afd1df 100%),url('hancock-track-art/football-exhibition.webp') center 65%/cover}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:before{content:'VS';position:absolute;top:13%;left:50%;transform:translateX(-50%);color:#f4c75e;font:900 italic clamp(16px,5vh,68px)/1 'Hancock Heritage',Impact,sans-serif}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:after{content:'ICE ARENA';position:absolute;top:4%;left:50%;transform:translateX(-50%);color:#b5cbd8;font:800 clamp(6px,.9vw,14px) system-ui;letter-spacing:.03em}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel{display:flex;flex-direction:column;min-width:0;background:none;border:0;padding:0;box-shadow:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel header{display:flex!important;justify-content:center;flex-wrap:wrap;gap:3px;border:0;background:none;padding:0;margin:0;text-align:center}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel header h2{width:100%;color:#fff0d3!important;font-size:clamp(16px,5vh,53px);line-height:1;letter-spacing:0}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamCaptainColours{justify-content:center;gap:3px}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamCaptainColours:before{display:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamColourSwatch{width:clamp(18px,3vw,53px);height:clamp(17px,3.7vh,42px);min-height:0;border-radius:4px}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel .dark{font-size:clamp(8px,1vw,18px);background:#102b41;border:1px solid #7b9aac;padding:3px 6px;min-height:clamp(18px,4vh,36px)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel .dark:disabled{background:#155b47;border-color:#6fbb9d;color:#f5fffb}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(2px,.8vw,14px);flex:1;align-content:end;padding-top:clamp(2px,.6vh,8px)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid[data-team-size="1"] .teamRows{grid-template-columns:1fr;max-width:80%;margin-inline:auto;width:100%}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;min-width:0;min-height:0;background:none;border:0;padding:0;margin:0;box-shadow:none;justify-items:center;text-align:center;gap:1px}
+#lobby .lobbyPanel:not(.football-champion-lobby) .memberCar{grid-column:1;grid-row:1;width:100%;height:clamp(55px,22vh,205px);object-fit:contain;filter:drop-shadow(0 3px 3px #10293870)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .captainCrown{grid-column:1;grid-row:2;justify-self:center;background:#16344a;color:#fff4d9!important;border:0;border-radius:4px;min-width:2em;padding:2px;font:900 italic clamp(8px,1vw,18px)/1 system-ui;box-shadow:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member>div{grid-row:3;grid-column:1;min-width:0;width:100%}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member strong{display:block;color:#102536;font:900 italic clamp(10px,2.7vh,31px)/1.05 'Hancock Heritage',Impact,sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member small{display:block;color:#284657;font:750 clamp(7px,1vw,16px)/1.1 system-ui;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member :is(.readyTag,.waitingTag){grid-column:1;grid-row:4;min-width:0;width:90%;min-height:clamp(24px,5.5vh,54px);padding:3px 4px;font:900 clamp(9px,1.2vw,22px)/1 system-ui;text-align:center;color:#f4fff6;background:#165f48;border-color:#69ae91;box-shadow:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member .waitingTag{color:#173147;background:#dfaa4a;border-color:#f2ca78}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbyFooter{flex:none;margin-top:var(--gap);gap:var(--gap)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbyFooter>*{font-size:clamp(10px,1.4vw,23px);min-height:clamp(27px,6.3vh,66px);background:#19374d;border-color:#7f9eb1;color:#f8efd9}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbyFooter .primary{background:#af3144;border-color:#b6767d}
+#lobby .lobbyPanel:not(.football-champion-lobby) .lobbyPanel .status,#lobby .lobbyPanel:not(.football-champion-lobby) .status{font-size:clamp(9px,1.2vw,19px);color:#c1d6e3;text-align:center;padding:2px;min-height:0;margin:0}
+#lobby .lobbyPanel:not(.football-champion-lobby) #teamColourNotice{color:#cbdde7;font-size:9px;margin:1px}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupLineup .wcStageHeader{display:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupLineup .wcLineupCar{max-height:clamp(55px,22vh,205px)}
+@media (orientation:landscape) and (max-height:450px){
+ #lobby .lobbyPanel:not(.football-champion-lobby) .brand h1{font-size:clamp(18px,6.4vh,30px)}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings label>span{font-size:8px}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings :is(select,.carChoiceName){font-size:11px}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:not([hidden]){flex:1 0 auto}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .memberCar{height:clamp(43px,20.5vh,90px)}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .member :is(.readyTag,.waitingTag){min-height:25px}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel header{gap:2px}
+ #lobby .lobbyPanel:not(.football-champion-lobby) #worldCupLineup .wcLineupCar{max-height:72px}
+}
+@media(orientation:portrait){
+ #lobby:not(:has(.football-champion-lobby))>.lobbyPanel{height:auto;min-height:100%}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .lobbySettings{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:not([hidden]){grid-template-columns:1fr!important;gap:12px}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:before,#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:after{display:none}
+ #lobby .lobbyPanel:not(.football-champion-lobby) .memberCar{height:90px}
+}
+/* Earlier kit-specific rules used !important to force coloured cards.
+   The open pitch takes precedence while keeping the actual swatch hues. */
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel[data-colour] header{background:transparent!important}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel header:has(.teamCaptainColours:not([hidden])){display:flex!important;justify-content:center}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamPanel header h2{color:#fff0d3!important;font-size:clamp(16px,5vh,53px)!important;text-shadow:0 2px 4px #0a2036!important}
+#lobby .lobbyPanel:not(.football-champion-lobby) .member{grid-template-columns:minmax(0,1fr)!important}
+#lobby .lobbyPanel:not(.football-champion-lobby) .captainCrown{color:#fff4d9!important}
+#lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid:not([hidden]){background:linear-gradient(90deg,transparent 49.85%,#e5f7ff40 49.9%,#e5f7ff40 50.1%,transparent 50.15%),linear-gradient(180deg,#0d2a40 0%,#24485c 38%,#d9edf4 70%,#afd1df 100%)}
+#lobby .lobbyPanel:not(.football-champion-lobby) .memberCar{height:clamp(65px,27vh,245px)}
+@media(orientation:landscape) and (max-height:450px){
+ #lobby .lobbyPanel:not(.football-champion-lobby) .memberCar{height:clamp(55px,26vh,116px)}
+ #lobby .lobbyPanel:has(#worldCupControls:not([hidden])):not(.football-champion-lobby) .memberCar{height:clamp(43px,20.5vh,90px)}
+}
+/* Keep the existing World Cup title/round visible and the controls readable
+   after moving every football mode to the dark open-lineup treatment. */
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .brand{display:grid!important;grid-column:1/-1;min-height:0}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .brand .subbrand{display:block}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .lobbySettings{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)!important}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .lobbySettings select{min-width:55px;max-width:68%}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupControls button{background:#213e53!important;border:1px solid #819eb1!important;color:#f8f0dc!important;box-shadow:none}
+#lobby .lobbyPanel:not(.football-champion-lobby) #worldCupControls button:disabled{opacity:.55}
+@media(orientation:landscape) and (max-height:480px){
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .brand .heritageLogo{width:clamp(26px,8vh,40px);height:clamp(26px,8vh,40px)}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .brand h1{font-size:clamp(19px,5.5vh,28px)}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .brand .subbrand{font-size:8px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .lobbySettings label{padding:2px 5px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) #worldCupControls{padding:2px 5px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) #worldCupControls button{min-height:23px;padding:3px 6px}
+ #lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) #worldCupLineup .wcLineupCar{max-height:clamp(53px,18vh,86px)}
+}
+@media(orientation:landscape) and (max-height:480px){
+ /* The optional World Cup event selector must not steal an entire row
+    from the four-player exhibition lineup or push Start off-screen. */
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))):not(:has(#footballChampions:not([hidden])))>.lobbyPanel{
+  display:grid;grid-template-columns:minmax(0,3.2fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;gap:3px 5px
+ }
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) .lobbyPanel>.brand{grid-column:1/-1;grid-row:1;margin:0}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) .lobbyPanel>.lobbySettings{grid-column:1;grid-row:2;margin:0;gap:4px;align-self:stretch}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #worldCupControls{grid-column:2;grid-row:2;margin:0;padding:2px 5px;min-width:0;align-items:center}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #worldCupControls label{display:flex;align-items:center;gap:3px;min-width:0;font-size:8px}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #worldCupControls select{font-size:10px;padding:3px;min-width:0;width:auto;flex:1}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #footballTeamGrid{grid-column:1/-1;grid-row:3;min-height:0}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #teamColourNotice{grid-column:1/-1;grid-row:4}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) .lobbyPanel>.lobbyFooter{grid-column:1/-1;grid-row:5;margin:0}
+ #lobby:has(#worldCupControls:not([hidden])):not(:has(#worldCupLineup:not([hidden]))) #lobbyStatus{grid-column:1/-1;grid-row:6}
+ body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .brand{padding-bottom:3px}
+ body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .brand .roomCode{padding:2px 5px;min-height:0}
+ body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .brand .roomCode #roomCode{font-size:clamp(13px,2.1vw,20px)}
+ body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .brand .roomCode #roomCodeCopyLabel{font-size:8px}
+ body:not(.offline-football) #lobby .lobbyPanel:not(.football-champion-lobby) .teamGrid .memberCar{height:clamp(50px,22vh,98px)}
+}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .lobbySettings{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+#lobby:has(#worldCupLineup:not([hidden])) .lobbyPanel:not(.football-champion-lobby) .lobbySettings select{min-width:70px}

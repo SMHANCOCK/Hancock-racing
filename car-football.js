@@ -1,6 +1,7 @@
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,renderWorldCupLineup,renderWorldCupNationPicker,nextWorldCupNation,worldCupLabel,nationLabel} from './world-cup-ui.js?v=4';
+import {renderFootballResults,renderFootballChampions,renderResultScore,teamInk} from './football-presentation.js?v=1';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=3';
 import {installCircuitTouch} from './circuit-touch.js?v=2';
 import {createCupHud} from './cup-hud.js?v=8';
@@ -44,7 +45,7 @@ let ballSmooth=footballSmoothEnabled();
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19153';
+const mainVersion='19154';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -133,9 +134,9 @@ document.addEventListener('webkitfullscreenchange',scheduleFootballMenuCenter);
 $('landscapeBtn').onclick=()=>requestLandscape(true);
 $('rotateExit').onclick=()=>openExit();
 const thumbnails=new Map();
-function paintCar(canvas,id,team=null,skin='',color=null,number=1,teamKitId=null){
- const car=vehicleInfo(id),paint=team?(color||teamColour(team)):car.color,key=JSON.stringify([id,team,paint,team?number:skin,teamKitId]);let thumb=thumbnails.get(key);
- if(!thumb){thumb=document.createElement('canvas');thumb.width=240;thumb.height=128;drawScorerCar(thumb,id,team,team?null:paint,-.99,1,team?{color:paint,number,teamKitId}:{skin});thumbnails.set(key,thumb);while(thumbnails.size>80)thumbnails.delete(thumbnails.keys().next().value)}else{thumbnails.delete(key);thumbnails.set(key,thumb)}
+function paintCar(canvas,id,team=null,skin='',color=null,number=1,teamKitId=null,{yaw=-.99,width=240,height=128}={}){
+ const car=vehicleInfo(id),paint=team?(color||teamColour(team)):car.color,key=JSON.stringify([id,team,paint,team?number:skin,teamKitId,yaw,width,height]);let thumb=thumbnails.get(key);
+ if(!thumb){thumb=document.createElement('canvas');thumb.width=width;thumb.height=height;drawScorerCar(thumb,id,team,team?null:paint,yaw,1,team?{color:paint,number,teamKitId}:{skin});thumbnails.set(key,thumb);while(thumbnails.size>80)thumbnails.delete(thumbnails.keys().next().value)}else{thumbnails.delete(key);thumbnails.set(key,thumb)}
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/thumb.width,canvas.height/thumb.height),w=thumb.width*scale,h=thumb.height*scale;ctx.drawImage(thumb,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
 }
 function setCarChoice(where,id,skin=where==='home'?footballSkin:''){
@@ -211,7 +212,7 @@ function visibleTeamName(team,choices){return normaliseTeamColours(choices)[team
 function applyTeamColour(node,team,choices){
  if(!node)return;
  const id=normaliseTeamColours(choices)[team==='blue'?'blue':'red'];
- if(node.dataset.colour!==id){node.dataset.colour=id;node.style.setProperty('--team',teamColour(team,choices))}
+ if(node.dataset.colour!==id){node.dataset.colour=id;const paint=teamColour(team,choices);node.style.setProperty('--team',paint);node.style.setProperty('--team-ink',teamInk(paint))}
 }
 function paintColourSelector(node,team,choices,canPick,onChoose,countryKits=false,allCountries=false){
  if(!node)return;
@@ -507,13 +508,13 @@ async function request(action,data={},silent=false){
 }
 function memberRow(p,placeholder=false){
  const row=document.createElement('div');row.className='member'+(placeholder?' bot':'');
- const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car,p.team,p.skin,p.color,p.number??(p.captain?1:2),room?.teamColours?.[p.team]);
+ const icon=document.createElement('canvas');icon.width=500;icon.height=255;icon.className='memberCar';icon.setAttribute('aria-hidden','true');paintCar(icon,p.car,p.team,p.skin,p.color,p.number??(p.captain?1:2),room?.teamColours?.[p.team],{yaw:p.team==='blue'?.99:-.99,width:500,height:255});
  const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small'),tag=document.createElement(!placeholder&&p.id===you?'button':'span');
  name.textContent=placeholder?'AI BOT':p.name+(p.id===you?' (YOU)':'');
  sub.textContent=vehicleInfo(p.car).name+(p.captain?' · CAPTAIN':'')+(p.host&&!offlineEntry?' · HOST':'');
- tag.textContent=placeholder?'AUTO':p.ready?'✓ READY':'NOT READY';tag.className=p.ready||placeholder?'readyTag':'waitingTag';
+ tag.textContent=placeholder||p.ready?'✓ READY':p.id===you?'READY UP':'WAITING';tag.className=p.ready||placeholder?'readyTag':'waitingTag';
  if(!placeholder&&p.id===you){tag.id='ready';tag.type='button';tag.classList.add('readyToggle');tag.disabled=returnRequested;tag.setAttribute('aria-pressed',String(p.ready));tag.setAttribute('aria-label',p.ready?'Cancel ready':'Mark yourself ready');tag.onclick=()=>{const ready=!room?.players.find(x=>x.id===you)?.ready;if(ready&&!offlineEntry)requestLandscape();request('ready',{ready})}}
- const crown=document.createElement('span');crown.className='captainCrown teamNumberBadge';crown.textContent=p.number??(p.captain?1:'—');crown.classList.toggle('captainNumber',p.captain===true);crown.setAttribute('aria-label',p.captain?'Captain, car number 1':'Car number '+(p.number??'unassigned'));crown.title=p.captain?'Captain · #1':'#'+(p.number??'—');
+ const crown=document.createElement('span');crown.className='captainCrown teamNumberBadge';crown.textContent='#'+(p.number??(p.captain?1:'—'));crown.classList.toggle('captainNumber',p.captain===true);crown.setAttribute('aria-label',p.captain?'Captain, car number 1':'Car number '+(p.number??'unassigned'));crown.title=p.captain?'Captain · #1':'#'+(p.number??'—');
  info.append(name,sub);row.append(crown,icon,info,tag);return row;
 }
 let worldCupReviewKey='',worldCupAutoStartKey='',worldCupNationDraft='',worldCupNationBusy=false;
@@ -558,7 +559,10 @@ function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
  cupEventsViewer.sync(s.tournament);
  for(const logo of document.querySelectorAll('#lobby [data-football-logo]')){setCupBadge(logo,s.tournament,$('footballLogo').src);if(s.worldCup){logo.src='menu-assets/world-cup-logo.webp?v=1';logo.alt='Car Football World Cup'}}
- $('footballLobbyKicker').textContent=s.worldCup?worldCupLabel(s.worldCup):cupEventLabel(s.tournament)||(offlineEntry?'HANCOCK RACING CO. / OFFLINE BOT MATCH':'HANCOCK RACING CO. / ONLINE FAMILY');
+ $('footballLobbyKicker').textContent=s.worldCup?worldCupLabel(s.worldCup):cupEventLabel(s.tournament)||'HANCOCK RACING CO. · CAR FOOTBALL';
+ document.querySelector('#lobby .lobbyTitle h1').textContent=s.tournament?'CUP FOOTBALL':s.worldCup?'WORLD CUP FOOTBALL':'FOOTBALL LOBBY';
+ $('footballTeamGrid').dataset.teamSize=String(s.teamSize);
+ document.querySelector('#lobby .brand').dataset.mode=s.worldCup?(offlineEntry?'OFFLINE WORLD CUP':'ONLINE CO-OP · '+s.players.length+'/2'):offlineEntry?'OFFLINE EXHIBITION':'PRIVATE ROOM · '+s.players.length+'/4';
  show('footballTournamentLobby',!!s.tournament?.finished);
  const wc=s.worldCup,worldLocked=!!wc?.started&&!wc.complete,selectingNation=selectingWorldCupNation(s);
  if(!wc){worldCupReviewKey='';worldCupAutoStartKey=''}
@@ -607,7 +611,21 @@ function paintLobby(){
 }
 for(const b of document.querySelectorAll('[data-team]'))b.onclick=()=>request('team',{team:b.dataset.team});
 $('start').onclick=()=>{requestLandscape();request('start',{})};
+let championLineup=null,championKey='';
+function paintChampions(s){
+ const wc=s?.worldCup,active=wc?.phase==='champion'&&!!wc.champion;
+ show('footballChampions',active);
+ if(!active){championKey='';championLineup=null;$('footballChampions').replaceChildren();return}
+ const players=championLineup?.nation===wc.champion?championLineup.players:makeTeams(s.players,s.teamSize,s.teamColours);
+ const ownsElite=!!currentAccount()?.unlocks?.includes('world-cup-online-champion');
+ const key=JSON.stringify([wc.champion,players,s.host,s.you,s.code,ownsElite]);if(key===championKey)return;championKey=key;
+ renderFootballChampions($('footballChampions'),{nation:wc.champion,players,you,drawCar:drawScorerCar,vehicleName:id=>vehicleInfo(id).name,
+  teamPaint:()=>FOOTBALL_TEAM_PALETTE[wc.champion],online:!offlineEntry,host:!!s.host,mainLobby:integrated,roomCode:s.code?formatCode(s.code):'',ownsElite,
+  onBack:()=>offlineEntry||integrated&&s.host?$('lobbyMainReturn').onclick():$('leave').onclick(),
+  onBracket:()=>showCupReview(room?.worldCup),onNew:()=>openNationSelection(),onCopy:async()=>{await $('copyCode').onclick();return $('roomCodeCopyLabel').textContent==='COPIED!'}});
+}
 function paintWorldCupControls(s){
+ paintChampions(s);
  const wc=s.worldCup,allowed=!!wc||!s.tournament&&(offlineEntry||s.worldCupAvailable===true),locked=!!wc?.started&&!wc.complete;
  show('worldCupControls',allowed&&(!offlineEntry||!!wc));if(!allowed||offlineEntry&&!wc)return;
  const modeSelect=$('worldCupMode'),nationSelect=$('worldCupNation');fillWorldCupNations(nationSelect);modeSelect.value=wc?'world-cup':'exhibition';modeSelect.disabled=!s.host||locked||returnRequested;
@@ -619,6 +637,7 @@ $('worldCupMode').onchange=()=>{if($('worldCupMode').value==='world-cup')openNat
 $('worldCupNationChange').onclick=()=>openNationSelection();
 $('worldCupReset').onclick=()=>openNationSelection();
 $('worldCupBracketOpen').onclick=()=>showCupReview(room?.worldCup);
+$('fpViewBracket').onclick=()=>showCupReview(room?.worldCup);
 $('worldCupBracketClose').onclick=closeCupReview;
 function configChange(){request('config',{duration:+$('lobbyDuration').value,teamSize:+$('lobbySize').value})}
 $('lobbyDuration').onchange=configChange;$('lobbySize').onchange=configChange;
@@ -629,11 +648,12 @@ function showResults(s){
  resultShown=true;setReplayUI(false);switchScreen('results');show('exitDialog',false);exitOpen=false;paused=false;
  for(const logo of document.querySelectorAll('#result [data-football-logo]')){setCupBadge(logo,room?.tournament,$('footballLogo').src);if(room?.worldCup){logo.src='menu-assets/world-cup-logo.webp?v=1';logo.alt='Car Football World Cup'}}
  $('footballResultKicker').textContent=room?.worldCup?'WORLD CUP · '+(room.worldCup.lastResult?['QUARTER-FINAL','SEMI-FINAL','FINAL'][room.worldCup.lastResult.index]:room.worldCup.round.toUpperCase()):cupEventLabel(room?.tournament)||'HANCOCK RACING CO. / CAR FOOTBALL';
- const choices=normaliseTeamColours(s.teamColours||room?.teamColours),title=s.winner?visibleTeamName(s.winner,choices)+' TEAM WINS!':'FULL TIME — DRAW';
- for(const team of ['red','blue']){const card=document.querySelector('#result .finalScore>.'+team);applyTeamColour(card,team,choices);card.querySelector('span').textContent=visibleTeamName(team,choices)+' TEAM'}
- $('resultTitle').textContent=room?.worldCup?.phase==='champion'?'WORLD CUP CHAMPIONS!':room?.worldCup?.phase==='eliminated'?'WORLD CUP ELIMINATED':title;$('resultTitle').style.color='';
+ const choices=normaliseTeamColours(s.teamColours||room?.teamColours),title=s.winner?visibleTeamName(s.winner,choices)+' WINS!':'DRAW';
+ const wc=room?.worldCup;if(wc?.phase==='champion')championLineup={nation:wc.champion,players:s.cars.filter(c=>c.team==='red').map(c=>({...c}))};
+ for(const team of ['red','blue']){const card=document.querySelector('#result .finalScore>.'+team);applyTeamColour(card,team,choices);card.querySelector('span:not(.fpFlag)').textContent=visibleTeamName(team,choices);renderResultScore(card,choices[team],teamColour(team,choices),s.winner===team)}
+ $('resultTitle').textContent='FULL TIME';$('resultTitle').style.color='';status('footballResultWinner',wc?.phase==='champion'?'WORLD CHAMPIONS!':wc?.phase==='eliminated'?'WORLD CUP ELIMINATED':wc&&s.winner==='red'?visibleTeamName('red',choices)+' ADVANCE':title);show('fpViewBracket',!!wc?.rounds);
  $('finalRed').textContent=s.score.red;$('finalBlue').textContent=s.score.blue;
- $('resultPlayers').replaceChildren(...['red','blue'].flatMap(team=>s.cars.filter(c=>c.team===team).map(c=>{const d=document.createElement('div');d.className=c.team;applyTeamColour(d,c.team,choices);const icon=document.createElement('canvas');icon.width=240;icon.height=128;icon.className='resultCar';icon.setAttribute('aria-hidden','true');paintCar(icon,c.car,c.team,c.skin,c.color||teamColour(c.team,choices),c.number??(c.captain?1:2),choices[c.team]);const info=document.createElement('div'),b=document.createElement('b');b.textContent=c.name+(c.id===you?' (YOU)':'');const sp=document.createElement('span');sp.textContent='#'+(c.number??(c.captain?1:2))+' · '+c.goals+' GOALS · '+c.touches+' TOUCHES';info.append(b,sp);d.append(icon,info);return d})));
+ renderFootballResults($('resultPlayers'),s,{choices,you,teamPaint:side=>teamColour(side,choices),drawCar:drawScorerCar,vehicleName:id=>vehicleInfo(id).name,worldCup:!!wc});
  show('footballTournamentStandings',false);show('resultPlayers',true);show('worldCupResultBracket',false);
  show('resultProgress',offlineEntry||mode==='online');$('resultProgress').style.setProperty?.('--progress','0%');
  if(offlineEntry){room.phase='results';offlineReturnAt=performance.now()+offlineResultsMs;show('resultBack',false);show('rematch',false);offlineResults(performance.now());return}
@@ -718,7 +738,7 @@ function replayView(state,now){
  if(ballSmooth&&mode==='online')view={...view,ball:smoothFootballReplayBall(clip,view.tick,view.ball)};
  paintGoalCard(state.goal);
  $('replayTeam').textContent=visibleTeamName(state.goal.team,state.teamColours||room?.teamColours)+' TEAM GOAL'+(state.goal.ownGoal?' · OWN GOAL':'');
- $('replayTeam').style.color=teamColour(state.goal.team,state.teamColours||room?.teamColours);
+ $('replayTeam').style.setProperty('--replay-team',teamColour(state.goal.team,state.teamColours||room?.teamColours));
  $('replayProgress').style.transform='scaleX('+Math.max(0,Math.min(1,1-phaseLeft/GOAL_REPLAY_SECONDS))+')';
  return view;
 }
