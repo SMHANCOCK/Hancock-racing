@@ -1,0 +1,18 @@
+/* A lightweight finish celebration over the live chase camera. */
+#circuitFinish[hidden]{display:none!important}
+#circuitFinish{position:fixed;inset:0;z-index:35;overflow:hidden;pointer-events:none;isolation:isolate;text-align:center;font-family:system-ui,Arial,sans-serif}
+body.circuit-celebrating #hud,body.circuit-celebrating #touch,body.circuit-celebrating #pause,body.circuit-celebrating #startLights{display:none!important}
+#circuitFinish .finish-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#circuitFinish .finish-confetti i{position:absolute;top:-20px;left:var(--x);width:var(--w);height:var(--h);background:var(--color);opacity:.93;animation:finish-fall var(--duration) var(--delay) linear infinite}
+@keyframes finish-fall{from{transform:translate3d(0,-25px,0) rotate(0deg) rotateY(0deg)}to{transform:translate3d(var(--drift),calc(100dvh + 55px),0) rotate(var(--spin)) rotateY(630deg)}}
+#circuitFinish .finish-title{position:absolute;left:50%;top:max(7vh,env(safe-area-inset-top));transform:translateX(-50%);width:94%;display:grid;justify-items:center;gap:3px}
+#circuitFinish .finish-kicker{font-size:clamp(10px,2.7vh,17px);font-weight:900;letter-spacing:.25em;color:#fff5dc;text-shadow:0 2px 5px #101820}
+#circuitFinish h1{margin:0;font-size:clamp(48px,17vh,130px);line-height:.96;letter-spacing:-.075em;font-style:italic;font-weight:1000;color:#ffcb38;-webkit-text-stroke:clamp(1px,.4vh,3px) #fff6d9;paint-order:stroke fill;text-shadow:0 4px 0 #bd501b,0 8px 0 #481d17,0 10px 16px #000a;animation:finish-entrance .5s cubic-bezier(.15,.8,.25,1.18) both}
+@keyframes finish-entrance{from{transform:scale(.55);opacity:0}to{transform:scale(1);opacity:1}}
+#circuitFinish .finish-position{margin-top:6px;background:#171d27e8;color:#fff6df;border:1px solid #fff4d4a0;padding:4px 14px;border-radius:30px;font-size:clamp(10px,3vh,19px);font-weight:900;letter-spacing:.08em;box-shadow:0 3px 8px #0006}
+#circuitFinish .finish-position:empty{display:none}
+#circuitFinish .finish-continue{pointer-events:auto;position:absolute;bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));left:50%;transform:translateX(-50%);min-height:48px;min-width:min(290px,86vw);display:grid;gap:2px;justify-items:center;align-content:center;padding:7px 22px;background:#151c25ed;color:#fff4d9;border:2px solid #fff4d9;border-radius:14px;box-shadow:0 5px 0 #06090eb0,0 9px 20px #0006;font:900 clamp(13px,3.6vh,23px)/1.05 system-ui;cursor:pointer;touch-action:manipulation}
+#circuitFinish .finish-continue small{font-size:clamp(9px,2.4vh,13px);letter-spacing:.12em;color:#f4b542;font-weight:800}
+#circuitFinish .finish-continue:disabled{opacity:.6;cursor:default}
+@media(max-height:360px){#circuitFinish .finish-title{top:max(4vh,env(safe-area-inset-top))}#circuitFinish h1{font-size:clamp(44px,16vh,100px)}}
+@media(prefers-reduced-motion:reduce){#circuitFinish .finish-confetti i{animation:none;top:var(--y);transform:rotate(var(--spin));opacity:.7}#circuitFinish h1{animation:none}}

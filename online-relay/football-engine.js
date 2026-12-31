@@ -23,7 +23,7 @@ const CIRCUIT_SPEED=59,FOOTBALL_SPEED=27,DRIVE_SCALE=FOOTBALL_SPEED/CIRCUIT_SPEE
 const AI_REVERSE_SPEED=15*DRIVE_SCALE;
 // Small human-control refinement: launch a little more eagerly, but blend
 // completely back to the established acceleration before cruising speed.
-const PLAYER_LAUNCH_BONUS=.09,PLAYER_LAUNCH_TAPER=12,PLAYER_TURN_RESPONSE=1.04;
+const PLAYER_LAUNCH_BONUS=.09,PLAYER_LAUNCH_TAPER=12,PLAYER_TURN_RESPONSE=1.04,PLAYER_FLICK_BONUS=.12;
 export const FOOTBALL_DRIVE=Object.freeze({speed:FOOTBALL_SPEED,boostSpeed:69*DRIVE_SCALE,acceleration:36*DRIVE_SCALE,boostAcceleration:65*DRIVE_SCALE,boostSeconds:.68,blueMin:68,blueMax:84,chargeRate:158,steerCharge:33,liftWindow:.65,minDriftSpeed:15*DRIVE_SCALE,exitDriftSpeed:12*DRIVE_SCALE,driftSpeed:36*DRIVE_SCALE,overheatSpeed:23*DRIVE_SCALE,reverseSpeed:13.5,brakeAcceleration:78*DRIVE_SCALE,coastAcceleration:25*DRIVE_SCALE,coastDrop:16*DRIVE_SCALE,driftAcceleration:48*DRIVE_SCALE});
 export const NET_FLIGHT_SECONDS=1.1;
 const NET_STEPS=Math.round(NET_FLIGHT_SECONDS/STEP);
@@ -195,7 +195,10 @@ function drive(c,u,dt){
  const skidTurn=c.drifting?(c.bot?.79:1.06+.14*clamp(1-c.driftHold/.30,0,1)):1;
  // The slight extra forward steering response is for ordinary human
  // driving only; keep reverse, skidding, boosted handling and AI unchanged.
- const response=!c.bot&&!reverse&&v>=0&&!c.drifting&&c.boost<=0?PLAYER_TURN_RESPONSE:1;
+ // Sharpen a decisive full-button flick without changing gentle analogue or
+ // keyboard/gamepad fine steering. Fade the extra authority at cruising speed.
+ const flick=clamp((Math.abs(u.steer)-.35)/.65,0,1)*(1-.45*high);
+ const response=!c.bot&&!reverse&&v>=0&&!c.drifting&&c.boost<=0?PLAYER_TURN_RESPONSE*(1+PLAYER_FLICK_BONUS*flick):1;
  const turn=(.62+2.4*low)*(1-.45*high)*skidTurn*response;
  const travelSign=Math.abs(v)>.05?Math.sign(v):reverse?-1:1;
  c.yaw=wrap(c.yaw-u.steer*turn*travelSign*dt);

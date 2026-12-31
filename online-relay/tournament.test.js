@@ -158,3 +158,18 @@ test('Cup standings carry actual latest event car, public cosmetics only, footba
   assert.equal(s.tournament.standings.find(p=>p.id===cj.you).withdrawn,true);
  }finally{h.cleanup()}
 });
+
+test('four current circuit clients may celebrate as long as needed before Cup standings',async()=>{
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make()),[host,b,c,d]=clients;
+  const initial=await host.request('host',profile('A',{track:'sunset',laps:1,circuitFinishView:1,tournamentEvents:[{track:'sunset',laps:1},{track:'london',laps:1}]}));
+  for(const [i,x] of [b,c,d].entries())await x.request('join',profile('Guest '+i,{code:initial.code,circuitFinishView:1}));
+  const start=await readyStart(clients,'sunset',1);let {s,jump}=await finishCircuit(h,initial.code,clients,[0,1,2,3],start);
+  assert.equal(s.manualCircuitResults,true);assert.equal(s.tournament.completed,1);
+  jump(180000);for(const x of [host,b,c])s=await x.request('poll',{round:start.round,resultsViewed:true});
+  await assert.rejects(host.request('tournament-next'),/Wait for all racers to view results/);
+  s=await d.request('poll',{round:start.round,resultsViewed:true});assert.ok(s.players.every(p=>p.resultsViewed));
+  const points=standings(s);assert.equal(points.A,10);
+  s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.track,'london');assert.ok(s.players.every(p=>!p.ready&&!p.resultsViewed));assert.deepEqual(standings(s),points);
+ }finally{h.cleanup()}
+});

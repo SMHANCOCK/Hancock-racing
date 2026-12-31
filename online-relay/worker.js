@@ -34,7 +34,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,footballFlickTurnVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -164,6 +164,7 @@ export class FamilyRoom {
   if(!this.tournament)throw Error('No tournament is active.');
   const old=this.room,football=old.kind==='football';
   this.tournament.ensureEnough(old);
+  if(!football&&!this.tournament.reason&&old.manualCircuitResults?.()&&[...old.players.values()].some(p=>!p.disconnected&&!p.resultsViewed))throw Error('Wait for all racers to view results.');
   const next=this.tournament.next(old);
   const entries=[...old.players].filter(([,p])=>!p.disconnected).map(([k,p])=>[k,football?{...old.racePlayers.get(k),id:p.id,name:p.name}:p]);
   const maxPlayers=football?(old.raceReturnConfig?.maxPlayers??2*old.teamSize):old.maxPlayers;
@@ -242,7 +243,7 @@ export class FamilyRoom {
     else if(msg.action==='tournament-next')result=this.tournamentNext(c.key);
     else if(this.tournament&&msg.action==='leave'){this.tournamentDrop(c.key);result={ok:true}}
     else if(this.tournament?.result){
-     if(['poll','continue'].includes(msg.action))result=this.room.snapshot(c.key,msg.data.replayTick);
+     if(['poll','continue'].includes(msg.action)){const p=this.room.players.get(c.key);if(this.room.manualCircuitResults?.()&&msg.data.round===this.room.round&&p?.finish!==null&&msg.data.resultsViewed===true)p.resultsViewed=true;result=this.room.snapshot(c.key,msg.data.replayTick);}
      else throw Error('Wait for the host to move the tournament on.');
     }else if(msg.action==='return-lobby'){
      if(this.tournament)throw Error('Finish the tournament football event before returning.');

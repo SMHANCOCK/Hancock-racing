@@ -9,7 +9,7 @@ import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose,multiplayerCadence} from './online-motion.js?v=4';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
- const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
+ const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,resultsViewed:false,resultsOpenedAt:0,cupEventSeen:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
  const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud'));
  const remote=new Map(),cupResultsView=createCupResultsView(),cupEventsViewer=createCupEventsViewer();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-sunset.webp'},football:{name:'CAR FOOTBALL',art:'hancock-track-art/car-football.webp'}};
@@ -170,7 +170,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,rosterVersion:9,footballHandoff:shared?1:0,footballTeamColourVersion:2,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
+   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,circuitFinishView:1,rosterVersion:9,footballHandoff:shared?1:0,footballTeamColourVersion:2,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
    // A late join to the same private room code may land directly in the
    // football team lobby. Keep the already-open shell connection intact.
    if(r.integrated===true&&r.footballProtocol===1){
@@ -380,15 +380,15 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','70');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','71');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19124');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19125');target.searchParams.set('online','1');location.assign(target.href);return;
    }
-   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
+   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
    cupHud.update(r,state.active&&!state.finished);
@@ -397,7 +397,13 @@ export function installLAN(game){
     if(r.circuitContacts&&!state.finished&&state.active){
      state.circuitContactAck=consumeCircuitContacts(r.circuitContactEvents,{round:state.round,you:r.you,ack:state.circuitContactAck||0,serverNow:Date.now()+state.clockOffset,onEffect:(effect,hit)=>game.applyCircuitContact?.(effect,hit)});
     }
-    if(state.finished)renderResults(r)
+    if(state.finished){
+     const mine=r.players.find(p=>p.id===r.you),rank=mine?.finishPlace;
+     if(rank)game.celebrationLabel?.((['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'));
+     // Older clients retain their automatic return deadline. Reveal before it.
+     if(!state.resultsViewed&&!r.manualCircuitResults&&r.returnAt&&r.returnAt-r.serverTime<4500&&!r.tournament)game.revealCelebration?.();
+     if(state.resultsViewed)renderResults(r);
+    }
    }
  }
  const raceStream=createRaceStream({
@@ -413,18 +419,19 @@ export function installLAN(game){
    if(!state.connected||state.switching)return;const epoch=state.epoch;
    if(state.pending){schedule();return}
    state.pending=true;state.lastPollAt=performance.now();
-   try{const r=await request('poll',{round:state.round,state:state.active?{...(state.finalPose||game.pose(false)),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}:null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
+   try{const r=await request('poll',{round:state.round,resultsViewed:state.resultsViewed&&(!state.room?.tournament||circuitCupStage(state.room)==='cup'),state:state.active?{...(state.finalPose||game.pose(false)),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}:null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
    catch(e){if(epoch!==state.epoch)return;if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
    finally{if(epoch===state.epoch){state.pending=false;schedule()}}
  }
+ function circuitCupStage(r){const stage=cupResultsView.stage(r);return r.manualCircuitResults&&stage==='cup'&&!state.cupEventSeen&&!r.tournament?.reason&&performance.now()-state.resultsOpenedAt<7000?'event':stage}
  function renderResults(r){
    if(!$('lanResults')){
-    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanLapAward" class="circuitLapAward" hidden></span><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>{if(cupResultsView.stage(state.room)==='event'){cupResultsView.reveal(state.room);renderResults(state.room)}else command(state.room?.tournament?'tournament-next':'continue')});
+    page('RACE RESULTS','<div id="lanResults"><div class="lanResultMeta"><strong id="lanResultTitle" aria-live="polite">RACE FINISHED</strong><span id="lanLapAward" class="circuitLapAward" hidden></span><span id="lanResultCircuit"></span></div><div id="lanTournamentResults" hidden></div><div class="lanResultTable"><div class="lanResultHead"><span>POS</span><span>DRIVER</span><span class="lanVehicleHead">VEHICLE</span><span>TOTAL TIME</span><span>BEST LAP</span></div><div id="lanResultRows" aria-label="Live race scoreboard"></div></div><div class="lanResultFooter"><div><strong id="lanResultStatus" aria-live="polite"></strong><button id="lanExit" class="lanSecondary" type="button">LEAVE MATCH</button></div><button id="lanContinue" type="button">🏁 CONTINUE →</button></div></div>');button('lanExit',leave);button('lanContinue',()=>{if(circuitCupStage(state.room)==='event'){state.cupEventSeen=true;cupResultsView.reveal(state.room);renderResults(state.room)}else command(state.room?.tournament?'tournament-next':'continue')});
    }
    const mine=r.players.find(p=>p.id===r.you),rank=mine?.finishPlace,t=r.tournament;
    dialog.style.setProperty('--rr-backdrop','url('+ (tracks[r.track]?.art||tracks.sunset.art)+')');
    setCupBadge($('lanSelectionLogo'),t,logoSrc);putText(dialog.querySelector('.lanKicker'),cupEventLabel(t)||'RACE COMPLETE');
-   const cupStage=cupResultsView.stage(r),tournamentResult=cupStage==='cup';game.lapAward?.(r);if(tournamentResult)$('lanLapAward').hidden=true;putText($('lanTitle'),tournamentResult?'CUP STANDINGS':'RACE RESULTS');
+   const cupStage=circuitCupStage(r),tournamentResult=cupStage==='cup';game.lapAward?.(r);if(tournamentResult)$('lanLapAward').hidden=true;putText($('lanTitle'),tournamentResult?'CUP STANDINGS':'RACE RESULTS');
    const resultTable=$('lanResults').querySelector('.lanResultTable');resultTable.hidden=!!tournamentResult;resultTable.style.display=tournamentResult?'none':'';
    renderTournamentStandings($('lanTournamentResults'),tournamentResult?t:null,r.you,{key:'circuit',name:game.carName,fallback:id=>r.players.find(p=>p.id===id),draw:(canvas,v)=>{game.carCard?.(v.car,v.color,canvas,v);return !canvas.hidden&&!!canvas.dataset.rendered}});
    $('lanResultTitle').textContent=rank===1?'WINNER!':rank?(['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][rank]||rank+' PLACE'):'RACE FINISHED';
@@ -440,16 +447,17 @@ export function installLAN(game){
    for(const row of Array.from(list.children))if(!rows.some(p=>p.id===row.dataset.player))row.remove();
    rows.forEach((p,i)=>{const row=Array.from(list.children).find(el=>el.dataset.player===p.id);if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null)});
    if(t){
-    $('lanContinue').disabled=cupStage==='waiting'||(tournamentResult&&(!r.host||(t.nextAt??0)>r.serverTime));
+    const celebrating=r.manualCircuitResults&&r.players.some(p=>!p.disconnected&&!p.resultsViewed);
+    $('lanContinue').disabled=cupStage==='waiting'||(tournamentResult&&(!r.host||celebrating||(t.nextAt??0)>r.serverTime));
     $('lanContinue').textContent=cupStage==='waiting'?'WAITING FOR RACERS':cupStage==='event'?'VIEW CUP STANDINGS →':!r.host?'WAITING FOR HOST':t.finished?'🏆 RETURN TO LOBBY →':'NEXT EVENT →';
-    if(tournamentResult){$('lanResultTitle').textContent=t.finished?'SUNSET CUP COMPLETE':'EVENT '+(t.index+1)+' COMPLETE';$('lanResultTitle').classList.remove('winner');$('lanResultStatus').textContent=r.host?(t.nextAt??0)>r.serverTime?'STANDINGS CONFIRMED · PLEASE WAIT':'STANDINGS CONFIRMED · CONTINUE WHEN READY':'HOST WILL CONTINUE WHEN READY';}else $('lanResultStatus').textContent=cupStage==='event'?'FINAL RACE RESULTS · CUP STANDINGS IN '+cupResultsView.seconds(r)+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED';
+    if(tournamentResult){$('lanResultTitle').textContent=t.finished?'SUNSET CUP COMPLETE':'EVENT '+(t.index+1)+' COMPLETE';$('lanResultTitle').classList.remove('winner');$('lanResultStatus').textContent=r.host?celebrating?'WAITING FOR RACERS TO VIEW RESULTS':(t.nextAt??0)>r.serverTime?'STANDINGS CONFIRMED · PLEASE WAIT':'STANDINGS CONFIRMED · CONTINUE WHEN READY':'HOST WILL CONTINUE WHEN READY';}else $('lanResultStatus').textContent=cupStage==='event'?r.manualCircuitResults?'FINAL RACE RESULTS · VIEW CUP STANDINGS':'FINAL RACE RESULTS · CUP STANDINGS IN '+cupResultsView.seconds(r)+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED';
     return;
    }
-   const status=r.returnAt?'RETURNING TO LOBBY IN '+Math.max(0,Math.ceil((r.returnAt-Date.now()-state.clockOffset)/1000))+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED · WAITING FOR REMAINING RACERS';
+   const status=r.returnAt&&r.manualCircuitResults?'RACE COMPLETE · CONTINUE WHEN READY':r.returnAt?'RETURNING TO LOBBY IN '+Math.max(0,Math.ceil((r.returnAt-Date.now()-state.clockOffset)/1000))+'s':rows.filter(p=>p.finish!==null||p.disconnected).length+' / '+rows.length+' FINISHED · WAITING FOR REMAINING RACERS';
    $('lanResultStatus').textContent=status;$('lanContinue').disabled=!r.returnAt||!!mine?.continued;$('lanContinue').textContent=mine?.continued?'WAITING FOR RACERS':'🏁 CONTINUE →';
  }
  function formatRaceTime(ms){ms=Math.max(0,Math.floor(ms/10));return String(Math.floor(ms/6000)).padStart(2,'0')+':'+String(Math.floor(ms/100)%60).padStart(2,'0')+'.'+String(ms%100).padStart(2,'0')}
- function finish(){if(state.finished)return;cupIntro.hide();cupHud.hide();state.finished=true;state.finalPose=game.pose(true);game.stop();renderResults(state.room);schedule()}
+ function finish(){if(state.finished)return;cupIntro.hide();cupHud.hide();state.finished=true;state.resultsViewed=false;state.finalPose=game.pose(true);const reveal=()=>{if(!state.finished||state.resultsViewed)return;state.resultsViewed=true;state.resultsOpenedAt=performance.now();renderResults(state.room);schedule()};if(game.celebrate)game.celebrate(reveal);else{game.stop();reveal()}schedule()}
  function endLocal(error=''){
    try{wakeLock?.release()}catch{}wakeLock=null;
    cupIntro.hide();cupHud.hide();clearTimeout(state.timer);raceStream.stop();state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.readyIntent=null;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
@@ -489,6 +497,6 @@ export function installLAN(game){
   else showOnlineJoin();
   if($('lanName'))$('lanName').value=data.name||profile().name;if($('onlineRoomCode'))$('onlineRoomCode').value=data.code||'';enter(pending.action,data);
  }
- return {open,path,resume,finish,leave,get active(){return state.active},get connected(){return state.connected},get latency(){return state.latency},get playerCount(){return state.room?.players.filter(p=>!p.disconnected).length||0},get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},countdown(){const seconds=Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000);cupIntro.update(state.room,seconds,state.active&&!state.finished);return seconds},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.onlineMotion)v.target=sampleOnlinePose(v.onlineMotion,now,v.target||{});else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{},65);if(v.target)game.interpolate(v,dt,now)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'ONLINE';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
+ return {open,path,resume,finish,leave,get active(){return state.active},get finishConfirmed(){return state.room?.players.find(p=>p.id===state.room.you)?.finish!=null},get connected(){return state.connected},get latency(){return state.latency},get playerCount(){return state.room?.players.filter(p=>!p.disconnected).length||0},get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},countdown(){const seconds=Math.max(0,(state.room.startAt-Date.now()-state.clockOffset)/1000);cupIntro.update(state.room,seconds,state.active&&!state.finished);return seconds},tick(dt){if(!state.active)return;const now=Date.now()+state.clockOffset;for(const v of remote.values()){if(v.finisher)v.target=game.cooldownPose(v.finisher,Math.max(0,(now-state.room.startAt-v.finisher.finish)/1000));else if(v.onlineMotion)v.target=sampleOnlinePose(v.onlineMotion,now,v.target||{});else if(v.poseHistory?.length)v.target=samplePose(v.poseHistory,now,v.target||{},65);if(v.target)game.interpolate(v,dt,now)}const me=state.room.players.find(p=>p.id===state.room.you);if(state.finished&&me?.finish!=null)game.driveCooldown(game.cooldownPose(me,Math.max(0,(now-state.room.startAt-me.finish)/1000)),dt)},position(){if(!state.room)return 'ONLINE';const mine=game.pose(state.finished);let rank=1;const me=state.room.players.find(p=>p.id===state.room.you);for(const p of state.room.players){if(p.id===state.room.you||p.disconnected)continue;if(p.finish!==null&&(me.finish===null||p.finish<me.finish)||p.finish===null&&me.finish===null&&(p.state?.progress??0)>mine.progress)rank++}return rank+' / '+state.room.players.length}};
 }
 

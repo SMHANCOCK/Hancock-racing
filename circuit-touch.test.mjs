@@ -33,8 +33,8 @@ test('circuit binds router, clears transitions and no orientation locking during
  const h=readFileSync('index.html','utf8');
  assert.match(h,/installCircuitTouch\(\$\('touch'\)/);
  assert.match(h,/const pressed=circuitTouchRouter.sample\(\)/);
- assert.match(h,/function start\(m\)\{clearTouchControls\(\)/);
- assert.match(h,/function finish\(\)\{clearTouchControls\(\)/);
+ assert.match(h,/function start\(m\)\{finishCelebration\.hide\(\);clearTouchControls\(\)/);
+ assert.match(h,/function finish\(\)\{if\(player\.finished\)return;clearTouchControls\(\)/);
  assert.match(h,/paused=!paused;clearTouchControls\(\)/);
  assert.match(h,/!running\|\|!starting\|\|countdownFullscreenAttempt/);
  assert.doesNotMatch(h,/activeControlPointers=new Map/);

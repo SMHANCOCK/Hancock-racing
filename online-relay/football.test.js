@@ -190,8 +190,14 @@ test('responsive low-speed half turn, reverse yaw, and controlled high-speed ste
   const s=play(),c=s.cars[0];c.x=c.z=c.yaw=c.vx=c.vz=0;s.ball.x=20;s.cars[1].x=-20;return {s,c};
  }
  let {s,c}=setup();setInput(s,'r',{throttle:1,steer:1});
- for(let i=0;i<80;i++)stepMatch(s);
- assert.ok(Math.abs(c.yaw)>2.8&&Math.hypot(c.x,c.z)<13);
+ // Stop measuring at the actual half-turn; yaw wraps at ±π so
+ // checking a single later frame would penalise faster steering.
+ let totalYaw=0,lastYaw=c.yaw,halfTurnAt=null;
+ for(let i=1;i<=80;i++){
+  stepMatch(s);totalYaw+=Math.atan2(Math.sin(c.yaw-lastYaw),Math.cos(c.yaw-lastYaw));lastYaw=c.yaw;
+  if(Math.abs(totalYaw)>=Math.PI){halfTurnAt=i*STEP;break}
+ }
+ assert.ok(halfTurnAt!==null&&halfTurnAt<=1.15&&Math.hypot(c.x,c.z)<13);
  ({s,c}=setup());setInput(s,'r',{throttle:-1,steer:1});
  for(let i=0;i<20;i++)stepMatch(s);
  assert.ok(c.yaw>.3&&c.z<0);
@@ -211,16 +217,16 @@ test('a short player skid tap turns the nose promptly, releases cleanly and can 
   const normal=setup();setInput(normal.s,'r',{throttle:1,steer});
   for(let i=0;i<6;i++)stepMatch(normal.s);
   assert.equal(normal.c.drifting,false);
-  // Ordinary human steering has only the requested small response increase.
-  const oldYaw=.22281823244552063;
-  assert.ok(Math.abs(normal.c.yaw)/oldYaw>1.035&&Math.abs(normal.c.yaw)/oldYaw<1.045);
+  // Full-button ordinary flicks gained another modest amount of turn-in.
+  const previousYaw=.23173096174334143;
+  assert.ok(Math.abs(normal.c.yaw)/previousYaw>1.075&&Math.abs(normal.c.yaw)/previousYaw<1.105);
   const {s,c}=setup();setInput(s,'r',{steer});
   for(let i=0;i<6;i++)stepMatch(s);
   const yaw=c.yaw,twist=c.driftTwist;
   assert.equal(c.drifting,true);
   assert.ok(yaw*steer<0);
   assert.ok(Math.abs(yaw)>.26&&Math.abs(yaw)<.32); // Previously .18749 rad.
-  assert.ok(Math.abs(yaw)>Math.abs(normal.c.yaw)*1.2); // Turn-in is quicker during a skid.
+  assert.ok(Math.abs(yaw)>Math.abs(normal.c.yaw)*1.08); // Skid turn-in still has extra authority.
   assert.ok(Math.abs(c.charge-19.1)<1e-9);
   assert.equal(c.boost,0);assert.equal(c.overheat,0);
   assert.ok(Math.hypot(c.vx,c.vz)<=FOOTBALL_DRIVE.boostSpeed);
@@ -356,4 +362,25 @@ test('human launch is fractionally quicker, tapering away before cruising; boost
  assert.ok(Math.abs(boost.c.boost-(FOOTBALL_DRIVE.boostSeconds-STEP))<1e-10);
  const rev=setup();setInput(rev.s,'r',{throttle:-1});stepMatch(rev.s);
  assert.ok(Math.abs(rev.c.vz+FOOTBALL_DRIVE.brakeAcceleration*STEP)<1e-10);
+});
+
+test('decisive forward flicks turn sharper while fine steering, reverse and boosted turning stay unchanged',()=>{
+ function sample(speed,steer,{throttle=1,boost=0}={}){
+  const s=play(),c=s.cars[0];c.x=0;c.z=-15;c.yaw=0;c.vx=0;c.vz=speed;c.boost=boost;
+  s.ball.x=-20;s.cars[1].x=20;setInput(s,'r',{throttle,steer});
+  for(let i=0;i<6;i++)stepMatch(s);
+  assert.ok(allFinite(s));return c.yaw;
+ }
+ for(const dir of [-1,1]){
+  const yaw4=Math.abs(sample(4,dir)),yaw10=Math.abs(sample(10,dir)),yaw27=Math.abs(sample(27,dir));
+  assert.ok(yaw4/.31408>1.11&&yaw4/.31408<1.13);
+  assert.ok(yaw10/.2806164055758446>1.10&&yaw10/.2806164055758446<1.115);
+  assert.ok(yaw27/.172744>1.06&&yaw27/.172744<1.07);
+  assert.ok(sample(10,dir)*dir<0);
+  // The measured v19.124 responses below must not change for these inputs.
+  assert.ok(Math.abs(Math.abs(sample(10,.2*dir))-.056123281115168934)<1e-9);
+  assert.ok(Math.abs(Math.abs(sample(10,.35*dir))-.09821574195154562)<1e-9);
+  assert.ok(Math.abs(Math.abs(sample(-8,dir,{throttle:-1}))-.27558231234866837)<1e-9);
+  assert.ok(Math.abs(Math.abs(sample(12,dir,{boost:.68}))-.2519424031476998)<1e-9);
+ }
 });
