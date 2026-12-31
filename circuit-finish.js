@@ -7,7 +7,7 @@ export function createFinishCelebration(root,{now=()=>performance.now(),random=M
  button.addEventListener('click',reveal);
  function show({onContinue,label='',pose}){
   hide();current={started:now(),onContinue,pose,elapsed:0};position.textContent=label;
-  const fragment=root.ownerDocument.createDocumentFragment(),palette=['#ffcd37','#fff2d1','#ec3c42','#5cd7f4','#8f82ec','#63d98e'];
+  const fragment=root.ownerDocument.createDocumentFragment(),palette=['#ffd85b','#fff0a4','#e8ae26','#ffca34','#f9e17d','#cd8d16'];
   for(let i=0;i<42;i++){
    const el=root.ownerDocument.createElement('i'),r=()=>random();
    for(const [key,value] of Object.entries({x:(r()*100)+'%',y:(r()*100)+'%',w:(4+r()*6)+'px',h:(6+r()*9)+'px',color:palette[i%palette.length],duration:(3.4+r()*3.4)+'s',delay:(-r()*6.8)+'s',drift:((r()-.5)*150)+'px',spin:((r()-.5)*900)+'deg'}))el.style.setProperty('--'+key,value);
@@ -16,5 +16,5 @@ export function createFinishCelebration(root,{now=()=>performance.now(),random=M
   confetti.append(fragment);root.hidden=false;root.ownerDocument.body.classList.add('circuit-celebrating');button.disabled=true;
  }
  function tick(dt){if(!current)return null;current.elapsed+=Math.max(0,dt);if(button.disabled&&now()-current.started>=500)button.disabled=false;return current}
- return {show,hide,reveal,tick,get active(){return !!current},setLabel(label){if(current&&position.textContent!==label)position.textContent=label}};
+ return {show,hide,reveal,tick,get active(){return !!current},get elapsed(){return current?.elapsed??0},setLabel(label){if(current&&position.textContent!==label)position.textContent=label}};
 }
