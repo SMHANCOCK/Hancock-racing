@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js';
+import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged} from './football-motion.js';
 const state=(tick,phase='play',yaw=3.1)=>({tick,phase,phaseTime:3,ball:{x:tick,z:0,rollX:tick/10,netBack:tick/100},cars:[{id:'a',x:tick,z:0,yaw,charge:tick}]});
 test('solo interpolation smooths between simulation ticks, wraps angle, never mutates state',()=>{
  const a=state(10),b=state(11,'play',-3.1),snap=captureMatchPose(a),original=JSON.stringify(b),r=interpolateMatchPose(snap,b,.5,b);
@@ -129,7 +129,7 @@ test('experimental ball smoothing is opt-in for the current launch only',async()
  const entries=new Map(),sessionStorage={getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
  for(const [search,expected] of [['',false],['?ballSmooth=1',true],['',false]]){
   runInNewContext(setup,{URLSearchParams,location:{search},sessionStorage});
-  const calls=[],ctx={URLSearchParams,entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
+  const calls=[],ctx={URLSearchParams,entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),footballTrialPacing,lastTrialInput:null,roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
   runInNewContext(choice+'\n'+poll+'\npollFootball();',ctx);
   assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);if(expected)assert.equal(calls[0].ballPathSince,123);
  }
@@ -143,7 +143,7 @@ test('trial recovers from the 2.7 second playback backlog seen on a healthy conn
  for(const m of [normal,trial]){m.tick=118.4;m.lastTime=3018-1000/60;m.offset=18-100*1000/60+2500;m.rate=.84}
  const before=normal.sample(3018),after=trial.sample(3018);
  const old=(280-before.tick)*1000/60,newBuf=(280-after.tick)*1000/60;
- assert.ok(old>2400,`old ${old}`);assert.ok(newBuf<240,`trial ${newBuf}`);assert.ok(trial.peakBuffer>=2693-1);assert.equal(trial.recoveries,1);
+ assert.ok(old>2400,`old ${old}`);assert.ok(newBuf<240,`trial ${newBuf}`);assert.ok(trial.peakBuffer>=2693-1);assert.equal(trial.recoveries,1);assert.equal(trial.playRecoveries,1);assert.equal(trial.lastRecovery.phase,'play');
  let prev=after.tick,peak=0;
  for(let t=181;t<900;t++){
   const now=t*1000/60+18;if(t%4===0)trial.push(state(100+t),now);
@@ -199,4 +199,22 @@ test('trial detects recovered low latency instead of retaining the stale clock e
  for(let t=0;t<20000;t+=50){last=Math.max(last,t+(t<6000?240:18));packets.push({at:last,state:state(Math.round(t*.06))})}
  for(let t=0;t<19900;t+=1000/60){while(packets[i]?.at<=t){const p=packets[i++];m.push(p.state,p.at)}const s=m.sample(t);if(!s||t<8000)continue;total+=(m.samples.at(-1).tick-s.tick)*1000/60;n++}
  assert.equal(m.recoveries,0);assert.ok(total/n<90,`average recovered buffer ${total/n}ms`);
+});
+
+test('optional steering feedback reacts before any network packet and preserves all authoritative positions',()=>{
+ const f=new LocalFootballFeedback(),me={id:'me',x:0,z:0,yaw:0,vx:0,vz:14},other={id:'other',x:18,z:10,yaw:0,vx:0,vz:0},s={tick:10,phase:'play',ball:{x:15,z:0},cars:[me,other],score:{red:0,blue:0}};
+ const base=JSON.stringify(s),r=f.sample(s,s,'me',{steer:1,throttle:1},1000,66);
+ assert.ok(r.cars[0].yaw<-.025,'first frame responds to held turn');assert.equal(r.cars[0].x,me.x);assert.equal(r.cars[0].z,me.z);assert.equal(r.cars[1],other);assert.equal(r.ball,s.ball);assert.equal(JSON.stringify(s),base);
+ const near={...s,ball:{x:2,z:0}};for(let i=0;i<20;i++)assert.ok(Math.abs(f.sample(near,near,'me',{steer:1,throttle:1},1020+i*16,66).cars[0].yaw)<=.085);
+ assert.equal(f.sample({...s,phase:'goal'},s,'me',{steer:1},2000,66).cars[0].yaw,0);
+ f.clear();assert.ok(f.sample(s,s,'me',{steer:1,throttle:-1},3000,66).cars[0].yaw<0,'forward momentum controls turn until actually reversing');
+ const rev={...s,cars:[{...me,vz:-6},other]};f.clear();assert.ok(f.sample(rev,rev,'me',{steer:1,throttle:-1},3000,66).cars[0].yaw>0);
+});
+
+test('trial uses quicker bounded full-room poll pace and sends steering changes ahead of normal timers',async()=>{
+ const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
+ assert.deepEqual(footballTrialPacing(4,66),{interval:50,maxInFlight:3});assert.equal(footballTrialPacing(4,300).interval,120);
+ const source=readFileSync('car-football.js','utf8');const urgent=source.slice(source.indexOf('function sendTrialInput('),source.indexOf('function loop(now)'));
+ const calls=[],ctx={ballSmooth:true,mode:'online',screen:'match',latest:{phase:'play',tick:100},transport:{},room:{round:1},transitioning:false,returnRequested:false,pending:0,lastPoll:100,lastTrialInput:{steer:0,throttle:0},footballInputChanged,control:()=>({steer:1,throttle:1}),cachedReplay:null,request:(a,d)=>calls.push([a,d])};
+ runInNewContext(urgent,ctx);ctx.sendTrialInput(131,{steer:1,throttle:1});assert.equal(calls.length,1);assert.equal(calls[0][1].input.steer,1);ctx.sendTrialInput(150,{steer:-1,throttle:1});assert.equal(calls.length,1,'rate limit');ctx.pending=3;ctx.sendTrialInput(170,{steer:-1,throttle:1});assert.equal(calls.length,1,'inflight limit');ctx.pending=0;ctx.ballSmooth=false;ctx.sendTrialInput(200,{steer:-1,throttle:1});assert.equal(calls.length,1,'never alters ordinary player input');
 });

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {installCircuitTouch} from './circuit-touch.js';
 const src=readFileSync('car-football.js','utf8'),css=readFileSync('car-football.css','utf8');
-const code=src.slice(src.indexOf('// iOS Safari loupe/selection protection'),src.indexOf('function control(){'));
+const code=src.slice(src.indexOf('// iOS Safari loupe/selection protection'),src.indexOf('function control('));
 function target(k,parents=[]){const listeners=new Map(),active=new Set();const obj={nodeType:1,dataset:{drive:k},listeners,classes:active,closest:s=>s.split(',').some(x=>parents.includes(x)||x==='[data-drive]'&&parents.includes('#driveControls'))?obj:null,addEventListener:(type,fn,opts)=>listeners.set(type,{fn,opts}),setPointerCapture(){},getBoundingClientRect:()=>({left:k==='left'?10:100,right:k==='left'?70:170,top:200,bottom:270,width:60,height:70}),classList:{toggle:(cl,v)=>v?active.add(cl):active.delete(cl)}};return obj}
 const gas=target('gas',['#hud','#driveControls','button']),left=target('left',['#hud','#driveControls','button']),camera=target(null,['#hud','button']),time=target(null,['#hud']),arena=target(null,['#arena']),entry=target(null,['input']),menu=target(null,['button']);
 const listeners=new Map(),selection={rangeCount:1,anchorNode:{nodeType:3,parentElement:time},removeAllRanges(){this.rangeCount=0}},document={activeElement:menu,querySelectorAll:()=>[gas,left],addEventListener:(t,fn,opts)=>listeners.set(t,{fn,opts})};
@@ -18,10 +18,10 @@ assert.equal(dispatch(camera,'contextmenu'),true);
 listeners.get('selectionchange').fn();assert.equal(selection.rangeCount,0);
 selection.rangeCount=1;document.activeElement=entry;listeners.get('selectionchange').fn();assert.equal(selection.rangeCount,1);document.activeElement=menu;
 dispatch(gas,'pointerdown',1);dispatch(left,'pointerdown',2);dispatch(gas,'pointerdown',3);
-assert.ok(sample().gas&&sample().left);assert.ok(gas.classes.has('active')&&left.classes.has('active'));
+assert.ok(vm.runInContext('footballHeld.gas&&footballHeld.left',ctx));assert.ok(sample().gas&&sample().left);assert.ok(gas.classes.has('active')&&left.classes.has('active'));
 dispatch(arena,'pointerup',1);assert.ok(gas.classes.has('active'));
 dispatch(left,'pointercancel',2);assert.ok(!left.classes.has('active')&&gas.classes.has('active'));
-dispatch(gas,'lostpointercapture',3);assert.ok(!sample().gas&&!sample().left);assert.ok(!gas.classes.has('active'));
+dispatch(gas,'lostpointercapture',3);assert.ok(!sample().gas&&!sample().left);assert.ok(!vm.runInContext('footballHeld.gas||footballHeld.left',ctx));assert.ok(!gas.classes.has('active'));
 dispatch(gas,'pointerdown',4);dispatch(left,'pointerdown',5);dispatch(gas,'touchcancel');assert.ok(!sample().gas&&!sample().left);assert.ok(!gas.classes.has('active')&&!left.classes.has('active'));
 dispatch(gas,'pointerdown',4,'mouse',2);assert.ok(!sample().gas&&!sample().left);
 for(const flag of ['rotationBlocked','exitOpen','replaying']){ctx[flag]=true;dispatch(gas,'pointerdown',7);assert.ok(!sample().gas&&!sample().left);ctx[flag]=false}

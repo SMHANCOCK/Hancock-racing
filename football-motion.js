@@ -48,7 +48,7 @@ function sampleBallPath(a,b,tick,ball){
 }
 export class SnapshotInterpolator{
  constructor({boundedPlayback=false}={}){this.boundedPlayback=boundedPlayback;this.clear()}
- clear(preserveRecovery=false){if(!preserveRecovery){this.recoveries=0;this.peakBuffer=0}this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
+ clear(preserveRecovery=false){if(!preserveRecovery){this.recoveries=0;this.playRecoveries=0;this.peakBuffer=0;this.lastRecovery=null}this.samples=[];this.tick=null;this.lastTime=null;this.arrival=0;this.jitter=0;this.gap=3;this.delay=5;this.maxArrivalGap=0;this.offset=null;this.rate=1;this.observed=[];this.required=[]}
  push(s,now){
   let last=this.samples.at(-1);
   // Round changes are cleared by caller; stale snapshots cannot rewind.
@@ -106,7 +106,7 @@ export class SnapshotInterpolator{
     const gap=clamp(spacings[Math.floor(spacings.length/2)]||this.gap,1,9);
     this.gap=gap;this.delay=clamp(1.65*gap+2,5,14);this.offset=offsets[Math.floor((offsets.length-1)*.15)]??this.arrival-b.tick*ms;
     this.observed=[this.offset];this.required=[];this.jitter=0;this.rate=1;
-    this.tick=Math.max(this.tick,list[0].tick,b.tick-this.delay);this.recoveries++;dt=0;
+    this.tick=Math.max(this.tick,list[0].tick,b.tick-this.delay);this.recoveries++;if(b.phase==='play')this.playRecoveries++;this.lastRecovery={phase:b.phase,frame:Math.round(elapsed*1000),gap:Math.round(this.maxArrivalGap)};dt=0;
    }
   }
   // Keep a steady independent 60 Hz playout clock; incoming packets update
@@ -130,5 +130,40 @@ export class SnapshotInterpolator{
   const pose=interpolateMatchPose(p,q,p.tick===q.tick?0:(this.tick-p.tick)/(q.tick-p.tick),b,true);
   if(p.tick!==q.tick)sampleBallPath(p,q,this.tick,pose.ball);
   return pose;
+ }
+}
+
+// Optional low-latency local feedback. The actual car and every collision are
+// still simulated only by the relay; these bounded offsets affect the camera
+// and rendering of the receiver's own car, never its transmitted position.
+export function footballTrialPacing(players,rtt=0){
+ const base=players>=3?50:40;
+ return {interval:Math.max(base,Math.min(140,Math.round((Number.isFinite(rtt)?rtt:0)/2.5))),maxInFlight:players>=3?3:5};
+}
+export function footballInputChanged(a,b){return !b||Math.abs((a.steer||0)-(b.steer||0))>.12||Math.abs((a.throttle||0)-(b.throttle||0))>.1||!!a.brake!==!!b.brake}
+export class LocalFootballFeedback{
+ constructor(){this.clear()}
+ clear(){this.dyaw=0;this.last=null}
+ sample(state,latest,you,input,now,rtt=0){
+  if(!state||!latest||state.phase!=='play'||latest.phase!=='play'){this.clear();return state}
+  const a=state.cars.find(c=>c.id===you),b=latest.cars.find(c=>c.id===you);if(!a||!b){this.clear();return state}
+  const dt=this.last===null?1/60:clamp((now-this.last)/1000,0,.06);this.last=now;
+  const dist=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
+  // Never visually push the player into a collision or past a wall. Let the
+  // authority decide contacts; even yaw anticipation is tiny near contact.
+  const near=dist(a,state.ball)<5.5||dist(b,latest.ball)<5.5||state.cars.some(c=>c.id!==you&&dist(a,c)<5.5)||latest.cars.some(c=>c.id!==you&&dist(b,c)<5.5)||Math.abs(a.x)>23||Math.abs(b.x)>23||Math.abs(a.z)>37||Math.abs(b.z)>37;
+  const vx=b.vx||0,vz=b.vz||0,v=vx*Math.sin(b.yaw)+vz*Math.cos(b.yaw),speed=Math.abs(v);
+  const turn=(.62+2.4*Math.min(1,speed/4))*(1-.45*clamp((speed-6)/18,0,1))*(b.drifting?1.12:1);
+  const sign=speed>.05?Math.sign(v):input.throttle<-.15?-1:1;
+  const horizon=clamp((Number.isFinite(rtt)?rtt/2000:0)+.025,.025,.065);
+  const steer=clamp(input.steer||0,-1,1),preview=-steer*turn*sign*horizon;
+  const cap=near?.085:.24;
+  const actual=angle(a.yaw,b.yaw,1)-a.yaw;
+  const tyaw=clamp((near?0:actual*.75)+preview,-cap,cap);
+  // Do not predict position. Only the nose and camera heading receive a
+  // small visual lead, so the rendered contact points stay authoritative.
+  const k=1-Math.exp(-dt*(near?35:25));this.dyaw+=(tyaw-this.dyaw)*k;
+  this.dyaw=clamp(this.dyaw,-cap,cap);
+  return {...state,cars:state.cars.map(c=>c.id===you?{...c,yaw:c.yaw+this.dyaw}:c)};
  }
 }
