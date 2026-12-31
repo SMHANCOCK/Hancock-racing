@@ -6,13 +6,15 @@ const validTeam=t=>t==='red'||t==='blue';
 function config(d={}){const teamSize=d.teamSize??2,duration=d.duration??180;if(![1,2].includes(teamSize)||!DURATIONS.includes(duration))throw Error('Choose a valid team size and match time.');return {teamSize,duration}}
 export class FootballRoom {
  constructor(code,clock=Date.now,d={}){
-  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;this.teamColours={red:'red',blue:'blue'};
+  Object.assign(this,config(d));this.code=code;this.clock=clock;this.kind='football';this.exhibitionCoop=true;this.host=null;this.players=new Map();this.phase='lobby';this.round=0;this.match=null;this.lastTick=0;this.acc=0;this.returnAt=0;this.integrated=d.integrated===true;this.racePlayers=new Map();this.raceReturnConfig=null;this.raceRound=0;this.raceContactSequence=0;this.teamColours={red:'red',blue:'blue'};
  }
  // The first, racing lobby is not a football match. Convert the seated
  // racers to a separate team-selection lobby with the very same player IDs
  // and WebSocket keys. Original loadouts remain untouched in racePlayers.
- static fromRacing(room){
+ static fromRacing(room,{cup=false}={}){
   const f=new FootballRoom(room.code,room.clock,{integrated:true,teamSize:room.maxPlayers>2?2:1,duration:180});
+  // Only the relay decides whether this match belongs to a Cup.
+  f.exhibitionCoop=!cup;
   f.raceReturnConfig=room.raceReturnConfig||{track:'sunset',laps:3,maxPlayers:room.maxPlayers};f.raceRound=room.round;f.raceContactSequence=room.motorwayContactState?.sequence??0;f.host=room.host;
   const ordered=[...room.players].filter(([,p])=>!p.disconnected).sort((a,b)=>a[1].slot-b[1].slot);
   for(const [i,[key,source]] of ordered.entries()){
@@ -63,7 +65,7 @@ export class FootballRoom {
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
-   teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
+   exhibitionCoop:this.exhibitionCoop,teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
    match:this.match?matchSnapshot(this.match,knownReplayTick,{compact}):null};
  }
@@ -116,7 +118,12 @@ export class FootballRoom {
   if(this.phase!=='lobby')throw Error('Settings are locked during a match.');
   if(action==='team'){
    if(!validTeam(d.team))throw Error('Choose red or blue.');
-   if(p.team!==d.team){p.team=d.team;p.captain=false;this.captains();this.resetReady()}
+   if(p.team!==d.team){
+    // Joining the other human in a two-player exhibition automatically
+    // creates a 2v2 with two opponents; no change to Cup team selection.
+    if(this.exhibitionCoop&&this.teamSize===1&&this.players.size===2&&this.members(d.team).length===1)this.teamSize=2;
+    p.team=d.team;p.captain=false;this.captains();this.resetReady();
+   }
   }else if(action==='team-colour'){
    if(!this.teamColourSelection())throw Error('Everyone needs the latest game to choose team colours.');
    if(!p.captain)throw Error('Only your team captain can change team colour.');
@@ -135,13 +142,14 @@ export class FootballRoom {
    if(key!==this.host)throw Error('Only the host can change match settings.');
    const next=config({...d,teamSize:d.teamSize??this.teamSize,duration:d.duration??this.duration});
    if(this.players.size>next.teamSize*2)throw Error('Too many connected players for that match size.');
+   if(this.exhibitionCoop&&next.teamSize===1&&['red','blue'].some(t=>this.members(t).length>1))throw Error('Move one player to each team before selecting 1v1.');
    if(next.teamSize!==this.teamSize||next.duration!==this.duration){Object.assign(this,next);this.resetReady()}
   }else if(action==='start'){
    if(key!==this.host)throw Error('Only the host can start the match.');
    if(this.players.size<2)throw Error('At least two human players are required for online matches.');
    if([...this.players.values()].some(q=>q.car==='a1')&&[...this.players.values()].some(q=>(q.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to use the Audi A1.');
    if([...this.players.values()].some(q=>!q.ready))throw Error('All players need to ready up.');
-   if(['red','blue'].some(t=>this.members(t).length<1||this.members(t).length>this.teamSize))throw Error('Move players so both teams have 1–'+this.teamSize+' humans.');
+   if(['red','blue'].some(t=>this.members(t).length>this.teamSize||!this.exhibitionCoop&&this.members(t).length<1))throw Error(this.exhibitionCoop?'Move players so neither team has more than '+this.teamSize+' humans.':'Move players so both teams have 1–'+this.teamSize+' humans.');
    this.captains();this.round++;this.match=createMatch(makeTeams([...this.players.values()],this.teamSize,this.teamColours),{duration:this.duration,teamSize:this.teamSize,teamColours:this.teamColours});
    this.match.phaseTime+=this.cupIntroSeconds||0;
    this.lastTick=now;this.acc=0;this.phase='match';this.returnAt=0;

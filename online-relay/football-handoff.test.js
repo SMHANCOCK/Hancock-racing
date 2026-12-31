@@ -135,3 +135,28 @@ test('integrated result automatically returns remaining host to team lobby after
  const back=await a.request('return-lobby');assert.equal(back.phase,'lobby');assert.equal(back.mode,'online');assert.equal(back.players.length,1);assert.equal(back.code,first.code);
  }finally{h.cleanup()}
 });
+
+test('exhibition co-op automatically makes 2v2, fills opponents with bots and returns both teammates to the same lobby',async()=>{
+ for(const team of ['red','blue']){
+  const h=harness();try{
+   const a=h.make(),b=h.make();const first=await a.request('host',upgraded('Co-op host',{track:'football',laps:1,maxPlayers:2}));
+   const second=await b.request('join',upgraded('Co-op guest',{code:first.code}));
+   for(const t of [a,b])await t.request('ready',racingReady());
+   const entry=await a.request('start');assert.equal(entry.exhibitionCoop,true);assert.equal(entry.teamSize,1);
+   for(const t of [a,b])await ready(t);
+   const mover=team==='red'?b:a;const change=await mover.request('team',{team});
+   assert.equal(change.teamSize,2);assert.ok(change.players.every(p=>p.team===team&&!p.ready));
+   assert.equal(change.players.filter(p=>p.captain).length,1);assert.deepEqual(change.players.map(p=>p.number).sort(),[1,2]);
+   await assert.rejects(a.request('config',{teamSize:1}),/each team/);
+   await assert.rejects(a.request('start'),/ready up/);
+   for(const t of [a,b])await ready(t);
+   const started=await a.request('start');assert.equal(started.phase,'match');assert.equal(started.match.cars.length,4);
+   assert.deepEqual(started.match.cars.filter(c=>!c.bot).map(c=>c.id).sort(),[first.you,second.you].sort());
+   assert.ok(started.match.cars.filter(c=>!c.bot).every(c=>c.team===team));assert.ok(started.match.cars.filter(c=>c.bot).every(c=>c.team!==team));
+   assert.deepEqual(started.match,(await b.request('poll')).match);
+   const room=h.rooms.get(first.code).room,timer=finishFootball(room);assert.equal((await a.request('poll')).phase,'results');
+   timer.jump(11000);const returned=await b.request('poll');assert.equal(returned.phase,'lobby');assert.equal(returned.code,first.code);assert.ok(returned.players.every(p=>p.team===team&&!p.ready));
+   assert.equal(returned.teamSize,2);assert.equal((await a.request('return-lobby')).mode,'online');
+  }finally{h.cleanup()}
+ }
+});

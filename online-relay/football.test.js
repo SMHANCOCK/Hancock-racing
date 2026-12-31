@@ -61,6 +61,7 @@ test('AI attacks, defends, scores in a full simulated 2v2 and snapshots are dete
 const p=(name,extra={})=>({name,car:'focus',footballProtocol:1,footballTeamColourVersion:1,teamSize:2,duration:60,...extra});
 test('team switching, captain assignment, bot fill, host settings and shared snapshots',()=>{
  let now=10000;const r=new FootballRoom('ABCD2345',()=>now,{teamSize:2,duration:60});
+ r.exhibitionCoop=false; // Cup still requires a human on each team.
  let a=r.register('a',p('Steve'),true),b=r.register('b',p('Josie'));
  assert.equal(a.players[0].team,'red');assert.equal(b.players.find(q=>q.id===b.you).team,'blue');
  assert.throws(()=>r.register('bad',{name:'Wrong mode'}),/Car Football/);

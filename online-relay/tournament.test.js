@@ -194,3 +194,16 @@ test('crowded active Cup polls omit repeated history only for opted-in clients; 
   assert.equal(done.tournament.phase,'complete');assert.equal(done.tournament.results.length,5);assert.equal(done.tournament.standings.length,4);assert.ok(done.tournament.winners.length>0);
  }finally{h.cleanup()}
 });
+
+test('Cup football rejects all-human co-op and does not auto-expand 1v1',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make();const first=await a.request('host',profile('Host',{track:'football',laps:1,maxPlayers:2,tournamentEvents:['football','sunset']}));
+  await b.request('join',profile('Guest',{code:first.code}));
+  const entry=await readyStart([a,b],'football',1);assert.equal(entry.exhibitionCoop,false);assert.equal(entry.teamSize,1);
+  const s=await b.request('team',{team:'red'});assert.equal(s.teamSize,1);assert.ok(s.players.every(p=>p.team==='red'));
+  for(const t of [a,b])await t.request('ready',{ready:true});
+  await assert.rejects(a.request('start'),/both teams/);
+  await b.request('team',{team:'blue'});for(const t of [a,b])await t.request('ready',{ready:true});
+  const started=await a.request('start');assert.equal(started.phase,'match');assert.equal(started.match.cars.length,2);assert.ok(started.match.cars.every(p=>!p.bot));
+ }finally{h.cleanup()}
+});

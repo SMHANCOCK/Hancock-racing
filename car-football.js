@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19133';
+const mainVersion='19134';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -488,8 +488,9 @@ function paintLobby(){
  for(const logo of document.querySelectorAll('#lobby [data-football-logo]'))setCupBadge(logo,s.tournament,$('footballLogo').src);
  $('footballLobbyKicker').textContent=cupEventLabel(s.tournament)||(offlineEntry?'HANCOCK RACING CO. / OFFLINE BOT MATCH':'HANCOCK RACING CO. / ONLINE FAMILY');
  show('footballTournamentLobby',!!s.tournament?.finished);
+ const coop=!s.tournament&&s.exhibitionCoop===true;
  const choices=normaliseTeamColours(s.teamColours),canPick=s.teamColourSelection===true,countryKits=!!s.offline||s.countryTeamKits===true;
- const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host,integrated,returnRequested,s.tournament,choices,canPick,countryKits]);if(k===lobbyKey)return;lobbyKey=k;
+ const k=JSON.stringify([s.teamSize,s.duration,s.players,s.host,integrated,returnRequested,s.tournament,coop,choices,canPick,countryKits]);if(k===lobbyKey)return;lobbyKey=k;
  $('roomCode').textContent=formatCode(s.code);$('lobbyDuration').value=s.duration;$('lobbySize').value=s.teamSize;setCarChoice('lobby',me.car);paintCar($('lobbyCarPreview'),me.car,me.team,me.skin,teamColour(me.team,choices),me.number??(me.captain?1:2));if(!offlineEntry&&$('car').value!==me.car){setCarChoice('home',me.car);save(carStore,me.car)}
  $('leave').textContent=integrated?'‹ LEAVE ROOM':'‹ LEAVE';
  show('copyCode',!offlineEntry);show('leave',!offlineEntry);
@@ -502,18 +503,23 @@ function paintLobby(){
   applyTeamColour(panel,team,choices);panel.querySelector('h2').textContent=name+' TEAM';
   node.replaceChildren(...teams.filter(p=>p.team===team).sort((a,b)=>(a.number??99)-(b.number??99)).map(p=>memberRow(p,!!p.bot)));
   const btn=document.querySelector('[data-team="'+team+'"]');btn.disabled=me.team===team;btn.textContent=me.team===team?'YOUR TEAM':'JOIN '+name;
+  const autoExpand=coop&&s.teamSize===1&&s.players.length===2&&me.team!==team&&s.players.some(p=>p.team===team);
+  btn.title=autoExpand?'Join the other human and switch to 2v2 against bots':'';
   paintColourSelector(panel.querySelector('.teamCaptainColours'),team,choices,canPick&&me.team===team&&me.captain===true&&!returnRequested,id=>request('team-colour',{color:id}),countryKits);
  }
  $('teamColourNotice').hidden=!me.captain||canPick&&countryKits;$('teamColourNotice').textContent=canPick?'England and Argentina kits are available when every player updates the game.':'Team kits use red and blue until every player updates the game.';
  if(garageDraft&&garageOrigin==='lobby')garageDirty=true;
- const balanced=['red','blue'].every(t=>{const n=s.players.filter(p=>p.team===t).length;return n>=1&&n<=s.teamSize});
+ const balanced=['red','blue'].every(t=>{const n=s.players.filter(p=>p.team===t).length;return (coop||n>=1)&&n<=s.teamSize});
+ const coOpMatch=coop&&s.players.length===2&&s.players[0].team===s.players[1].team&&s.teamSize===2;
  $('start').disabled=offlineEntry?!me.ready:!!s.tournament?.finished||returnRequested||!s.host||s.players.length<2||s.players.some(p=>!p.ready)||!balanced;
  $('start').textContent=s.host?'START MATCH ›':'WAITING FOR HOST';
  if(offlineEntry)status('lobbyStatus',me.ready?'Ready for kick-off.':'Choose your team, mark yourself ready, then start. Bots fill all other slots.');
  else if(s.tournament?.finished){renderTournamentStandings($('footballTournamentLobby'),s.tournament,s.you,footballCupPreview(s));status('lobbyStatus','Tournament ended early because too few racers remain.');}
- else if(!balanced&&s.players.length>=2)status('lobbyStatus','Move players so each team has at least one human and no more than '+s.teamSize+'.');
+ else if(!balanced&&s.players.length>=2)status('lobbyStatus',coop?'Move players so neither team has more than '+s.teamSize+' humans.':'Move players so each team has at least one human and no more than '+s.teamSize+'.');
  else if(s.players.length<2)status('lobbyStatus','Share the room code with another player.');
- else if($('lobbyStatus').textContent.startsWith('Move players')||$('lobbyStatus').textContent.startsWith('Share the room'))status('lobbyStatus','');
+ else if(coOpMatch)status('lobbyStatus','CO-OP: Two human teammates vs two AI bots.');
+ else if(coop&&s.players.length===2)status('lobbyStatus','EXHIBITION: Join the same team to play 2v2 against AI.');
+ else if(['Move players','Share the room','CO-OP:','EXHIBITION:'].some(text=>$('lobbyStatus').textContent.startsWith(text)))status('lobbyStatus','');
 }
 for(const b of document.querySelectorAll('[data-team]'))b.onclick=()=>request('team',{team:b.dataset.team});
 $('start').onclick=()=>{requestLandscape();request('start',{})};
