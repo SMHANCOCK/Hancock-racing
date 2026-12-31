@@ -2,7 +2,7 @@ import {freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
 import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=5';
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=6';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=41';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=13';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=14';
 import {skinUnlockFor} from './champion-livery.js?v=6';
 
 import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=10';

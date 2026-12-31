@@ -11,6 +11,29 @@ export function selectableVehicleId(id,roster,fallback='fiesta',account=currentA
  if(list.includes(fallback)&&canSelectVehicle(fallback,account))return fallback;
  return list.find(v=>canSelectVehicle(v,account))||fallback;
 }
+// Garage presentation order only: never mutate the shared physics/AI roster.
+// Locked cards are kept last, with their underlying vehicle name as the
+// secondary order so mystery labels ('LOCKED') do not shuffle the display.
+const garageNameCollator=new Intl.Collator('en',{sensitivity:'base',numeric:true});
+const garageDisplayName=v=>v.id==='countach'?'Lamborghini Countach QV':v.name;
+export function orderedGarageVehicles(roster,account=currentAccount()){
+ return Array.from(roster).sort((a,b)=>Number(!canSelectVehicle(a.id,account))-Number(!canSelectVehicle(b.id,account))||garageNameCollator.compare(garageDisplayName(a),garageDisplayName(b))||garageNameCollator.compare(a.id,b.id));
+}
+export function sortGarageTiles(grid,roster,account=currentAccount()){
+ const tileById=new Map(Array.from(grid.children).map(tile=>[tile.dataset.vehicle,tile]));
+ const ordered=orderedGarageVehicles(roster,account).map(v=>tileById.get(v.id)).filter(Boolean);
+ const active=grid.ownerDocument?.activeElement,scrollTop=grid.scrollTop,scrollLeft=grid.scrollLeft;
+ let changed=false;
+ for(let i=0;i<ordered.length;i++)if(grid.children[i]!==ordered[i]){
+  grid.insertBefore(ordered[i],grid.children[i]||null);changed=true;
+ }
+ // Real nodes, canvases, previews, working button listeners and selection
+ // stay intact. Reordering happens only when entitlement/order changes.
+ if(changed){grid.scrollTop=scrollTop;grid.scrollLeft=scrollLeft;
+  if(active&&grid.contains?.(active)&&!active.disabled&&grid.ownerDocument?.activeElement!==active)active.focus?.({preventScroll:true});
+ }
+ return changed;
+}
 // These are display-only mystery cards; the real roster and eligibility do not change.
 const MYSTERY_CARDS=Object.freeze({
  modely:{art:'mystery-car-05.webp',goal:'20 successful circuit start boosts',target:20,progress:'circuitLaunchBoosts',unit:'successful start boosts'},
