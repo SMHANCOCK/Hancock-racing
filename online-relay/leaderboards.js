@@ -2,7 +2,7 @@
 import {verifyAccount,recordOfflineGPWin,recordOfflineMotorwayRun} from './accounts.js';
 const ORIGIN='https://smhancock.github.io',SEASON='account-1',KEY='account-season-1';
 const TRACKS=new Set(['sunset','london','cliff']);
-const CIRCUIT_CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely']);
+const CIRCUIT_CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9']);
 export const LEADERBOARD_CATEGORIES=Object.freeze({
  circuit_best_lap:{track:true,lower:true,alsoServer:true,min:1000,max:3600000},
  circuit_total:{track:true,lower:true,alsoServer:true,min:3000,max:10800000},

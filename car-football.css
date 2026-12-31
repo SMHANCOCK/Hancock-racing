@@ -558,3 +558,7 @@ html[data-hrc-page="football"] #hud .matchInfo #minimap{
 html[data-hrc-page="football"] #hud .matchInfo #connection{
  font-size:clamp(8px,1.05vw,12px);max-width:100%;padding:3px 5px;text-align:right;white-space:normal;
 }
+
+/* Wide genuine marque marks retain their proportions on the dark preview panel. */
+#vehiclePicker #garageBrandLogo:is([data-brand=mclaren],[data-brand=aston]){width:clamp(48px,18vh,106px);height:clamp(24px,8vh,54px);padding:0;object-fit:contain}
+#vehiclePicker #garageBrandLogo[data-brand=bugatti]{width:clamp(38px,13vh,90px);height:clamp(22px,8vh,52px);padding:0;object-fit:contain}

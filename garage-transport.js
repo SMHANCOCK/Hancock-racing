@@ -10,7 +10,7 @@ const TRACKS=new Set(['sunset','london','cliff']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
 function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const maxPlayers=d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.laps,maxPlayers}}
 const SLOTS=4;
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','a1','modely']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','a1','modely','mclarenf1','veyron','porsche911','countach','etype','db9']);
 const slotId=(tag,slot)=>PREFIX+tag+'-'+slot;
 let tagPromise=null,tagAt=0;
 export function networkTag(){
@@ -49,7 +49,7 @@ export class Room {
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p={...profile(d),rosterVersion:[8,9,10,11].includes(d.rosterVersion)?d.rosterVersion:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
+  const p={...profile(d),rosterVersion:[8,9,10,11,12].includes(d.rosterVersion)?d.rosterVersion:0,id:randomId(),slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:this.clock()};this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key){
@@ -72,6 +72,7 @@ export class Room {
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
    if([...this.players.values()].some(v=>!CARS.has(v.car)))throw Error('A retired vehicle is selected. Choose another car.');
+   if([...this.players.values()].some(v=>['mclarenf1','veyron','porsche911','countach','etype','db9'].includes(v.car))&&[...this.players.values()].some(v=>(v.rosterVersion??0)<12))throw Error('Everyone must open the latest game link to race the new classic and exotic cars.');
    if([...this.players.values()].some(v=>v.car==='modely')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to race the Tesla Model Y.');
    if([...this.players.values()].some(v=>v.car==='a1')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to race the Audi A1.');
    if([...this.players.values()].some(v=>v.car==='midget')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<8))throw Error('Everyone must open the latest game link to race the MG Midget.');

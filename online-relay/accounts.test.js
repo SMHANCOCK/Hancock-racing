@@ -404,3 +404,14 @@ test('authenticated solo GP launch timing bounds, dedupe, rate and mode isolatio
  assert.equal((await verifyAccount(f.env,token)).circuitLaunchBoosts,1);
  }finally{f.close()}
 });
+test('six new ordinary cars persist as account favourites with no secret reward requirement',async()=>{
+ const f=fixture();try{
+  const a=await register(f,'ExoticGarageQA');
+  for(const car of ['mclarenf1','veyron','porsche911','countach','etype','db9']){
+   const result=await f.call('save',{token:a.token,profile:{car,color:'#aabbcc'}});
+   assert.equal(result.status,200,car);assert.equal(result.profile.garage.car,car);
+   const saved=await verifyAccount(f.env,a.token);assert.equal(saved.garage.car,car);
+  }
+  assert.equal((await f.call('save',{token:a.token,profile:{car:'modely'}})).status,403,'Tesla still requires unlock');
+ }finally{f.close()}
+});

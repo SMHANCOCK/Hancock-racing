@@ -14,7 +14,7 @@ const SKIN_ENTITLEMENTS=new Map([
 ]);
 const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
 const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,F40_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5,SKYLINE_UNLOCK_OVERTAKES=100,MODEL_Y_UNLOCK_LAUNCHES=20;
-const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely']);
+const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9']);
 const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10'],['f40','circuit-gp-wins-10'],['skyline','motorway-overtakes-100'],['modely','circuit-launch-boosts-20']]);
 const carUnlocked=(car,unlocks)=>CARS.has(car)&&(!CAR_ENTITLEMENTS.has(car)||unlocks.includes(CAR_ENTITLEMENTS.get(car)));
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;

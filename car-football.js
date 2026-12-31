@@ -1,28 +1,28 @@
-import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=11';
+import {activeOfflineCup,staleOfflineCupEntry,offlineCupTournament,saveOfflineCup,retryOfflineCup,cupHubURL,cupMatchRoster,cupFootballRows,recordOfflineCup} from './offline-cup.js?v=12';
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
 import {fillWorldCupNations,renderWorldCupBracket,renderWorldCupLineup,renderWorldCupNationPicker,nextWorldCupNation,worldCupLabel,nationLabel} from './world-cup-ui.js?v=4';
 import {renderFootballResults,renderFootballChampions,renderResultScore,teamInk} from './football-presentation.js?v=1';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=5';
 import {installCircuitTouch} from './circuit-touch.js?v=2';
-import {createCupHud} from './cup-hud.js?v=13';
-import {createCupEventIntro} from './cup-event-intro.js?v=12';
+import {createCupHud} from './cup-hud.js?v=14';
+import {createCupEventIntro} from './cup-event-intro.js?v=13';
 import {syncRoomAccountRewards,showLocalWorldCupRewards} from './account-rewards-ui.js?v=10';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=8';
 import {accountToken,currentAccount} from './account-client.js?v=6';
-import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium} from './tournament-ui.js?v=25';
-import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=39';
+import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium} from './tournament-ui.js?v=26';
+import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=40';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=13';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=22';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=23';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge,footballBoostDispatchDelay} from './football-motion.js?v=13';
 import {multiplayerCadence} from './online-motion.js?v=5';
 import {createPerfMeter,createRenderLimiter} from './performance-tools.js?v=5';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=37';
-import {brandLogos,brandInfo} from './football-garage-badges.js?v=8';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=22';
+import {createArena,drawScorerCar} from './car-football-render.js?v=38';
+import {brandLogos,brandInfo} from './football-garage-badges.js?v=9';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=23';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -49,7 +49,7 @@ const offlineFootballCup=offlineEntry?activeOfflineCup('football',entryParams):n
 const staleFootballCup=offlineEntry?staleOfflineCupEntry('football',entryParams):null;if(staleFootballCup)location.replace(cupHubURL(staleFootballCup.cup,staleFootballCup.view));
 function leaveFootballCup(view='lobby'){if(!offlineFootballCup)return false;if(offlineFootballCup.phase==='event'&&view==='lobby')retryOfflineCup(offlineFootballCup);saveOfflineCup(offlineFootballCup);location.assign(cupHubURL(offlineFootballCup,view));return true}
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19165';
+const mainVersion='19166';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -164,7 +164,7 @@ function openGarage(origin){
   for(const v of roster){
    const button=document.createElement('button');button.type='button';button.className='carTile';button.dataset.vehicle=v.id;
    const thumbnail=document.createElement('canvas');thumbnail.width=240;thumbnail.height=128;thumbnail.className='garageThumb';thumbnail.setAttribute('aria-hidden','true');if(canSelectVehicle(v.id)){paintCar(thumbnail,v.id);thumbnail.dataset.previewed='1'}
-   const title=document.createElement('span');title.textContent=v.name;button.append(thumbnail,title);
+   const title=document.createElement('span');title.textContent=v.id==='countach'?'Lamborghini Countach QV':v.name;button.append(thumbnail,title);
    button.onclick=()=>{if(garageDraft&&canSelectVehicle(v.id)&&!button.hidden&&v.id!==garageDraft){garageDraft=v.id;syncGarage()}};
    $('garageGrid').append(button);revealVehicleTile(button);
   }
@@ -239,7 +239,7 @@ function paintSoloColours(){
 }
 function chooseTeam(team){soloTeam=team;for(const t of ['red','blue']){const el=$(t==='red'?'soloRed':'soloBlue');el.classList.toggle('chosen',t===team);el.setAttribute('aria-pressed',String(t===team))}paintSoloColours()}
 $('soloRed').onclick=()=>chooseTeam('red');$('soloBlue').onclick=()=>chooseTeam('blue');paintSoloColours();
-function profile(allowLocal=false){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin,car,allowLocal),footballProtocol:FOOTBALL_PROTOCOL,rosterVersion:11,footballTeamColourVersion:3,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
+function profile(allowLocal=false){const name=currentAccount()?.username||$('name').value.trim().slice(0,24);if(!name)throw Error('Enter your racer name.');const car=selectableVehicleId($('car').value,roster,'fiesta');if(!currentAccount())save(nameStore,name);save(carStore,car);return {name,car,skin:ownedSkin(footballSkin,car,allowLocal),footballProtocol:FOOTBALL_PROTOCOL,rosterVersion:12,footballTeamColourVersion:3,teamColours:soloTeamColours,teamSize:+$('teamSize').value,duration:+$('duration').value}}
 function switchScreen(next){
  if(next!=='lobby'){cupEventsViewer.close();show('worldCupBracketModal',false);show('worldCupNationPicker',false);$('worldCupLineup').replaceChildren()}
  if(screen!==next){closeGarage(false,false);clearInput();phaseKey='';screen=next}
