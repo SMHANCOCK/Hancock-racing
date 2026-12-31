@@ -67,6 +67,15 @@ export class SnapshotInterpolator{
    // The latest arrival minus the preceding authoritative tick is the
    // actual minimum playout lag that would have bridged that packet gap.
    this.required.push(now-last.tick*ms);if(this.required.length>48)this.required.shift();
+   // If several consecutive timely packets establish that the source clock
+   // moved ahead of our stale estimate, discard the old latency epoch. A
+   // single early packet is not enough; normal burst jitter keeps its reserve.
+   if(this.boundedPlayback&&this.observed.length>=6){
+    const latest=this.observed.slice(-6),recent=[...latest].sort((a,b)=>a-b);
+    if(recent.at(-1)<this.offset-55&&recent.at(-1)-recent[0]<45){
+     this.offset=recent[1];this.observed=latest;this.required=this.required.slice(-5);
+    }
+   }
    const sorted=[...this.observed].sort((a,b)=>a-b),requirements=[...this.required].sort((a,b)=>a-b);
    const floor=sorted[Math.floor((sorted.length-1)*.15)];
    const high=requirements[Math.ceil((requirements.length-1)*.90)];
@@ -80,14 +89,18 @@ export class SnapshotInterpolator{
  sample(now){
   const list=this.samples,b=list.at(-1);if(!b)return null;
   if(this.tick===null){this.tick=Math.max(list[0].tick,b.tick-this.delay);this.lastTime=now}
-  let dt=clamp((now-this.lastTime)/1000,0,.25);this.lastTime=now;
+  const elapsed=Math.max(0,(now-this.lastTime)/1000);let dt=clamp(elapsed,0,.25);this.lastTime=now;
   if(this.boundedPlayback){
    const backlog=b.tick-this.tick;this.peakBuffer=Math.max(this.peakBuffer,backlog*1000/60);
+   // After a modest rendering pause, consume the elapsed time already present
+   // in the authoritative buffer instead of silently losing it to the dt cap.
+   // Leave the normal reserve intact; never extrapolate or invent ball motion.
+   if(elapsed>.25&&elapsed<=.55&&now-this.arrival<120&&backlog>this.delay+elapsed*60-3)dt=elapsed;
    // A resumed phone, a long queued update, or a shifted source clock can
    // leave the old playout cursor seconds behind even after ping recovers.
    // Do not spend tens of seconds catching up at 1.16x. Re-anchor once to
    // the recent authoritative clock, retaining normal interpolation reserve.
-   if(backlog>Math.max(30,this.delay+12)){
+   if(backlog-(dt>.25?dt*60:0)>Math.max(30,this.delay+12)){
     const ms=1000/60,recent=list.slice(-8),offsets=this.observed.slice(-8).sort((a,b)=>a-b);
     const spacings=recent.slice(1).map((s,i)=>s.tick-recent[i].tick).sort((a,b)=>a-b);
     const gap=clamp(spacings[Math.floor(spacings.length/2)]||this.gap,1,9);
@@ -100,10 +113,17 @@ export class SnapshotInterpolator{
   // the estimate of its offset and reserve, not the rendered position.
   const target=(now-this.offset)*.06-this.delay;
   const buffered=Math.max(0,b.tick-this.tick);
-  const wanted=clamp(1+(target-this.tick-dt*60)*.025,.84,1.16);
+  let wanted=clamp(1+(target-this.tick-dt*60)*.025,.84,1.16);
+  // Buffer occupancy is more trustworthy than an old clock estimate. With
+  // healthy recent arrivals, begin a gentle catch-up well before a hard reset.
+  if(this.boundedPlayback&&this.jitter<22&&now-this.arrival<Math.max(80,this.gap*1000/60*1.6)){
+   const excess=buffered-this.delay-Math.max(4,this.gap*1.5);
+   if(excess>0)wanted=Math.max(wanted,Math.min(1.23,1+excess*.025));
+  }
   this.rate+=(wanted-this.rate)*(1-Math.exp(-dt*5));
   const reserve=1.9+Math.min(3,Math.max(this.jitter/22,(now-this.arrival-this.gap*1000/60)/50));
-  const speed=Math.min(this.rate,buffered/reserve);
+  let speed=Math.min(this.rate,buffered/reserve);
+  if(this.boundedPlayback&&dt>.25)speed=Math.min(speed,Math.max(0,buffered-this.delay)/(dt*60));
   this.tick=clamp(this.tick+dt*60*speed,list[0].tick,b.tick);
   let i=1;while(i<list.length&&list[i].tick<this.tick)i++;
   const p=list[Math.max(0,i-1)],q=list[Math.min(i,list.length-1)];

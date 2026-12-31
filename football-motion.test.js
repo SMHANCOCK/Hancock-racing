@@ -180,3 +180,23 @@ test('trial retains ordinary adaptive buffering during repeated 390ms network bu
  for(let now=0;now<29500;now+=1000/60){while(packets[i]?.at<=now){const p=packets[i++];a.push(p.state,p.at);b.push(p.state,p.at)}assert.deepEqual(a.sample(now),b.sample(now))}
  assert.equal(b.recoveries,0);
 });
+
+test('trial prevents accumulated frame debt and avoids fallback during repeated 400ms display pauses',()=>{
+ const m=new SnapshotInterpolator({boundedPlayback:true});let max=0,prev=-1;
+ for(let tick=0;tick<1800;tick++){
+  const now=tick*1000/60;if(tick%3===0)m.push(state(tick),now);
+  // The network remains healthy while the phone occasionally cannot paint.
+  if(now>2000&&now<18000&&(now-2000)%1000<400)continue;
+  const s=m.sample(now),newest=m.samples.at(-1).tick;
+  assert.ok(s.tick>=prev&&s.tick<=newest);prev=s.tick;max=Math.max(max,(newest-s.tick)*1000/60);
+ }
+ assert.equal(m.recoveries,0);assert.ok(max<160,`maximum visible backlog ${max}ms`);
+ console.log('Repeated display stalls: zero hard recoveries; visible buffer peak',Math.round(max),'ms');
+});
+
+test('trial detects recovered low latency instead of retaining the stale clock epoch',()=>{
+ const m=new SnapshotInterpolator({boundedPlayback:true}),packets=[];let last=0,i=0,total=0,n=0;
+ for(let t=0;t<20000;t+=50){last=Math.max(last,t+(t<6000?240:18));packets.push({at:last,state:state(Math.round(t*.06))})}
+ for(let t=0;t<19900;t+=1000/60){while(packets[i]?.at<=t){const p=packets[i++];m.push(p.state,p.at)}const s=m.sample(t);if(!s||t<8000)continue;total+=(m.samples.at(-1).tick-s.tick)*1000/60;n++}
+ assert.equal(m.recoveries,0);assert.ok(total/n<90,`average recovered buffer ${total/n}ms`);
+});

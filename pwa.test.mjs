@@ -25,7 +25,7 @@ test('app registration is restricted to the secure top-level shell or game pages
  const code=read('./pwa-register.js'),calls=[];
  const window={isSecureContext:true};window.top=window;
  const navigator={serviceWorker:{register:async(...a)=>calls.push(a)}};
- const ctx={window,navigator,location:{href:origin+'play.html?v=19138'},URL,console};runInNewContext(code,ctx);
+ const ctx={window,navigator,location:{href:origin+'play.html?v=19139'},URL,console};runInNewContext(code,ctx);
  assert.equal(calls.length,1);assert.equal(calls[0][0].href,origin+'pwa-sw.js');assert.equal(calls[0][1].scope,'./');
  window.top={};runInNewContext(code,ctx);assert.equal(calls.length,1);
 });
@@ -40,7 +40,7 @@ test('service worker revalidates newest entry, never caches game/account content
  handlers.activate({waitUntil:p=>wait=p});await wait;assert.ok(claimed);assert.deepEqual(deleted,['hrc-pwa-offline-old']);
  function dispatch(url,method='GET',mode='navigate'){let promise;handlers.fetch({request:{url,method,mode},respondWith:p=>promise=p});return promise}
  let response=await dispatch(origin+'play.html');assert.equal(await response.text(),'network result');assert.deepEqual(fetches.at(-1),[origin+'play.html','no-cache']);
- for(const p of ['index.html?embedded=1&v=19138','motorway-mayhem.html?v=40-19138','car-football.html?v=82'])assert.ok(await dispatch(origin+p));
+ for(const p of ['index.html?embedded=1&v=19139','motorway-mayhem.html?v=40-19139','car-football.html?v=83'])assert.ok(await dispatch(origin+p));
  assert.equal(dispatch(origin+'vehicle-roster.js','GET','cors'),undefined);assert.equal(dispatch(origin+'carvell-auto-repairs-v15%20(1).html'),undefined);assert.equal(dispatch('https://hancock-racing-relay.stevemhanco.workers.dev/v1/accounts/profile','POST','cors'),undefined);
  failed=true;response=await dispatch(origin+'play.html');assert.equal(response,fallback);failed=false;status=503;response=await dispatch(origin+'play.html');assert.equal(response,fallback);
 });
