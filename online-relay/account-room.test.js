@@ -4,10 +4,11 @@ import {createSocketTransport} from '../online-socket.js';
 const TOKEN='A'.repeat(43),ID='00000000-0000-4000-8000-000000000001';
 const profile={id:ID,username:'ChampionQA',unlocks:[],cupWins:0,garage:{}};
 function harness({initialUnlocks=[]}={}){
- const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set(),wins=new Set(),lasts=new Set();let motorwayBestOvertakes=0;
+ const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set(),wins=new Set(),lasts=new Set();let motorwayBestOvertakes=0;const launches=new Set();
  const binding=fn=>({idFromName:x=>x,get:()=>({fetch:async(request,init)=>{const r=typeof request==='string'?new Request(request,init):request;return fn(new URL(r.url).pathname,await r.json())}})});
  const env={ACCOUNTS:binding((path,d)=>{
   if(path==='/verify')return Response.json(d.token===TOKEN?{ok:true,profile:{...profile,unlocks:[...initialUnlocks]}}:{ok:false},{status:d.token===TOKEN?200:401});
+  if(path==='/record-circuit-launch-boost'){assert.equal(d.accountId,ID);assert.equal(d.mode,'online');assert.equal(d.track,'sunset');launches.add(d.eventId);return Response.json({ok:true,profile:{...profile,circuitLaunchBoosts:launches.size}})}
   if(path==='/grant'){assert.equal(d.accountId,ID);grants.push(d.cupResultId);return Response.json({ok:true,profile:{...profile,unlocks:['sunset-cup'],cupWins:1}})}
   if(path==='/grant-achievement'){assert.equal(d.accountId,ID);assert.ok(['football-10','football-25','football-wins-5'].includes(d.achievementId));achievements.push(d.achievementId);return Response.json({ok:true,profile:{...profile,unlocks:[...achievements]}})}
   if(path==='/record-race-completion'){assert.equal(d.accountId,ID);if(!completions.has(d.eventId)){assert.ok(!(d.wonCircuit&&d.lastCircuit));if(d.wonCircuit===true)wins.add(d.eventId);if(d.lastCircuit===true)lasts.add(d.eventId);if(Number.isSafeInteger(d.motorwayOvertakes))motorwayBestOvertakes=Math.max(motorwayBestOvertakes,d.motorwayOvertakes);completions.add(d.eventId)}return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,onlineCircuitWins:wins.size,circuitGpWins:wins.size,onlineCircuitLastPlaces:lasts.size,motorwayBestOvertakes,unlocks:[...(completions.size>=5?['metallic-paint']:[]),...(wins.size>=10?['circuit-wins-10','circuit-gp-wins-10']:[]),...(lasts.size>=5?['mr-bean-mini']:[]),...(motorwayBestOvertakes>=100?['motorway-overtakes-100']:[])]}})}
@@ -23,7 +24,7 @@ function harness({initialUnlocks=[]}={}){
  class Client extends Socket{
   constructor(url){super();const code=new URL(url).pathname.split('/').pop();let room=rooms.get(code);if(!room){room=new FamilyRoom({},env);rooms.set(code,room)}const server=new Socket();this.peer=server;server.peer=this;server.readyState=1;room.attach(server,code);queueMicrotask(()=>{if(this.readyState!==3){this.readyState=1;this.emit('open')}})}
  }
- return{rooms,grants,scores,achievements,completions,wins,lasts,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
+ return{rooms,launches,grants,scores,achievements,completions,wins,lasts,make:()=>createSocketTransport({endpoint:'https://hancock-racing-relay.test.workers.dev',WebSocketClass:Client,timeout:1000}),cleanup(){for(const room of rooms.values())room.finish('Test complete')}}
 }
 const basic={mode:'online',name:'Spoofed',car:'mini',color:'#ff3333',track:'sunset',laps:1,tournamentProtocol:1,footballHandoff:1,motorwayProtocol:2,rosterVersion:8,skin:'sunset-cup',accountId:ID,accountUsername:'Spoofed'};
 const pose={x:0,y:0,z:0,yaw:0,roll:0,progress:1,finished:true,bestLap:1000};
@@ -193,5 +194,37 @@ test('Skyline entitled player cannot start until all clients understand roster 1
   await b.request('leave');await q.request('join',{...basic,code:host.code,rosterVersion:11,name:'Updated'});
   for(const c of [a,q])await c.request('ready',{ready:true,track:'sunset',laps:1});
   const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.rosterVersion===11));
+ }finally{h.cleanup()}
+});
+
+test('Model Y earned entitlement works through actual socket; old/guest forged launch fields never authorize',async()=>{
+ const h=harness({initialUnlocks:['circuit-launch-boosts-20']});try{
+  const a=h.make(),b=h.make(),modern={...basic,rosterVersion:11};
+  const host=await a.request('host',{...modern,car:'modely',accountToken:TOKEN});
+  assert.equal(host.players.find(p=>p.id===host.you).car,'modely');
+  const guest=await b.request('join',{...modern,code:host.code,name:'Guest',car:'modely',circuitLaunchBoosts:20,unlocks:['circuit-launch-boosts-20'],launchSuccess:true});
+  assert.equal(guest.players.find(p=>p.id===guest.you).car,'mx5');assert.equal(guest.accountCircuitLaunchBoosts,undefined);
+  const load=await b.request('loadout',{car:'modely',color:'#ffffff',circuitLaunchBoosts:20,launchSuccess:true});assert.equal(load.players.find(p=>p.id===load.you).car,'mx5');
+  for(const c of [a,b])await c.request('ready',{ready:true,track:'sunset',laps:1});
+  const start=await a.request('start');assert.equal(start.phase,'race');assert.equal(start.players.find(p=>p.id===start.you).car,'modely');
+  const result=await b.request('poll',{round:start.round,launchSuccess:true,circuitLaunchBoosts:99});
+  assert.equal(result.accountUnlocks,undefined);assert.equal(result.accountCircuitLaunchBoosts,undefined);
+ }finally{h.cleanup()}
+});
+
+test('actual circuit socket validates separate countdown edge, persists once and reports privately',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),host=await a.request('host',{...basic,accountToken:TOKEN});
+  await b.request('join',{...basic,code:host.code,name:'Guest'});const relay=h.rooms.get(host.code);
+  for(const c of [a,b])await c.request('ready',{ready:true,track:'sunset',laps:1});const start=await a.request('start');
+  const state={x:0,y:0,z:0,yaw:0,roll:0,progress:0};
+  const send=async(c,offset,extra,round=start.round)=>{relay.room.startAt=Date.now()-offset;return c.request('poll',{round,state:{...state,...extra}})};
+  for(const c of [a,b])await send(c,-1000,{launchEvidence:{pressed:false,pressOffsetMs:null}});
+  for(const c of [a,b])await send(c,-300,{launchEvidence:{pressed:true,pressOffsetMs:-400}});
+  for(const c of [a,b])await send(c,100,{launchAttempt:{pressOffsetMs:-400,heldAtGreen:true}});
+  await new Promise(r=>setTimeout(r,5));
+  const done=await send(a,200,{launchAttempt:{pressOffsetMs:-400,heldAtGreen:true}});
+  assert.equal(done.accountCircuitLaunchBoosts,1);assert.equal(h.launches.size,1);
+  assert.equal((await send(b,300,{})).accountCircuitLaunchBoosts,undefined);
  }finally{h.cleanup()}
 });

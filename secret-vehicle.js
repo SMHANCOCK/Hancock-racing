@@ -1,7 +1,7 @@
 // Secret models remain in the shared mesh roster for authorised remote
 // competitors. Only a local chooser / favourite is gated by account awards.
-import {currentAccount} from './account-client.js?v=5';
-export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10',f40:'circuit-gp-wins-10',skyline:'motorway-overtakes-100'});
+import {currentAccount} from './account-client.js?v=6';
+export const SECRET_VEHICLES=Object.freeze({aygo:'football-wins-5',impreza:'circuit-wins-10',f40:'circuit-gp-wins-10',skyline:'motorway-overtakes-100',modely:'circuit-launch-boosts-20'});
 export function canSelectVehicle(id,account=currentAccount()){
  return !Object.hasOwn(SECRET_VEHICLES,id)||account?.unlocks?.includes(SECRET_VEHICLES[id])===true;
 }
@@ -13,6 +13,7 @@ export function selectableVehicleId(id,roster,fallback='fiesta',account=currentA
 }
 // These are display-only mystery cards; the real roster and eligibility do not change.
 const MYSTERY_CARDS=Object.freeze({
+ modely:{art:'mystery-car-05.webp',goal:'20 successful circuit start boosts',target:20,progress:'circuitLaunchBoosts',unit:'successful start boosts'},
  skyline:{art:'mystery-car-04.webp',goal:'100 overtakes in one Motorway run',target:100,progress:'motorwayBestOvertakes',unit:'overtakes in one run'},
  f40:{art:'mystery-car-03.webp',goal:'10 circuit race wins',target:10,progress:'circuitGpWins',unit:'circuit wins (online / GP)'},
  impreza:{art:'mystery-car-01.webp',goal:'10 online circuit wins',target:10,progress:'onlineCircuitWins',unit:'online circuit wins'},
@@ -56,7 +57,7 @@ export function createFootballWinProgress({load,identity,now=Date.now,ttl=15000}
  return {value,refresh};
 }
 const footballWinProgress=createFootballWinProgress({
- load:()=>import('./account-career.js?v=9').then(m=>m.fetchCareerRecords()),
+ load:()=>import('./account-career.js?v=10').then(m=>m.fetchCareerRecords()),
  identity:currentAccount
 });
 const tileProgressRequests=new WeakMap();

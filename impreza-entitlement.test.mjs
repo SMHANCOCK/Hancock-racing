@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const raw=await readFile(new URL('./secret-vehicle.js',import.meta.url),'utf8');
 // The only dependency is account identity; isolate account state in unit tests.
-const source=raw.replace("import {currentAccount} from './account-client.js?v=5';","const currentAccount=()=>null;");
+const source=raw.replace("import {currentAccount} from './account-client.js?v=6';","const currentAccount=()=>null;");
 const {canSelectVehicle,selectableVehicleId,revealVehicleTile,SECRET_VEHICLES,mysteryCondition,createFootballWinProgress}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const roster=['fiesta','aygo','impreza'],owner={unlocks:['circuit-wins-10']},aygoOwner={unlocks:['football-wins-5']};
 test('Impreza is independently gated and existing Aygo award preserved',()=>{
@@ -27,15 +27,15 @@ test('locked mystery tiles remain visible and disabled; actual names restore onl
   getAttribute(k){return this.attrs[k]??null}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}
  }
  const doc={createElement:t=>new El(t,doc),getElementById:()=>null,head:{append(){}}};
- for(const [id,award,name,art] of [['impreza','circuit-wins-10','Subaru Impreza','01'],['aygo','football-wins-5','Toyota Aygo','02'],['f40','circuit-gp-wins-10','Ferrari F40','03'],['skyline','motorway-overtakes-100','Nissan Skyline R34 GT-R','04']]){
+ for(const [id,award,name,art] of [['impreza','circuit-wins-10','Subaru Impreza','01'],['aygo','football-wins-5','Toyota Aygo','02'],['f40','circuit-gp-wins-10','Ferrari F40','03'],['skyline','motorway-overtakes-100','Nissan Skyline R34 GT-R','04'],['modely','circuit-launch-boosts-20','Tesla Model Y','05']]){
   const tile=new El('button',doc);tile.dataset.vehicle=id;
   const label=new El('span',doc);label.textContent=name;tile.append(label);
   assert.equal(revealVehicleTile(tile,false,null),false);
   assert.equal(tile.hidden,false);assert.equal(tile.disabled,true);assert.equal(tile.style.display,undefined);
   assert.match(label.textContent,/LOCKED.*Sign in/);assert.ok(!label.textContent.includes(name));assert.ok(!tile.getAttribute('aria-label').includes(name));
   const img=tile.querySelector('.mysteryCarArt');assert.equal(img.src,'./menu-assets/mystery-car-'+art+'.webp');
-  assert.equal(revealVehicleTile(tile,false,{unlocks:[],onlineCircuitWins:4,onlineFootballWins:2,circuitGpWins:6,motorwayBestOvertakes:72}),false);
-  assert.match(label.textContent,id==='impreza'?/4\/10 online circuit wins/:id==='f40'?/6\/10 circuit wins/:id==='skyline'?/72\/100 overtakes/:/2\/5 online football wins/);
+  assert.equal(revealVehicleTile(tile,false,{unlocks:[],onlineCircuitWins:4,onlineFootballWins:2,circuitGpWins:6,motorwayBestOvertakes:72,circuitLaunchBoosts:19}),false);
+  assert.match(label.textContent,id==='impreza'?/4\/10 online circuit wins/:id==='f40'?/6\/10 circuit wins/:id==='skyline'?/72\/100 overtakes/:id==='modely'?/19\/20 successful start boosts/:/2\/5 online football wins/);
   assert.equal(revealVehicleTile(tile,false,{unlocks:[award]}),true);
   assert.equal(tile.hidden,false);assert.equal(tile.disabled,false);assert.equal(label.textContent,name);assert.equal(tile.dataset.mystery,undefined);
   assert.equal(revealVehicleTile(tile,true,{unlocks:[award]}),false);assert.equal(tile.hidden,true);
@@ -67,4 +67,11 @@ test('F40 uses combined authoritative circuit race progress and unlocks independ
 
 test('Skyline progress is highest raw overtakes in one run; entitlement remains independent',()=>{
  const a={unlocks:[],motorwayBestOvertakes:99,onlineCircuitWins:25,circuitGpWins:25};assert.equal(mysteryCondition('skyline',a),'99/100 overtakes in one run');assert.equal(canSelectVehicle('skyline',a),false);assert.equal(canSelectVehicle('skyline',{unlocks:['circuit-gp-wins-10']}),false);assert.equal(canSelectVehicle('skyline',{unlocks:['motorway-overtakes-100']}),true);assert.equal(canSelectVehicle('f40',{unlocks:['motorway-overtakes-100']}),false);
+});
+
+test('Tesla shows successful circuit launch count, hidden for guests and independent of other awards',()=>{
+ const id='circuit-launch-boosts-20',a={unlocks:[],circuitLaunchBoosts:19,onlineCircuitWins:25,motorwayBestOvertakes:100};
+ assert.equal(mysteryCondition('modely',{unlocks:[],circuitLaunchBoosts:0}),'0/20 successful start boosts');
+ assert.equal(mysteryCondition('modely',a),'19/20 successful start boosts');assert.equal(canSelectVehicle('modely',a),false);assert.equal(canSelectVehicle('modely',null),false);
+ assert.equal(canSelectVehicle('modely',{unlocks:['motorway-overtakes-100']}),false);assert.equal(canSelectVehicle('modely',{unlocks:[id]}),true);
 });

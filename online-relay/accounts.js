@@ -1,3 +1,4 @@
+import {validLaunchOffset} from './circuit-launch-evidence.js';
 import {scrypt,pbkdf2} from 'node:crypto';
 import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,WORLD_CUP_NATION_UNLOCKS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
 // Persistent account authority for Hancock Racing. No email, no external
@@ -5,16 +6,16 @@ import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,
 const GAME_ORIGIN='https://smhancock.github.io';
 const ACCOUNT_OBJECT='hancock-accounts-v1';
 const API_PREFIX='/v1/accounts/';
-const PUBLIC_ACTIONS=new Set(['register','login','recover','profile','save','logout']);
+const PUBLIC_ACTIONS=new Set(['register','login','recover','profile','save','logout','launch-boost']);
 const ACHIEVEMENTS=new Set(['football-10','football-25','football-wins-5',WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,...WORLD_CUP_NATION_UNLOCKS]);
 const SKIN_ENTITLEMENTS=new Map([
  ['sunset-cup','sunset-cup'],['football-10','football-10'],
  ['football-red-kit','football-25'],['football-blue-kit','football-25'],['football-yellow-kit','football-25'],['mr-bean-mini','mr-bean-mini'],[WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_ONLINE_CHAMPION],...WORLD_CUP_NATIONAL_SKINS.map(skin=>[skin,worldCupSkinUnlock(skin)])
 ]);
 const skinUnlocked=(skin,unlocks,car)=> (skin!=='mr-bean-mini'||car==='mini')&&SKIN_ENTITLEMENTS.has(skin)&&unlocks.includes(SKIN_ENTITLEMENTS.get(skin));
-const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,F40_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5,SKYLINE_UNLOCK_OVERTAKES=100;
+const METALLIC_UNLOCK_RACES=5,CIRCUIT_UNLOCK_WINS=10,F40_UNLOCK_WINS=10,BEAN_UNLOCK_LASTS=5,SKYLINE_UNLOCK_OVERTAKES=100,MODEL_Y_UNLOCK_LAUNCHES=20;
 const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely']);
-const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10'],['f40','circuit-gp-wins-10'],['skyline','motorway-overtakes-100']]);
+const CAR_ENTITLEMENTS=new Map([['aygo','football-wins-5'],['impreza','circuit-wins-10'],['f40','circuit-gp-wins-10'],['skyline','motorway-overtakes-100'],['modely','circuit-launch-boosts-20']]);
 const carUnlocked=(car,unlocks)=>CARS.has(car)&&(!CAR_ENTITLEMENTS.has(car)||unlocks.includes(CAR_ENTITLEMENTS.get(car)));
 const DAY=86400000,SESSION_SHORT=DAY,SESSION_REMEMBER=45*DAY,MAX_SESSIONS=8;
 const WINDOW=15*60*1000,MAX_BODY=4096,MAX_ACCOUNTS=5000;
@@ -36,6 +37,8 @@ const validToken=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{43}$/.test(t);
 const validRecovery=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{32}$/.test(t);
 const validAccountId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
 const validMotorwayOvertakes=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000;
+const validLaunchMode=mode=>mode==='online'||mode==='offline-gp';
+const validLaunchTrack=track=>['sunset','london','cliff'].includes(track);
 const validResultId=id=>typeof id==='string'&&id.length>=8&&id.length<=180&&/^[A-Za-z0-9:_-]+$/.test(id);
 const color=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c);
 class AccountError extends Error{constructor(message,status=400){super(message);this.status=status}}
@@ -165,6 +168,17 @@ export async function recordOfflineMotorwayRun(env,accountId,runId,overtakes){
  if(!r.ok||!data.ok)throw Error(data.error||'Motorway result unavailable');
  return data.profile;
 }
+// Server-only persistence contract for the approved launch mechanic. The
+// caller must attest a successful timed launch only AFTER its mode-specific
+// verification. Do not expose this route or accept a client boolean. Offline
+// GP uses a separate authenticated bounded client timing report. No time trials.
+export async function recordCircuitLaunchBoost(env,accountId,eventId,{mode,track}={}){
+ if(!validAccountId(accountId)||!validResultId(eventId)||!validLaunchMode(mode)||!validLaunchTrack(track))throw Error('Invalid circuit launch event');
+ const r=await internal(env,'record-circuit-launch-boost',{accountId,eventId,mode,track}),data=await r.json();
+ if(r.status===404)return null;
+ if(!r.ok||!data.ok)throw Error(data.error||'Circuit launch reward unavailable');
+ return data.profile;
+}
 export class AccountStore{
  constructor(ctx,env){
   this.ctx=ctx;this.sql=ctx.storage.sql;this.kdfTail=Promise.resolve();this.kdfPending=0;
@@ -176,7 +190,7 @@ export class AccountStore{
    car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
    roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
    skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0,
-   online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, offline_gp_wins INTEGER NOT NULL DEFAULT 0, motorway_best_overtakes INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
+   online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, offline_gp_wins INTEGER NOT NULL DEFAULT 0, motorway_best_overtakes INTEGER NOT NULL DEFAULT 0, circuit_launch_boosts INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
   )`);
   // Existing rows were 600k PBKDF2. Keep their exact algorithm identified
   // and update it only after successful proof of the existing password.
@@ -189,9 +203,14 @@ export class AccountStore{
   if(!columns.has('online_circuit_last_places'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_last_places INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('offline_gp_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN offline_gp_wins INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('motorway_best_overtakes'))this.sql.exec('ALTER TABLE accounts ADD COLUMN motorway_best_overtakes INTEGER NOT NULL DEFAULT 0');
+  if(!columns.has('circuit_launch_boosts'))this.sql.exec('ALTER TABLE accounts ADD COLUMN circuit_launch_boosts INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('paint_finish'))this.sql.exec("ALTER TABLE accounts ADD COLUMN paint_finish TEXT NOT NULL DEFAULT 'standard'");
   this.sql.exec(`CREATE TABLE IF NOT EXISTS account_race_completions (
    account_id TEXT NOT NULL, event_id TEXT NOT NULL, completed_at INTEGER NOT NULL,
+   PRIMARY KEY(account_id,event_id)
+  )`);
+  this.sql.exec(`CREATE TABLE IF NOT EXISTS account_circuit_launch_boosts (
+   account_id TEXT NOT NULL, event_id TEXT NOT NULL, mode TEXT NOT NULL, track TEXT NOT NULL, earned_at INTEGER NOT NULL,
    PRIMARY KEY(account_id,event_id)
   )`);
   this.sql.exec(`CREATE TABLE IF NOT EXISTS account_sessions (
@@ -259,10 +278,12 @@ export class AccountStore{
   if(circuitGpWins>=F40_UNLOCK_WINS)unlocks.push('circuit-gp-wins-10');
   const motorwayBestOvertakes=Number(row.motorway_best_overtakes)||0;
   if(motorwayBestOvertakes>=SKYLINE_UNLOCK_OVERTAKES)unlocks.push('motorway-overtakes-100');
+  const circuitLaunchBoosts=Number(row.circuit_launch_boosts)||0;
+  if(circuitLaunchBoosts>=MODEL_Y_UNLOCK_LAUNCHES)unlocks.push('circuit-launch-boosts-20');
   const onlineCircuitLastPlaces=Number(row.online_circuit_last_places)||0;
   if(onlineCircuitLastPlaces>=BEAN_UNLOCK_LASTS)unlocks.push('mr-bean-mini');
-  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,circuitGpWins,motorwayBestOvertakes,onlineCircuitLastPlaces,garage:{
-   car:carUnlocked(row.car,unlocks)?row.car:DEFAULT_GARAGE.car,color:color(row.color)?row.color:DEFAULT_GARAGE.color,
+  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,circuitGpWins,motorwayBestOvertakes,circuitLaunchBoosts,onlineCircuitLastPlaces,garage:{
+   car:carUnlocked(row.car,unlocks)?row.car:DEFAULT_GARAGE.car,color:row.car==='modely'&&!carUnlocked(row.car,unlocks)?DEFAULT_GARAGE.color:color(row.color)?row.color:DEFAULT_GARAGE.color,
    roofColor:color(row.roof_color)?row.roof_color:DEFAULT_GARAGE.roofColor,stripeColor:color(row.stripe_color)?row.stripe_color:DEFAULT_GARAGE.stripeColor,
    skin:skinUnlocked(row.skin,unlocks,row.car)?row.skin:'default',
    paintFinish:row.paint_finish===GOLD_PAINT_FINISH&&unlocks.includes(WORLD_CUP_GOLD_UNLOCK)?GOLD_PAINT_FINISH:row.paint_finish==='metallic'&&unlocks.includes('metallic-paint')?'metallic':'standard'
@@ -337,6 +358,20 @@ export class AccountStore{
   if(!validToken(d.token))fail('Sign in to continue.',401);
   const hash=await sha256(d.token);
   if(action==='profile'||action==='verify'){const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);return {ok:true,profile:this.profile(row)}}
+  // Offline races are client simulated. Authenticate, bound and dedupe the
+  // timing report; it is not independent proof of physical input.
+  if(action==='launch-boost'){
+   const row=this.bySession(hash);if(!row)fail('Sign in to continue.',401);
+   if(d.mode!=='offline-gp'||!validResultId(d.eventId)||!validLaunchTrack(d.track)||!validLaunchOffset(d.pressOffsetMs)||d.heldAtGreen!==true)fail('Invalid offline GP launch.');
+   // Avoid accidental double runs and unbounded mutation bursts. The same run
+   // ID can be retried immediately; distinct run IDs need a countdown interval.
+   const existing=this.one('SELECT 1 AS found FROM account_circuit_launch_boosts WHERE account_id=? AND event_id=?',row.id,'offline-gp:'+d.eventId);
+   if(!existing){
+    const last=this.one('SELECT MAX(earned_at) AS at FROM account_circuit_launch_boosts WHERE account_id=? AND mode=?',row.id,'offline-gp');
+    if(last?.at&&Date.now()-last.at<2500)fail('Wait for the next race start.',429);
+   }
+   return this.recordCircuitLaunchBoost({accountId:row.id,eventId:d.eventId,mode:'offline-gp',track:d.track});
+  }
   if(action==='logout'){this.sql.exec('DELETE FROM account_sessions WHERE token_hash=?',hash);return {ok:true}}
   const data=d.profile;if(!data||typeof data!=='object'||Array.isArray(data))fail('Choose valid garage settings.');
   const fields=new Set(['car','color','roofColor','stripeColor','skin','paintFinish']);
@@ -346,7 +381,7 @@ export class AccountStore{
    const profile=this.profile(row),current=profile.garage,g={...current,...data};
    if(g.car!=='mini'&&g.skin==='mr-bean-mini'&&!Object.hasOwn(data,'skin'))g.skin='default';
    if(!CARS.has(g.car)||!color(g.color)||!color(g.roofColor)||!color(g.stripeColor)||(!['','default','standard'].includes(g.skin)&&!SKIN_ENTITLEMENTS.has(g.skin)))fail('Choose valid garage settings.');
-   if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='skyline'?'Overtake 100 vehicles in a single Motorway Mayhem run to unlock the Nissan Skyline.':g.car==='f40'?'Win ten circuit Grand Prix races (online or offline) to unlock the Ferrari F40.':g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
+   if(!carUnlocked(g.car,profile.unlocks))fail(g.car==='modely'?'Complete 20 successful circuit start boosts to unlock the Tesla Model Y.':g.car==='skyline'?'Overtake 100 vehicles in a single Motorway Mayhem run to unlock the Nissan Skyline.':g.car==='f40'?'Win ten circuit Grand Prix races (online or offline) to unlock the Ferrari F40.':g.car==='impreza'?'Win ten online circuit races to unlock the Subaru Impreza.':'Win five online football matches to unlock the Toyota Aygo.',403);
    if(!['standard','metallic',GOLD_PAINT_FINISH].includes(g.paintFinish))fail('Choose a valid paint finish.');
    if(g.paintFinish===GOLD_PAINT_FINISH&&!profile.unlocks.includes(WORLD_CUP_GOLD_UNLOCK))fail('Win the World Cup to unlock gold paint.',403);
    if(g.paintFinish==='metallic'&&!profile.unlocks.includes('metallic-paint'))fail('Complete five online races to unlock metallic paint.',403);
@@ -417,6 +452,20 @@ export class AccountStore{
    return {ok:true,profile:this.profile(this.byId(d.accountId))};
   });
  }
+ recordCircuitLaunchBoost(d){
+  if(!validAccountId(d.accountId)||!validResultId(d.eventId)||!validLaunchMode(d.mode)||!validLaunchTrack(d.track))fail('Invalid circuit launch event.');
+  // Mode and stable race ID define identity. Track is metadata, not part of
+  // the dedupe key; retrying an event with a different track cannot count.
+  const eventId=d.mode+':'+d.eventId;
+  return this.transaction(()=>{
+   const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
+   if(!this.one('SELECT 1 AS found FROM account_circuit_launch_boosts WHERE account_id=? AND event_id=?',d.accountId,eventId)){
+    this.sql.exec('INSERT INTO account_circuit_launch_boosts(account_id,event_id,mode,track,earned_at) VALUES(?,?,?,?,?)',d.accountId,eventId,d.mode,d.track,Date.now());
+    this.sql.exec('UPDATE accounts SET circuit_launch_boosts=circuit_launch_boosts+1 WHERE id=?',d.accountId);
+   }
+   return {ok:true,profile:this.profile(this.byId(d.accountId))};
+  });
+ }
  async fetch(req){
   try{
    if(req.method!=='POST')fail('Account request must use POST.',405);
@@ -428,9 +477,10 @@ export class AccountStore{
    if(action==='record-race-completion')return response(this.recordRaceCompletion(d));
    if(action==='record-offline-gp-win')return response(this.recordOfflineGPWin(d));
    if(action==='record-offline-motorway-run')return response(this.recordOfflineMotorwayRun(d));
+   if(action==='record-circuit-launch-boost')return response(this.recordCircuitLaunchBoost(d));
    if(action==='grant-achievement')return response(this.grantAchievement(d));
    if(action==='verify')return response(await this.authenticated(d,action));
-   if(['profile','save','logout'].includes(action)){await this.rate(ip);return response(await this.authenticated(d,action))}
+   if(['profile','save','logout','launch-boost'].includes(action)){await this.rate(ip);return response(await this.authenticated(d,action))}
    fail('Account action not found.',404);
   }catch(e){return accountFailure(e)}
  }

@@ -1,0 +1,14 @@
+/* Compact original gantry, no textual countdown cues or false-start labels. */
+#startLights{inset:0;pointer-events:none;align-items:flex-start!important;justify-content:center!important;padding-top:clamp(48px,13vh,66px);background:none!important}
+#startLights .lightbox{padding:0!important;border:0!important;width:clamp(210px,35vw,295px);text-align:center;position:relative}
+#startLights .launch-gantry{display:flex;gap:6px;padding:9px;background:linear-gradient(165deg,#29323a,#11171d);border:1px solid #515963;border-radius:10px;box-shadow:0 6px 18px #0009,inset 0 1px #ffffff2a;justify-content:center;position:relative}
+#startLights .launch-gantry:before,#startLights .launch-gantry:after{position:absolute;content:'';width:12px;height:5px;top:-6px;background:#727b7d;border-radius:2px}
+#startLights .launch-gantry:before{left:14%}#startLights .launch-gantry:after{right:14%}
+#startLights .launch-col{background:#080d12;border:1px solid #4b535b;border-radius:5px;padding:5px;display:flex;flex:1;gap:4px;flex-direction:column;align-items:center}
+#startLights .launch-bulb{width:clamp(14px,2.7vw,22px);height:clamp(14px,2.7vw,22px);border-radius:50%;background:radial-gradient(circle at 40% 37%,#491c23,#150e13 80%);border:1px solid #5b2930;box-shadow:inset 0 1px 4px #000a}
+#startLights .launch-col.on .launch-bulb{background:radial-gradient(circle at 33% 29%,#ffc59a 0%,#ff4245 35%,#be121b 80%);border-color:#ff7880;box-shadow:0 0 8px #fa203c,0 0 12px #fa203c66}
+#startLights .launch-col.green .launch-bulb{background:radial-gradient(circle at 33% 29%,#e8ffe8 0%,#50f383 35%,#199349 80%);border-color:#b0ffc3;box-shadow:0 0 8px #39ff8d,0 0 12px #39ff8d66}
+#startLights .launch-col.target{outline:2px solid #f5d09b;outline-offset:1px}
+#startLights .launch-bosh{display:inline-block;font:900 clamp(21px,4vw,32px)/1 Arial,sans-serif;letter-spacing:.04em;color:#b4f9ff;background:#172029ee;padding:8px 15px;margin-top:9px;border-left:4px solid #12d9ff;border-radius:4px;box-shadow:0 3px 8px #0007}
+#startLights .launch-bosh[hidden]{display:none}
+@media(max-height:360px){#startLights{padding-top:38px}#startLights .launch-gantry{padding:6px;gap:4px}#startLights .launch-col{padding:3px;gap:3px}}

@@ -12,7 +12,7 @@ import {permittedCar} from './online-relay/account-membership.js';
 const id='modely',color=vehicleInfo(id).color;
 test('Juniper correctly sized, complete body with single white front + red rear bar and animated wheels',()=>{
  const v=vehicleInfo(id);assert.equal(v.name,'Tesla Model Y (2025)');assert.equal(v.length,4.79);assert.equal(v.color,'#9eafbd');
- assert.ok(VEHICLE_ROSTER.includes(v)&&MOTORWAY_VEHICLES.includes(v));assert.equal(permittedCar(id,null),id);
+ assert.ok(VEHICLE_ROSTER.includes(v)&&MOTORWAY_VEHICLES.includes(v));assert.equal(permittedCar(id,null),'mx5');assert.equal(permittedCar(id,{unlocks:[]}),'mx5');assert.equal(permittedCar(id,{unlocks:['circuit-launch-boosts-20']}),id);
  const faces=rawVehicleFaces(id),points=faces.flatMap(f=>f.p);assert.ok(points.every(p=>p.every(Number.isFinite)));
  const groups=[...new Set(faces.filter(f=>f.group).map(f=>JSON.stringify(f.group.center)))].map(JSON.parse);
  assert.equal(groups.length,4);assert.ok(Math.abs(Math.max(...groups.map(w=>w[0]))-Math.min(...groups.map(w=>w[0]))-2.89)<.001);
@@ -36,7 +36,7 @@ function lobby(track,secondVersion=11){
  r.register('h',d,true);r.register('g',{...d,name:'Guest',car:'mini',rosterVersion:secondVersion});
  for(const k of ['h','g'])r.act(k,'ready',{ready:true,track,laps:1});return r;
 }
-test('online all race modes accept standard unlocked Tesla; outdated clients cannot start',()=>{
+test('online all race modes accept earned Tesla; outdated clients cannot start',()=>{
  for(const track of ['sunset','london','cliff','motorway']){
   assert.throws(()=>lobby(track,10).act('h','start'),/latest game link.*Tesla Model Y/);
   const s=lobby(track).act('h','start');assert.equal(s.players[0].car,id);assert.equal(s.players[0].rosterVersion,11);

@@ -8,7 +8,7 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Miniflare} from 'miniflare';
 const here=dirname(fileURLToPath(import.meta.url));
-const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun} from './accounts.js';
+const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun,recordCircuitLaunchBoost} from './accounts.js';
  export {AccountStore};
  export default {async fetch(request,env){
   const result=await accountRoute(request,env);if(result)return result;
@@ -18,6 +18,7 @@ const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,gr
   if(path==='/test-only-race')return Response.json(await recordRaceCompletion(env,data.accountId,data.eventId,data.wonCircuit,data.lastCircuit,data.motorwayOvertakes));
   if(path==='/test-only-offline-gp')return Response.json(await recordOfflineGPWin(env,data.accountId,data.runId));
   if(path==='/test-only-offline-motorway')return Response.json(await recordOfflineMotorwayRun(env,data.accountId,data.runId,data.overtakes));
+  if(path==='/test-only-launch')return Response.json(await recordCircuitLaunchBoost(env,data.accountId,data.eventId,{mode:data.mode,track:data.track}));
   if(path==='/test-only-verify')return Response.json(await verifyAccount(env,data.token));
   return new Response(null,{status:404});
  }};`;
@@ -106,6 +107,17 @@ test('actual workerd/SQLite: scrypt, persistent accounts and sessions across res
   const sky=await call(mf,'test-only-race',online);assert.equal(sky.body.motorwayBestOvertakes,100);assert.ok(sky.body.unlocks.includes('motorway-overtakes-100'));
   assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{car:'skyline'}})).body.profile.garage.car,'skyline');
   await mf.dispose();mf=instance(dir);const skylineRestored=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(skylineRestored.body.profile.motorwayBestOvertakes,100);assert.equal(skylineRestored.body.profile.garage.car,'skyline');assert.ok(skylineRestored.body.profile.unlocks.includes('motorway-overtakes-100'));
+
+  // The real authority persists one validated launch per race across a
+  // restart; bypass paths and legacy account garage claims remain denied.
+  assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{car:'modely'}})).status,403);
+  for(let i=0;i<19;i++){const x=await call(mf,'test-only-launch',{accountId:profile.id,eventId:'workerd-launch-'+i,mode:i%2?'online':'offline-gp',track:'london'});assert.equal(x.body.circuitLaunchBoosts,i+1)}
+  const dupLaunch=await call(mf,'test-only-launch',{accountId:profile.id,eventId:'workerd-launch-1',mode:'online',track:'cliff'});assert.equal(dupLaunch.body.circuitLaunchBoosts,19);assert.ok(!dupLaunch.body.unlocks.includes('circuit-launch-boosts-20'));
+  assert.equal((await call(mf,'v1/accounts/record-circuit-launch-boost',{accountId:profile.id,eventId:'public-claim-1',mode:'online',track:'sunset'})).status,404);
+  await mf.dispose();mf=instance(dir);const launchPre=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(launchPre.body.profile.circuitLaunchBoosts,19);
+  const launch=await call(mf,'test-only-launch',{accountId:profile.id,eventId:'workerd-launch-19',mode:'online',track:'sunset'});assert.equal(launch.body.circuitLaunchBoosts,20);assert.ok(launch.body.unlocks.includes('circuit-launch-boosts-20'));
+  assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{car:'modely'}})).body.profile.garage.car,'modely');
+  await mf.dispose();mf=instance(dir);const launchRestored=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(launchRestored.body.profile.circuitLaunchBoosts,20);assert.equal(launchRestored.body.profile.garage.car,'modely');
 
   const invalidOrigin=await call(mf,'v1/accounts/profile',{token:fresh.body.token},'https://evil.test');assert.equal(invalidOrigin.status,403);
   const forbidden=await call(mf,'v1/accounts/grant',reward);assert.equal(forbidden.status,404);assert.equal((await call(mf,'v1/accounts/grant-achievement',achievement)).status,404);

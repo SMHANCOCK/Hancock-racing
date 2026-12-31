@@ -1,11 +1,12 @@
 import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {currentAccount,refreshAccount,syncMotorwayProgress} from './account-client.js?v=5';
+import {currentAccount,refreshAccount,syncMotorwayProgress,syncCircuitLaunchProgress} from './account-client.js?v=6';
 
 export const REWARD_DETAILS=Object.freeze({
  'sunset-cup':{name:'Sunset',description:'Won the Sunset Cup',preview:'sunset'},
  'football-10':{name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
  'football-25':{name:'Football Team Kits',description:'Scored 25 online football goals',preview:'teamkits',heading:'LIVERIES UNLOCKED'},
  'football-wins-5':{name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',heading:'SECRET CAR UNLOCKED'},
+ 'circuit-launch-boosts-20':{name:'Launch Control',description:'Tesla Model Y · 20 successful timed circuit start boosts',preview:'modely',heading:'SECRET CAR UNLOCKED'},
  'motorway-overtakes-100':{name:'Street Legend',description:'Nissan Skyline R34 GT-R · 100 overtakes in one Motorway run',preview:'skyline',heading:'SECRET CAR UNLOCKED'},
  'circuit-gp-wins-10':{name:'Prancing Horse',description:'Ferrari F40 · Won ten circuit races (online / Grand Prix)',preview:'f40',heading:'SECRET CAR UNLOCKED'},
  'circuit-wins-10':{name:'Legend',description:'Subaru Impreza WRC · Won ten online circuit races',preview:'impreza',heading:'SECRET CAR UNLOCKED'},
@@ -30,6 +31,7 @@ function install(){
  .rewardToastPreview.teamkits{background:linear-gradient(90deg,#e82032 0 20%,#196de3 20% 40%,#f1c42b 40% 60%,#f1c42b 60% 100%);position:relative;overflow:hidden}
  .rewardToastPreview.teamkits:after{content:"";position:absolute;background:#fff;width:130%;height:14px;transform:rotate(-24deg);box-shadow:0 0 3px #0003}
  .rewardToastPreview.aygo{background: url("menu-assets/aygo-unlock.webp") center/contain no-repeat,linear-gradient(145deg,#e7eff2,#738ea0);border-color:#56778b}
+ .rewardToastPreview.modely{background:url('menu-assets/modely-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f7f1ed,#aeb7bf);border-color:#8c9da9}
  .rewardToastPreview.skyline{background:url('menu-assets/skyline-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#e5edf3,#8ea6bd);border-color:#537c9d}
  .rewardToastPreview.f40{background:url('menu-assets/f40-unlock.webp?v=2') center/contain no-repeat,linear-gradient(145deg,#f8edda,#d5ab83);border-color:#ab513b}
  .rewardToastPreview.impreza{background:url('menu-assets/impreza-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#e7eff2,#7390a6);border-color:#56778b}
@@ -63,7 +65,7 @@ function next(){
 // The authoritative relay sends a private notification for the signed-in
 // player's fresh achievement. Refresh the account before showing the toast.
 export function syncRoomAccountRewards(snapshot){
- syncMotorwayProgress(snapshot);
+ syncMotorwayProgress(snapshot);syncCircuitLaunchProgress(snapshot);
  const notices=snapshot?.accountUnlocks;if(!Array.isArray(notices)||!notices.length)return;
  const before=currentAccount();if(!before?.id)return;
  const fresh=notices.filter(skin=>REWARD_DETAILS[skin]&&!before.unlocks?.includes(skin)&&!seen.has(before.id+':'+skin)&&(!pending.has(before.id+':'+skin)||Date.now()-pending.get(before.id+':'+skin)>6000));

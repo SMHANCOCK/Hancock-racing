@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {authenticatedRegistration,permittedSkin,permittedPaintFinish,completedRaceAccounts,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
+import {authenticatedRegistration,permittedSkin,permittedCar,permittedPaintFinish,completedRaceAccounts,completedRaceParticipations,completedOnlineEntries} from './account-membership.js';
 import {Room} from './room-state.js';import {FootballRoom} from './football-room.js';
 const data={name:'Pretender',car:'fiesta',color:'#ff2222',skin:'sunset-cup',accountId:'victim',accountUsername:'victim',unlocks:['sunset-cup'],accountToken:'fake',footballHandoff:1,tournamentProtocol:1};
 test('unverified identity fields and exclusive skin are stripped; verified account owns identity',()=>{
@@ -40,4 +40,13 @@ test('only circuit winners and classified last-place finishers qualify; disconne
  b.disconnected=true;assert.deepEqual(completedRaceParticipations(room),[{accountId:'a',wonCircuit:true,lastCircuit:false}]);
  a.finishPlace=2;assert.deepEqual(completedRaceParticipations(room),[{accountId:'a',wonCircuit:false,lastCircuit:false}]);
  assert.equal(permittedSkin('mr-bean-mini',{unlocks:['mr-bean-mini']},'mini'),'mr-bean-mini');assert.equal(permittedSkin('mr-bean-mini',{unlocks:['mr-bean-mini']},'mx5'),'');
+});
+
+test('Tesla Model Y gated by persistent launch achievement; guest/profile overposting rejected',()=>{
+ const id='circuit-launch-boosts-20';
+ assert.equal(permittedCar('modely',null),'mx5');assert.equal(permittedCar('modely',{unlocks:[],circuitLaunchBoosts:20}),'mx5');assert.equal(permittedCar('modely',{unlocks:[id]}),'modely');
+ const guest=authenticatedRegistration({name:'Guest',car:'modely',unlocks:[id],circuitLaunchBoosts:20,launchBoost:true},null);
+ assert.equal(guest.car,'mx5');assert.equal(guest.circuitLaunchBoosts,undefined);assert.equal(guest.launchBoost,undefined);
+ const real=authenticatedRegistration({car:'modely',circuitLaunchBoosts:500},{id:'test-id',username:'Real',unlocks:[id]});
+ assert.equal(real.car,'modely');assert.equal(real.circuitLaunchBoosts,undefined);
 });

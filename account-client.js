@@ -9,7 +9,7 @@ const writeStore=(kind,value)=>{try{const storage=globalThis[kind];if(value)stor
 const normalizeProfile=p=>{
  if(!p||typeof p.id!=='string'||typeof p.username!=='string'||!p.id||!p.username)throw new Error('The account service returned an incomplete profile.');
  const garage={};for(const k of GARAGE_FIELDS)if(typeof p.garage?.[k]==='string')garage[k]=p.garage[k];
- return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,onlineRacesCompleted:Number.isFinite(p.onlineRacesCompleted)?Math.max(0,Math.floor(p.onlineRacesCompleted)):0,onlineCircuitWins:Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0,circuitGpWins:Number.isFinite(p.circuitGpWins)?Math.max(0,Math.floor(p.circuitGpWins)):(Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0),motorwayBestOvertakes:Number.isFinite(p.motorwayBestOvertakes)?Math.max(0,Math.floor(p.motorwayBestOvertakes)):0,onlineCircuitLastPlaces:Number.isFinite(p.onlineCircuitLastPlaces)?Math.max(0,Math.floor(p.onlineCircuitLastPlaces)):0,garage};
+ return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,onlineRacesCompleted:Number.isFinite(p.onlineRacesCompleted)?Math.max(0,Math.floor(p.onlineRacesCompleted)):0,onlineCircuitWins:Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0,circuitGpWins:Number.isFinite(p.circuitGpWins)?Math.max(0,Math.floor(p.circuitGpWins)):(Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0),motorwayBestOvertakes:Number.isFinite(p.motorwayBestOvertakes)?Math.max(0,Math.floor(p.motorwayBestOvertakes)):0,circuitLaunchBoosts:Number.isSafeInteger(p.circuitLaunchBoosts)?Math.max(0,p.circuitLaunchBoosts):0,onlineCircuitLastPlaces:Number.isFinite(p.onlineCircuitLastPlaces)?Math.max(0,Math.floor(p.onlineCircuitLastPlaces)):0,garage};
 };
 let entry=null,storageKind=null,status='guest',revision=0,profileRevision=0,refreshPending=null,saveQueue=Promise.resolve();
 function readCached(){
@@ -85,6 +85,50 @@ export function syncMotorwayProgress(snapshot){
  motorwayProgressRefreshes.set(key,now);if(motorwayProgressRefreshes.size>32)motorwayProgressRefreshes.delete(motorwayProgressRefreshes.keys().next().value);
  void refreshAccount().catch(()=>{});
 }
+const launchProgressRefreshes=new Map();
+// Private server snapshot is a refresh hint, not a grant. Only the verified
+// profile response can change count/ownership.
+export function syncCircuitLaunchProgress(snapshot){
+ const p=currentAccount(),value=snapshot?.accountCircuitLaunchBoosts;
+ if(!p?.id||!Number.isSafeInteger(value)||value<0||value<=(p.circuitLaunchBoosts||0))return;
+ const key=p.id+':'+value,now=Date.now();if(now-(launchProgressRefreshes.get(key)||0)<6000)return;
+ launchProgressRefreshes.set(key,now);if(launchProgressRefreshes.size>32)launchProgressRefreshes.delete(launchProgressRefreshes.keys().next().value);
+ void refreshAccount().catch(()=>{});
+}
+// Local GP input is client calculated; authenticated authority owns the
+// deduplicated counter. A temporary connection failure retains the same run ID.
+const launchQueueKey='hancock-racing.launch-queue.v1';
+let launchQueue=[];try{launchQueue=JSON.parse(globalThis.localStorage?.getItem(launchQueueKey)||'[]');if(!Array.isArray(launchQueue))launchQueue=[]}catch{}
+let launchFlushing=null,launchRetry=0;
+function storeLaunchQueue(){try{globalThis.localStorage?.setItem(launchQueueKey,JSON.stringify(launchQueue))}catch{}}
+async function flushOfflineLaunches(){
+ if(launchFlushing)return launchFlushing;
+ const token=accountToken(),id=currentAccount()?.id,epoch=revision;if(!token||!id)return null;
+ launchFlushing=(async()=>{
+  for(const item of launchQueue.filter(x=>x.id===id)){
+   if(accountToken()!==token||revision!==epoch)break;
+   try{
+    await request('launch-boost',{token,...item.proof,mode:'offline-gp'});
+    launchQueue=launchQueue.filter(x=>x!==item);storeLaunchQueue();
+    if(accountToken()===token&&revision===epoch)await refreshAccount();
+   }catch(e){
+    if(e.statusCode===400||e.statusCode===403){launchQueue=launchQueue.filter(x=>x!==item);storeLaunchQueue();continue}
+    if(!e.statusCode||e.statusCode===429||e.statusCode>=500){clearTimeout(launchRetry);launchRetry=setTimeout(()=>void flushOfflineLaunches(),4000);launchRetry?.unref?.()}
+    break;
+   }
+  }
+  return currentAccount();
+ })();
+ try{return await launchFlushing}finally{launchFlushing=null}
+}
+export function submitOfflineCircuitLaunch({eventId,track,pressOffsetMs,heldAtGreen}={}){
+ const id=currentAccount()?.id;
+ if(!id||typeof eventId!=='string'||eventId.length<8||!['sunset','london','cliff'].includes(track)||!Number.isFinite(pressOffsetMs)||pressOffsetMs< -600||pressOffsetMs>=0||heldAtGreen!==true)return Promise.resolve(null);
+ if(!launchQueue.some(x=>x.id===id&&x.proof?.eventId===eventId)){
+  launchQueue.push({id,proof:{eventId,track,pressOffsetMs,heldAtGreen}});if(launchQueue.length>100)launchQueue.shift();storeLaunchQueue();
+ }
+ return flushOfflineLaunches();
+}
 export function saveAccountProfile(patch={}){
  const token=accountToken(),epoch=revision;if(!token)return Promise.resolve(null);
  const profile={};for(const name of GARAGE_FIELDS)if(typeof patch?.[name]==='string')profile[name]=patch[name];
@@ -111,5 +155,6 @@ if(typeof globalThis.addEventListener==='function'){
    entry={token:saved.token,profile};storageKind='localStorage';++profileRevision;announce();
   }catch{/* ignore corrupt storage */}
  });
- globalThis.addEventListener('online',()=>{if(accountToken())void refreshAccount()});
+ globalThis.addEventListener('online',()=>{if(accountToken()){void refreshAccount();void flushOfflineLaunches()}});
+ globalThis.addEventListener('hancock-account-changed',()=>{if(accountToken()&&launchQueue.length&&!launchFlushing)void flushOfflineLaunches()});
 }

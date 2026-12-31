@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun,PASSWORD_ITERATIONS} from './accounts.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun,recordCircuitLaunchBoost,PASSWORD_ITERATIONS} from './accounts.js';
 const origin='https://smhancock.github.io',base='https://relay.test';
 const pw='correct horse battery 92',nextPw='a different password 39';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -17,7 +17,7 @@ function fixture(db=new DatabaseSync(':memory:')){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['circuitGpWins','cupWins','garage','id','motorwayBestOvertakes','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
+const userKeys=['circuitGpWins','circuitLaunchBoosts','cupWins','garage','id','motorwayBestOvertakes','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -358,5 +358,49 @@ test('Skyline unlock requires a single 100-raw-overtake run, dedupes events, sur
   const again=await verifyAccount(f.env,token);assert.equal(again.garage.car,'skyline');assert.equal(again.motorwayBestOvertakes,100);
   assert.equal((await verifyAccount(f.env,b.token)).motorwayBestOvertakes,0);assert.equal((await f.call('save',{token:b.token,profile:{car:'skyline'}})).status,403);
   const recovered=await f.call('recover',{username:'SkylineDriver',recoveryCode:a.recoveryCode,password:nextPw});assert.equal(recovered.profile.motorwayBestOvertakes,100);assert.equal(recovered.profile.garage.car,'skyline');
+ }finally{f.close()}
+});
+
+test('Model Y requires twenty distinct validated circuit starts, mixed solo GP and online, no public grant',async()=>{
+ const f=fixture();try{const a=await register(f,'LaunchDriver'),b=await register(f,'LaunchOther'),id=a.profile.id,token=a.token,achievement='circuit-launch-boosts-20';
+ assert.equal(a.profile.circuitLaunchBoosts,0);assert.equal((await f.call('save',{token,profile:{car:'modely'}})).status,403);
+ assert.equal((await f.call('save',{token,profile:{circuitLaunchBoosts:20,unlocks:[achievement]}})).status,400);
+ assert.equal((await f.call('record-circuit-launch-boost',{accountId:id,eventId:'client-forged-001',mode:'online',track:'sunset'})).status,404);
+ await assert.rejects(grantAchievement(f.env,id,achievement),/Invalid achievement/);
+ for(const mode of ['trial','football','motorway','lan',undefined])await assert.rejects(recordCircuitLaunchBoost(f.env,id,'mode-forged-001',{mode,track:'sunset'}),/Invalid circuit launch/);
+ for(const track of ['motorway','football','unknown'])await assert.rejects(recordCircuitLaunchBoost(f.env,id,'track-forged-001',{mode:'online',track}),/Invalid circuit launch/);
+ // Existing online participation/GP/motorway wins do not count.
+ await recordOfflineGPWin(f.env,id,'ordinary-gp-001');await recordRaceCompletion(f.env,id,'ordinary-online-001',true,false);
+ assert.equal((await verifyAccount(f.env,token)).circuitLaunchBoosts,0);
+ for(let i=0;i<10;i++)await recordCircuitLaunchBoost(f.env,id,'trusted-online-'+i,{mode:'online',track:'sunset'});
+ for(let i=0;i<9;i++)await recordCircuitLaunchBoost(f.env,id,'trusted-solo-gp-'+i,{mode:'offline-gp',track:'cliff'});
+ const before=await verifyAccount(f.env,token);assert.equal(before.circuitLaunchBoosts,19);assert.ok(!before.unlocks.includes(achievement));
+ assert.equal((await recordCircuitLaunchBoost(f.env,id,'trusted-online-5',{mode:'online',track:'london'})).circuitLaunchBoosts,19,'track change cannot count same run twice');
+ const pending=await Promise.all(Array.from({length:5},()=>recordCircuitLaunchBoost(f.env,id,'trusted-solo-gp-9',{mode:'offline-gp',track:'cliff'})));
+ assert.ok(pending.every(p=>p.circuitLaunchBoosts===20&&p.unlocks.includes(achievement)));
+ assert.equal((await f.call('save',{token,profile:{car:'modely',color:'#cf2222'}})).status,200);
+ const after=await verifyAccount(f.env,token);assert.equal(after.garage.car,'modely');assert.equal(after.circuitLaunchBoosts,20);
+ assert.equal((await verifyAccount(f.env,b.token)).circuitLaunchBoosts,0);assert.equal((await f.call('save',{token:b.token,profile:{car:'modely'}})).status,403);
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM account_circuit_launch_boosts WHERE account_id=?').get(id).n,20);
+ }finally{f.close()}
+});
+test('existing Tesla favourite is safely hidden until launch achievement, without erasing stored garage',async()=>{
+ const f=fixture();try{const a=await register(f,'LegacyTesla');f.db.prepare('UPDATE accounts SET car=?,color=? WHERE id=?').run('modely','#aabbcc',a.profile.id);
+ const p=await verifyAccount(f.env,a.token);assert.equal(p.garage.car,'mx5');assert.equal(p.garage.color,'#c42128');
+ assert.equal(f.db.prepare('SELECT car FROM accounts WHERE id=?').get(a.profile.id).car,'modely');
+ for(let i=0;i<20;i++)await recordCircuitLaunchBoost(f.env,a.profile.id,'old-tesla-run-'+i,{mode:'online',track:'london'});
+ const q=await verifyAccount(f.env,a.token);assert.equal(q.garage.car,'modely');assert.equal(q.garage.color,'#aabbcc');
+ }finally{f.close()}
+});
+
+test('authenticated solo GP launch timing bounds, dedupe, rate and mode isolation',async()=>{
+ const f=fixture();try{const a=await register(f,'SoloLaunchQA'),token=a.token;
+ const proof={token,eventId:'offline-launch-001',mode:'offline-gp',track:'sunset',pressOffsetMs:-450,heldAtGreen:true};
+ assert.equal((await f.call('launch-boost',{...proof,token:'invalid'})).status,401);
+ for(const patch of [{mode:'online'},{mode:'time-trial'},{track:'motorway'},{pressOffsetMs:-601},{pressOffsetMs:0},{heldAtGreen:false}])assert.equal((await f.call('launch-boost',{...proof,...patch})).status,400);
+ const saved=await f.call('launch-boost',proof);assert.equal(saved.status,200);assert.equal(saved.profile.circuitLaunchBoosts,1);
+ assert.equal((await f.call('launch-boost',{...proof,track:'cliff'})).profile.circuitLaunchBoosts,1);
+ assert.equal((await f.call('launch-boost',{...proof,eventId:'offline-launch-002'})).status,429);
+ assert.equal((await verifyAccount(f.env,token)).circuitLaunchBoosts,1);
  }finally{f.close()}
 });

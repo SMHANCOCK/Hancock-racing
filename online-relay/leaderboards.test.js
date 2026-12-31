@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {AccountStore,accountRoute} from './accounts.js';
+import {AccountStore,accountRoute,recordCircuitLaunchBoost,verifyAccount} from './accounts.js';
 import worker from './worker.js';
 import {LeaderboardStore,leaderboardRoute,recordOnlineResults} from './leaderboards.js';
 const origin='https://smhancock.github.io',url='https://relay.test/v1/leaderboards';
@@ -157,4 +157,13 @@ test('private authenticated motorway raw-run submission is independent of weight
  const unlock=await post(a.token,{...base,runId:'motorway-raw-0003',value:100});assert.equal(unlock.motorwayBestOvertakes,100);assert.equal(unlock.unlocked,true);
  assert.equal((await post(a.token,{...base,runId:'motorway-raw-0004',value:40,car:'skyline'})).unlocked,true);
  const hidden=await leaderboardRoute(new Request(url+'?category=motorway_overtakes'),env);assert.equal(hidden.status,400);
+});
+
+test('Tesla cannot score online or offline until launch entitlement; public launch claim has no route',async()=>{
+ const a=await register('LaunchBoardQA'),sample={category:'circuit_best_lap',track:'sunset',car:'modely',value:22000,runId:'modely-board-001'};
+ assert.equal((await post(a.token,sample)).status,403);
+ assert.equal((await post(a.token,{category:'circuit_launch_boost',track:'sunset',car:'fiesta',value:1,runId:'forged-launch-1'})).status,400);
+ assert.equal((await verifyAccount(env,a.token)).circuitLaunchBoosts,0);
+ for(let i=0;i<20;i++)await recordCircuitLaunchBoost(env,a.profile.id,'ranked-launch-'+i,{mode:i%2?'online':'offline-gp',track:'cliff'});
+ assert.equal((await post(a.token,sample)).status,200);
 });

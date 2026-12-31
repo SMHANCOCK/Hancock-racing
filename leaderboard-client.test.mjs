@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
 globalThis.localStorage=store();globalThis.sessionStorage=store();
 const id='abc-account',profile={id,username:'Steve',unlocks:[],cupWins:0,garage:{}};
-const auth=await import('./account-client.js?v=5');
+const auth=await import('./account-client.js?v=6');
 let authRequests=0,posts=[],getRequests=0,fail=false,reject=false;
 globalThis.fetch=async(url,opts={})=>{
  const u=new URL(url);
@@ -15,7 +15,7 @@ globalThis.fetch=async(url,opts={})=>{
  }
  getRequests++;return Response.json({season:'account-1',entries:[],mine:{value:77,rank:120}});
 };
-const L=await import('./leaderboard-client.js?v=7');
+const L=await import('./leaderboard-client.js?v=8');
 test('guest read only, account-scoped run, persistent queue, rejected score not reported as saved, own rank beyond first 100',async()=>{
  assert.equal(L.newRankedRun(),null);assert.equal(await L.submitRankedScore(null,'motorway_solo',10),false);assert.equal(posts.length,0);
  assert.deepEqual(await L.fetchLeaderboard('motorway_solo'),[]);assert.match(L.rankedStatus(),/unranked/);

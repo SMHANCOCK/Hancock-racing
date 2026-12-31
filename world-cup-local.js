@@ -1,7 +1,7 @@
 // Solo World Cup is a local simulation, not a relay-authoritative match.
 // Never submit its rewards to the account server. Device-local achievements
 // and cosmetics are scoped to the current account ID (or the guest slot).
-import {currentAccount} from './account-client.js?v=5';
+import {currentAccount} from './account-client.js?v=6';
 import {WORLD_CUP_UNLOCKS,WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,worldCupNationUnlock,worldCupSkinUnlock} from './world-cup-rewards.js?v=2';
 const PREFIX='hancock-world-cup-local-v1:';
 const key=(account,kind)=>PREFIX+encodeURIComponent(account?.id||'guest')+':'+kind;
