@@ -5,6 +5,32 @@ export function framePlan(seconds,maxStep,maxCatchup){
  const simulated=Math.min(elapsed,maxCatchup),steps=simulated>0?Math.ceil(simulated/maxStep):0;
  return {elapsed,simulated,steps,step:steps?simulated/steps:0,dropped:elapsed-simulated};
 }
+// Present at a 60 FPS target, independently of physics/controls/network.
+// Native 60 Hz (and slower) callbacks pass through without artificial drops.
+// On faster refresh rates maintain a phase-aligned deadline, rather than
+// using setTimeout or waiting for a full 16.67ms since the last callback.
+export function createRenderLimiter(hz=60){
+ const interval=1000/hz,tolerance=1.5;
+ let lastCallback=null,lastDraw=null,next=null,average=interval,fast=false;
+ return {reset(){lastCallback=lastDraw=next=null;average=interval;fast=false},allow(now){
+  if(!Number.isFinite(now))return false;
+  const delta=lastCallback===null?Infinity:now-lastCallback;lastCallback=now;
+  if(lastDraw===null||delta<=0||delta>100){lastDraw=now;next=now+interval;average=interval;fast=false;return true}
+  average=average*.8+Math.min(delta,interval*2)*.2;
+  // Hysteresis avoids treating isolated short 60 Hz callbacks as high
+  // refresh. Never skip a native-60 frame merely because of clock jitter.
+  if(!fast&&average<interval*.90)fast=true;
+  else if(fast&&average>interval*.96)fast=false;
+  if(!fast){lastDraw=now;next=now+interval;return true}
+  // Preserve actual ~60 Hz presentation, including normal clock jitter.
+  const native=delta>=interval-2.2&&now-lastDraw>=interval-2.2;
+  if(!native&&(now-lastDraw<interval*.6||now+tolerance<next))return false;
+  lastDraw=now;
+  next=native?now+interval:next+interval;
+  if(next<=now)next=now+interval;
+  return true;
+ }};
+}
 export function performanceDebugEnabled(){
  try{return new URLSearchParams(location.search).get('lanStats')==='1'||sessionStorage.getItem('hancockPerfStats')==='1'}catch{return false}
 }

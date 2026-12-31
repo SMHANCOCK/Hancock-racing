@@ -15,7 +15,7 @@ import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?f
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=20';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge,footballBoostDispatchDelay} from './football-motion.js?v=13';
 import {multiplayerCadence} from './online-motion.js?v=5';
-import {createPerfMeter} from './performance-tools.js?v=4';
+import {createPerfMeter,createRenderLimiter} from './performance-tools.js?v=5';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
 import {createArena,drawScorerCar} from './car-football-render.js?v=31';
@@ -44,7 +44,7 @@ let ballSmooth=footballSmoothEnabled();
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19148';
+const mainVersion='19149';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -731,7 +731,7 @@ function drawRadar(s,me){
  radar.fillStyle='#fff';radar.beginPath();radar.arc(X(s.ball.x),Y(s.ball.z),4.5,0,Math.PI*2);radar.fill();
 }
 let lastRadar=0,lastBoostGauge=0,footballPollTimer=0,lastArenaDraw=0,lastGapReset=0;
-const footballPerf=createPerfMeter();
+const footballPerf=createPerfMeter(),footballRenderLimiter=createRenderLimiter();
 function pollFootball(){
  const now=performance.now();
  let wait=mode==='online'&&screen==='match'?40:160;
@@ -768,9 +768,10 @@ function loop(now){
   if(now-lastBoostGauge>=16){lastBoostGauge=now;paintFootballDriftMeter(footballBoostGauge(latest,you,input,now,lastReceiveAt,roundTrip,FOOTBALL_DRIVE,{snapshotRtt:boostSnapshotRtt,dispatchDelay:footballBoostDispatchDelay(now,lastPoll,pending,roundTrip)}))}
  }else{localFootballFeedback.clear();lastTrialInput=null}
  drawGarage();
- // Render live gameplay every frame, but keep the animated menu at 24fps.
- if(!document.body.classList.contains('cup-podium-open')&&(screen==='match'||now-lastArenaDraw>=1000/24)){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
- footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:smoother.samples.length?Math.max(smoother.maxArrivalGap,now-smoother.arrival):0,buffer:smoother.tick===null?0:Math.max(0,(smoother.samples.at(-1).tick-smoother.tick)*1000/60),...(ballSmooth?{recoveries:smoother.recoveries,playRecoveries:smoother.playRecoveries,peakBuffer:smoother.peakBuffer,lastRecovery:smoother.lastRecovery}:{})});
+ // Present gameplay at 60 FPS while input, interpolation and polling retain their cadence.
+ const matchVisual=screen==='match',renderDue=matchVisual?footballRenderLimiter.allow(now):now-lastArenaDraw>=1000/24;if(!matchVisual)footballRenderLimiter.reset();
+ if(!document.body.classList.contains('cup-podium-open')&&renderDue){lastArenaDraw=now;arena.draw(replay||rendered,you,replay?'replay':cameraMode,now,mode==='online');}
+ if(renderDue||mode!=='online'||screen!=='match')footballPerf.update(now,mode==='online'&&screen==='match',{rtt:roundTrip,ratio:arena.ratio??1,queue:pending,gap:smoother.samples.length?Math.max(smoother.maxArrivalGap,now-smoother.arrival):0,buffer:smoother.tick===null?0:Math.max(0,(smoother.samples.at(-1).tick-smoother.tick)*1000/60),...(ballSmooth?{recoveries:smoother.recoveries,playRecoveries:smoother.playRecoveries,peakBuffer:smoother.peakBuffer,lastRecovery:smoother.lastRecovery}:{})});
  if(now-lastGapReset>=1500){lastGapReset=now;smoother.maxArrivalGap=0}
  if(state&&(now-lastRadar>=33||phaseKey!==state.phase)){lastRadar=now;hud(state,now)}
  if(mode==='online'&&screen==='results'&&room?.tournament&&errorCount===0)paintFootballTournamentResult(room);
