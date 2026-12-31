@@ -1,5 +1,5 @@
 import {WORLD_CUP_NATIONS,WORLD_CUP_COLOURS,WORLD_CUP_ROUNDS,nationName} from './online-relay/world-cup.js';
-export const WORLD_CUP_BADGE='menu-assets/world-cup.svg?v=1';
+export const WORLD_CUP_BADGE='menu-assets/world-cup-logo.webp?v=1';
 export const WORLD_CUP_FLAGS=Object.freeze({england:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',argentina:'🇦🇷',brazil:'🇧🇷',spain:'🇪🇸',italy:'🇮🇹',france:'🇫🇷',japan:'🇯🇵',germany:'🇩🇪',portugal:'🇵🇹'});
 export const nationLabel=n=>WORLD_CUP_FLAGS[n]?WORLD_CUP_FLAGS[n]+' '+nationName(n):nationName(n)||'TBD';
 export function fillWorldCupNations(select){if(!select||select.options.length)return;for(const nation of WORLD_CUP_NATIONS){const o=document.createElement('option');o.value=nation;o.textContent=nationLabel(nation);select.append(o)}}

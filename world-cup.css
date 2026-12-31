@@ -44,3 +44,17 @@
  #lobby:has(#worldCupControls:not([hidden])) .lobbyFooter>*{min-height:30px}
  #lobby:has(#worldCupControls:not([hidden])) .lobbyPanel .status{padding-top:2px;font-size:10px}
 }
+
+/* The selected tournament keeps its cinematic identity in the team lobby. */
+#worldCupSummary:not([hidden]){
+ min-height:clamp(46px,10vh,78px);padding:6px 9px;border-radius:6px;
+ background:linear-gradient(90deg,#09182ce8,#09182caa 48%,#09182c22 86%),url('hancock-track-art/world-cup.webp') center 57%/cover no-repeat;
+ color:#fffaf0;border:1px solid #c8a862;
+}
+#worldCupSummary:not([hidden]) img{height:clamp(36px,9vh,63px);width:clamp(36px,9vh,63px);filter:drop-shadow(0 2px 5px #0009)}
+#worldCupSummaryText{font-weight:950;text-shadow:0 1px 4px #000}
+#worldCupSummary #worldCupTrait{color:#ffebbf;text-shadow:0 1px 3px #000}
+@media(orientation:landscape) and (max-height:450px){
+ #worldCupSummary:not([hidden]){min-height:34px;padding:3px 5px}
+ #worldCupSummary:not([hidden]) img{width:30px;height:30px}
+}

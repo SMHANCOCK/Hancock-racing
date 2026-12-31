@@ -26,7 +26,7 @@ export class FootballRoom {
    f.racePlayers.set(key,{...source});
    f.players.set(key,{id:source.id,name:source.name,rosterVersion:source.rosterVersion??0,footballTeamColourVersion:teamColourVersion(source.footballTeamColourVersion),accountId:source.accountId,accountUsername:source.accountUsername,skin:source.skin||'',car:FOOTBALL_CARS.includes(source.car)?source.car:'fiesta',team:i%2===0?'red':'blue',ready:false,captain:false,disconnected:false,continued:false,lastInput:0});
   }
-  f.captains();return f;
+  f.captains();if(room.worldCupEntry&&!cup)f.configureWorldCup({worldCup:true,nation:'england'});return f;
  }
  // Return only active connections; earlier race settings and livery are
  // restored, but the roster is allowed to have grown during football.

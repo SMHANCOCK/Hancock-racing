@@ -810,3 +810,33 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
 #lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents{align-self:center;min-width:0;min-height:44px!important;padding:6px 5px!important;white-space:normal;background:#f9f0db!important;color:#252930!important;border:1px solid #d7ac55!important;border-radius:5px!important;font:850 clamp(10px,2.05vh,14px)/1.2 system-ui,sans-serif!important}
 #lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents:focus-visible{outline:3px solid #f4c359;outline-offset:2px}
 @media(orientation:portrait){#lanDialog.heritageOnline.lanLobbyScreen .isCupLobby .lanLobbyCircuitInfo{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}#lanDialog.heritageOnline.lanLobbyScreen .lanViewCupEvents{min-height:37px!important}}
+
+/* World Cup's own cinematic card and lobby, matching the Sunset Cup layout. */
+#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option.worldCupOption[data-track="world-cup"],
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard.worldCupOption[data-track="world-cup"]{
+ background:linear-gradient(90deg,#09182ce8,#09182cb3 35%,#09182c21 79%),url('hancock-track-art/world-cup.webp') center 36%/cover no-repeat!important;
+ border-color:#b99750!important;
+}
+#lanDialog #lanHostPickTrack.worldCupHost{
+ background:radial-gradient(ellipse at 44% 55%,#08172a33,transparent 66%),url('hancock-track-art/world-cup.webp') center/cover no-repeat!important;
+}
+#lanDialog #lanHostPickTrack.worldCupHost #lanHostTrackArt{
+ object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:transparent!important;filter:drop-shadow(0 3px 9px #0009)
+}
+#lanDialog.heritageOnline.lanLobbyScreen .isWorldCupLobby #lanLobbyCupLogo{
+ left:45%;max-width:56%;height:76%!important;
+}
+#lanDialog .worldCupOption[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #f9e7a8!important}
+@media(orientation:portrait) and (max-width:600px){
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option.worldCupOption[data-track="world-cup"]{
+  background:linear-gradient(0deg,#09182ce8,#09182c33 75%),url('hancock-track-art/world-cup.webp') center/cover no-repeat!important;
+ }
+}
+
+#lanDialog.heritageOnline.lanLobbyScreen .isWorldCupLobby #lanLobbyTrackArt{object-position:50% 36%!important}
+@media(orientation:landscape) and (min-width:700px){
+ #lanDialog #lanTrackPicker #lanTrackChoices:has(.worldCupOption) .hrc-tour-option[data-track]{grid-column:span 3!important;min-height:clamp(70px,20vh,104px);gap:2px 9px!important;padding:5px 8px!important;grid-template-columns:clamp(48px,13vh,84px) minmax(0,1fr)}
+ #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option.worldCupOption[data-track="world-cup"]{background-position:center 50%!important}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices:has(.worldCupOption) .lanLobbyCupCard{grid-column:span 3;grid-template-columns:clamp(38px,11vh,66px) minmax(0,1fr);gap:4px;padding:4px 6px!important}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapChoices:has(.worldCupOption) .lanLobbyCupCard strong{font-size:clamp(15px,3.4vh,24px)}
+}

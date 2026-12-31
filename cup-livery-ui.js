@@ -3,7 +3,7 @@ import {hasCosmeticUnlock,localWorldCupUnlocks,localWorldCupGarage,rememberLocal
 import {CHAMPION_SKIN,FOOTBALL_TEN_SKIN,FOOTBALL_KIT_UNLOCK,validSkin,skinUnlockFor} from './champion-livery.js?v=4';
 import {currentAccount,saveAccountProfile} from './account-client.js?v=3';
 import {ownedPaintFinish} from './paint-finish-ui.js?v=10';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=8';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery} from './vehicle-roster.js?v=33';
 export function ownsCupSkin(){return currentAccount()?.unlocks?.includes(CHAMPION_SKIN)===true}
 const BEAN_SKIN='mr-bean-mini';

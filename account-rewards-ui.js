@@ -31,7 +31,7 @@ function install(){
  .rewardToastPreview.bean{background:url('menu-assets/mr-bean-mini-unlock.webp') center/contain no-repeat,linear-gradient(145deg,#f9f7eb,#b5bd9f);border-color:#959b72}
  .rewardToastPreview.metallic{background:linear-gradient(155deg,#384e61 3%,#879daf 30%,#e5edf3 47%,#7e94a4 56%,#263a4a 93%);box-shadow:inset 0 1px 3px #fff9}
  .rewardToastPreview.gold{background:linear-gradient(155deg,#643c07,#b77b12 20%,#ffe49c 39%,#fff9de 44%,#e9b844 54%,#ae6b09 75%,#5b3507)}
- .rewardToastPreview.worldcup{background:url(menu-assets/world-cup.svg) center/contain no-repeat,#e7e1d1}
+ .rewardToastPreview.worldcup{background:url(menu-assets/world-cup-logo.webp?v=1) center/contain no-repeat,#e7e1d1}
  .rewardToastPreview.number{background:linear-gradient(135deg,#243f52,#44677e)}
  .rewardToastPreview.number span{display:grid;place-items:center;background:white;color:#1f2428;font:900 italic 21px/1 system-ui,sans-serif;width:41px;height:41px;border-radius:50%;border:2px solid #e6e1d7}
  .accountRewardToast button{align-self:start;border:0!important;background:transparent!important;color:#6b5c4b!important;padding:2px!important;min-width:24px;min-height:24px;box-shadow:none!important;font:900 18px/1 system-ui}

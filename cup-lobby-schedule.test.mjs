@@ -11,7 +11,7 @@ assert.deepEqual(cupEventSchedule(null),[]);
 const client=readFileSync('garage-client.js','utf8'),football=readFileSync('car-football.js','utf8'),shared=readFileSync('tournament-ui.js','utf8');
 assert.match(client,/cupEventsViewer\.bind\(\$\('lanViewCupEvents'\)\)/);
 assert.match(client,/cupEventsViewer\.sync\(t\)/);
-assert.match(client,/asset=cup\?'hancock-track-art\/sunset-cup.webp'/);
+assert.match(client,/asset=wc\?WORLD_CUP_ART:cup\?'hancock-track-art\/sunset-cup.webp'/);
 assert.match(client,/\!r\.host\|\|t\.phase!=='setup'/);
 assert.match(football,/cupEventsViewer\.bind\(\$\('footballCupViewEvents'\)\)/);
 assert.match(football,/cupEventsViewer\.sync\(s\.tournament\)/);

@@ -1,16 +1,16 @@
 import {unpackFootballReplay,FootballReplayClock,smoothFootballReplayBall} from './football-replay-wire.js?v=2';
 import {WorldCupSeries,WORLD_CUP_NATIONS,nationName,isWorldCupNation} from './online-relay/world-cup.js';
-import {fillWorldCupNations,renderWorldCupBracket,worldCupLabel,nationLabel} from './world-cup-ui.js?v=1';
+import {fillWorldCupNations,renderWorldCupBracket,worldCupLabel,nationLabel} from './world-cup-ui.js?v=2';
 import {grantLocalWorldCupReward} from './world-cup-local.js?v=1';
 import {installCircuitTouch} from './circuit-touch.js?v=2';
 import {createCupHud} from './cup-hud.js?v=5';
 import {createCupEventIntro} from './cup-event-intro.js?v=4';
-import {syncRoomAccountRewards,showLocalWorldCupRewards} from './account-rewards-ui.js?v=4';
+import {syncRoomAccountRewards,showLocalWorldCupRewards} from './account-rewards-ui.js?v=5';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
 import {accountToken,currentAccount} from './account-client.js?v=3';
 import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer} from './tournament-ui.js?v=17';
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=33';
-import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=7';
+import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=8';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
 import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,WORLD_CUP_TRAITS,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=20';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator,LocalFootballFeedback,footballTrialPacing,footballInputChanged,footballBoostGauge,footballBoostDispatchDelay} from './football-motion.js?v=13';
@@ -20,7 +20,7 @@ import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
 import {createArena,drawScorerCar} from './car-football-render.js?v=31';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
-import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=14';
+import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=15';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
 const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
@@ -44,7 +44,7 @@ let ballSmooth=footballSmoothEnabled();
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19149';
+const mainVersion='19150';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -512,7 +512,7 @@ function memberRow(p,placeholder=false){
 function paintLobby(){
  const s=room;if(!s)return;const me=s.players.find(p=>p.id===you);if(!me)return;
  cupEventsViewer.sync(s.tournament);
- for(const logo of document.querySelectorAll('#lobby [data-football-logo]')){setCupBadge(logo,s.tournament,$('footballLogo').src);if(s.worldCup){logo.src='menu-assets/world-cup.svg?v=1';logo.alt='Car Football World Cup'}}
+ for(const logo of document.querySelectorAll('#lobby [data-football-logo]')){setCupBadge(logo,s.tournament,$('footballLogo').src);if(s.worldCup){logo.src='menu-assets/world-cup-logo.webp?v=1';logo.alt='Car Football World Cup'}}
  $('footballLobbyKicker').textContent=s.worldCup?worldCupLabel(s.worldCup):cupEventLabel(s.tournament)||(offlineEntry?'HANCOCK RACING CO. / OFFLINE BOT MATCH':'HANCOCK RACING CO. / ONLINE FAMILY');
  show('footballTournamentLobby',!!s.tournament?.finished);
  const wc=s.worldCup,worldLocked=!!wc?.started&&!wc.complete;
@@ -573,7 +573,7 @@ function showResults(s){
  if(mode==='online'&&room?.worldCup?.phase==='champion'&&!currentAccount())showLocalWorldCupRewards(grantLocalWorldCupReward({nation:room.worldCup.nation,complete:true,won:true}));
  if(mode==='solo'&&footballRankRun){const run=footballRankRun;footballRankRun=null;const mine=s.cars.find(c=>c.id===you);if(mine&&!mine.bot){void (async()=>{await submitRankedScore(run,'football_solo_goals',mine.goals,undefined,mine.car);if(s.winner===mine.team)await submitRankedScore(run,'football_solo_wins',1,undefined,mine.car)})()}}
  resultShown=true;setReplayUI(false);switchScreen('results');show('exitDialog',false);exitOpen=false;paused=false;
- for(const logo of document.querySelectorAll('#result [data-football-logo]')){setCupBadge(logo,room?.tournament,$('footballLogo').src);if(room?.worldCup){logo.src='menu-assets/world-cup.svg?v=1';logo.alt='Car Football World Cup'}}
+ for(const logo of document.querySelectorAll('#result [data-football-logo]')){setCupBadge(logo,room?.tournament,$('footballLogo').src);if(room?.worldCup){logo.src='menu-assets/world-cup-logo.webp?v=1';logo.alt='Car Football World Cup'}}
  $('footballResultKicker').textContent=room?.worldCup?'WORLD CUP · '+(room.worldCup.lastResult?['QUARTER-FINAL','SEMI-FINAL','FINAL'][room.worldCup.lastResult.index]:room.worldCup.round.toUpperCase()):cupEventLabel(room?.tournament)||'HANCOCK RACING CO. / CAR FOOTBALL';
  const choices=normaliseTeamColours(s.teamColours||room?.teamColours),title=s.winner?visibleTeamName(s.winner,choices)+' TEAM WINS!':'FULL TIME — DRAW';
  for(const team of ['red','blue']){const card=document.querySelector('#result .finalScore>.'+team);applyTeamColour(card,team,choices);card.querySelector('span').textContent=visibleTeamName(team,choices)+' TEAM'}

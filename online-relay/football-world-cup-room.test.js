@@ -159,3 +159,33 @@ test('guest-only online World Cup allows co-op; abandoning a partly won series d
 test('relay advertises World Cup support',async()=>{
  const response=await worker.fetch(new Request('https://test.example/health'),{}),health=await response.json();assert.equal(health.footballWorldCupVersion,1);assert.equal(health.footballTeamColourVersion,3);
 });
+
+test('main multiplayer World Cup card entry creates a two-teammate room and hands off directly into the selected cup',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),c=h.make();
+  const host=await a.request('host',modern('Host',{worldCupEntry:true,maxPlayers:4}));
+  assert.equal(host.worldCupEntry,true);assert.equal(host.maxPlayers,2);assert.equal(host.track,'football');
+  const guest=await b.request('join',modern('Guest',{code:host.code}));
+  assert.equal(guest.worldCupEntry,true);assert.equal(guest.maxPlayers,2);
+  await assert.rejects(c.request('join',modern('Third',{code:host.code})),/full/i);
+  for(const s of [a,b])await s.request('ready',{ready:true,track:'football',laps:1});
+  const lobby=await a.request('start'),peer=await b.request('poll');
+  for(const s of [lobby,peer]){assert.equal(s.code,host.code);assert.equal(s.worldCup.nation,'england');assert.equal(s.worldCup.round,'Quarter-final');assert.ok(s.players.every(p=>p.team==='red'&&!p.ready))}
+  assert.equal(peer.you,guest.you);assert.equal(lobby.you,host.you);
+  const setup=await a.request('config',{worldCup:true,nation:'brazil',duration:60});assert.equal(setup.worldCup.nation,'brazil');
+  const game=await begin(a,b);assert.equal(game.worldCup.phase,'playing');assert.equal(game.match.cars.filter(c=>!c.bot&&c.team==='red').length,2);
+ }finally{h.cleanup()}
+});
+test('World Cup selection can be changed in main room; third human and Sunset events stay separate',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),c=h.make();
+  const host=await a.request('host',modern('Host',{track:'sunset',laps:3,maxPlayers:4}));
+  await b.request('join',modern('Guest',{code:host.code}));
+  await c.request('join',modern('Third',{code:host.code}));
+  await assert.rejects(a.request('config',{track:'football',laps:1,maxPlayers:2,worldCupEntry:true}),/two human/i);
+  await c.request('leave');
+  const selected=await a.request('config',{track:'football',laps:1,maxPlayers:2,worldCupEntry:true});assert.equal(selected.worldCupEntry,true);
+  const ordinary=await a.request('config',{track:'football',laps:1,maxPlayers:4,worldCupEntry:false});assert.equal(ordinary.worldCupEntry,undefined);assert.equal(ordinary.maxPlayers,4);
+  const cup=await a.request('tournament-config',{events:['football','sunset'],maxPlayers:4});assert.equal(cup.worldCupEntry,undefined);assert.ok(cup.tournament);
+ }finally{h.cleanup()}
+});
