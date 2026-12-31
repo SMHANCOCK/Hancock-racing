@@ -24,6 +24,37 @@ export function nearestDunsfoldProgress(pos,guess,samples,window=17){
  return index/n;
 }
 export const DUNSFOLD_SECTORS=Object.freeze([.12,.24,.36,.48,.60,.72,.84,.94]);
+// The exact stack count is a game-scaled interpretation of the historic
+// obstacles. For the figure-eight, the inside of Chicago overlaps the
+// Bentley corridor, so the long wall is placed at its safe outer edge and
+// the exit gets a short inside wall, rather than blocking the other lap.
+export const DUNSFOLD_TYRE_LAYOUT=Object.freeze([
+ {name:'Wilson',t:.160,side:1,count:6,height:3},
+ {name:'Wilson exit',t:.200,side:-1,count:5,height:3},
+ {name:'Chicago outer',t:.325,side:-1,count:13,height:3},
+ {name:'Chicago exit',t:.352,side:1,count:9,height:3},
+ {name:'Hammerhead approach',t:.49,side:1,count:7,height:3},
+ {name:'Hammerhead',t:.536,side:-1,count:9,height:3},
+ {name:'Follow Through outer',t:.659,side:-1,count:13,height:3},
+ {name:'Follow Through inner',t:.659,side:1,count:11,height:3},
+ {name:'Bentley',t:.756,side:1,count:12,height:3},
+ {name:'Bacharach',t:.915,side:1,count:7,height:3},
+ {name:'Gambon',t:.966,side:1,count:5,height:2}
+].map(Object.freeze));
+export function planDunsfoldTyreWalls(frame,width=TOP_GEAR_WIDTH){
+ const samples=Array.from({length:600},(_,i)=>frame(i/600).p),result=[];
+ const clearance=width/2+2.7;
+ for(const wall of DUNSFOLD_TYRE_LAYOUT){
+  const f=frame(wall.t);
+  for(let i=0;i<wall.count;i++){
+   const d=(i-(wall.count-1)/2)*2.7;
+   const x=f.p.x+f.normal.x*wall.side*(width/2+3.05)+f.tan.x*d,z=f.p.z+f.normal.z*wall.side*(width/2+3.05)+f.tan.z*d;
+   if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<clearance**2)||result.some(p=>(p.x-x)**2+(p.z-z)**2<2.45**2))continue;
+   result.push({x,z,height:wall.height,name:wall.name});
+  }
+ }
+ return result;
+}
 // Mild mottled, weathered asphalt with faint seams: generated once on the
 // device, repeated across runway pavement and the actual loop ribbon.
 export function dunsfoldAsphaltTexture(THREE){
@@ -102,14 +133,47 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
   for(const [u,v] of marks){vs.push(p.x+f.normal.x*u+f.tan.x*v,.03,p.z+f.normal.z*u+f.tan.z*v)}
   o.geometry.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));o.geometry.setIndex(indices);scene.add(o);
  }
- function tyreWall(t,side,count){
-  const f=frame(t),yaw=Math.atan2(f.tan.x,f.tan.z),geo=new THREE.TorusGeometry(1.05,.38,5,10);
-  for(let i=0;i<count;i++){let x=f.p.x+f.normal.x*side*(width/2+2.5)+f.tan.x*(i-(count-1)/2)*2.7,z=f.p.z+f.normal.z*side*(width/2+2.5)+f.tan.z*(i-(count-1)/2)*2.7;if(!safe(x,z,1.6))continue;
-   for(let j=0;j<3;j++){let o=mesh(geo,rubber,x,.30+j*.63,z);o.rotation.x=Math.PI/2}
-   obstacles.push({x,z,radius:1.45});
+ // The programme's distinctive long, bundled tyre walls are concentrated
+ // at Chicago, the fast Follow Through / Bentley crossover and the braking
+ // corners. They are solid, but remain outside BOTH legal branches.
+ const tyreGeo=new THREE.TorusGeometry(1.05,.38,5,12);
+ const tyreDark=[rubber,M(0x272d30),M(0x33383b)];
+ for(const [i,stack] of planDunsfoldTyreWalls(frame,width).entries()){
+  const {x,z,height}=stack;
+  for(let j=0;j<height;j++){
+   const rowColour=DUNSFOLD_TYRE_LAYOUT.findIndex(w=>w.name===stack.name)%tyreDark.length;
+   const o=mesh(tyreGeo,tyreDark[rowColour],x,.30+j*.62,z);o.rotation.x=Math.PI/2;
+  }
+  obstacles.push({x,z,radius:1.45});
+ }
+ // Period photographs show narrow red-and-white painted/low kerbs, not
+ // continuous F1-style guardrails. Mark the important corner apexes only.
+ const kerbRed=M(0xb94b42),kerbWhite=M(0xe5e0cf);
+ // Build actual curved edge ribbons rather than overlapping rectangular
+ // planes. Skip sections whose inside offset folds back on a tight corner.
+ for(const [center,side,count] of [[.176,-1,13],[.317,1,16],[.532,1,16],[.683,1,16],[.756,-1,14],[.915,-1,12],[.966,-1,12]]){
+  for(let i=0;i<count;i++){
+   const t=center+(i-(count-1)/2)*.0021;
+   const a=frame(t-.00105),b=frame(t+.00105),f=frame(t);
+   const qa=a.p.clone().addScaledVector(a.normal,side*(width/2-.65)),qb=b.p.clone().addScaledVector(b.normal,side*(width/2-.65));
+   if(qb.clone().sub(qa).dot(f.tan)<.35)continue;
+   const points=[];
+   for(const v of [a,b])for(const off of [width/2-1.15,width/2-.12]){
+    const q=v.p.clone().addScaledVector(v.normal,side*off);points.push(q.x-f.p.x,.018,q.z-f.p.z);
+   }
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+   geo.setIndex(side>0?[0,1,2,1,3,2]:[0,2,1,1,2,3]);geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));geo.computeVertexNormals();
+   mesh(geo,i%2?kerbRed:kerbWhite,f.p.x,0,f.p.z);
   }
  }
- for(const [t,side,n] of [[.18,-1,4],[.33,1,5],[.49,1,4],[.68,-1,4],[.96,1,3]])tyreWall(t,side,n);
+ // Two historic steel-covered Harrier tethering pads beside the Hammerhead
+ // approach. Flush with the apron: these are visual landmarks, not hazards.
+ for(const [px,py] of [[164,453],[178,446]]){
+  const [x,z]=dunsfoldWorld(px,py);
+  plane(x,z,6.8,6.8,darkPatch,0,-.015);
+  for(let i=-2;i<=2;i++)plane(x+i*1.16,z,.12,6.5,concrete,0,-.009);
+  for(let i=-2;i<=2;i++)plane(x,z+i*1.16,6.5,.12,concrete,0,-.008);
+ }
  // Corner cones guide the route without intruding into the racing corridor.
  const cone=M(0xdb7435),coneGeo=new THREE.ConeGeometry(.55,1.35,7);
  for(const t of [.18,.26,.37,.48,.53,.66,.74,.95]){
