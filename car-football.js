@@ -33,18 +33,18 @@ let footballSkin=ownedSkin(accountGarage()?.skin||read('hancock-football-skin'),
 const arena=createArena($('arena')),keys=new Set();let soloTeam='red',soloTeamColours=normaliseTeamColours(),screen='menu',mode='solo',cameraMode=DEFAULT_CAMERA,game=null,you=null,room=null,transport=null,connectionGeneration=0,requestSeq=0,lastReceivedSeq=0,latest=null,older=null,lastReceiveAt=0,roomReceivedAt=0,phaseKey='',lobbyKey='',pending=0,lastPoll=0,paused=false,errorCount=0,onlineBusy=false,health=null,goalEvent=null,goalFlashUntil=0;
 let soloPrevious=null;const localFootballFeedback=new LocalFootballFeedback();let lastTrialInput=null;
 const smoother=new SnapshotInterpolator({boundedPlayback:footballSmoothEnabled()});
-function footballSmoothEnabled(){try{return new URLSearchParams(location.search).get('ballSmooth')==='1'||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{return false}}
 let cachedReplay=null,replaying=false,goalCardKey='';const trialReplayClock=new FootballReplayClock();
 let roundTrip=0,prevTime=0,acc=0,resultShown=false,exitOpen=false,frameNow=performance.now();
 // Integrated football is another view of the main multiplayer socket, not
 // a second connection. Session ownership stays with play.html's iframe shell.
 const entryParams=new URLSearchParams(location.search);
-let ballSmooth=entryParams.get('ballSmooth')==='1';try{ballSmooth=ballSmooth||sessionStorage.getItem('hancockBallSmooth')==='1'}catch{};
+function footballSmoothEnabled(){const mode=new URLSearchParams(location.search).get('ballSmooth');if(mode==='0'||mode==='1')return mode==='1';try{return sessionStorage.getItem('hancockBallSmooth')!=='0'}catch{return true}}
+let ballSmooth=footballSmoothEnabled();
 
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0,offlineWorldCupSeries=null;
-const mainVersion='19147';
+const mainVersion='19148';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);

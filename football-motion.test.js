@@ -120,16 +120,16 @@ test('online ball follows precise relay substeps through a bounce instead of cut
  sim.phase='countdown';sim.phaseTime=0;stepMatch(sim);assert.equal(matchSnapshot(sim).ballPath,undefined);
 });
 
-test('experimental ball smoothing is opt-in for the current launch only',async()=>{
+test('approved ball smoothing is default, with an explicit temporary legacy override',async()=>{
  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
  const shell=readFileSync('play.html','utf8'),client=readFileSync('car-football.js','utf8');
  const setup=shell.split('\n').find(l=>l.startsWith('try{if(new URLSearchParams(location.search).get(\'ballSmooth\')'));
- const choice=client.split('\n').find(l=>l.startsWith('let ballSmooth='));
+ const choice=client.split('\n').filter(l=>l.startsWith('function footballSmoothEnabled(')||l.startsWith('let ballSmooth=')).join('\n');
  const poll=client.slice(client.indexOf('function pollFootball(){'),client.indexOf('\npollFootball();'));
  const entries=new Map(),sessionStorage={getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
- for(const [search,expected] of [['',false],['?ballSmooth=1',true],['',false]]){
+ for(const [search,expected] of [['',true],['?ballSmooth=0',false],['',true],['?ballSmooth=1',true]]){
   runInNewContext(setup,{URLSearchParams,location:{search},sessionStorage});
-  const calls=[],ctx={URLSearchParams,entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),footballTrialPacing,lastTrialInput:null,roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
+  const calls=[],ctx={URLSearchParams,location:{search:''},entryParams:new URLSearchParams(''),sessionStorage,performance:{now:()=>100},mode:'online',screen:'match',transport:{},room:{round:1,players:[{},{}]},transitioning:false,returnRequested:false,multiplayerCadence:()=>({interval:40,maxInFlight:5}),footballTrialPacing,lastTrialInput:null,roundTrip:50,integrated:true,errorCount:0,pending:0,lastPoll:0,latest:{tick:123},cachedReplay:null,control:()=>({}),request:(a,d)=>calls.push(d),setTimeout:()=>1,footballPollTimer:0};
   runInNewContext(choice+'\n'+poll+'\npollFootball();',ctx);
   assert.equal(calls.length,1);assert.equal(Object.hasOwn(calls[0],'ballPathSince'),expected);assert.equal(Object.hasOwn(calls[0],'localPrediction'),false);if(expected)assert.equal(calls[0].ballPathSince,123);
  }
