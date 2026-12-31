@@ -518,7 +518,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
    <input id="paint" type="color" hidden tabindex="-1" aria-hidden="true">
   </div>
   <div class="homeActions"><button id="start" type="button" disabled><svg class="raceIcon homeFlag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V3m0 1c3-2 6-2 9 0s5 2 7 0v10c-2 2-4 2-7 0s-6-2-9 0"/><path d="M5 4.1c1.1-.6 2.3-.9 3.5-.8v4.1a9 9 0 0 0-3.5.8zm3.5 3.3c1.6 0 3 .5 4.5 1.4v4.1c-1.5-.9-2.9-1.4-4.5-1.4zm4.5-2.8c1.5.9 2.8 1.4 4.5 1.4v4.2c-1.7-.1-3-.5-4.5-1.4zM17.5 10V14c.8 0 1.5-.2 2.1-.5V9.4c-.6.4-1.4.6-2.1.6Z" fill="currentColor" stroke="none"/></svg><span id="startLabel">LOADING…</span><svg class="raceIcon startArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button id="leaderboardBtn" type="button"><svg class="raceIcon trophyGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.3 3.5h9.4v6.3c0 3.6-2.1 5.7-4.7 5.7s-4.7-2.1-4.7-5.7z" fill="currentColor" stroke="none"/><path d="M7.2 5.3H3.4v2.6c0 3.2 2 5 5 5.2M16.8 5.3h3.8v2.6c0 3.2-2 5-5 5.2M12 14.6v5.3M8.2 21h7.6" stroke-width="2.1"/></svg>LEADERBOARD</button><p id="loadStatus">Preparing the motorway and vehicles…</p></div>
-  <footer class="homeFooter"><a href="play.html?v=19119" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
+  <footer class="homeFooter"><a href="play.html?v=19120" target="_top"><svg class="raceIcon footerIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> RETURN TO MAIN GAME</a><span class="badge" hidden>MOTORWAY MAYHEM • DEVELOPMENT v0.8</span></footer>
  </div>
 </section>
 <section id="board" class="panel" hidden><div class="brand">HANCOCK <span>RACING CO.</span></div><h2 id="boardTitle">Motorway leaderboard</h2><p id="motorwayRankStatus" class="micro" role="status"></p><label class="motorwayRankFilter">RANKING <select id="motorwayRankCategory" aria-label="Leaderboard ranking"><option value="motorway_solo">SOLO SURVIVAL</option><option value="motorway_bots">AI RIVALS</option><option value="motorway_online">ONLINE</option></select></label><div id="boardRows"></div><div class="rule"></div><button id="boardBack" class="primary" style="width:100%"><svg class="raceIcon panelIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg> Back</button></section>
@@ -561,6 +561,7 @@ input,textarea,[contenteditable="true"],[contenteditable="true"] *{
  </div>
 </section>
 <script type="module">
+import {createCupHud} from './cup-hud.js?v=1';
 import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {createLiveStandings} from './live-standings.js?v=1';
 import {drawLiveStandingsCar} from './live-standings-car.js?v=1';
@@ -729,7 +730,7 @@ function setupPortraitGuard(){
  tryPortraitLock(false);
 }
 
-function screen(name){if(name){cupIntro.hide();const hadSmoke=tyreSmoke.particles.length>0;resetTyreSmoke();if(hadSmoke&&renderer&&scene&&camera)renderer.render(scene,camera)}panel=name;$('overlay').classList.toggle('homeOverlay',name==='menu');$('overlay').classList.toggle('resultsOverlay',name==='result');$('overlay').scrollTop=0;for(const x of ['menu','board','help','paused','result'])$(x).hidden=x!==name;$('overlay').hidden=!name;$('hud').hidden=!!name; if(name){$('count').hidden=true; $('warning').hidden=true}}
+function screen(name){if(name){cupIntro.hide();cupHud.hide();const hadSmoke=tyreSmoke.particles.length>0;resetTyreSmoke();if(hadSmoke&&renderer&&scene&&camera)renderer.render(scene,camera)}panel=name;$('overlay').classList.toggle('homeOverlay',name==='menu');$('overlay').classList.toggle('resultsOverlay',name==='result');$('overlay').scrollTop=0;for(const x of ['menu','board','help','paused','result'])$(x).hidden=x!==name;$('overlay').hidden=!name;$('hud').hidden=!!name; if(name){$('count').hidden=true; $('warning').hidden=true}}
 function clearInput(){playerBraking=false;for(const k in touch){touch[k]=false;$(k).classList.remove('active')}for(const k in keys)keys[k]=false}
 function menu(){if(online){leaveOnline();return}state='menu';clearInput();resetSimulation(false);screen('menu');replacePlayer();queueHomePreview()}
 function openBoard(from){if(online)return;boardFrom=from;$('motorwayRankCategory').value=motorwayCategory();showBoard();screen('board')}
@@ -1386,11 +1387,12 @@ function onlineSorted(r){
   return [...r.players].sort((a,b)=>r.returnAt?((a.finishPlace??999)-(b.finishPlace??999)||((b.state?.score??0)-(a.state?.score??0))||a.slot-b.slot):((b.id===r.you?shownScore():b.state?.score??0)-(a.id===r.you?shownScore():a.state?.score??0))||((b.state?.elapsed??0)-(a.state?.elapsed??0))||a.slot-b.slot);
 }
 function elapsedText(ms){const t=Math.max(0,Math.floor(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
-const motorwayCupResults=createCupResultsView(),cupIntro=createCupEventIntro();
+const motorwayCupResults=createCupResultsView(),cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>document.querySelector("#hud .hudUpper"));
 function onlineRender(r){
  if(!online)return;
  const mine=r.players.find(p=>p.id===r.you),rows=onlineSorted(r),done=!!r.returnAt;syncRemoteRacers(r);
  if(done&&state==='spectate')showOnlineResults();
+ cupHud.update(r,['run','countdown','spectate'].includes(state));
  $('watchRace').hidden=!onlineFinished||done||!aliveRivals().length;
  const signature=JSON.stringify([r.returnAt,r.players.map(p=>[p.id,p.state?.score,p.finish,p.disconnected,p.finishPlace,p.continued]),shownScore(),onlineFinished,onlineConnected,r.tournament]);
  if(signature!==onlineSignature){onlineSignature=signature;
@@ -1432,13 +1434,13 @@ function returnOnlineLobby(r){
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,fromMotorway:true,code:r.code,you:r.you,clockOffset:onlineClock}}));
  onlineTransport.suspend();sessionStorage.removeItem('hancockMotorwayRoom');syncPortraitGuard();
  try{window.screen?.orientation?.unlock?.()}catch{} // The browser orientation API is also unlocked on pagehide.
- const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19119');target.searchParams.set('track',track||'sunset');location.assign(target.href);
+ const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19120');target.searchParams.set('track',track||'sunset');location.assign(target.href);
 }
 async function leaveOnline(){
  if(onlineLeaving)return;
  if(onlineRoom?.host&&!onlineRoom.returnAt&&onlineRoom.players.some(p=>p.id!==onlineRoom.you&&p.finish===null&&!p.disconnected)&&!confirm('Leaving as host ends the match for the other racers. Leave anyway?'))return;
  onlineLeaving=true;onlineRaceStream?.stop();clearTimeout(watchTimer);clearTimeout(onlineTimer);try{await onlineTransport.request('leave')}catch{onlineTransport.close()}
- sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19119');location.assign(target.href);
+ sessionStorage.removeItem('hancockMotorwayRoom');const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v','19120');location.assign(target.href);
 }
 function onlinePayload(){
  const payload={round:onlineRoom.round};

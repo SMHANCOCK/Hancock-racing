@@ -1,3 +1,4 @@
+import {createCupHud} from './cup-hud.js?v=1';
 import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {consumeCircuitContacts} from './circuit-contact.js?v=2';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
@@ -9,7 +10,7 @@ import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose,mult
 export function installLAN(game){
  const $=id=>document.getElementById(id);
  const state={session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
- const cupIntro=createCupEventIntro();
+ const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud'));
  const remote=new Map(),cupResultsView=createCupResultsView(),cupEventsViewer=createCupEventsViewer();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-sunset.webp'},football:{name:'CAR FOOTBALL',art:'hancock-track-art/car-football.webp'}};
  const motorwayOutline='M68 95L79 55Q81 42 93 22L104 5 M100 95L111 55Q113 42 125 22L136 5';
@@ -379,17 +380,18 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','65');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','66');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend();say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend();
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19119');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19120');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.circuitContactAck=0;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home();showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
+   cupHud.update(r,state.active&&!state.finished);
    if(r.phase==='race'){
     game.raceLapTimes?.(r);syncRemote(r);
     if(r.circuitContacts&&!state.finished&&state.active){
@@ -447,10 +449,10 @@ export function installLAN(game){
    $('lanResultStatus').textContent=status;$('lanContinue').disabled=!r.returnAt||!!mine?.continued;$('lanContinue').textContent=mine?.continued?'WAITING FOR RACERS':'🏁 CONTINUE →';
  }
  function formatRaceTime(ms){ms=Math.max(0,Math.floor(ms/10));return String(Math.floor(ms/6000)).padStart(2,'0')+':'+String(Math.floor(ms/100)%60).padStart(2,'0')+'.'+String(ms%100).padStart(2,'0')}
- function finish(){if(state.finished)return;cupIntro.hide();state.finished=true;state.finalPose=game.pose(true);game.stop();renderResults(state.room);schedule()}
+ function finish(){if(state.finished)return;cupIntro.hide();cupHud.hide();state.finished=true;state.finalPose=game.pose(true);game.stop();renderResults(state.room);schedule()}
  function endLocal(error=''){
    try{wakeLock?.release()}catch{}wakeLock=null;
-   cupIntro.hide();clearTimeout(state.timer);raceStream.stop();state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.readyIntent=null;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
+   cupIntro.hide();cupHud.hide();clearTimeout(state.timer);raceStream.stop();state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.readyIntent=null;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
  }
  async function leave(){
    const hadSession=state.connected;endLocal();if(hadSession)try{await transport.request('leave')}catch{transport.close()}else transport.close()

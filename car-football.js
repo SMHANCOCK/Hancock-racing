@@ -1,3 +1,4 @@
+import {createCupHud} from './cup-hud.js?v=1';
 import {createCupEventIntro} from './cup-event-intro.js?v=1';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=3';
 import {newRankedRun,submitRankedScore} from './leaderboard-client.js?v=4';
@@ -16,7 +17,7 @@ import {createArena,drawScorerCar} from './car-football-render.js?v=22';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=11';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
-const cupIntro=createCupEventIntro(),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
+const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud')),cupEventsViewer=createCupEventsViewer();cupEventsViewer.bind($('footballCupViewEvents'));
 const nameStore='hancock-racer-name',nameBackup='hancock-racer-name-backup',carStore='hancock-football-car';
 function read(k,def=''){try{return localStorage.getItem(k)||def}catch{return def}}
 function save(k,v){try{localStorage.setItem(k,v)}catch{}}
@@ -34,7 +35,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19119';
+const mainVersion='19120';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -227,7 +228,7 @@ function switchScreen(next){
  if(next!=='lobby')cupEventsViewer.close();
  if(screen!==next){closeGarage(false,false);clearInput();phaseKey='';screen=next}
  show('menu',next==='menu');show('lobby',next==='lobby');show('hud',next==='match'||next==='results');show('result',next==='results');
- if(next!=='match'){cupIntro.hide();show('announcement',false);show('ballArrow',false)}
+ if(next!=='match'){cupIntro.hide();cupHud.hide();show('announcement',false);show('ballArrow',false)}
  if(next==='menu'||next==='lobby'){cachedReplay=null;goalCardKey='';setReplayUI(false);arena.clear();goalEvent=null;resultShown=false;latest=null;older=null;smoother.clear();soloPrevious=null;paused=false;exitOpen=false;show('exitDialog',false)}
  syncOrientation();
  if(next!=='match'){resetFootballMenuScroll(true);scheduleFootballMenuCenter()}
@@ -427,6 +428,7 @@ function accept(s){
   if(oldRound!==s.round||screen==='lobby'||screen==='menu'){
    arena.clear();cachedReplay=null;goalCardKey='';setReplayUI(false);latest=older=null;smoother.clear();resultShown=false;goalEvent=null;goalFlashUntil=0;cameraMode=DEFAULT_CAMERA;syncCamButton();switchScreen('match');
   }
+  cupHud.update(s,screen==='match');
   if(s.match&&(!latest||s.match.tick>=latest.tick)){
    if(s.match.replay?.tick===s.match.goal?.tick&&s.match.replay?.frames?.length)cachedReplay=s.match.replay;
    if(!latest||s.match.tick>latest.tick||s.match.phase!==latest.phase){older=latest;latest=s.match;lastReceiveAt=performance.now();smoother.push(latest,lastReceiveAt)}
