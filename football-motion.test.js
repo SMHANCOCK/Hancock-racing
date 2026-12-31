@@ -173,3 +173,10 @@ test('phone display pause with live incoming snapshots resumes immediately witho
  }
  assert.equal(b.recoveries,1);
 });
+
+test('trial retains ordinary adaptive buffering during repeated 390ms network bursts',()=>{
+ const a=new SnapshotInterpolator(),b=new SnapshotInterpolator({boundedPlayback:true});const jitter=[40,45,40,50,45,40,390,42,45,40,48,43,40,42,40,45,40,40];
+ const packets=[];let last=0,i=0;for(let t=0;t<30000;t+=85){last=Math.max(last,t+jitter[packets.length%jitter.length]);packets.push({at:last,state:state(Math.round(t*.06))})}
+ for(let now=0;now<29500;now+=1000/60){while(packets[i]?.at<=now){const p=packets[i++];a.push(p.state,p.at);b.push(p.state,p.at)}assert.deepEqual(a.sample(now),b.sample(now))}
+ assert.equal(b.recoveries,0);
+});

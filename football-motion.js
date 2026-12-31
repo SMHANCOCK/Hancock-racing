@@ -87,7 +87,7 @@ export class SnapshotInterpolator{
    // leave the old playout cursor seconds behind even after ping recovers.
    // Do not spend tens of seconds catching up at 1.16x. Re-anchor once to
    // the recent authoritative clock, retaining normal interpolation reserve.
-   if(backlog>Math.max(21,this.delay+9)){
+   if(backlog>Math.max(30,this.delay+12)){
     const ms=1000/60,recent=list.slice(-8),offsets=this.observed.slice(-8).sort((a,b)=>a-b);
     const spacings=recent.slice(1).map((s,i)=>s.tick-recent[i].tick).sort((a,b)=>a-b);
     const gap=clamp(spacings[Math.floor(spacings.length/2)]||this.gap,1,9);
