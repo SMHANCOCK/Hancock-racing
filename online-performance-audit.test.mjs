@@ -64,3 +64,28 @@ test('motorway cadence remains 85ms; real >120ms rendering stalls can now lower 
  assert.ok(q.ratio<1.15&&q.ratio>=.8);const low=q.ratio;
  for(let i=0;i<50;i++)q.update(1,true);assert.equal(q.ratio,low,'hidden/background gap ignored');
 });
+
+test('opted-in four-player football play snapshots trim physics-only fields; old clients and results retain full fields',()=>{
+ const players=Array.from({length:4},(_,i)=>({id:'p'+i,name:'Player '+i,car:'fiesta',team:i%2?'blue':'red'}));
+ const m=createMatch(players,{teamSize:2});while(m.phase!=='play')stepMatch(m);
+ const full=matchSnapshot(m),lean=matchSnapshot(m,null,{compact:true});
+ const keys=['id','name','team','color','number','car','captain','bot','x','z','vx','vz','yaw','skid','drifting','boost','charge','overheat','goals','touches'];
+ for(let i=0;i<4;i++){for(const k of keys)assert.equal(lean.cars[i][k],full.cars[i][k],k);assert.equal(lean.cars[i].liftWindow,undefined);assert.ok('liftWindow' in full.cars[i]);}
+ assert.deepEqual(lean.ball,full.ball);assert.deepEqual(lean.ballHits,full.ballHits);
+ const before=JSON.stringify(full).length,after=JSON.stringify(lean).length;
+ assert.ok(after<before*.85);console.log('Four-car football match snapshot bytes',before,'→',after,'(',Math.round(100*(1-after/before))+'% smaller)');
+ m.phase='finished';assert.deepEqual(matchSnapshot(m,null,{compact:true}),matchSnapshot(m));
+});
+
+test('four-player live race snapshots omit idle capabilities only, retaining poses, loadout, roster version and all result fields',async()=>{
+ const {compactLiveRaceSnapshot}=await import('./online-relay/worker.js');let now=1000;
+ const room=new Room('PACKETS',()=>now,{mode:'online',track:'sunset',laps:1,maxPlayers:4});
+ for(let i=0;i<4;i++){room.register('p'+i,{name:'Racer '+i,car:'mini',color:'#ffffff',rosterVersion:9,circuitContactVersion:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,footballHandoff:1,footballTeamColourVersion:2,tournamentProtocol:1},i===0);room.act('p'+i,'ready',{ready:true,track:'sunset',laps:1})}
+ const r=room.act('p0','start');now=r.startAt+1000;
+ for(let i=0;i<4;i++)room.act('p'+i,'poll',{round:r.round,state:{x:i*20,y:0,z:40,yaw:0,roll:0,progress:.01,finished:false,vx:0,vz:10,circuitContactAck:0}});
+ const full=room.snapshot('p0'),small=compactLiveRaceSnapshot(full);
+ for(let i=0;i<4;i++){const a=full.players[i],b=small.players[i];for(const k of ['id','name','car','color','skin','paintFinish','rosterVersion','slot','finish','finishPlace','bestLap','disconnected','registered','resultsViewed','state'])assert.deepEqual(b[k],a[k],k);assert.equal(b.motorwayProtocol,undefined);assert.equal(b.circuitContactVersion,undefined);}
+ assert.deepEqual(small.circuitContactEvents,full.circuitContactEvents);assert.equal(small.circuitContacts,true);
+ const before=JSON.stringify(full).length,after=JSON.stringify(small).length;console.log('Four-player active circuit snapshot bytes',before,'→',after,'(',Math.round(100*(1-after/before))+'% smaller)');assert.ok(after<before*.8);
+ assert.equal(compactLiveRaceSnapshot({...full,returnAt:1234}).players[0].motorwayProtocol,2);assert.equal(compactLiveRaceSnapshot({...full,phase:'lobby'}).players[0].motorwayProtocol,2);
+});

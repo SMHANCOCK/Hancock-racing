@@ -1,10 +1,11 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=32';
-import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=16';
+import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=17';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=2';
 import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
-import {snowHitParticles,createSnowHitTexture,SNOW_HIT_PARTICLES,SNOW_HIT_MAX} from './football-snow-hit.js?v=1';
+import {createFootballHitCloud} from './football-hit-instanced.js?v=1';
+import {snowHitParticles,createSnowHitTexture} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
 const TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -226,17 +227,8 @@ export function createArena(container){
  for(const fx of [boostFX,snowFX]){fx.count=0;fx.frustumCulled=false;fx.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(fx)}
  const hitTexture=new THREE.CanvasTexture(createSnowHitTexture());
  hitTexture.colorSpace=THREE.SRGBColorSpace;
- const hitPool=Array.from({length:SNOW_HIT_PARTICLES*SNOW_HIT_MAX},()=>{
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:hitTexture,transparent:true,depthWrite:false,toneMapped:false}));
-  sprite.visible=false;scene.add(sprite);return sprite;
- });
- function drawBallHits(state,mode){
-  let used=0;
-  snowHitParticles(state,mode,(x,y,z,size,opacity)=>{
-   const p=hitPool[used++];p.visible=true;p.position.set(x,y,z);p.scale.set(size,size,1);p.material.opacity=opacity;
-  });
-  for(let i=used;i<hitPool.length;i++)hitPool[i].visible=false;
- }
+ const hitCloud=createFootballHitCloud(THREE,scene,hitTexture);
+ function drawBallHits(state,mode){hitCloud.draw(state,mode,camera)}
  function effects(state){
   let nb=0,ns=0;const tick=state.tick||0;
   for(const c of state.cars){
@@ -256,7 +248,7 @@ export function createArena(container){
 
  function disposeCar(c){disposeNameTag(c.nameTag);scene.remove(c.group,c.shadow,c.marker);c.group.traverse(x=>{if(x.isMesh){x.geometry.dispose();x.material.dispose()}});c.shadow.geometry.dispose();c.marker.geometry.dispose();c.marker.material.dispose()}
  function sync(state,you){
-  const ids=new Set(state.cars.map(c=>c.id));for(const [id,c] of cars)if(!ids.has(id)){disposeCar(c);cars.delete(id)}
+  for(const [id,c] of cars)if(!state.cars.some(p=>p.id===id)){disposeCar(c);cars.delete(id)}
   for(const c of state.cars){
    const color=validTeamPaint(c.color,teamColour(c.team,state.teamColours)),number=footballNumber(c.number,c.captain?1:2),key=c.car+'|'+c.team+'|'+color+'|'+number,name=nameTagText(c.name);let old=cars.get(c.id);
    if(old?.key===key){if(old.name!==name){disposeNameTag(old.nameTag);old.nameTag=createNameTag(name);old.group.add(old.nameTag);old.name=name}continue}if(old)disposeCar(old);
@@ -284,7 +276,7 @@ export function createArena(container){
   sync(state,you);
   const wheelReset=(state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'||mode!==previousMode;
   if((state.phase==='countdown'&&previousPhase!=='countdown')||state.tick<prevTick&&mode!=='replay'){trackCount=0;trackIndex=0;tracks.count=0;wheelPos.clear();initialized=false}prevTick=state.tick;previousPhase=state.phase;
-  updateNets(state.ball);effects(state);drawBallHits(state,mode);
+  updateNets(state.ball);effects(state);
   ballGroup.position.set(state.ball.x,R,state.ball.z);ballGroup.rotation.set(state.ball.rollX||0,0,state.ball.rollZ||0);bshadow.position.set(state.ball.x,.038,state.ball.z);
   const showNames=footballNameTagsVisible(state,mode);
   for(const c of state.cars){const v=cars.get(c.id);v.nameTag.visible=showNames&&c.id!==you;v.group.position.set(c.x,.05,c.z);v.group.rotation.y=c.yaw;if(wheelReset)resetVehicleWheels(v.group);wheelOptions.speed=state.phase==='countdown'?0:(c.vx||0)*Math.sin(c.yaw)+(c.vz||0)*Math.cos(c.yaw);wheelOptions.steer=state.phase==='countdown'?0:null;updateVehicleWheels(v.group,dt,wheelOptions);v.shadow.position.set(c.x,.04,c.z);v.shadow.rotation.z=-c.yaw;v.marker.position.set(c.x,.057,c.z);v.marker.visible=c.id===you&&mode!=='replay'}
@@ -321,7 +313,7 @@ export function createArena(container){
    else{camera.position.lerp(camTmp,1-Math.exp(-dt*13));look.lerp(lookTmp,1-Math.exp(-dt*14))}
    previousMode=mode;camera.lookAt(look);
   }
-  renderer.render(scene,camera);
+  drawBallHits(state,mode);renderer.render(scene,camera);
  }
  // Same mesh and warm studio lighting used by the circuit garage. Render
  // to the existing WebGL context, copy to the preview, then draw the arena.

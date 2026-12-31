@@ -58,6 +58,16 @@ function location(o,base,t,dual){
  }
  return {id,s,x,yaw,indicator,speed,kind:'normal'};
 }
+// The seed and roster determine static traffic specs, never simulation time.
+// Keep a short bounded cache across the physics/AI samples of a room.
+let specCacheSeed,specCacheTiguan,specCacheMidget;
+const trafficSpecs=new Map();
+function cachedSpec(seed,n,j,dual,tiguanTraffic,midgetTraffic){
+ if(seed!==specCacheSeed||tiguanTraffic!==specCacheTiguan||midgetTraffic!==specCacheMidget){trafficSpecs.clear();specCacheSeed=seed;specCacheTiguan=tiguanTraffic;specCacheMidget=midgetTraffic}
+ const key=n*2+j;let row=trafficSpecs.get(key);
+ if(!row){row=spec(seed,n,j,dual,tiguanTraffic,midgetTraffic);if(trafficSpecs.size>=192)trafficSpecs.delete(trafficSpecs.keys().next().value);trafficSpecs.set(key,row)}
+ return row;
+}
 export function sampleSharedTraffic(seed,t,around,back=95,ahead=470,tiguanTraffic=false,midgetTraffic=false){
  t=Math.max(0,t);const first=Math.floor((around-back-90-FLOW*t)/SPACING)-1,last=Math.ceil((around+ahead-60-FLOW*t)/SPACING)+1,rows=[];
  const include=row=>{if(row.s>=around-back&&row.s<=around+ahead)rows.push(row)};
@@ -65,7 +75,7 @@ export function sampleSharedTraffic(seed,t,around,back=95,ahead=470,tiguanTraffi
   if(n===-1||n===-2)continue; // safe start grid; never spawn traffic on top of racers
   const base=77+n*SPACING+FLOW*t,dual=random(seed,n,21)<(n>35?.60:n>10?.43:.28);
   for(let j=0;j<(dual?2:1);j++){
-   const o=spec(seed,n,j,dual,tiguanTraffic,midgetTraffic),pos=location(o,base,t,dual);if(!pos||pos.s<-30)continue;
+   const o=cachedSpec(seed,n,j,dual,tiguanTraffic,midgetTraffic),pos=location(o,base,t,dual);if(!pos||pos.s<-30)continue;
    include({...o,...pos,stationary:false});
   }
  }

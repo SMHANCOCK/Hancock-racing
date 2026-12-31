@@ -53,3 +53,12 @@ test('snapshots apply only the local acknowledged effect once, discard stale hit
  assert.equal(currentCircuitPose({x:0,z:0,circuitAt:1000,vx:0,vz:50},1100).z,5);
  assert.equal(currentCircuitPose({x:0,z:0,circuitAt:1000,vx:0,vz:50},1500),null);
 });
+test('broadphase safely retains crossing contacts, rejects far cars and preserves render correction',()=>{
+ const a=body('a',0,0),b=body('b',500,900);
+ assert.equal(circuitOverlap(a,b),null);
+ assert.equal(sweptCircuitContact(a,b,body('a',5,2),body('b',499,898)),null);
+ assert.equal(separateCircuitRender(a,b,{a,b}),b);
+ const c=body('a',-8,0,{yaw:Math.PI/2}),d=body('b',8,0,{yaw:-Math.PI/2});
+ const hit=sweptCircuitContact(c,d,{...c,x:8},{...d,x:-8});
+ assert.ok(hit&&hit.nx>0&&hit.at>0&&hit.at<1);
+});

@@ -173,3 +173,24 @@ test('four current circuit clients may celebrate as long as needed before Cup st
   s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.track,'london');assert.ok(s.players.every(p=>!p.ready&&!p.resultsViewed));assert.deepEqual(standings(s),points);
  }finally{h.cleanup()}
 });
+
+test('crowded active Cup polls omit repeated history only for opted-in clients; final authoritative standings remain complete',async()=>{
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make()),[host,...guests]=clients;
+  const initial=await host.request('host',profile('QA Host',{track:'sunset',laps:1,tournamentEvents:['sunset','london','cliff','motorway','football']}));
+  for(const [i,x] of guests.entries())await x.request('join',profile('QA '+i,{code:initial.code}));
+  const start=await readyStart(clients,'sunset',3),server=h.rooms.get(initial.code),cup=server.tournament;
+  // Deterministic fixture for the fifth round's worst-case history size,
+  // without finishing/uploading any actual player scores.
+  cup.index=4;cup.results=Array.from({length:4},(_,i)=>({index:i,track:cup.events[i].track,placements:start.players.map((p,j)=>({id:p.id,rank:j+1,points:[10,6,3,1][j],finish:100000+j*1000}))}));
+  const legacy=await host.request('poll',{round:start.round}),lean=await host.request('poll',{round:start.round,compactCup:1});
+  assert.equal(legacy.tournament.results.length,4);assert.ok(legacy.tournament.standings.length===4);assert.equal(lean.tournament.results,undefined);assert.equal(lean.tournament.standings,undefined);
+  assert.deepEqual(lean.tournament.events,legacy.tournament.events);assert.equal(lean.tournament.index,4);assert.equal(lean.tournament.completed,4);assert.equal(lean.players.length,4);
+  const before=JSON.stringify(legacy).length,after=JSON.stringify(lean).length;
+  assert.ok(after<before*.75);console.log('Crowded late-Cup snapshot bytes',before,'→',after,'(',Math.round(100*(1-after/before))+'% smaller)');
+  const room=server.room;room.clock=()=>start.startAt+110000;
+  for(const x of clients)await x.request('poll',{round:start.round,compactCup:1,state:{x:0,y:0,z:0,yaw:0,roll:0,progress:start.laps,finished:true}});
+  const done=await host.request('poll',{round:start.round,compactCup:1});
+  assert.equal(done.tournament.phase,'complete');assert.equal(done.tournament.results.length,5);assert.equal(done.tournament.standings.length,4);assert.ok(done.tournament.winners.length>0);
+ }finally{h.cleanup()}
+});

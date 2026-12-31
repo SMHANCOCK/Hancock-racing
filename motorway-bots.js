@@ -1,6 +1,6 @@
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
-import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=11';
+import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=12';
 import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=3';
 const LANE=3.55, LANES=[-LANE,0,LANE], ROAD=LANE*1.5;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;

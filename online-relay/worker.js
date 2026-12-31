@@ -13,6 +13,14 @@ const HOST_ACTIONS=new Set(['config','start','reset','return-lobby','tournament-
 const roomCode=path=>{const m=/^\/v1\/rooms\/([A-Z0-9]{8})$/.exec(path);return m&&normalizeOnlineCode(m[1])};
 const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'no-store','access-control-allow-origin':ORIGIN,'x-content-type-options':'nosniff'}});
 const closeSocket=(ws,code=1000,reason='Room closed')=>{try{ws.close(code,reason)}catch{}};
+// New clients can omit redundant per-driver capability flags in live racing
+// packets. Keep identity, paint, rosterVersion (traffic selection), rank,
+// contact acknowledgments and the complete authoritative pose unchanged.
+export function compactLiveRaceSnapshot(result){
+ if(result?.phase!=='race'||result.returnAt||!Array.isArray(result.players))return result;
+ const players=result.players.map(({motorwayProtocol,motorwayBonusVersion,motorwayDraftVersion,motorwayContactVersion,motorwayCatchupVersion,circuitContactVersion,footballHandoff,footballTeamColourVersion,tournamentProtocol,...live})=>live);
+ return {...result,players};
+}
 function send(ws,message){try{ws.send(JSON.stringify(message));return true}catch{return false}}
 function err(message,type){const e=Error(message);e.type=type;return e}
 
@@ -34,7 +42,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,footballFlickTurnVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:9,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:2,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -63,7 +71,7 @@ export class FamilyRoom {
  }
  // Tournament transitions are isolated at the relay boundary so the
  // regular racing and football simulations, sockets and finish rules stay unchanged.
- tournamentSnapshot(result){
+ tournamentSnapshot(result,{compactCup=false}={}){
   if(this.tournament&&this.room&&result?.players)this.tournament.record(this.room);
   this.persistCompletedResults();
   if(result?.players){
@@ -71,7 +79,7 @@ export class FamilyRoom {
    const notices=me?.accountId?this.accountNotices.get(me.accountId):null;
    if(notices?.size)result={...result,accountUnlocks:[...notices]};
    if(this.tournament){
-    const tournament=this.tournament.snapshot(this.room),reward=this.cupRewards.get(this.tournament)?.get(result.you);
+    const tournament=this.tournament.snapshot(this.room,{compact:compactCup&&['race','match'].includes(result.phase)}),reward=this.cupRewards.get(this.tournament)?.get(result.you);
     if(reward)tournament.reward=reward;
     return {...result,tournament};
    }
@@ -261,7 +269,8 @@ export class FamilyRoom {
      }
     }
    }
-   result=this.tournamentSnapshot(result);
+   result=this.tournamentSnapshot(result,{compactCup:msg.action==='poll'&&msg.data.compactCup===1});
+   if(msg.action==='poll'&&msg.data.compactRace===1)result=compactLiveRaceSnapshot(result);
    if(!send(ws,{id:msg.id,result})){this.drop(ws);return}
    if(msg.action==='leave'){
     if(c.key===this.room?.host){this.finish('Host left the room.');return}

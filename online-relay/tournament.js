@@ -89,7 +89,11 @@ export class TournamentSeries{
   for(const p of sorted){if(p.withdrawn){p.rank=null;continue}place++;if(p.points!==prev){rank=place;prev=p.points}p.rank=rank}
   return sorted;
  }
- snapshot(room){
+ snapshot(room,{compact=false}={}){
+  // During a live event the HUD needs the event index and schedule, not
+  // the already-scored placements and previous-round cars on every poll.
+  // Full authoritative standings/history are still sent in lobbies/results.
+  if(compact&&this.phase==='event')return {protocol:TOURNAMENT_PROTOCOL,phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished:false,standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason};
   const standings=this.standings(room),finished=this.phase==='complete';
   return {protocol:TOURNAMENT_PROTOCOL,phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
  }

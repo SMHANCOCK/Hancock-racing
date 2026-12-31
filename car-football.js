@@ -8,13 +8,13 @@ import {renderTournamentStandings,setCupBadge,cupEventLabel,createCupResultsView
 import {VEHICLE_ROSTER,vehicleInfo} from './vehicle-roster.js?v=32';
 import {canSelectVehicle,selectableVehicleId,revealVehicleTile} from './secret-vehicle.js?v=6';
 import {createSocketTransport,ONLINE_SOCKET_ENDPOINT} from './online-socket.js?football=1';
-import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=16';
+import {createMatch,makeTeams,stepMatch,setInput,matchSnapshot,neutral,STEP,FIELD,FOOTBALL_PROTOCOL,FOOTBALL_CARS,FOOTBALL_DRIVE,FOOTBALL_TEAM_PALETTE,normaliseTeamColours,teamColour,GOAL_REPLAY_SECONDS,sampleGoalReplay} from './online-relay/football-engine.js?v=17';
 import {captureMatchPose,interpolateMatchPose,SnapshotInterpolator} from './football-motion.js?v=4';
 import {multiplayerCadence} from './online-motion.js?v=4';
 import {createPerfMeter} from './performance-tools.js?v=1';
 import {readPad} from './game-input.js';
 import {DEFAULT_CAMERA,nextCamera,cameraLabel} from './football-view.js?v=3';
-import {createArena,drawScorerCar} from './car-football-render.js?v=26';
+import {createArena,drawScorerCar} from './car-football-render.js?v=27';
 import {brandLogos,brandInfo} from './football-garage-badges.js?v=4';
 import {ownsCupSkin,ownedSkin,ownedLivery,accountGarage,garagePreference,watchCupAccount,saveCupGarage,installCupSkinControl} from './cup-livery-ui.js?v=13';
 const $=id=>document.getElementById(id),show=(id,value)=>{const el=$(id),hidden=!value;if(el.hidden!==hidden)el.hidden=hidden};
@@ -36,7 +36,7 @@ const entryParams=new URLSearchParams(location.search);
 const integratedEntry=entryParams.get('integrated')==='1';
 const offlineEntry=!integratedEntry&&entryParams.get('offline')==='1';
 const offlineResultsMs=10000;let offlineReturnAt=0;
-const mainVersion='19130';
+const mainVersion='19131';
 let integrated=false,returnRequested=false,transitioning=false;
 function mainURL(track){
  const target=new URL('index.html',location.href);target.searchParams.set('embedded','1');target.searchParams.set('v',mainVersion);
@@ -683,7 +683,7 @@ function pollFootball(){
   const baseInterval=screen==='match'?pacing.interval:screen==='results'?200:330;
   const interval=integrated&&errorCount>0?Math.min(4000,Math.max(300,baseInterval)*2**Math.min(errorCount,5)):baseInterval;
   wait=Math.max(16,interval-(now-lastPoll));
-  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;request('poll',{round:room.round,replayTick:cachedReplay?.tick,input:screen==='match'?control():neutral()},true)}
+  if(now-lastPoll>=interval&&pending<(screen==='match'?pacing.maxInFlight:1)){lastPoll=now;wait=interval;request('poll',{round:room.round,replayTick:cachedReplay?.tick,...(screen==='match'?{compactCup:1,compactFootball:1}:{}),input:screen==='match'?control():neutral()},true)}
  }
 
  footballPollTimer=setTimeout(pollFootball,wait);

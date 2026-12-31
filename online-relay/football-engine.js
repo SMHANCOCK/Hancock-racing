@@ -422,9 +422,9 @@ export function stepMatch(s,dt=STEP){
  }
  recordReplayFrame(s);advanceClock(s,dt);return s;
 }
-export function matchSnapshot(s,knownReplayTick=null){
+export function matchSnapshot(s,knownReplayTick=null,{compact=false}={}){
  return {teamColours:{...s.teamColours},phase:s.phase,phaseTime:rounded(s.phaseTime),remaining:rounded(s.remaining),duration:s.duration,overtime:s.overtime,tick:s.tick,
   score:{...s.score},winner:s.winner,goal:s.goal&&{...s.goal},replay:s.phase==='goal'&&s.replay&&knownReplayTick!==s.replay.tick?s.replay:undefined,ball:wirePose(s.ball),
   ballHits:s.ballHits.filter(h=>s.tick-h[0]<=BALL_HIT_LIVE_TICKS).slice(-8),
-  cars:s.cars.map(({input,hl,hw,...c})=>wirePose(c)),lastTouch:s.lastTouch&&{...s.lastTouch}};
+  cars:s.cars.map(({input,hl,hw,...c})=>{if(compact&&s.phase==='play'){const {driftDirection,driftHold,driftTwist,liftWindow,wasGas,...render}=c;return wirePose(render)}return wirePose(c)}),lastTouch:s.lastTouch&&{...s.lastTouch}};
 }

@@ -30,13 +30,18 @@ export function batchCircuitScenery(THREE,scene,meshes,{cellSize=72,minBatch=3}=
    base+=p.count;
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(position,3));geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));geometry.setIndex(new THREE.BufferAttribute(indices,1));geometry.computeBoundingBox();geometry.computeBoundingSphere();
-  const first=list[0],batch=new THREE.Mesh(geometry,first.material);batch.name='Static circuit scenery batch';batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;batch.layers.mask=first.layers.mask;batch.matrixAutoUpdate=false;batch.updateMatrix();
+  const first=list[0],batch=new THREE.Mesh(geometry,first.material);batch.name='Static circuit scenery batch';batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;batch.layers.mask=first.layers.mask;batch.matrixAutoUpdate=false;batch.updateMatrix();batch.updateMatrixWorld(true);batch.matrixWorldAutoUpdate=false;
   for(const object of list)scene.remove(object);scene.add(batch);
   stats.removed+=list.length;stats.batches++;stats.triangles+=indexCount/3;
  }
  for(const group of groups.values()){
   // Spatial batching keeps off-camera chunks culled and avoids huge combined buffers.
   let chunk=[],count=0;for(const m of group){const n=m.geometry.attributes.position.count;if(count+n>60000&&chunk.length){build(chunk);chunk=[];count=0}chunk.push(m);count+=n}build(chunk);
+ }
+ // Unbatched entries also represent frozen scenery. Bake their world
+ // matrices once; camera, vehicles and animated props are not registered.
+ for(const m of meshes)if(m.parent===scene){
+  m.updateMatrixWorld(true);m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;
  }
  return stats;
 }

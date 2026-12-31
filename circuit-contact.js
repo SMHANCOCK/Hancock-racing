@@ -3,13 +3,15 @@
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export const CIRCUIT_DIMS=Object.freeze({original:[2.71,3.58],mx5:[1.666,3.599],mini:[1.393,2.857],clio:[1.598,3.389],zx:[1.63,3.712],sport:[1.905,4.36],mr2:[1.695,3.778],estate:[1.905,4.405],fiesta:[1.705,3.635],focus:[1.841,3.951],p406:[1.752,4.208],synergy:[1.764,4.05],galaxy:[1.905,4.372],tiguan:[1.848,4.027],midget:[1.339,3.135],aygo:[1.641,3.124],impreza:[1.707,3.960],a1:[1.712,3.637]});
 export const circuitDims=car=>CIRCUIT_DIMS[car]||CIRCUIT_DIMS.mx5;
+const radii=Object.fromEntries(Object.entries(CIRCUIT_DIMS).map(([car,[w,l]])=>[car,Math.hypot(w,l)/2]));
+const contactRadius=(a,b)=>(radii[a.car]||radii.mx5)+(radii[b.car]||radii.mx5)+.05;
 const axis=yaw=>({x:Math.sin(yaw),z:Math.cos(yaw)});
 const dot=(a,b)=>a.x*b.x+a.z*b.z;
 const right=f=>({x:f.z,z:-f.x});
 const delta=(a,b)=>({x:b.x-a.x,z:b.z-a.z});
 function rectangle(p){
  const [width,length]=circuitDims(p.car),f=axis(p.yaw||0),r=right(f);
- return {f,r,width,length,rad:Math.hypot(width,length)/2};
+ return {f,r,width,length};
 }
 const radius=(box,n)=>(Math.abs(dot(box.f,n))*box.length+Math.abs(dot(box.r,n))*box.width)/2;
 const live=p=>p&&!p.ghost&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.yaw)&&Math.abs(p.y||0)<1.2;
@@ -19,8 +21,11 @@ function contactAxes(a,b){
 }
 export function circuitOverlap(a,b){
  if(!live(a)||!live(b)||Math.abs((a.y||0)-(b.y||0))>1.1)return null;
- const {A,B,axes}=contactAxes(a,b),d=delta(a,b);
- if(Math.hypot(d.x,d.z)>A.rad+B.rad+.05)return null;
+ // Broad phase before constructing any rotated axes; the same enclosing
+ // circle as before, with a squared-distance comparison.
+ const dx=b.x-a.x,dz=b.z-a.z,r=contactRadius(a,b);
+ if(dx*dx+dz*dz>r*r)return null;
+ const {A,B,axes}=contactAxes(a,b),d={x:dx,z:dz};
  let best=null;
  for(const n of axes){
   const dN=dot(d,n),depth=radius(A,n)+radius(B,n)-Math.abs(dN);
@@ -32,9 +37,15 @@ export function circuitOverlap(a,b){
 // Swept separating axes over one bounded interval. Prefer the first entry
 // normal over a final overlap's opposite side after a fast head-on approach.
 export function sweptCircuitContact(oldA,oldB,a,b){
- if(!live(oldA)||!live(oldB)||!live(a)||!live(b)||circuitOverlap(oldA,oldB))return null;
+ if(!live(oldA)||!live(oldB)||!live(a)||!live(b))return null;
  if(Math.abs((a.y||0)-(b.y||0))>1.1)return null;
- const {A,B,axes}=contactAxes(a,b),old=delta(oldA,oldB),end=delta(a,b),move=delta(old,end);
+ // Relative motion traces a line: if both endpoints are outside the same
+ // side of the enclosing circle's AABB, contact is impossible throughout.
+ // This also keeps fast crossings and shunts in the exact existing SAT path.
+ const ox=oldB.x-oldA.x,oz=oldB.z-oldA.z,ex=b.x-a.x,ez=b.z-a.z,r=contactRadius(a,b);
+ if(Math.min(ox,ex)>r||Math.max(ox,ex)<-r||Math.min(oz,ez)>r||Math.max(oz,ez)<-r)return null;
+ if(circuitOverlap(oldA,oldB))return null;
+ const {A,B,axes}=contactAxes(a,b),old={x:ox,z:oz},end={x:ex,z:ez},move=delta(old,end);
  let enter=0,leave=1,normal=null;
  for(const n of axes){
   const limit=radius(A,n)+radius(B,n),o=dot(old,n),v=dot(move,n);

@@ -59,13 +59,13 @@ export class FootballRoom {
   if(!this.teamColourSelection()||!this.countryTeamKits()&&Object.values(this.teamColours).some(c=>['england','argentina'].includes(c)))this.teamColours={red:'red',blue:'blue'};
   if(host)this.host=key;this.captains();this.resetReady();return this.snapshot(key);
  }
- snapshot(key,knownReplayTick=null){
+ snapshot(key,knownReplayTick=null,compact=false){
   const me=this.players.get(key);if(!me)throw Error('Your football session ended.');
   const numbers=new Map(['red','blue'].flatMap(team=>[...numberTeam(this.members(team))]));
   return {teamColours:{...this.teamColours},teamColourSelection:this.teamColourSelection(),countryTeamKits:this.countryTeamKits(),footballProtocol:FOOTBALL_PROTOCOL,mode:'football',...(this.integrated?{integrated:true,track:'football'}:{}),phase:this.phase,code:this.code,host:key===this.host,you:me.id,round:this.round,
    teamSize:this.teamSize,duration:this.duration,serverTime:this.clock(),returnAt:this.returnAt,
    players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,rosterVersion:p.rosterVersion??0,skin:p.skin||'',registered:!!p.accountId,team:p.team,color:teamColour(p.team,this.teamColours),number:this.match?.cars.find(c=>c.id===p.id)?.number??numbers.get(p.id)??null,captain:p.captain,ready:p.ready,host:k===this.host,disconnected:p.disconnected})),
-   match:this.match?matchSnapshot(this.match,knownReplayTick):null};
+   match:this.match?matchSnapshot(this.match,knownReplayTick,{compact}):null};
  }
  toLobby(){
   this.phase='lobby';this.match=null;this.returnAt=0;this.acc=0;
@@ -101,7 +101,7 @@ export class FootballRoom {
     if(p.replayRound===this.round&&p.replaySentTick===replay.tick&&now-p.replaySentAt<350)known=replay.tick;
     else {p.replayRound=this.round;p.replaySentTick=replay.tick;p.replaySentAt=now;}
    }
-   return this.snapshot(key,known);
+   return this.snapshot(key,known,d.compactFootball===1&&this.phase==='match');
   }
   if(action==='continue'){
    if(this.integrated)throw Error('Rematch is disabled. Everyone returns to team selection automatically.');
