@@ -1,6 +1,6 @@
 import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {hasCosmeticUnlock} from './world-cup-local.js?v=3';
-import {accountToken,currentAccount} from './account-client.js?v=4';
+import {hasCosmeticUnlock} from './world-cup-local.js?v=4';
+import {accountToken,currentAccount} from './account-client.js?v=5';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
  {key:'sunset',name:'Sunset Raceway'},
@@ -19,6 +19,7 @@ export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'},
  {id:'football-25',name:'Football Team Kits',description:'Scored 25 online football goals',preview:'teamkits'},
  {id:'football-wins-5',name:'Toyota Aygo',description:'Won five online football matches',preview:'aygo',icon:'menu-assets/aygo-unlock.webp'},
+ {id:'motorway-overtakes-100',name:'Street Legend',description:'Nissan Skyline R34 GT-R · 100 overtakes in one Motorway Mayhem run',preview:'skyline',icon:'menu-assets/skyline-unlock.webp'},
  {id:'circuit-gp-wins-10',name:'Prancing Horse',description:'Ferrari F40 · Win ten circuit races online or offline Grand Prix',preview:'f40',icon:'menu-assets/f40-unlock.webp?v=2'},
  {id:'circuit-wins-10',name:'Legend',description:'Subaru Impreza WRC · Won ten online circuit races',preview:'impreza',icon:'menu-assets/impreza-unlock.webp'},
  {id:'mr-bean-mini',name:'You Slow!',description:'Mr Bean Mini · Finished last in five online circuit races',preview:'bean',icon:'menu-assets/mr-bean-mini-unlock.webp'},

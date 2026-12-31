@@ -4,13 +4,13 @@ import {createSocketTransport} from '../online-socket.js';
 const TOKEN='A'.repeat(43),ID='00000000-0000-4000-8000-000000000001';
 const profile={id:ID,username:'ChampionQA',unlocks:[],cupWins:0,garage:{}};
 function harness({initialUnlocks=[]}={}){
- const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set(),wins=new Set(),lasts=new Set();
+ const rooms=new Map(),grants=[],scores=[],achievements=[],completions=new Set(),wins=new Set(),lasts=new Set();let motorwayBestOvertakes=0;
  const binding=fn=>({idFromName:x=>x,get:()=>({fetch:async(request,init)=>{const r=typeof request==='string'?new Request(request,init):request;return fn(new URL(r.url).pathname,await r.json())}})});
  const env={ACCOUNTS:binding((path,d)=>{
   if(path==='/verify')return Response.json(d.token===TOKEN?{ok:true,profile:{...profile,unlocks:[...initialUnlocks]}}:{ok:false},{status:d.token===TOKEN?200:401});
   if(path==='/grant'){assert.equal(d.accountId,ID);grants.push(d.cupResultId);return Response.json({ok:true,profile:{...profile,unlocks:['sunset-cup'],cupWins:1}})}
   if(path==='/grant-achievement'){assert.equal(d.accountId,ID);assert.ok(['football-10','football-25','football-wins-5'].includes(d.achievementId));achievements.push(d.achievementId);return Response.json({ok:true,profile:{...profile,unlocks:[...achievements]}})}
-  if(path==='/record-race-completion'){assert.equal(d.accountId,ID);if(!completions.has(d.eventId)){assert.ok(!(d.wonCircuit&&d.lastCircuit));if(d.wonCircuit===true)wins.add(d.eventId);if(d.lastCircuit===true)lasts.add(d.eventId);completions.add(d.eventId)}return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,onlineCircuitWins:wins.size,circuitGpWins:wins.size,onlineCircuitLastPlaces:lasts.size,unlocks:[...(completions.size>=5?['metallic-paint']:[]),...(wins.size>=10?['circuit-wins-10','circuit-gp-wins-10']:[]),...(lasts.size>=5?['mr-bean-mini']:[])]}})}
+  if(path==='/record-race-completion'){assert.equal(d.accountId,ID);if(!completions.has(d.eventId)){assert.ok(!(d.wonCircuit&&d.lastCircuit));if(d.wonCircuit===true)wins.add(d.eventId);if(d.lastCircuit===true)lasts.add(d.eventId);if(Number.isSafeInteger(d.motorwayOvertakes))motorwayBestOvertakes=Math.max(motorwayBestOvertakes,d.motorwayOvertakes);completions.add(d.eventId)}return Response.json({ok:true,profile:{...profile,onlineRacesCompleted:completions.size,onlineCircuitWins:wins.size,circuitGpWins:wins.size,onlineCircuitLastPlaces:lasts.size,motorwayBestOvertakes,unlocks:[...(completions.size>=5?['metallic-paint']:[]),...(wins.size>=10?['circuit-wins-10','circuit-gp-wins-10']:[]),...(lasts.size>=5?['mr-bean-mini']:[]),...(motorwayBestOvertakes>=100?['motorway-overtakes-100']:[])]}})}
   throw Error(path)
  }),LEADERBOARDS:binding((path,d)=>{assert.equal(path,'/record');scores.push(d);return Response.json({ok:true,recorded:d.entries.length,achievementCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=10)?[ID]:[],teamKitCandidates:d.entries.some(e=>e.category==='football_online_goals'&&e.value>=25)?[ID]:[],aygoCandidates:d.entries.some(e=>e.category==='football_online_wins')&&scores.flatMap(x=>x.entries).filter(e=>e.category==='football_online_wins').length>=5?[ID]:[]})})};
  class Socket{
@@ -155,5 +155,43 @@ test('Ferrari F40 entitlement survives real online handshakes, rejects guest cla
   await assert.rejects(a.request('start'),/latest game link.*Ferrari F40/);
   await b.request('leave');await q.request('join',{...basic,code:host.code,rosterVersion:10,name:'Updated',car:'f40'});
   for(const c of [a,q])await c.request('ready',{ready:true,track:'sunset',laps:1});const started=await a.request('start');assert.equal(started.phase,'race');assert.equal(started.players.find(p=>p.id===started.you).car,'f40');assert.ok(started.players.every(p=>p.rosterVersion===10));
+ }finally{h.cleanup()}
+});
+
+test('online Skyline award uses relay raw passedCars, not first-place multiplier or cumulative count; private progress and unlock',async()=>{
+ const h=harness();try{
+  const a=h.make(),b=h.make(),data={...basic,track:'motorway',motorwayProtocol:2,motorwayBonusVersion:1,rosterVersion:11};
+  const host=await a.request('host',{...data,car:'skyline',accountToken:TOKEN});assert.equal(host.players[0].car,'mx5');
+  await b.request('join',{...data,code:host.code,name:'Guest',car:'skyline',motorwayBestOvertakes:999,unlocks:['motorway-overtakes-100']});
+  const server=h.rooms.get(host.code);
+  for(const [raw,expected] of [[67,false],[99,false],[100,true]]){
+   for(const c of server.sockets.values()){c.bucketAt=Date.now()-1100;c.count=0}
+   for(const c of [a,b])await c.request('ready',{ready:true,track:'motorway',laps:1});
+   const start=await a.request('start');let clock=start.startAt+180000;server.room.clock=()=>clock;
+   await b.request('poll',{round:start.round,state:{score:0,elapsed:180000,distance:100,offset:0,speed:45,steer:0,finished:false}});
+   const r=await a.request('poll',{round:start.round,state:{score:raw,elapsed:180000,distance:10000,offset:0,speed:60,steer:0,finished:true}});
+   const me=r.players.find(p=>p.id===r.you);assert.equal(me.state.passedCars,raw);assert.ok(me.state.score>=raw);
+   if(raw===67)assert.ok(me.state.score>=100,'weighted score crosses threshold before raw count');
+   await new Promise(r=>setTimeout(r,5));
+   const s=await a.request('poll');assert.equal(s.accountUnlocks?.includes('motorway-overtakes-100')||false,expected);assert.equal(s.accountMotorwayBestOvertakes,raw);
+   const guest=await b.request('poll',{round:start.round,state:{score:0,elapsed:180000,distance:0,offset:0,speed:0,steer:0,finished:true}});
+   assert.equal(guest.accountMotorwayBestOvertakes,undefined);assert.equal(guest.accountUnlocks,undefined);
+   server.room.advance(server.room.returnAt);
+  }
+  const load=await a.request('loadout',{car:'skyline',color:'#aebbc3'});assert.equal(load.players.find(p=>p.id===load.you).car,'skyline');
+  const no=await b.request('loadout',{car:'skyline',color:'#aebbc3'});assert.equal(no.players.find(p=>p.id===no.you).car,'mx5');
+ }finally{h.cleanup()}
+});
+
+test('Skyline entitled player cannot start until all clients understand roster 11',async()=>{
+ const h=harness({initialUnlocks:['motorway-overtakes-100']});try{
+  const a=h.make(),b=h.make(),q=h.make(),host=await a.request('host',{...basic,car:'skyline',rosterVersion:11,accountToken:TOKEN});
+  assert.equal(host.players[0].car,'skyline');assert.equal(host.players[0].rosterVersion,11);
+  await b.request('join',{...basic,code:host.code,rosterVersion:10,name:'Old guest'});
+  for(const c of [a,b])await c.request('ready',{ready:true,track:'sunset',laps:1});
+  await assert.rejects(a.request('start'),/latest game link.*Nissan Skyline/);
+  await b.request('leave');await q.request('join',{...basic,code:host.code,rosterVersion:11,name:'Updated'});
+  for(const c of [a,q])await c.request('ready',{ready:true,track:'sunset',laps:1});
+  const start=await a.request('start');assert.equal(start.phase,'race');assert.ok(start.players.every(p=>p.rosterVersion===11));
  }finally{h.cleanup()}
 });

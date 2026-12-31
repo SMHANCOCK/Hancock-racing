@@ -8,7 +8,7 @@ import {sampleSharedTraffic} from './motorway-shared.js';
 const t=vehicleInfo('tiguan');
 assert.equal(t.name,'Volkswagen Tiguan Mk1');
 assert.equal(t.color,'#bfc5c9');
-assert.equal(VEHICLE_ROSTER.length,19);
+assert.equal(VEHICLE_ROSTER.length,21);
 assert.equal(new Set(VEHICLE_ROSTER.map(v=>v.id)).size,VEHICLE_ROSTER.length);
 assert.ok(t.thumb.startsWith('data:image/svg+xml,'));
 const f=rawVehicleFaces(t.id),p=rawVehicleFaces(t.id,'#a51b25');
@@ -54,10 +54,10 @@ let tig=0,old=0;for(let seed=1;seed<20;seed++)for(let i=1;i<30;i++){
  tig+=b.filter(v=>v.modelId==='tiguan').length;old+=a.filter(v=>v.modelId==='tiguan').length;
 }
 assert.ok(tig>10);assert.equal(old,0);
-for(const page of ['index.html','motorway-mayhem.html']){const s=readFileSync(page,'utf8');assert.ok(s.includes("tiguan:['VOLKSWAGEN','TIGUAN MK1','volkswagen']"));assert.ok(s.includes('garage-volkswagen-badge.webp'));assert.ok(s.includes('vehicle-roster.js?v=36'));assert.match(s,/#garageBrandLogo\[data-brand=volkswagen\]\{[^}]*clip-path:circle\(47\.6%/)}
+for(const page of ['index.html','motorway-mayhem.html']){const s=readFileSync(page,'utf8');assert.ok(s.includes("tiguan:['VOLKSWAGEN','TIGUAN MK1','volkswagen']"));assert.ok(s.includes('garage-volkswagen-badge.webp'));assert.ok(s.includes('vehicle-roster.js?v=37'));assert.match(s,/#garageBrandLogo\[data-brand=volkswagen\]\{[^}]*clip-path:circle\(47\.6%/)}
 assert.ok(readFileSync('motorway-mayhem.html','utf8').match(/const garageRoadModels=\[[^\]]*'tiguan'/));
 assert.match(readFileSync('index.html','utf8'),/\.lanResultBrand\[alt=VOLKSWAGEN\]\{[^}]*clip-path:circle/);
-assert.ok(readFileSync('garage-client.js','utf8').includes('rosterVersion:10'));
+assert.ok(readFileSync('garage-client.js','utf8').includes('rosterVersion:11'));
 let r=new Online('ABCD2345',()=>1000,{track:'motorway',laps:1,mode:'online',maxPlayers:4});
 r.register('h',{name:'Host',car:'tiguan',color:t.color,motorwayProtocol:2,rosterVersion:7},true);
 r.register('g',{name:'Old client',car:'fiesta',color:'#c9ad16',motorwayProtocol:2});

@@ -64,7 +64,7 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   world.append(row);
  }
  try{
-  const [T,{createVehicleVisual,vehicleInfo},{addKartNumberTen,footballKitPaint,footballKitStyle,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BODY,addKartOnlineChampion},{addKartFootballKit},{configureMetallicMaterial}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),import('./vehicle-roster.js?v=36'),import('./champion-livery.js?v=5'),import('./football-team-livery.js?v=3'),import('./metallic-paint.js?v=4')]);if(closed||!visible()){dispose();return dispose}
+  const [T,{createVehicleVisual,vehicleInfo},{addKartNumberTen,footballKitPaint,footballKitStyle,ONLINE_CHAMPION_SKIN,ONLINE_CHAMPION_BODY,addKartOnlineChampion},{addKartFootballKit},{configureMetallicMaterial}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),import('./vehicle-roster.js?v=37'),import('./champion-livery.js?v=5'),import('./football-team-livery.js?v=3'),import('./metallic-paint.js?v=4')]);if(closed||!visible()){dispose();return dispose}
   renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.6,devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
   world.replaceChildren(renderer.domElement);scene=new T.Scene();scene.background=new T.Color('#e2ac83');scene.fog=new T.Fog('#dba381',65,120);
   const camera=new T.PerspectiveCamera(42,1,.1,360);

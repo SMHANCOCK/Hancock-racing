@@ -1,7 +1,7 @@
 // Shared arcade circuit contact: oriented mesh-sized rectangles, continuous
 // entry tests, and bounded impulses. All units are the existing world units.
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
-export const CIRCUIT_DIMS=Object.freeze({original:[2.71,3.58],mx5:[1.666,3.599],mini:[1.393,2.857],clio:[1.598,3.389],zx:[1.63,3.712],sport:[1.905,4.36],mr2:[1.695,3.778],estate:[1.905,4.405],fiesta:[1.705,3.635],focus:[1.841,3.951],p406:[1.752,4.208],synergy:[1.764,4.05],galaxy:[1.905,4.372],tiguan:[1.848,4.027],midget:[1.339,3.135],aygo:[1.641,3.124],impreza:[1.707,3.960],a1:[1.712,3.637],f40:[1.817,3.948]});
+export const CIRCUIT_DIMS=Object.freeze({modely:[1.873,4.345],original:[2.71,3.58],mx5:[1.666,3.599],mini:[1.393,2.857],clio:[1.598,3.389],zx:[1.63,3.712],sport:[1.905,4.36],mr2:[1.695,3.778],estate:[1.905,4.405],fiesta:[1.705,3.635],focus:[1.841,3.951],p406:[1.752,4.208],synergy:[1.764,4.05],galaxy:[1.905,4.372],tiguan:[1.848,4.027],midget:[1.339,3.135],aygo:[1.641,3.124],impreza:[1.707,3.960],a1:[1.712,3.637],f40:[1.817,3.948],skyline:[1.729,4.209]});
 export const circuitDims=car=>CIRCUIT_DIMS[car]||CIRCUIT_DIMS.mx5;
 const radii=Object.fromEntries(Object.entries(CIRCUIT_DIMS).map(([car,[w,l]])=>[car,Math.hypot(w,l)/2]));
 const contactRadius=(a,b)=>(radii[a.car]||radii.mx5)+(radii[b.car]||radii.mx5)+.05;

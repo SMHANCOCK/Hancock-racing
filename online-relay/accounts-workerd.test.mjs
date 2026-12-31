@@ -8,15 +8,16 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Miniflare} from 'miniflare';
 const here=dirname(fileURLToPath(import.meta.url));
-const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin} from './accounts.js';
+const fixture=`import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun} from './accounts.js';
  export {AccountStore};
  export default {async fetch(request,env){
   const result=await accountRoute(request,env);if(result)return result;
   const path=new URL(request.url).pathname,data=await request.json();
   if(path==='/test-only-grant')return Response.json(await grantCupReward(env,data.accountId,data.resultId));
   if(path==='/test-only-achievement')return Response.json(await grantAchievement(env,data.accountId,data.achievementId));
-  if(path==='/test-only-race')return Response.json(await recordRaceCompletion(env,data.accountId,data.eventId,data.wonCircuit,data.lastCircuit));
+  if(path==='/test-only-race')return Response.json(await recordRaceCompletion(env,data.accountId,data.eventId,data.wonCircuit,data.lastCircuit,data.motorwayOvertakes));
   if(path==='/test-only-offline-gp')return Response.json(await recordOfflineGPWin(env,data.accountId,data.runId));
+  if(path==='/test-only-offline-motorway')return Response.json(await recordOfflineMotorwayRun(env,data.accountId,data.runId,data.overtakes));
   if(path==='/test-only-verify')return Response.json(await verifyAccount(env,data.token));
   return new Response(null,{status:404});
  }};`;
@@ -96,6 +97,16 @@ test('actual workerd/SQLite: scrypt, persistent accounts and sessions across res
   const gold=await call(mf,'test-only-achievement',worldCup);assert.ok(gold.body.unlocks.includes('world-cup-gold'));assert.ok(gold.body.unlocks.includes('world-cup-nation-brazil'));assert.ok(!gold.body.unlocks.includes('world-cup-nation-england'));
   const goldSave=await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{skin:'football-brazil-kit',paintFinish:'gold'}});assert.equal(goldSave.status,200);assert.equal(goldSave.body.profile.garage.paintFinish,'gold');
   await mf.dispose();mf=instance(dir);const worldRestored=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(worldRestored.body.profile.garage.skin,'football-brazil-kit');assert.equal(worldRestored.body.profile.garage.paintFinish,'gold');
+  const motorway={accountId:profile.id,runId:'workerd-motorway-solo-001',overtakes:99};
+  assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{car:'skyline'}})).status,403);
+  assert.equal((await call(mf,'v1/accounts/record-offline-motorway-run',motorway)).status,404);
+  assert.equal((await call(mf,'test-only-offline-motorway',motorway)).body.motorwayBestOvertakes,99);
+  const duplicateRun=await call(mf,'test-only-offline-motorway',{...motorway,overtakes:100});assert.equal(duplicateRun.body.motorwayBestOvertakes,99);assert.ok(!duplicateRun.body.unlocks.includes('motorway-overtakes-100'));
+  const online={accountId:profile.id,eventId:'workerd-motorway-online-001',motorwayOvertakes:100};
+  const sky=await call(mf,'test-only-race',online);assert.equal(sky.body.motorwayBestOvertakes,100);assert.ok(sky.body.unlocks.includes('motorway-overtakes-100'));
+  assert.equal((await call(mf,'v1/accounts/save',{token:fresh.body.token,profile:{car:'skyline'}})).body.profile.garage.car,'skyline');
+  await mf.dispose();mf=instance(dir);const skylineRestored=await call(mf,'v1/accounts/profile',{token:fresh.body.token});assert.equal(skylineRestored.body.profile.motorwayBestOvertakes,100);assert.equal(skylineRestored.body.profile.garage.car,'skyline');assert.ok(skylineRestored.body.profile.unlocks.includes('motorway-overtakes-100'));
+
   const invalidOrigin=await call(mf,'v1/accounts/profile',{token:fresh.body.token},'https://evil.test');assert.equal(invalidOrigin.status,403);
   const forbidden=await call(mf,'v1/accounts/grant',reward);assert.equal(forbidden.status,404);assert.equal((await call(mf,'v1/accounts/grant-achievement',achievement)).status,404);
   assert.equal((await call(mf,'v1/accounts/record-race-completion',race)).status,404);assert.equal((await call(mf,'v1/accounts/record-offline-gp-win',gp)).status,404);

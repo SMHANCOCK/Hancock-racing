@@ -318,7 +318,7 @@ function installPodiumButton(container,box,t,you,preview){
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
   if(session.opening||session.dispose||!eligible())return;session.opening=true;clearTimeout(session.timer);button.disabled=true;button.textContent='LOADING PODIUM…';
-  try{const {openCupPodium}=await import('./cup-podium.js?v=7');if(!eligible())return;
+  try{const {openCupPodium}=await import('./cup-podium.js?v=8');if(!eligible())return;
    let ended=false;
    const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
    session.seen=true;container.dispatchEvent(new Event('podium-viewed',{bubbles:true}));
@@ -353,7 +353,7 @@ export function renderTournamentStandings(container,t,you,preview){
   reward.append(badge,el('span','','SUNSET CUP CHAMPION LIVERY UNLOCKED · Available in your garage'));box.append(reward);
   // A confirmed server award refreshes the locally displayed profile. Not
   // a client-created unlock; the account authority is the source of truth.
-  if(container.dataset.rewardSynced!==String(t.completed)+':'+you){container.dataset.rewardSynced=String(t.completed)+':'+you;import('./account-client.js?v=4').then(m=>m.refreshAccount()).catch(()=>{})}
+  if(container.dataset.rewardSynced!==String(t.completed)+':'+you){container.dataset.rewardSynced=String(t.completed)+':'+you;import('./account-client.js?v=5').then(m=>m.refreshAccount()).catch(()=>{})}
  }
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
  const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),tournamentDriver(p,you,preview),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}

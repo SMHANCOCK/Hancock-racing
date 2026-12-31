@@ -1,8 +1,8 @@
 // New account season; deliberately no access to the earlier Sheets/local records.
-import {verifyAccount,recordOfflineGPWin} from './accounts.js';
+import {verifyAccount,recordOfflineGPWin,recordOfflineMotorwayRun} from './accounts.js';
 const ORIGIN='https://smhancock.github.io',SEASON='account-1',KEY='account-season-1';
 const TRACKS=new Set(['sunset','london','cliff']);
-const CIRCUIT_CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40']);
+const CIRCUIT_CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely']);
 export const LEADERBOARD_CATEGORIES=Object.freeze({
  circuit_best_lap:{track:true,lower:true,alsoServer:true,min:1000,max:3600000},
  circuit_total:{track:true,lower:true,alsoServer:true,min:3000,max:10800000},
@@ -67,6 +67,7 @@ export async function leaderboardRoute(request,env){
    const decoder=new TextDecoder();let raw='',size=0;
    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();throw Error('Score submission too large.')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
    const d=JSON.parse(raw);if(!validKey(d.runId,100))throw Error('Invalid run ID.');
+   if(d.car==='skyline'&&!account.unlocks?.includes('motorway-overtakes-100'))return response({error:'Overtake 100 vehicles in a single Motorway Mayhem run to unlock the Nissan Skyline.'},403);
    if(d.car==='f40'&&!account.unlocks?.includes('circuit-gp-wins-10'))return response({error:'Win ten circuit Grand Prix races to unlock the Ferrari F40.'},403);
    if(d.car==='impreza'&&!account.unlocks?.includes('circuit-wins-10'))return response({error:'Win ten online circuit races to unlock the Subaru Impreza.'},403);
    if(d.car==='aygo'&&!account.unlocks?.includes('football-wins-5'))return response({error:'Win five online football matches to unlock the Toyota Aygo.'},403);
@@ -75,6 +76,11 @@ export async function leaderboardRoute(request,env){
    if(d.category==='circuit_gp_win'){
     if(!/^[A-Za-z0-9:_-]{8,100}$/.test(d.runId)||!TRACKS.has(d.track)||!CIRCUIT_CARS.has(d.car)||!Number.isSafeInteger(d.value)||d.value<3000||d.value>10800000)throw Error('Invalid circuit GP result.');
     try{const profile=await recordOfflineGPWin(env,account.id,d.runId);if(!profile)return response({error:'Account unavailable.'},401);return response({ok:true,circuitGpWins:profile.circuitGpWins,unlocked:profile.unlocks.includes('circuit-gp-wins-10')})}catch{return response({error:'GP result service unavailable. Try again.'},503)}
+   }
+   // Separate from weighted points: private raw completed-run account progress.
+   if(d.category==='motorway_overtakes'){
+    if(!/^[A-Za-z0-9:_-]{8,100}$/.test(d.runId)||d.track!=null&&d.track!==''||!CIRCUIT_CARS.has(d.car)||d.car==='original'||!Number.isSafeInteger(d.value)||d.value<0||d.value>100000)throw Error('Invalid motorway run.');
+    try{const profile=await recordOfflineMotorwayRun(env,account.id,d.runId,d.value);if(!profile)return response({error:'Account unavailable.'},401);return response({ok:true,motorwayBestOvertakes:profile.motorwayBestOvertakes,unlocked:profile.unlocks.includes('motorway-overtakes-100')})}catch{return response({error:'Motorway result service unavailable. Try again.'},503)}
    }
    eventId='client:'+d.runId;
    entry=normalized({accountId:account.id,username:account.username,category:d.category,track:d.track,value:d.value,car:d.car},false);

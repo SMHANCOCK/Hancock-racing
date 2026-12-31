@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,PASSWORD_ITERATIONS} from './accounts.js';
+import {AccountStore,accountRoute,verifyAccount,grantCupReward,grantAchievement,recordRaceCompletion,recordOfflineGPWin,recordOfflineMotorwayRun,PASSWORD_ITERATIONS} from './accounts.js';
 const origin='https://smhancock.github.io',base='https://relay.test';
 const pw='correct horse battery 92',nextPw='a different password 39';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -17,7 +17,7 @@ function fixture(db=new DatabaseSync(':memory:')){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['circuitGpWins','cupWins','garage','id','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
+const userKeys=['circuitGpWins','cupWins','garage','id','motorwayBestOvertakes','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -335,5 +335,28 @@ test('Ferrari F40 combines persisted online circuit wins and deduplicated solo G
  assert.equal((await f.call('save',{token,profile:{car:'f40',color:'#cc0000'}})).profile.garage.car,'f40');
  assert.equal((await verifyAccount(f.env,b.token)).circuitGpWins,0);assert.equal((await f.call('save',{token:b.token,profile:{car:'f40'}})).status,403);
  const recovered=await f.call('recover',{username:'F40Driver',recoveryCode:a.recoveryCode,password:nextPw});assert.equal(recovered.profile.circuitGpWins,10);assert.equal(recovered.profile.garage.car,'f40');
+ }finally{f.close()}
+});
+
+test('Skyline unlock requires a single 100-raw-overtake run, dedupes events, survives reload, and rejects profile forgery',async()=>{
+ const f=fixture();try{
+  const a=await register(f,'SkylineDriver'),b=await register(f,'SkylineGuest'),id=a.profile.id,token=a.token;
+  assert.equal(a.profile.motorwayBestOvertakes,0);
+  assert.equal((await f.call('save',{token,profile:{car:'skyline'}})).status,403);
+  assert.equal((await f.call('save',{token,profile:{motorwayBestOvertakes:100,unlocks:['motorway-overtakes-100']}})).status,400);
+  assert.equal((await f.call('record-offline-motorway-run',{token,accountId:id,runId:'fake-run-012',overtakes:100})).status,404);
+  await assert.rejects(recordOfflineMotorwayRun(f.env,id,'solo-bad-010',99.5));
+  await assert.rejects(recordRaceCompletion(f.env,id,'online-bad-010',true,false,100));
+  assert.equal((await recordOfflineMotorwayRun(f.env,id,'solo-run-001',68)).motorwayBestOvertakes,68);
+  const dup=await recordOfflineMotorwayRun(f.env,id,'solo-run-001',100);assert.equal(dup.motorwayBestOvertakes,68);
+  assert.equal((await recordRaceCompletion(f.env,id,'online-run-001',false,false,99)).motorwayBestOvertakes,99);
+  const before=await recordOfflineMotorwayRun(f.env,id,'solo-run-002',63);assert.equal(before.motorwayBestOvertakes,99);assert.ok(!before.unlocks.includes('motorway-overtakes-100'));
+  assert.equal(before.onlineRacesCompleted,1);assert.equal(before.onlineCircuitWins,0);assert.equal(before.circuitGpWins,0);
+  const reached=await recordOfflineMotorwayRun(f.env,id,'solo-run-003',100);
+  assert.equal(reached.motorwayBestOvertakes,100);assert.ok(reached.unlocks.includes('motorway-overtakes-100'));
+  assert.equal((await f.call('save',{token,profile:{car:'skyline',color:'#aebbc3'}})).status,200);
+  const again=await verifyAccount(f.env,token);assert.equal(again.garage.car,'skyline');assert.equal(again.motorwayBestOvertakes,100);
+  assert.equal((await verifyAccount(f.env,b.token)).motorwayBestOvertakes,0);assert.equal((await f.call('save',{token:b.token,profile:{car:'skyline'}})).status,403);
+  const recovered=await f.call('recover',{username:'SkylineDriver',recoveryCode:a.recoveryCode,password:nextPw});assert.equal(recovered.profile.motorwayBestOvertakes,100);assert.equal(recovered.profile.garage.car,'skyline');
  }finally{f.close()}
 });

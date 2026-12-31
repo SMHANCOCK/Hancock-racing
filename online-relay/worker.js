@@ -43,7 +43,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:10,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,worldCupEliteVersion:1,worldCupNationPickerVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:11,sharedMotorway:true,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,worldCupEliteVersion:1,worldCupNationPickerVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -79,6 +79,10 @@ export class FamilyRoom {
    const me=[...this.room.players.values()].find(p=>p.id===result.you);
    const notices=me?.accountId?this.accountNotices.get(me.accountId):null;
    if(notices?.size)result={...result,accountUnlocks:[...notices]};
+   // This private progress summary comes from persisted account authority,
+   // not the client's live score. It reaches only the signed-in player.
+   const ownAccount=me?.accountId?[...this.sockets.values()].find(c=>c.account?.id===me.accountId)?.account:null;
+   if(Number.isSafeInteger(ownAccount?.motorwayBestOvertakes))result={...result,accountMotorwayBestOvertakes:ownAccount.motorwayBestOvertakes};
    if(this.tournament){
     const tournament=this.tournament.snapshot(this.room,{compact:compactCup&&['race','match'].includes(result.phase)}),reward=this.cupRewards.get(this.tournament)?.get(result.you);
     if(reward)tournament.reward=reward;
@@ -135,7 +139,7 @@ export class FamilyRoom {
    for(const entry of accounts){const id='participation:'+eventId+':'+entry.accountId;if(!this.persistence.get(id)?.done&&!this.raceCompletions.has(id))this.raceCompletions.set(id,{...entry,eventId})}
   }
   for(const [id,entry] of this.raceCompletions){
-   this.persist(id,async()=>{const profile=await recordRaceCompletion(this.env,entry.accountId,entry.eventId,entry.wonCircuit,entry.lastCircuit);if(!profile)throw Error('Account unavailable');return profile},profile=>{
+   this.persist(id,async()=>{const profile=await recordRaceCompletion(this.env,entry.accountId,entry.eventId,entry.wonCircuit,entry.lastCircuit,entry.motorwayOvertakes);if(!profile)throw Error('Account unavailable');return profile},profile=>{
     this.raceCompletions.delete(id);
     this.applyAccountUnlock(entry.accountId,null,profile);
    });
@@ -180,7 +184,7 @@ export class FamilyRoom {
     if(!this.accountNotices.has(id))this.accountNotices.set(id,new Set());
     this.accountNotices.get(id).add(reward);
    }
-   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),...(skin?[skin]:[])])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0),onlineCircuitWins:Math.max(c.account.onlineCircuitWins||0,profile.onlineCircuitWins||0),circuitGpWins:Math.max(c.account.circuitGpWins||0,profile.circuitGpWins||0),onlineCircuitLastPlaces:Math.max(c.account.onlineCircuitLastPlaces||0,profile.onlineCircuitLastPlaces||0)};
+   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),...(skin?[skin]:[])])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0),onlineCircuitWins:Math.max(c.account.onlineCircuitWins||0,profile.onlineCircuitWins||0),circuitGpWins:Math.max(c.account.circuitGpWins||0,profile.circuitGpWins||0),motorwayBestOvertakes:Math.max(c.account.motorwayBestOvertakes||0,profile.motorwayBestOvertakes||0),onlineCircuitLastPlaces:Math.max(c.account.onlineCircuitLastPlaces||0,profile.onlineCircuitLastPlaces||0)};
   }
  }
  configureTournament(key,data){

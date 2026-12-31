@@ -9,7 +9,7 @@ const writeStore=(kind,value)=>{try{const storage=globalThis[kind];if(value)stor
 const normalizeProfile=p=>{
  if(!p||typeof p.id!=='string'||typeof p.username!=='string'||!p.id||!p.username)throw new Error('The account service returned an incomplete profile.');
  const garage={};for(const k of GARAGE_FIELDS)if(typeof p.garage?.[k]==='string')garage[k]=p.garage[k];
- return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,onlineRacesCompleted:Number.isFinite(p.onlineRacesCompleted)?Math.max(0,Math.floor(p.onlineRacesCompleted)):0,onlineCircuitWins:Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0,circuitGpWins:Number.isFinite(p.circuitGpWins)?Math.max(0,Math.floor(p.circuitGpWins)):(Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0),onlineCircuitLastPlaces:Number.isFinite(p.onlineCircuitLastPlaces)?Math.max(0,Math.floor(p.onlineCircuitLastPlaces)):0,garage};
+ return {id:p.id,username:p.username,unlocks:Array.isArray(p.unlocks)?p.unlocks.filter(v=>typeof v==='string'):[],cupWins:Number.isFinite(p.cupWins)?Math.max(0,Math.floor(p.cupWins)):0,onlineRacesCompleted:Number.isFinite(p.onlineRacesCompleted)?Math.max(0,Math.floor(p.onlineRacesCompleted)):0,onlineCircuitWins:Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0,circuitGpWins:Number.isFinite(p.circuitGpWins)?Math.max(0,Math.floor(p.circuitGpWins)):(Number.isFinite(p.onlineCircuitWins)?Math.max(0,Math.floor(p.onlineCircuitWins)):0),motorwayBestOvertakes:Number.isFinite(p.motorwayBestOvertakes)?Math.max(0,Math.floor(p.motorwayBestOvertakes)):0,onlineCircuitLastPlaces:Number.isFinite(p.onlineCircuitLastPlaces)?Math.max(0,Math.floor(p.onlineCircuitLastPlaces)):0,garage};
 };
 let entry=null,storageKind=null,status='guest',revision=0,profileRevision=0,refreshPending=null,saveQueue=Promise.resolve();
 function readCached(){
@@ -73,6 +73,17 @@ export async function refreshAccount(){
   catch(e){if(accountToken()!==token||revision!==epoch)return currentAccount();if(authExpired(e)){persist(null,null);return null}setStatus('offline');return currentAccount()}
  })();
  refreshPending={token,epoch,promise};try{return await promise}finally{if(refreshPending?.promise===promise)refreshPending=null}
+}
+const motorwayProgressRefreshes=new Map();
+// Accept only a reason to re-read authenticated account authority. Do not
+// apply progress or entitlements from a browser/relay snapshot directly.
+export function syncMotorwayProgress(snapshot){
+ const p=currentAccount(),value=snapshot?.accountMotorwayBestOvertakes;
+ if(!p?.id||!Number.isSafeInteger(value)||value<0||value<=(p.motorwayBestOvertakes||0))return;
+ const key=p.id+':'+value,now=Date.now();
+ if(now-(motorwayProgressRefreshes.get(key)||0)<6000)return;
+ motorwayProgressRefreshes.set(key,now);if(motorwayProgressRefreshes.size>32)motorwayProgressRefreshes.delete(motorwayProgressRefreshes.keys().next().value);
+ void refreshAccount().catch(()=>{});
 }
 export function saveAccountProfile(patch={}){
  const token=accountToken(),epoch=revision;if(!token)return Promise.resolve(null);

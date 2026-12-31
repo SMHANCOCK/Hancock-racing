@@ -9,7 +9,7 @@ function bounds(faces){let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infi
 for(const v of MOTORWAY_VEHICLES){
  for(const color of ['#d82d38','#2678d9','#246ab5']){
   const stock=rawVehicleFaces(v.id,color),number=rawVehicleFaces(v.id,color,{skin:'football-10'}),decals=number.filter(f=>f.roundel);
-  if(v.id==='impreza'){assert.ok(stock.some(f=>f.c==='#f1ed22'));assert.ok(!number.some(f=>f.c==='#f1ed22'));assert.ok(number.some(f=>f.c===color));assert.ok(number.every(f=>f.p.every(p=>p.every(Number.isFinite))));}else assert.deepEqual(number.slice(0,stock.length),stock,v.id+' retains exact stock paint and geometry');assert.equal(decals.length,1026,v.id);
+  if(v.id==='impreza'){assert.ok(stock.some(f=>f.c==='#f1ed22'));assert.ok(!number.some(f=>f.c==='#f1ed22'));assert.ok(number.some(f=>f.c===color));assert.ok(number.every(f=>f.p.every(p=>p.every(Number.isFinite))));}else if(v.id==='skyline'){assert.ok(stock.some(f=>f.c==='#1764bd'));assert.ok(!number.some(f=>f.c==='#1764bd'));assert.deepEqual(number.filter(f=>f.group),stock.filter(f=>f.group),'Skyline preserves wheel geometry while personal livery replaces film graphics');assert.ok(number.some(f=>f.c===color));}else assert.deepEqual(number.slice(0,stock.length),stock,v.id+' retains exact stock paint and geometry');assert.equal(decals.length,1026,v.id);
   for(const side of [-1,1])assert.equal(decals.filter(f=>f.p.every(p=>p[2]*side>.30)).length,342,v.id);
   assert.equal(decals.filter(f=>f.p.every(p=>Math.abs(p[2])<.43)).length,342,v.id);
   const a=bounds(stock),b=bounds(number);for(const i of [0,2,3,5])assert.equal(a[i],b[i],v.id+' physics length/width');assert(b[4]-a[4]<.012);

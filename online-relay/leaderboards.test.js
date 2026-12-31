@@ -143,3 +143,18 @@ test('signed-in offline circuit GP results are private, constrained to circuit/c
  assert.equal((await post(A.token,{...base,car:'f40',runId:'earned-f40-gp'})).status,200);
  assert.equal((await leaderboardRoute(new Request(url+'?category=circuit_gp_win&track=sunset'),env)).status,400);
 });
+
+test('private authenticated motorway raw-run submission is independent of weighted points and replay-safe',async()=>{
+ const a=await register('Skyline150QA'),b=await register('SkylineOtherQA'),base={category:'motorway_overtakes',runId:'motorway-raw-0001',car:'fiesta',value:67};
+ assert.equal((await post(null,base)).status,401);
+ assert.equal((await post(a.token,{...base,car:'skyline',value:100})).status,403);
+ for(const bad of [{value:67.5},{value:-1},{value:100001},{car:'original'},{car:'bogus'},{track:'sunset'},{runId:'short'}])assert.equal((await post(a.token,{...base,...bad})).status,400);
+ const first=await post(a.token,base);assert.equal(first.motorwayBestOvertakes,67);assert.equal(first.unlocked,false);
+ const weighted=await post(a.token,{category:'motorway_bots',runId:'weighted-150',value:150,car:'fiesta'});assert.equal(weighted.status,200);
+ const retry=await post(a.token,{...base,value:150});assert.equal(retry.motorwayBestOvertakes,67);assert.equal(retry.unlocked,false);
+ const next=await post(a.token,{...base,runId:'motorway-raw-0002',value:99});assert.equal(next.motorwayBestOvertakes,99);assert.equal(next.unlocked,false);
+ const other=await post(b.token,{...base,value:13});assert.equal(other.motorwayBestOvertakes,13);assert.equal(other.unlocked,false);
+ const unlock=await post(a.token,{...base,runId:'motorway-raw-0003',value:100});assert.equal(unlock.motorwayBestOvertakes,100);assert.equal(unlock.unlocked,true);
+ assert.equal((await post(a.token,{...base,runId:'motorway-raw-0004',value:40,car:'skyline'})).unlocked,true);
+ const hidden=await leaderboardRoute(new Request(url+'?category=motorway_overtakes'),env);assert.equal(hidden.status,400);
+});

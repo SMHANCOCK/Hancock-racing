@@ -1,5 +1,5 @@
 // Account-season leaderboards. No access to legacy Google Sheets/local scores.
-import {accountToken,currentAccount,refreshAccount} from './account-client.js?v=4';
+import {accountToken,currentAccount,refreshAccount} from './account-client.js?v=5';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 const BASE=ONLINE_SOCKET_ENDPOINT+'/v1/leaderboards',QUEUE='hancock-ranked-queue-account-1';
 export const RANKINGS=Object.freeze([
@@ -36,9 +36,13 @@ async function send(record){
   const r=await fetch(BASE+'/score',{method:'POST',headers:{Authorization:'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
   if(r.status===400){const p=await r.json().catch(()=>({}));console.warn('Ranked submission rejected:',p.error||r.status);return false}
   if(!r.ok)throw Error('Score service unavailable.');
+  if(record.category==='motorway_overtakes'&&record.accountId===profile()?.id){
+   const result=await r.json().catch(()=>null);
+   if(result?.unlocked&&!profile()?.unlocks?.includes('motorway-overtakes-100'))void import('./account-rewards-ui.js?v=9').then(m=>m.syncRoomAccountRewards({accountUnlocks:['motorway-overtakes-100']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{});
+  }
   if(record.category==='circuit_gp_win'&&record.accountId===profile()?.id){
    const result=await r.json().catch(()=>null);
-   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=8').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
+   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=9').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
   }
   return true;
  }finally{clearTimeout(timer)}
