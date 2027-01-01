@@ -4,8 +4,8 @@ import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?
 import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=25';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=3';
-import {FootballCameraHeading,FootballCockpitFocus,FrameQuality} from './football-view.js?v=5';
-import {createCockpitBonnetView} from './circuit-bonnet.js?v=4';
+import {FootballCameraHeading,FrameQuality} from './football-view.js?v=6';
+import {createCockpitBonnetView} from './circuit-bonnet.js?v=5';
 import {createFootballHitCloud} from './football-hit-instanced.js?v=1';
 import {snowHitParticles,createSnowHitTexture} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
@@ -261,7 +261,7 @@ export function createArena(container){
    const nameTag=createNameTag(name);group.add(nameTag);cars.set(c.id,{group,shadow,marker,key,name,nameTag});
   }
  }
- const wheelOptions={speed:0,steer:null};let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),cockpitFocus=new FootballCockpitFocus(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
+ const wheelOptions={speed:0,steer:null};let previousId='',previousMode='',previousPhase='',initialized=false,prevTick=0,previousNow=0;const camTmp=new THREE.Vector3(),lookTmp=new THREE.Vector3(),heading=new FootballCameraHeading(),quality=new FrameQuality(Math.min(window.devicePixelRatio||1,1.5));
  function resize(){const w=container.clientWidth||innerWidth,h=container.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);resize();
  const coarsePointer=matchMedia('(pointer: coarse)');
@@ -272,7 +272,7 @@ export function createArena(container){
   const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null||cap!==null)renderer.setPixelRatio(ratio??cap);
   syncGoalColours(state?.teamColours);
   if(!state){
-   if(camera.fov!==53){camera.fov=53;camera.updateProjectionMatrix()}camera.up.set(0,1,0);initialized=false;previousMode='';cockpitFocus.clear();
+   if(camera.fov!==53){camera.fov=53;camera.updateProjectionMatrix()}camera.up.set(0,1,0);initialized=false;previousMode='';
    for(const v of cars.values())v.nameTag.visible=false;
    updateNets(null);boostFX.count=snowFX.count=0;drawBallHits(null,mode);
    const a=now*.000065;camera.position.set(54*Math.sin(a+.7),30,54*Math.cos(a+.7));camera.lookAt(0,0,0);
@@ -302,14 +302,13 @@ export function createArena(container){
   // and rendered bonnet share exactly the same transform on each frame.
   if(own){
    if(camera.fov!==76){camera.fov=76;camera.updateProjectionMatrix()}
-   const focusYaw=cockpitFocus.update(local,state.ball,dt,previousMode!=='cockpit'||previousId!==you);
-   if(cockpitBonnet.attachCamera(own.group,local.car,null,camera,focusYaw)){
-    own.marker.visible=false;previousMode='cockpit';previousId=you;initialized=false;
-    drawBallHits(state,mode);cockpitBonnet.draw(own.group,local.car,null,()=>renderer.render(scene,camera),camera,focusYaw);
+   if(cockpitBonnet.attachCamera(own.group,local.car,null,camera)){
+    own.marker.visible=false;previousMode='cockpit';initialized=false;
+    drawBallHits(state,mode);cockpitBonnet.draw(own.group,local.car,null,()=>renderer.render(scene,camera),camera);
     return true;
    }
   }
-  cockpitFocus.clear();if(mode==='cockpit')mode='chase';
+  if(mode==='cockpit')mode='chase';
   if(camera.fov!==53){camera.fov=53;camera.updateProjectionMatrix()}camera.up.set(0,1,0);
   if(me){
    const reset=!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay')||previousMode==='cockpit';

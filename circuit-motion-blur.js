@@ -1,9 +1,11 @@
 // A small peripheral radial motion blur after the normal WebGL race draw.
 // No second world render, no render target replacing scene AA, no network data.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-export function speedBlurStrength(speed,boost=false){
- const t=clamp((Math.max(0,speed)-16)/44,0,1);
- return Math.min(.052,t*t*(3-2*t)*.040+(boost&&speed>24?.010:0));
+export function speedBlurStrength(speed,boost=false,steer=0){
+ const t=clamp((Math.max(0,speed)-24)/36,0,1);
+ // Small peripheral streaks, especially restrained through tight turns.
+ const turn=clamp(Math.abs(Number.isFinite(steer)?steer:0),0,1);
+ return Math.min(.022,t*t*(3-2*t)*.018+(boost&&speed>30?.004:0))*(1-.55*turn);
 }
 export function createBlurGovernor(){
  let stable=0,cooldown=0,active=false,last=0,strikes=0,avg=16.67,failures=0;

@@ -30,31 +30,6 @@ export class FootballCameraHeading{
   return this.yaw
  }
 }
-// Driver-eye ball focus is a bounded look, not the free orbit used by BALL CAM.
-// Relative yaw is smoothed; behind-car and close-contact angles fade rather
-// than snapping across the bonnet. Steering and physics never use this value.
-export const COCKPIT_BALL_MAX_YAW=Math.PI/6;
-export class FootballCockpitFocus{
- constructor(){this.clear()}
- clear(){this.offset=0}
- update(car,ball,dt,reset=false){
-  if(reset)this.clear();
-  const dx=ball?.x-car?.x,dz=ball?.z-car?.z,dist=Math.hypot(dx,dz);
-  let target=0;
-  if(Number.isFinite(dist)&&Number.isFinite(car.yaw)&&dist>.05){
-   const angle=delta(car.yaw,Math.atan2(dx,dz)),abs=Math.abs(angle);
-   const range=clamp((dist-1.2)/2.0,0,1);
-   // Ball beyond the side windows: ease towards forward view and let the
-   // existing HUD ball-direction marker guide the driver around.
-   const front=clamp((Math.PI-abs)/(Math.PI/2),0,1);
-   const fade=front*front*(3-2*front);
-   target=clamp(angle,-COCKPIT_BALL_MAX_YAW,COCKPIT_BALL_MAX_YAW)*range*fade;
-  }
-  const step=clamp(Number.isFinite(dt)?dt:0,0,.1);
-  this.offset+=clamp((target-this.offset)*(1-Math.exp(-step*7)),-step*2.4,step*2.4);
-  return this.offset;
- }
-}
 // Adjust only drawing resolution after sustained slow frames. Game rules,
 // latency, frame-independent effects and controller input are unaffected.
 export class FrameQuality{

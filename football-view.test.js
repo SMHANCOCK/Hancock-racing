@@ -29,8 +29,8 @@ test('driver-eye is local-only, suppressed for all non-driving states and compat
  for(const phase of ['goal','finished','lobby'])assert.equal(footballRenderCamera('cockpit',{...live,phase}),'chase');
  for(const mode of ['ball','chase','cockpit'])assert.equal(footballRenderCamera(mode,{...live,replay:true}),'replay');
  const render=readFileSync('car-football-render.js','utf8'),client=readFileSync('car-football.js','utf8');
- assert.match(render,/cockpitBonnet\.attachCamera\(own\.group,local\.car,null,camera,focusYaw\)/);
- assert.match(render,/cockpitBonnet\.draw\(own\.group,local\.car,null,\(\)=>renderer\.render\(scene,camera\),camera,focusYaw\);\s*return true/);
+ assert.match(render,/cockpitBonnet\.attachCamera\(own\.group,local\.car,null,camera\)/);
+ assert.match(render,/cockpitBonnet\.draw\(own\.group,local\.car,null,\(\)=>renderer\.render\(scene,camera\),camera\);\s*return true/);
  assert.match(client,/footballCockpit\.update\(cockpitRendered,cockpitRendered\?control\(true\)\.steer:0,dt\)/);
 });
 
@@ -40,15 +40,9 @@ test('football uses the circuit cockpit profile and motorway stays chase-only',(
  assert.doesNotMatch(road,/motorwayCameraToggle|motorwayCockpit|motorway-cockpit\./);
 });
 
-test('driver eye follows lateral ball gently and never spins toward a ball behind',async()=>{
- const {FootballCockpitFocus,COCKPIT_BALL_MAX_YAW}=await import('./football-view.js'),focus=new FootballCockpitFocus(),car={x:0,z:0,yaw:0};
- let a=focus.update(car,{x:12,z:12},1/60,true);assert.ok(a>0&&a<.1);
- for(let i=0;i<90;i++)a=focus.update(car,{x:12,z:12},1/60);
- assert.ok(a>.45&&a<=COCKPIT_BALL_MAX_YAW);
- for(let i=0;i<90;i++)a=focus.update(car,{x:-12,z:12},1/60);
- assert.ok(a<-.45&&a>=-COCKPIT_BALL_MAX_YAW);
- for(let i=0;i<90;i++)a=focus.update(car,{x:0,z:-12},1/60);
- assert.ok(Math.abs(a)<.001);
- for(let i=0;i<90;i++)a=focus.update(car,{x:.1,z:.1},1/60);
- assert.ok(Math.abs(a)<.001);
+test('fixed in-car view has no independent ball yaw or render-time heading rotation',()=>{
+ const render=readFileSync('car-football-render.js','utf8'),bonnet=readFileSync('circuit-bonnet.js','utf8');
+ assert.doesNotMatch(render,/FootballCockpitFocus|focusYaw/);
+ assert.doesNotMatch(bonnet,/yawOffset|headTurn|premultiply\(headTurn\)/);
+ assert.match(render,/cockpitBonnet.attachCamera\(own.group,local.car,null,camera\)/);
 });

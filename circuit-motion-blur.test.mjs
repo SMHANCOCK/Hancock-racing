@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {speedBlurStrength,createBlurGovernor,createCircuitMotionBlur,BLUR_FRAGMENT} from './circuit-motion-blur.js';
 test('motion blur is subtle, grows smoothly with forward speed and never activates while stationary',()=>{
- assert.equal(speedBlurStrength(0,true),0);assert.equal(speedBlurStrength(-40),0);assert.equal(speedBlurStrength(16),0);
- let old=0;for(let s=17;s<100;s++){const next=speedBlurStrength(s);assert.ok(next>=old&&next<=.04);old=next}
- assert.ok(speedBlurStrength(60,true)>speedBlurStrength(60));assert.ok(speedBlurStrength(100,true)<=.052);
+ assert.equal(speedBlurStrength(0,true),0);assert.equal(speedBlurStrength(-40),0);assert.equal(speedBlurStrength(24),0);
+ let old=0;for(let s=25;s<100;s++){const next=speedBlurStrength(s);assert.ok(next>=old&&next<=.018);old=next}
+ assert.ok(speedBlurStrength(60,true)>speedBlurStrength(60));assert.ok(speedBlurStrength(60,true,1)<speedBlurStrength(60,true)*.5);assert.ok(speedBlurStrength(100,true)<=.022);
 });
 test('performance governor starts only after stable 60fps and sheds effect upon frame pressure',()=>{
  let g=createBlurGovernor(),now=100;for(let i=0;i<90;i++){assert.equal(g.update(now,true),false);now+=1000/60}
