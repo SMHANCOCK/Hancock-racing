@@ -195,8 +195,8 @@ test('team lobby allows temporary imbalance, validates ready and team sizes, lat
 });
 test('team lobby UI is separate, uses actual art and car previews, and hands off only when phase starts race',()=>{
  const html=readFileSync('index.html','utf8'),client=readFileSync('garage-client.js','utf8'),css=readFileSync('shuffleboard-lobby.css','utf8');
- assert.match(html,/shuffleboard-lobby\.css\?v=2/);assert.match(client,/page\('SHUFFLEBOARD LOBBY'/);assert.match(client,/r\.phase==='shuffle-lobby'&&r\.track==='shuffleboard'/);assert.match(client,/r\.phase==='race'&&r\.track==='shuffleboard'/);
- assert.match(client,/game\.carCard\?\.\(p\.car,p\.color,row\.querySelector\('canvas'\),p\)/);assert.doesNotMatch(css,/shuffleboard-menu\.webp/);assert.match(client,/id="shuffleCourt"/);assert.match(client,/createShuffleLobbyCourt/); assert.match(client,/shuffle-return-lobby/);
+ assert.match(html,/shuffleboard-lobby\.css\?v=3/);assert.match(client,/page\('SHUFFLEBOARD LOBBY'/);assert.match(client,/r\.phase==='shuffle-lobby'&&r\.track==='shuffleboard'/);assert.match(client,/r\.phase==='race'&&r\.track==='shuffleboard'/);
+ assert.match(client,/game\.carCard\?\.\(p\.car,p\.color,row\.querySelector\('canvas'\),p,facing,1\.23\)/);assert.doesNotMatch(css,/shuffleboard-menu\.webp/);assert.match(client,/Wooden shuffleboard team lineup/);assert.doesNotMatch(client,/createShuffleLobbyCourt/); assert.match(client,/shuffle-return-lobby/);
 });
 test('puck animation begins immediately on an authoritative car impact',()=>{
  const src=readFileSync('car-shuffleboard.js','utf8');
@@ -204,8 +204,7 @@ test('puck animation begins immediately on an authoritative car impact',()=>{
  assert.match(src,/sampleShuffleSand\(elapsed,shot.serial,shot.startX\|\|0,BOARD.launch/);
 });
 
-test('both game and team lobby use the exact same arena; lobby preview renders on demand and releases context',()=>{
- const source=readFileSync('car-shuffleboard.js','utf8'),lobby=readFileSync('shuffleboard-lobby-scene.js','utf8');
- assert.match(source,/buildShuffleArena\(THREE,scene,renderer\)/);assert.match(lobby,/buildShuffleArena\(THREE,scene,renderer/);
- assert.match(lobby,/renderer\?\.forceContextLoss/);assert.match(lobby,/observer\?\.disconnect/);
+test('game keeps the shared 3D arena; lineup is a wooden gradient with opposing actual car views',()=>{
+ const source=readFileSync('car-shuffleboard.js','utf8'),client=readFileSync('garage-client.js','utf8'),css=readFileSync('shuffleboard-lobby.css','utf8');
+ assert.match(source,/buildShuffleArena\(THREE,scene,renderer\)/);assert.match(client,/facing=p.shuffleTeam==='blue'\?-1:1/);assert.match(css,/#4b2e20 0%,#6f472e 36%/);assert.doesNotMatch(client,/createShuffleLobbyCourt/);
 });

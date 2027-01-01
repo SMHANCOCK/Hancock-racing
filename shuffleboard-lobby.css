@@ -1,5 +1,5 @@
 /* Team selection is a separate full-screen phase of the same private room.
-   The real 3D clubhouse replaces the cinematic; roster and cars stay live. */
+   A simple maple-and-walnut presentation court, inspired by the football team lobby. */
 #lanDialog.shuffleTeamScreen{background:#171410;color:#fff4df;padding:0}
 #lanDialog.shuffleTeamScreen .lanPanel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;gap:clamp(3px,1vh,12px);padding:clamp(4px,1.1vh,13px) max(clamp(7px,1.6vw,24px),env(safe-area-inset-left)) max(clamp(4px,1vh,11px),env(safe-area-inset-bottom));border:0;border-top:4px solid #b7172e;border-radius:0;background:linear-gradient(180deg,#191815,#2d2117);box-shadow:none;overflow:auto}
 #lanDialog.shuffleTeamScreen .lanTop{flex:none;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:0;padding:0 0 4px;border-bottom:1px solid #ad94655c;background:none}
@@ -45,6 +45,34 @@
 @media(orientation:portrait){#lanDialog.shuffleTeamScreen .shuffleTeamGrid{grid-template-columns:1fr;gap:8px;min-height:350px}#lanDialog.shuffleTeamScreen .shuffleTeamGrid .shuffleVersus{display:none}#lanDialog.shuffleTeamScreen .shuffleTeamLobby{min-height:420px}#lanDialog.shuffleTeamScreen .shuffleLobbyIntro span:first-child{display:none}#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:85px}}
 @media(orientation:landscape) and (max-height:350px){#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:clamp(32px,15vh,58px)}#lanDialog.shuffleTeamScreen .shuffleTeamGrid{gap:4vw}}
 
-#lanDialog.shuffleTeamScreen .shuffleCourt{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:-2;pointer-events:none}
-#lanDialog.shuffleTeamScreen .shuffleTeamGrid::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#15110c40,transparent 40%,#19130d10 55%,#17110bbd 100%)}
-#lanDialog.shuffleTeamScreen .shuffleMemberName,#lanDialog.shuffleTeamScreen .shuffleMemberModel{text-shadow:0 2px 3px #000}
+/* A football-style presentation court in warm timber colours. The
+   actual car models are the focus; there is no photo or extra renderer. */
+#lanDialog.shuffleTeamScreen .lanPanel{background:linear-gradient(135deg,#593c29,#2c2019 70%,#291d16)}
+#lanDialog.shuffleTeamScreen .shuffleTeamGrid{
+ gap:clamp(10px,2vw,28px);padding:clamp(5px,1.2vh,14px) clamp(9px,1.6vw,22px);
+ background:linear-gradient(180deg,#4b2e20 0%,#6f472e 36%,#b38759 57%,#e4c499 74%,#e8cda9 100%);
+ border-color:#bd9769;
+}
+#lanDialog.shuffleTeamScreen .shuffleTeamGrid::before{
+ content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(90deg,transparent calc(50% - 1px),#f4d4ab45 calc(50% - 1px),#f4d4ab45 calc(50% + 1px),transparent calc(50% + 1px));
+}
+#lanDialog.shuffleTeamScreen .shuffleVersus{top:14%;color:#f7cf70}
+#lanDialog.shuffleTeamScreen .shuffleTeam header{flex-direction:column;gap:4px}
+#lanDialog.shuffleTeamScreen .shuffleTeam h2{text-shadow:0 2px 5px #1b110d;font-size:clamp(19px,5.3vh,40px)}
+#lanDialog.shuffleTeamScreen .shuffleTeam header button{min-height:clamp(21px,4.8vh,34px)}
+#lanDialog.shuffleTeamScreen .shuffleMembers{align-items:stretch;gap:clamp(5px,2vw,18px)}
+#lanDialog.shuffleTeamScreen .shuffleMember{justify-content:flex-end;gap:3px}
+#lanDialog.shuffleTeamScreen .shuffleMemberCar{
+ width:100%;min-height:0;height:clamp(85px,42vh,235px);max-height:100%;flex:1;
+ object-fit:contain;object-position:center 72%;filter:drop-shadow(0 7px 4px #381e1580);
+}
+#lanDialog.shuffleTeamScreen .shuffleMemberName{color:#322116;font-size:clamp(12px,3vh,24px);text-shadow:0 1px 1px #fff3dc88}
+#lanDialog.shuffleTeamScreen .shuffleMemberModel{color:#593b26;font-size:clamp(9px,2vh,15px);text-shadow:0 1px 1px #fff3dc55}
+#lanDialog.shuffleTeamScreen .shuffleReady{min-height:clamp(24px,6vh,42px);font-size:clamp(10px,2.2vh,17px);border-radius:5px}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter{gap:10px}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter #shuffleStart{flex:1}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter #shuffleBackMain{flex:0 0 30%}
+#lanDialog.shuffleTeamScreen #shuffleTeamStatus{flex:0 1 auto}
+@media(orientation:portrait){#lanDialog.shuffleTeamScreen .shuffleTeamGrid{background:linear-gradient(180deg,#4b2e20,#be956d 48%,#4b2e20 52%,#e8cda9);min-height:420px}#lanDialog.shuffleTeamScreen .shuffleTeamGrid::before{display:none}#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:90px}#lanDialog.shuffleTeamScreen .shuffleTeamFooter #shuffleBackMain{flex:0 0 auto}}
+@media(orientation:landscape) and (max-height:350px){#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:clamp(46px,34vh,115px)}#lanDialog.shuffleTeamScreen .shuffleTeamGrid{gap:12px;padding:4px 7px}#lanDialog.shuffleTeamScreen .shuffleTeam header{gap:2px}#lanDialog.shuffleTeamScreen .shuffleMemberName{font-size:clamp(10px,3vh,15px)}}
