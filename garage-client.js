@@ -1,4 +1,4 @@
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=48';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=49';
 import {createCupHud} from './cup-hud.js?v=18';
 import {createCupEventIntro} from './cup-event-intro.js?v=17';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
@@ -317,14 +317,15 @@ export function installLAN(game){
   const ids=availableTracks();if(tracks[room.track]&&!ids.includes(room.track))ids.push(room.track);
   let index=Math.max(0,ids.indexOf(draft.track||room.track)),laps=draft.laps??room.laps,maxPlayers=draft.maxPlayers??room.maxPlayers??4,worldCupSelected=draft.worldCupEntry??room.worldCupEntry===true;
   const choices=$('lanLobbyMapChoices'),canTrack=room.host&&!!shared;
+  const events=document.createElement('div');events.className='lanLobbyEventGrid';choices.append(events);
   for(const [i,id] of ids.entries()){
    const track=tracks[id],card=document.createElement('button');card.type='button';card.className='lanLobbyMapCard';card.dataset.track=id;card.disabled=!canTrack;
-   const art=document.createElement('img');art.src=track.art;art.alt='';const label=document.createElement('strong');label.textContent=track.name;card.append(art,label);choices.append(card);
+   const art=document.createElement('img');art.src=track.art;art.alt='';const label=document.createElement('strong');label.textContent=track.name;card.append(art,label);events.append(card);
    card.addEventListener('click',()=>{if(!canTrack)return;worldCupSelected=false;index=i;render()});
   }
-  if(shared){const cupTitle=document.createElement('h3');cupTitle.className='hrc-map-group-title';cupTitle.textContent='CUPS & TOURNAMENTS';choices.append(cupTitle);const cup=document.createElement('button');cup.type='button';cup.id='lanCreateTournamentInLobby';cup.className='lanLobbyMapCard lanLobbyCupCard';cup.dataset.track='tournament';cup.disabled=!canTrack;cup.setAttribute('aria-label','Sunset Cup tournament');cup.innerHTML='<img src="menu-assets/sunset-cup-logo.svg?v=2" alt="Sunset Cup"><span><strong>SUNSET CUP</strong><small>Multiplayer tournament · choose your events</small></span>';choices.append(cup);
+  if(shared){const cupTitle=document.createElement('h3');cupTitle.className='hrc-map-group-title';cupTitle.textContent='CUPS & TOURNAMENTS';choices.append(cupTitle);const cups=document.createElement('div');cups.className='lanLobbyCupGrid';choices.append(cups);const cup=document.createElement('button');cup.type='button';cup.id='lanCreateTournamentInLobby';cup.className='lanLobbyMapCard lanLobbyCupCard';cup.dataset.track='tournament';cup.disabled=!canTrack;cup.setAttribute('aria-label','Sunset Cup tournament');cup.innerHTML='<img src="menu-assets/sunset-cup-logo.svg?v=2" alt="Sunset Cup"><span><strong>SUNSET CUP</strong><small>Multiplayer tournament · choose your events</small></span>';cups.append(cup);
    cup.onclick=()=>{if(!canTrack)return;const settings={track:ids[index],laps,maxPlayers,worldCupEntry:worldCupSelected};panel.remove();openTournamentLobbySettings(room,{laps: specialTrack(room.track)&&specialTrack(ids[index])?3:laps,maxPlayers,onBack:()=>openLobbySettings(settings)})};
-   const wc=document.createElement('button');wc.type='button';wc.className='lanLobbyMapCard lanLobbyCupCard worldCupOption';wc.dataset.track='world-cup';wc.disabled=!canTrack||room.players.length>2;wc.setAttribute('aria-label','Car Football World Cup');wc.innerHTML='<img src="'+WORLD_CUP_BADGE+'" alt="World Cup"><span><strong>WORLD CUP</strong><small>'+(room.players.length>2?'Available for up to two human teammates':'2-player co-op · elite AI knockout tournament')+'</small></span>';choices.append(wc);
+   const wc=document.createElement('button');wc.type='button';wc.className='lanLobbyMapCard lanLobbyCupCard worldCupOption';wc.dataset.track='world-cup';wc.disabled=!canTrack||room.players.length>2;wc.setAttribute('aria-label','Car Football World Cup');wc.innerHTML='<img src="'+WORLD_CUP_BADGE+'" alt="World Cup"><span><strong>WORLD CUP</strong><small>'+(room.players.length>2?'Available for up to two human teammates':'2-player co-op · elite AI knockout tournament')+'</small></span>';cups.append(wc);
    wc.onclick=()=>{if(wc.disabled)return;worldCupSelected=true;index=ids.indexOf('football');maxPlayers=2;render()};
   }
   function render(){const id=ids[index];
@@ -413,13 +414,13 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','146');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','147');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend('LOADING '+trackName(r.track));say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps,code:r.code,you:r.you});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING MOTORWAY MAYHEM');
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19202');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19203');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
