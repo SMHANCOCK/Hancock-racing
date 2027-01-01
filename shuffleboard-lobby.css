@@ -1,0 +1,46 @@
+/* Team selection is a separate full-screen phase of the same private room.
+   The warm venue artwork replaces the football arena; roster and cars stay live. */
+#lanDialog.shuffleTeamScreen{background:#171410;color:#fff4df;padding:0}
+#lanDialog.shuffleTeamScreen .lanPanel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;gap:clamp(3px,1vh,12px);padding:clamp(4px,1.1vh,13px) max(clamp(7px,1.6vw,24px),env(safe-area-inset-left)) max(clamp(4px,1vh,11px),env(safe-area-inset-bottom));border:0;border-top:4px solid #b7172e;border-radius:0;background:linear-gradient(180deg,#191815,#2d2117);box-shadow:none;overflow:auto}
+#lanDialog.shuffleTeamScreen .lanTop{flex:none;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:0;padding:0 0 4px;border-bottom:1px solid #ad94655c;background:none}
+#lanDialog.shuffleTeamScreen .lanHeading{display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vw,10px);min-width:0}
+#lanDialog.shuffleTeamScreen .lanSelectionLogo{display:block!important;width:clamp(28px,9vh,70px);height:clamp(28px,9vh,70px);object-fit:contain}
+#lanDialog.shuffleTeamScreen .lanKicker{display:none}
+#lanDialog.shuffleTeamScreen #lanTitle{color:#f6edda;font:italic 900 clamp(19px,6vh,45px)/.95 'Hancock Heritage',Impact,sans-serif;white-space:normal;text-align:center}
+#lanDialog.shuffleTeamScreen #lanBack{min-height:30px;padding:4px 8px;border:1px solid #85715a;background:#382c20;color:#fff4de;font:800 clamp(10px,1.2vw,14px) system-ui}
+#lanDialog.shuffleTeamScreen #lanBadge{display:flex;align-items:center;justify-content:flex-end;min-width:0;margin:0;padding:0;background:none}
+#lanDialog.shuffleTeamScreen #lanBadge>:not(#onlineInvite){display:none}
+#lanDialog.shuffleTeamScreen #onlineInvite{position:static;display:flex;flex-direction:column;min-width:clamp(84px,15vw,160px);padding:3px 8px;border:1px solid #8f7453;border-radius:4px;background:#382b20;color:#fff5de;line-height:1}
+#lanDialog.shuffleTeamScreen #onlineInvite strong{font-size:clamp(14px,3.8vh,30px)}
+#lanDialog.shuffleTeamScreen #onlineInvite small,#lanDialog.shuffleTeamScreen #onlinePing{font-size:clamp(7px,1.4vh,12px)}
+#lanDialog.shuffleTeamScreen #lanBody{display:flex;flex:1;min-height:0;flex-direction:column;overflow:visible}
+#lanDialog.shuffleTeamScreen #lanMessage{flex:none;color:#f2ca80;margin:0;text-align:center;font-size:clamp(9px,2vh,14px)}
+#lanDialog.shuffleTeamScreen #lanMessage:empty{display:none}
+#lanDialog.shuffleTeamScreen .shuffleTeamLobby{display:flex;flex:1;flex-direction:column;min-height:0;gap:clamp(4px,1vh,11px)}
+#lanDialog.shuffleTeamScreen .shuffleLobbyIntro{display:flex;align-items:center;justify-content:space-between;flex:none;gap:6px;font:800 clamp(8px,1.6vh,14px)/1 system-ui;color:#c5ab85}
+#lanDialog.shuffleTeamScreen .shuffleLobbyIntro strong{font-size:clamp(10px,2.2vh,17px);color:#f7e9ca;text-align:center}
+#lanDialog.shuffleTeamScreen .shuffleTeamGrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,5vw,76px);flex:1;min-height:0;padding:clamp(5px,1.2vh,15px) clamp(5px,1.2vw,16px);background:linear-gradient(180deg,#20150bdc,#2a1d13a4 43%,#17110bd6),url('hancock-track-art/shuffleboard-menu.webp?v=2') center 57%/cover;border:1px solid #a68b5b;border-radius:7px}
+#lanDialog.shuffleTeamScreen .shuffleVersus{position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#f7cf70;font:italic 900 clamp(18px,6vh,45px)/1 'Hancock Heritage',Impact,sans-serif;text-shadow:0 2px 6px #000}
+#lanDialog.shuffleTeamScreen .shuffleTeam{display:flex;flex-direction:column;min-height:0;min-width:0;gap:5px}
+#lanDialog.shuffleTeamScreen .shuffleTeam header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px}
+#lanDialog.shuffleTeamScreen .shuffleTeam h2{font:italic 900 clamp(16px,4.7vh,42px)/1 'Hancock Heritage',Impact,sans-serif;text-align:center;color:#fff0d4;letter-spacing:.04em;margin:0}
+#lanDialog.shuffleTeamScreen .shuffleTeam.red h2{text-shadow:0 0 12px #e65864,0 2px 4px #000}
+#lanDialog.shuffleTeamScreen .shuffleTeam.blue h2{text-shadow:0 0 12px #62aff8,0 2px 4px #000}
+#lanDialog.shuffleTeamScreen .shuffleTeam header button{border:1px solid #b8a07d;border-radius:4px;background:#30251d;color:#fff0d3;min-height:clamp(23px,5vh,36px);font:850 clamp(9px,1.2vw,15px) system-ui;padding:2px 7px}
+#lanDialog.shuffleTeamScreen .shuffleTeam header button:disabled{background:#236a52;border-color:#7fc3a3;color:#f4fff5;opacity:1}
+#lanDialog.shuffleTeamScreen .shuffleMembers{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));align-items:end;justify-content:center;gap:clamp(4px,1vw,14px);flex:1;min-height:0}
+#lanDialog.shuffleTeamScreen .shuffleMember{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;min-height:0;gap:2px;text-align:center}
+#lanDialog.shuffleTeamScreen .shuffleMemberCar{width:100%;height:clamp(40px,19vh,170px);object-fit:contain;filter:drop-shadow(0 4px 4px #0008)}
+#lanDialog.shuffleTeamScreen .shuffleMemberName,#lanDialog.shuffleTeamScreen .shuffleMemberModel{display:block;width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#lanDialog.shuffleTeamScreen .shuffleMemberName{font:italic 900 clamp(10px,2.55vh,24px)/1 'Hancock Heritage',Impact,sans-serif;text-transform:uppercase;color:#fff3dc}
+#lanDialog.shuffleTeamScreen .shuffleMemberModel{font:700 clamp(8px,1.6vh,14px)/1 system-ui;color:#d4bd9b}
+#lanDialog.shuffleTeamScreen .shuffleMemberReady{width:100%}
+#lanDialog.shuffleTeamScreen .shuffleReady{display:block;width:100%;box-sizing:border-box;border:1px solid #e5b962;border-radius:4px;background:#dca54c;color:#2b1e0d;min-height:clamp(23px,5.5vh,40px);padding:4px 3px;text-align:center;line-height:1;font:900 clamp(9px,1.6vh,15px) system-ui}
+#lanDialog.shuffleTeamScreen .shuffleReady.ready{background:#185d43;border-color:#68af87;color:#f2fff4}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter{display:flex;align-items:center;justify-content:space-between;flex:none;gap:6px}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter button{font:900 clamp(10px,1.5vw,16px) system-ui;color:#fff1dc;padding:5px 12px;min-height:clamp(29px,7vh,50px);border:1px solid #907456;border-radius:5px;background:#443021;white-space:nowrap}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter #shuffleStart{background:#ae2339;border-color:#d37677}
+#lanDialog.shuffleTeamScreen .shuffleTeamFooter #shuffleStart:disabled{opacity:.5}
+#lanDialog.shuffleTeamScreen #shuffleTeamStatus{color:#e5ca96;text-align:center;font:800 clamp(8px,1.6vh,14px) system-ui;flex:1}
+@media(orientation:portrait){#lanDialog.shuffleTeamScreen .shuffleTeamGrid{grid-template-columns:1fr;gap:8px;min-height:350px}#lanDialog.shuffleTeamScreen .shuffleTeamGrid .shuffleVersus{display:none}#lanDialog.shuffleTeamScreen .shuffleTeamLobby{min-height:420px}#lanDialog.shuffleTeamScreen .shuffleLobbyIntro span:first-child{display:none}#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:85px}}
+@media(orientation:landscape) and (max-height:350px){#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:clamp(32px,15vh,58px)}#lanDialog.shuffleTeamScreen .shuffleTeamGrid{gap:4vw}}

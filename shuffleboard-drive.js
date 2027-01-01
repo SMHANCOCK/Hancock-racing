@@ -2,8 +2,8 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOARD,PUCK_X_LIMIT} from './shuffleboard-engine.js?v=8';
-export const SHUFFLE_DRIVE_VERSION=8, DRIVE_STEP=1/60;
+import {BOARD,PUCK_X_LIMIT} from './shuffleboard-engine.js?v=9';
+export const SHUFFLE_DRIVE_VERSION=9, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function newLaunchCar(car='fiesta',placePuck=false){

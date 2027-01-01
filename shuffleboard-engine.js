@@ -1,7 +1,7 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=8;
+export const SHUFFLEBOARD_VERSION=9;
 export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:5.1,target:14,alignSpeed:1.9,shots:4,aimMax:.105,friction:2.2});
 export const PUCK_X_LIMIT=BOARD.width/2-BOARD.radius-.12;
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=4200;
@@ -10,6 +10,7 @@ const copy=p=>p.map(v=>({...v}));
 const teamOther=t=>t==='red'?'blue':'red';
 export function shuffleTeams(players){
  const sorted=[...players].sort((a,b)=>(a.slot??0)-(b.slot??0));
+ if(sorted.every(p=>['red','blue'].includes(p.shuffleTeam)))return {red:sorted.filter(p=>p.shuffleTeam==='red'),blue:sorted.filter(p=>p.shuffleTeam==='blue')};
  return {red:sorted.filter((_,i)=>i%2===0),blue:sorted.filter((_,i)=>i%2===1)};
 }
 export function puckPoints(p){
@@ -60,7 +61,7 @@ export function resolveShot(previous,{id,team,aim,power,spin=0,startX=0},record=
 }
 export function createShuffleMatch(players,now=0){
  const teams=shuffleTeams(players);
- if(!teams.red.length||!teams.blue.length||players.length>4)throw Error('Shuffleboard requires two to four players.');
+ if(!teams.red.length||!teams.blue.length||teams.red.length>2||teams.blue.length>2||players.length>4)throw Error('Shuffleboard requires two to four players.');
  return {teams: {red:teams.red.map(p=>p.id),blue:teams.blue.map(p=>p.id)},scores:{red:0,blue:0},end:1,shot:0,serial:0,first:'red',pucks:[],readyAt:now,lastShot:null,drive:null,preview:null,endResult:null,winner:null,finished:false};
 }
 export function shuffleTurn(m){

@@ -1,12 +1,12 @@
 import {createShufflePoseSmoother,sampleShuffleSand,hudPuckAllocation,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js?v=1';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
-import {installPartyFullscreen} from './party-fullscreen.js?v=1';
-import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=5';
+import {installPartyFullscreen} from './party-fullscreen.js?v=2';
+import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=6';
 import {collectPuckFalls,puckFallPose,puckFloorPose,PUCK_FALL_TAIL_MS} from './shuffleboard-fall.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=8';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=9';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=8';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=9';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -140,7 +140,7 @@ function showResults(){
  if(!match?.finished||leaving||$('results').open)return;const mine=match.teams.red.includes(you)?'red':'blue';
  $('resultTitle').textContent=match.winner===mine?'YOU WIN!':sideName(match.winner)+' WINS!';
  const winning=match.winner,losing=winning==='red'?'blue':'red';
- $('resultScore').textContent=match.scores[winning]+' — '+match.scores[losing];
+ $('resultWin').textContent=match.scores[winning];$('resultLose').textContent=match.scores[losing];$('resultScore').setAttribute('aria-label','Final score '+match.scores[winning]+' to '+match.scores[losing]);
  const winners=$('resultTeams');winners.replaceChildren();
  for(const id of match.teams[winning]||[]){
   const p=player(id),card=document.createElement('div');card.className='resultWinner';
@@ -201,7 +201,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19216');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19217');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -330,7 +330,7 @@ function tacticalBoard(board,settled=false){
 let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0;
 function render(nowMs,dt){
  if(graphicsLost||!renderer||!match||$('setup').open||$('results').open)return;
- const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=shot?.carImpact?300:600;
+ const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=shot?.carImpact?0:600;
  const landingTail=animation?.falls?.size?PUCK_FALL_TAIL_MS:820,travelMs=SHOT_MS-approach-landingTail;
  const landed=playing&&elapsed>=approach+travelMs,settled=landed&&(!animation?.falls?.size||elapsed>=SHOT_MS-80);
  const fraction=playing?clamp((elapsed-approach)/travelMs,0,1):1;

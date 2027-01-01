@@ -59,3 +59,6 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 .partyRotateCard p{margin:0 0 4px;font-weight:bold;font-size:14px;line-height:1.4}
 #partyFullscreen{min-height:46px;padding:10px 25px;background:#a91b29;border-color:#f5bf78;color:#fff}
 #partyFullscreen[hidden]{display:none}
+
+/* Keep controls inside the actual visible Android/PWA viewport. */
+#game{height:var(--party-height,100dvh);max-height:var(--party-height,100dvh);min-height:0}

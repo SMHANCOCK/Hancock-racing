@@ -30,7 +30,8 @@ test('power and spin are easy to place; collision can push rival from board and 
 test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
  assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:8},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:9},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ assert.equal(room.act('p0','start').phase,'shuffle-lobby');for(const p of players(4))room.act(p.id,'ready',{ready:true});
  const start=room.act('p0','start');time=start.startAt+500;
  const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,1],[0,1],[4,28]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
@@ -133,7 +134,8 @@ test('puck positioning precedes car alignment, needs a new throttle press, and s
 });
 test('relay placement packets preserve phase and puck x for spectators and do not allow direct shots',()=>{
  let t=0;const room=new Room('WXYZ2345',()=>t,{track:'shuffleboard',mode:'online',laps:1,maxPlayers:4});
- for(const p of players(4)){room.register(p.id,{...p,car:'fiesta',shuffleboardVersion:8},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'fiesta',shuffleboardVersion:9},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ assert.equal(room.act('p0','start').phase,'shuffle-lobby');for(const p of players(4))room.act(p.id,'ready',{ready:true});
  const r=room.act('p0','start');t=r.startAt+1500;
  const packet=(from,runs)=>({round:r.round,shuffleDrive:{shot:1,from,runs}});
  let snap=room.act('p0','poll',packet(0,[[1,36]]));assert.equal(snap.shuffleboard.drive.x,0);assert.ok(snap.shuffleboard.drive.puckX< -1);
@@ -163,5 +165,41 @@ test('final results show winning cars and names with the winning score first',()
  const client=readFileSync('car-shuffleboard.js','utf8'),html=readFileSync('car-shuffleboard.html','utf8');
  assert.match(html,/class="resultWinners"/);
  assert.match(client,/match\.teams\[winning\]/);assert.match(client,/paintHudCar\(canvas,p\)/);
- assert.match(client,/match\.scores\[winning\]\+' — '\+match\.scores\[losing\]/);
+ assert.match(client,/resultWin'\)\.textContent=match\.scores\[winning\]/);assert.match(client,/resultLose'\)\.textContent=match\.scores\[losing\]/);
+});
+
+test('two-player shuffleboard skips secondary lobby; three-player handoff chooses teams and exchanges readiness',()=>{
+ let now=0;const setup=(n)=>{const room=new Room('TEAM1234',()=>now,{track:'shuffleboard',mode:'online',laps:1,maxPlayers:4});for(const p of players(n)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:9},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}return room};
+ const two=setup(2),started=two.act('p0','start');assert.equal(started.phase,'race');assert.equal(started.round,1);assert.deepEqual(two.shuffleMatch.teams,{red:[two.players.get('p0').id],blue:[two.players.get('p1').id]});
+ const three=setup(3);const lobby=three.act('p0','start');assert.equal(lobby.phase,'shuffle-lobby');assert.equal(lobby.round,0);assert.equal(lobby.shuffleboard,undefined);assert.deepEqual(lobby.players.map(p=>p.shuffleTeam),['red','blue','red']);assert.ok(lobby.players.every(p=>!p.ready));
+ assert.throws(()=>three.act('p0','ready',{ready:true,track:'shuffleboard',laps:1}),/ready up again/);
+ assert.throws(()=>three.act('p1','start'),/Only the host/);
+ three.act('p2','team',{team:'blue'});assert.deepEqual(three.snapshot('p0').players.map(p=>p.shuffleTeam),['red','blue','blue']);
+ for(const p of players(3))three.act(p.id,'ready',{ready:true});
+ assert.equal(three.act('p0','start').phase,'race');assert.deepEqual(three.shuffleMatch.teams,{red:[three.players.get('p0').id],blue:['p1','p2'].map(k=>three.players.get(k).id)});
+ const seq=[];for(let shot=0;shot<8;shot++){three.shuffleMatch.shot=shot;seq.push(shuffleTurn(three.shuffleMatch).id)}
+ assert.deepEqual(seq,['p0','p1','p0','p2','p0','p1','p0','p2'].map(k=>three.players.get(k).id));
+ assert.deepEqual(completedOnlineEntries(three),[]);assert.deepEqual(completedRaceParticipations(three),[]);
+});
+test('team lobby allows temporary imbalance, validates ready and team sizes, late join and return preserve room',()=>{
+ const room=new Room('TEAM1234',()=>0,{track:'shuffleboard',mode:'online',laps:1,maxPlayers:4});
+ for(const p of players(3)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:9},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ room.act('p0','start');room.act('p0','ready',{ready:true});room.register('p3',{...players(4)[3],car:'fiesta',shuffleboardVersion:9});assert.ok(room.snapshot('p0').players.every(p=>!p.ready));
+ room.act('p1','team',{team:'red'});for(const p of players(4))room.act(p.id,'ready',{ready:true});assert.throws(()=>room.act('p0','start'),/one or two/);
+ room.act('p2','team',{team:'blue'});assert.ok(room.snapshot('p0').players.every(p=>!p.ready));
+ assert.throws(()=>room.act('p0','start'),/ready/);assert.throws(()=>room.act('p2','shuffle-return-lobby'),/Only the host/);
+ const back=room.act('p0','shuffle-return-lobby');assert.equal(back.phase,'lobby');assert.equal(back.code,'TEAM1234');assert.deepEqual(back.players.map(p=>p.car),['mini','mini','mini','fiesta']);
+ assert.ok(back.players.every(p=>!p.ready&&!p.shuffleTeam));
+ for(const p of players(4))room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true});room.act('p0','start');room.act('p1','team',{team:'red'});room.act('p2','team',{team:'blue'});for(const p of players(4))room.act(p.id,'ready',{ready:true});
+ assert.equal(room.act('p0','start').phase,'race');assert.deepEqual(room.shuffleMatch.teams,{red:['p0','p1'].map(k=>room.players.get(k).id),blue:['p2','p3'].map(k=>room.players.get(k).id)});
+});
+test('team lobby UI is separate, uses actual art and car previews, and hands off only when phase starts race',()=>{
+ const html=readFileSync('index.html','utf8'),client=readFileSync('garage-client.js','utf8'),css=readFileSync('shuffleboard-lobby.css','utf8');
+ assert.match(html,/shuffleboard-lobby\.css\?v=1/);assert.match(client,/page\('SHUFFLEBOARD LOBBY'/);assert.match(client,/r\.phase==='shuffle-lobby'&&r\.track==='shuffleboard'/);assert.match(client,/r\.phase==='race'&&r\.track==='shuffleboard'/);
+ assert.match(client,/game\.carCard\?\.\(p\.car,p\.color,row\.querySelector\('canvas'\),p\)/);assert.match(css,/shuffleboard-menu\.webp/); assert.match(client,/shuffle-return-lobby/);
+});
+test('puck animation begins immediately on an authoritative car impact',()=>{
+ const src=readFileSync('car-shuffleboard.js','utf8');
+ assert.match(src,/approach=shot\?\.carImpact\?0:600/);
+ assert.match(src,/sampleShuffleSand\(elapsed,shot.serial,shot.startX\|\|0,BOARD.launch/);
 });

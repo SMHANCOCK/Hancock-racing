@@ -1,6 +1,6 @@
 // Presentation only. Provisional points are zone totals, not awarded points.
 // Both sides bank their own zone points after the round.
-import {BOARD,END_MS,boardZoneTotals} from './shuffleboard-engine.js?v=8';
+import {BOARD,END_MS,boardZoneTotals} from './shuffleboard-engine.js?v=9';
 export function provisionalScore(match,settledBoard){
  const zones=match.endResult?{red:0,blue:0}:boardZoneTotals(settledBoard||[]);
  return {red:match.scores.red+zones.red,blue:match.scores.blue+zones.blue,zones};

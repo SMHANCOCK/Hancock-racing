@@ -48,7 +48,7 @@ export class Room {
   return this;
  }
  register(key,d,host=false){
-  if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
+  if(this.phase!=='lobby'&&this.phase!=='shuffle-lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
   if(this.track==='bowling'&&d.bowlingVersion!==BOWLING_DRIVE_VERSION)throw Error('Open the latest game to join Car Bowling.');
   if(this.track==='shuffleboard'&&d.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION)throw Error('Open the latest game to join Car Shuffleboard.');
@@ -56,11 +56,12 @@ export class Room {
   if(this.worldCupEntry&&d.footballTeamColourVersion!==3)throw Error('Open the latest game to join World Cup.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
   const p=createRacePlayer(d,slot,this.clock());if(isMotorwayTrack(this.track)||this.track==='shuffleboard'||this.track==='bowling')forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
+  if(this.phase==='shuffle-lobby'){p.shuffleTeam=this.shuffleMembers('red').length<=this.shuffleMembers('blue').length?'red':'blue';this.resetShuffleReady()}
   return this.snapshot(key);
  }
  snapshot(key,coneReplay=false){
   if(!this.players.has(key))throw Error('Session ended. Please rejoin.');
-  return {code:this.code,...(this.track==='bowling'&&this.bowlingMatch?{bowling:{...this.bowlingMatch,turn:bowlingTurn(this.bowlingMatch)}}:{}),...(this.track==='shuffleboard'&&this.shuffleMatch?{shuffleboard:{...this.shuffleMatch,turn:shuffleTurn(this.shuffleMatch)}}:{}),mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayContacts:this.motorwayContacts(),motorwayCatchup:this.motorwayCatchup(),manualCircuitResults:this.manualCircuitResults(),circuitContacts:this.circuitContacts(),circuitAssists:this.circuitAssists(),...(this.coneSync()?this.dunsfoldCones.snapshot(coneReplay?0:this.players.get(key).coneAck):{}),circuitContactEvents:this.circuitContacts()?(this.players.size>=3?this.circuitContactState.forPlayer(this.clock(),this.players.get(key).id,this.players.get(key).state?.circuitContactAck??0):this.circuitContactState.read(this.clock())):[],motorwayContactEvents:this.motorwayContacts()?(this.players.size>=3&&[...this.players.values()].every(p=>p.motorwayContactVersion===2)?this.motorwayContactState.forObservers(this.clock(),this.players.values()):this.motorwayContactState.read(this.clock())):[],motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),skin:p.skin||'',paintFinish:p.paintFinish||'standard',registered:!!p.accountId,slot:p.slot,motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,motorwayContactVersion:p.motorwayContactVersion??0,motorwayCatchupVersion:p.motorwayCatchupVersion??0,circuitContactVersion:p.circuitContactVersion??0,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,footballTeamColourVersion:p.footballTeamColourVersion??0,tournamentProtocol:p.tournamentProtocol??0,ready:p.ready,state:wirePose(p.state),finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,resultsViewed:p.resultsViewed===true,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers,...(this.worldCupEntry?{worldCupEntry:true}:{})};
+  return {code:this.code,...(this.track==='bowling'&&this.bowlingMatch?{bowling:{...this.bowlingMatch,turn:bowlingTurn(this.bowlingMatch)}}:{}),...(this.track==='shuffleboard'&&this.shuffleMatch?{shuffleboard:{...this.shuffleMatch,turn:shuffleTurn(this.shuffleMatch)}}:{}),mode:this.mode,phase:this.phase,startAt:this.startAt,returnAt:this.returnAt,round:this.round,seed:this.seed,sharedMotorway:true,footballHandoff:1,motorwayBonus:this.motorwayBonus(),motorwayDraftVersion:this.motorwayDraftVersion(),motorwayContacts:this.motorwayContacts(),motorwayCatchup:this.motorwayCatchup(),manualCircuitResults:this.manualCircuitResults(),circuitContacts:this.circuitContacts(),circuitAssists:this.circuitAssists(),...(this.coneSync()?this.dunsfoldCones.snapshot(coneReplay?0:this.players.get(key).coneAck):{}),circuitContactEvents:this.circuitContacts()?(this.players.size>=3?this.circuitContactState.forPlayer(this.clock(),this.players.get(key).id,this.players.get(key).state?.circuitContactAck??0):this.circuitContactState.read(this.clock())):[],motorwayContactEvents:this.motorwayContacts()?(this.players.size>=3&&[...this.players.values()].every(p=>p.motorwayContactVersion===2)?this.motorwayContactState.forObservers(this.clock(),this.players.values()):this.motorwayContactState.read(this.clock())):[],motorwayLeader:this.motorwayBonus()?this.motorwayLeader(this.clock()-this.startAt,this.clock()):null,players:[...this.players].map(([k,p])=>({id:p.id,name:p.name,car:p.car,color:p.color,...miniLivery(p.car,p),skin:p.skin||'',paintFinish:p.paintFinish||'standard',registered:!!p.accountId,slot:p.slot,...(this.track==='shuffleboard'?{shuffleTeam:p.shuffleTeam||null}:{}),motorwayProtocol:p.motorwayProtocol,motorwayBonusVersion:p.motorwayBonusVersion,motorwayDraftVersion:p.motorwayDraftVersion??1,motorwayContactVersion:p.motorwayContactVersion??0,motorwayCatchupVersion:p.motorwayCatchupVersion??0,circuitContactVersion:p.circuitContactVersion??0,rosterVersion:p.rosterVersion,footballHandoff:p.footballHandoff??0,footballTeamColourVersion:p.footballTeamColourVersion??0,tournamentProtocol:p.tournamentProtocol??0,ready:p.ready,state:wirePose(p.state),finish:p.finish,finishPlace:p.finishPlace,bestLap:p.bestLap,continued:p.continued,resultsViewed:p.resultsViewed===true,disconnected:p.disconnected,host:k===this.host})),you:this.players.get(key).id,host:key===this.host,serverTime:this.clock(),track:this.track,laps:this.laps,maxPlayers:this.maxPlayers,...(this.worldCupEntry?{worldCupEntry:true}:{})};
  }
  manualCircuitResults(){return ['sunset','london','cliff','topgear','heathfield'].includes(this.track)&&this.mode==='online'&&[...this.players.values()].every(p=>p.circuitFinishView===1)}
  coneSync(){return ['topgear','heathfield'].includes(this.track)&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>this.track==='heathfield'?p.heathfieldConeVersion===1:p.dunsfoldConeVersion===1)}
@@ -79,7 +80,19 @@ export class Room {
   const ranked=active.map(p=>({id:p.id,s:p.state.distance+p.state.speed*Math.max(-.48,Math.min(.48,(elapsed-p.state.elapsed)/1000))})).sort((a,b)=>b.s-a.s);
   return ranked[0].s-ranked[1].s>.5?ranked[0].id:null;
  }
- drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;if(this.track==='bowling')dropBowler(this.bowlingMatch,p.id,this.clock());if(this.track==='shuffleboard')dropShufflePlayer(this.shuffleMatch,p.id,this.clock());this.advance(this.clock())}else this.players.delete(key)}
+ shuffleMembers(team){return [...this.players.values()].filter(p=>!p.disconnected&&p.shuffleTeam===team)}
+ resetShuffleReady(){for(const p of this.players.values())p.ready=false}
+ openShuffleLobby(){
+  this.phase='shuffle-lobby';
+  const ordered=[...this.players.values()].sort((a,b)=>a.slot-b.slot);
+  ordered.forEach((p,i)=>{p.shuffleTeam=i%2?'blue':'red';p.ready=false});
+ }
+ validShuffleTeams(){const red=this.shuffleMembers('red').length,blue=this.shuffleMembers('blue').length;return red>0&&red<=2&&blue>0&&blue<=2&&red+blue===this.players.size}
+ startShuffle(t){
+  if(this.mode!=='online'||[...this.players.values()].some(v=>v.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION))throw Error('Everyone must update for Car Shuffleboard.');
+  this.phase='race';this.startAt=t+1500;this.returnAt=0;this.round++;this.shuffleMatch=createShuffleMatch([...this.players.values()],this.startAt);for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.continued=false}
+ }
+ drop(key){const p=this.players.get(key);if(this.phase==='race'&&p){p.disconnected=true;if(this.track==='bowling')dropBowler(this.bowlingMatch,p.id,this.clock());if(this.track==='shuffleboard')dropShufflePlayer(this.shuffleMatch,p.id,this.clock());this.advance(this.clock())}else{this.players.delete(key);if(this.phase==='shuffle-lobby')this.resetShuffleReady()}}
  advance(t){
   if(this.phase!=='race')return;
   if(this.track==='bowling'){
@@ -91,7 +104,7 @@ export class Room {
   if(this.track==='shuffleboard'){
    advanceShuffle(this.shuffleMatch,t);
    if(this.shuffleMatch?.finished&&!this.returnAt)this.returnAt=t+60000;
-   if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;this.shuffleMatch=null;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.continued=false;p.state=null;p.finish=null;p.finishPlace=null}}}
+   if(this.returnAt&&t>=this.returnAt){this.phase='lobby';this.startAt=0;this.returnAt=0;this.shuffleMatch=null;for(const [k,p] of this.players){if(p.disconnected)this.players.delete(k);else{p.ready=false;p.continued=false;p.state=null;p.finish=null;p.finishPlace=null;delete p.shuffleTeam}}}
    return;
   }
   if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected)){
@@ -106,6 +119,27 @@ export class Room {
  act(key,action,d={}){
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
   const t=this.clock();p.seen=t;this.advance(t);
+  if(this.phase==='shuffle-lobby'&&this.track==='shuffleboard'){
+   if(action==='poll')return this.snapshot(key);
+   if(action==='leave'){this.drop(key);return {ok:true}}
+   if(action==='team'){
+    if(!['red','blue'].includes(d.team))throw Error('Choose red or blue.');
+    if(p.shuffleTeam!==d.team){p.shuffleTeam=d.team;this.resetShuffleReady()}
+   }else if(action==='ready'){
+    if(d.track!==undefined||d.laps!==undefined)throw Error('Choose your team and ready up again in Shuffleboard.');
+    if(!['red','blue'].includes(p.shuffleTeam))throw Error('Choose a team first.');
+    p.ready=d.ready===true;
+   }else if(action==='start'){
+    if(key!==this.host)throw Error('Only the host can start Shuffleboard.');
+    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('Everyone must be ready.');
+    if(!this.validShuffleTeams())throw Error('Each team must have one or two players.');
+    this.startShuffle(t);
+   }else if(action==='shuffle-return-lobby'){
+    if(key!==this.host)throw Error('Only the host can return to the main lobby.');
+    this.phase='lobby';for(const v of this.players.values()){v.ready=false;delete v.shuffleTeam}
+   }else throw Error('Choose teams in the Shuffleboard lobby first.');
+   return this.snapshot(key);
+  }
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
   else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if((isMotorwayTrack(this.track)||this.track==='shuffleboard'||this.track==='bowling')&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.skin=roomSkin(d.skin,d.car);p.paintFinish=roomPaint(d.paintFinish);p.ready=false}
   else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.track==='bowling'&&[...this.players.values()].some(p=>p.bowlingVersion!==BOWLING_DRIVE_VERSION))throw Error('Everyone must update for Car Bowling.');if(next.track==='shuffleboard'&&[...this.players.values()].some(p=>p.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION))throw Error('Everyone must update for Car Shuffleboard.');if(next.track==='motorway-race'&&[...this.players.values()].some(p=>p.motorwayRaceVersion!==1))throw Error('Everyone must update for Motorway Race.');if(next.maxPlayers<this.players.size)throw Error(next.worldCupEntry?'World Cup supports up to two human teammates.':'Cannot set fewer slots than connected racers.');if(next.worldCupEntry&&[...this.players.values()].some(p=>p.footballTeamColourVersion<3))throw Error('Everyone needs the latest game to play World Cup.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers||next.worldCupEntry!==this.worldCupEntry){
@@ -122,7 +156,8 @@ export class Room {
    }
    if(this.track==='shuffleboard'){
     if(this.mode!=='online'||[...this.players.values()].some(v=>v.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION))throw Error('Everyone must update for Car Shuffleboard.');
-    this.phase='race';this.startAt=t+1500;this.returnAt=0;this.round++;this.shuffleMatch=createShuffleMatch([...this.players.values()],this.startAt);for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.continued=false}
+    if(this.players.size>2)this.openShuffleLobby();
+    else{for(const v of this.players.values())delete v.shuffleTeam;this.startShuffle(t)}
     return this.snapshot(key);
    }
    if(this.track==='football'){

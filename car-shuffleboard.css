@@ -116,3 +116,12 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #results .resultWinner canvas{width:clamp(100px,22vw,164px);max-width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 3px 3px #0003)}
 #results .resultWinner strong{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#30241e}
 @media(max-height:350px){#results .dialogBody{gap:3px;padding:7px}#results .dialogLogo{width:30px;height:30px}#results h1{font-size:32px}#results .resultWinner canvas{width:120px}#results .strike{min-height:36px}}
+
+/* Clean, upright finals score, balanced on either side of a compact colon. */
+#results #resultScore{display:grid;grid-template-columns:minmax(65px,1fr) 20px minmax(65px,1fr);align-items:center;justify-content:center;gap:7px;width:min(230px,72%);color:#282723;font:900 clamp(34px,5.5vh,48px)/1.05 Arial,Helvetica,sans-serif;letter-spacing:-1.7px;text-align:center;padding:1px 0;font-variant-numeric:tabular-nums}
+#results #resultWin{color:#9d252b;font:inherit}
+#results #resultLose{color:#363733;font:inherit}
+#results #resultScore>span{font-size:.67em;color:#978163;font-weight:700;letter-spacing:0}
+
+/* Keep controls inside the actual visible Android/PWA viewport. */
+#game{height:var(--party-height,100dvh);max-height:var(--party-height,100dvh);min-height:0}
