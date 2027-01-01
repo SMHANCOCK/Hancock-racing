@@ -1,11 +1,11 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=1';
-import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=4';
+import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=5';
 import {collectPuckFalls,puckFallPose,puckFloorPose,PUCK_FALL_TAIL_MS} from './shuffleboard-fall.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=7';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=8';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=7';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=8';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -24,16 +24,16 @@ function clearDriveInput(){keyMask=pointerMask=0;for(const el of controls)el.cla
 function syncDriveTurn(){
  const t=turn(),key=t?.id+'|'+t?.shot;
  if(key===turnIdentity)return;
- turnIdentity=key;localDrive=t?.id===you?newLaunchCar(player(you)?.car):null;aiDrive=null;remotePose=null;queue=[];queueFrom=0;accum=0;driveWaiting=false;botAt=0;clearDriveInput();
+ turnIdentity=key;localDrive=t?.id===you?newLaunchCar(player(you)?.car,true):null;aiDrive=null;remotePose=null;queue=[];queueFrom=0;accum=0;driveWaiting=false;botAt=0;clearDriveInput();
 }
 function controlMask(){
  const pad=readPad(Array.from(navigator.getGamepads?.()||[]).find(Boolean));return keyMask|pointerMask|(pad.steer<-.25?DRIVE_KEYS.RIGHT:pad.steer>.25?DRIVE_KEYS.LEFT:0)|(pad.gas?DRIVE_KEYS.GAS:0)|(pad.brake?DRIVE_KEYS.BRAKE:0);
 }
 function currentDrive(){
  const t=turn(),p=player(t?.id);if(!t||!p)return null;
- if(t.id===you)return localDrive||newLaunchCar(p.car);
+ if(t.id===you)return localDrive||newLaunchCar(p.car,true);
  if(!online)return aiDrive||newLaunchCar(p.car);
- const authoritative=match.drive?.shot===t.shot&&match.drive.player===t.id?match.drive:newLaunchCar(p.car);
+ const authoritative=match.drive?.shot===t.shot&&match.drive.player===t.id?match.drive:newLaunchCar(p.car,true);
  return authoritative;
 }
 const rootCss=document.documentElement.style;
@@ -41,7 +41,7 @@ function preferred(){let p={};try{p=accountGarage()||JSON.parse(localStorage.get
 const preferredCar=preferred();
 for(const v of VEHICLE_ROSTER){if(v.id==='original'||!canSelectVehicle(v.id))continue;const o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('car').append(o)}$('car').value=preferredCar.id;
 function localStart(){
- turnIdentity='';clearTimeout(flowTimer);flowTimer=0;zoneRound=0;lastZones={red:0,blue:0};zoneChanges={red:null,blue:null};fallenPucks.clear();for(const mesh of meshes.values())scene.remove(mesh);meshes.clear();clearDriveInput();
+ turnIdentity='';clearTimeout(flowTimer);flowTimer=0;fallenPucks.clear();for(const mesh of meshes.values())scene.remove(mesh);meshes.clear();clearDriveInput();
  const id=$('car').value||preferredCar.id,selection=motorwaySelection(id,id===preferredCar.id?preferredCar.color:vehicleInfo(id).color,id===preferredCar.id?preferredCar:{});
  players=[{...selection,id:you,name:'YOU',slot:0,car:selection.id,color:selection.color},{id:'ai',name:'CLUB AI',slot:1,car:'mini',color:'#226bc4'}];
  match=createShuffleMatch(players,now()+500);lastSerial=0;lastFeedbackSerial=0;animation=null;seenEnd=0;botAt=0;feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;shotPending=false;guideDirty=true;
@@ -51,7 +51,7 @@ $('play').onclick=()=>{partyScreen?.request();localStart();partyScreen?.sync()};
 function scoreDots(id,used){const node=$(id);if(node.children.length!==4){node.replaceChildren(...Array.from({length:4},()=>document.createElement('i')))}for(let i=0;i<4;i++)node.children[i].classList.toggle('used',i<used)}
 function countShots(team){if(!match)return 0;return Math.min(4,team===match.first?Math.ceil(match.shot/2):Math.floor(match.shot/2))}
 const turnPreviewCache=createPartyCache(4);
-let uiSignature='',previewKey='',lastZones={red:0,blue:0},zoneRound=0,zoneChanges={red:null,blue:null};
+let uiSignature='',previewKey='';
 const sideName=team=>(match?.teams[team]||[]).map(id=>player(id)?.name||'Player').join(' & ')||team.toUpperCase();
 function drawTurnCar(p){
  const canvas=$('turnCar'),ctx=canvas.getContext('2d'),key=p?[p.car,p.color,p.skin,p.roofColor,p.stripeColor,p.paintFinish].join('|'):'';
@@ -76,36 +76,35 @@ function scoredBoard(t){
 }
 function updateScore(t){
  const pts=provisionalScore(match,scoredBoard(t));
- if(zoneRound!==match.end){lastZones={red:0,blue:0};zoneChanges={red:null,blue:null};zoneRound=match.end}
  for(const team of ['red','blue']){
   $(team+'Name').textContent=sideName(team);$(team+'Name').title=sideName(team);
-  $(team+'Score').textContent=pts[team];const el=$(team+'Live'),zone=pts.zones[team],delta=zone-lastZones[team];
-  el.textContent='BANKED '+match.scores[team]+(zone?' · +'+zone+' LIVE':'');
-  if(delta&&!match.endResult){zoneChanges[team]={delta,until:t+1400};el.classList.remove('scoreUp','scoreDown');void el.offsetWidth;el.classList.add(delta>0?'scoreUp':'scoreDown')}
-  if(zoneChanges[team]?.until>t&&!match.endResult){const d=zoneChanges[team].delta;el.textContent+=(d>0?' ↑'+d:' ↓'+(-d))}
-  lastZones[team]=zone;
+  $(team+'Score').textContent=pts[team];
  }
 }
 function updateUI(force=false){
  if(!match)return;
  syncDriveTurn();const t=now(),current=turn(),ready=canDrive(),settling=t<match.readyAt&&match.lastShot?.end===match.end,replaying=settling&&match.lastShot?.replay&&t-match.lastShot.at>=SHOT_MS,round=roundScene(match,t);
- const pts=provisionalScore(match,scoredBoard(t)),pose=ready?currentDrive():null,align=ready&&canAlignCar(pose),contact=alignmentInfo(pose),aimText=!contact.valid?'TOO FAR · LINE UP':Math.abs(contact.offset)<.12?'CENTER · STRAIGHT SHOT':contact.offset<0?'LEFT SIDE · SPIN':'RIGHT SIDE · SPIN';
- const sig=[match.serial,match.end,pts.red,pts.blue,pts.zones.red,pts.zones.blue,zoneChanges.red?.until>t,zoneChanges.blue?.until>t,match.finished,ready,align,aimText,settling,current?.id,feedback,feedbackDetail,feedbackLabel,onlineStatus,match.endResult?.end,round?.phase,replaying,match.drive?.steps].join('|');
+ const pts=provisionalScore(match,scoredBoard(t)),pose=ready?currentDrive():null,placing=ready&&pose?.placingPuck,align=ready&&canAlignCar(pose),contact=alignmentInfo(pose),aimText=!contact.valid?'TOO FAR · LINE UP':Math.abs(contact.offset)<.12?'CENTER · STRAIGHT SHOT':contact.offset<0?'LEFT SIDE · SPIN':'RIGHT SIDE · SPIN';
+ const sig=[match.serial,match.end,pts.red,pts.blue,match.finished,ready,placing,align,aimText,settling,current?.id,feedback,feedbackDetail,feedbackLabel,onlineStatus,match.endResult?.end,round?.phase,replaying,match.drive?.steps].join('|');
  if(!force&&sig===uiSignature)return;uiSignature=sig;
  updateScore(t);$('endNumber').textContent='ROUND '+(round&&round.phase!=='next'?match.endResult.end:match.end);
  scoreDots('redShots',countShots('red'));scoreDots('blueShots',countShots('blue'));
  const actor=settling?player(match.lastShot?.player):player(current?.id);
  document.querySelector('.arenaHeader').hidden=round?.phase==='winner';drawTurnCar(actor);$('turnTeam').textContent=match.finished?'MATCH COMPLETE':round?.phase==='sweep'?'RESETTING BOARD':settling?'SHOT IN PLAY':'ROUND '+match.end;
  $('turnName').textContent=actor?(actor.id===you?(settling?'YOUR SHOT':'YOUR TURN')+(actor.name==='YOU'?'':' · '+actor.name):actor.name)+(settling?'':actor.id===you?'':"'S TURN"):'WAITING';
- $('turnHint').textContent=match.finished?'FIRST TO 14':round?.phase==='winner'?'ROUND COMPLETE':round?.phase==='sweep'?'CLEARING THE TABLE':settling?(replaying?'REPLAY · GREAT SHOT':feedback?'PUCK SETTLED':'PUCK IN MOTION'):ready?(align?aimText:'STEER TO AIM · EASE OFF'):current?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WATCH THE SHOT';
+ $('turnHint').textContent=match.finished?'FIRST TO 14':round?.phase==='winner'?'ROUND COMPLETE':round?.phase==='sweep'?'CLEARING THE TABLE':settling?(replaying?'REPLAY · GREAT SHOT':feedback?'PUCK SETTLED':'PUCK IN MOTION'):ready?(placing?'1/3 · POSITION PUCK':align?'2/3 · '+aimText:'3/3 · JUDGE YOUR POWER'):current?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WATCH THE SHOT';
+ if(!placing&&!align){pointerMask&=~3;keyMask&=~3;for(const el of controls.slice(0,2))el.classList.remove('active')}
  for(const el of controls)el.disabled=!ready;
- for(const el of controls.slice(0,2)){el.querySelector('small').textContent=align?'LINE UP':'STEER';el.setAttribute('aria-label',(align?'Line up ':'Steer ')+el.id)}
- $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Line up before driving · steer during the run-up · first to 14.';
+ for(const el of controls.slice(0,2))el.disabled=!ready||(!placing&&!align);
+ $('brake').disabled=!ready||placing;
+ $('gas').querySelector('b').textContent=placing?'SET PUCK':'THROTTLE';
+ for(const el of controls.slice(0,2)){el.querySelector('small').textContent=placing?'MOVE PUCK':align?'LINE UP':'AIM LOCKED';el.setAttribute('aria-label',(placing?'Move puck ':align?'Line up ':'Aim locked ')+el.id)}
+ $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Place puck · line up car · drive straight · first to 14.';
  const banner=$('endBanner'),result=match.endResult;
  if(round?.phase==='winner'){
   seenEnd=result.end;feedback='';banner.classList.remove('shotBanner');$('endLabel').textContent='ROUND '+result.end+' COMPLETE';
   $('endScore').textContent=result.winner?(sideName(result.winner)==='YOU'?'YOU WIN!':sideName(result.winner)+' WINS!'):'DRAW';
-  $('endDetail').textContent=sideName('red')+' +'+result.red+'  ·  '+sideName('blue')+' +'+result.blue+'  |  TOTAL '+match.scores.red+' — '+match.scores.blue;banner.hidden=false;
+  $('endDetail').textContent=result.red+' — '+result.blue;banner.hidden=false;
  }else if(round?.phase==='sweep'){banner.hidden=true}
  else if(round?.phase==='next'){banner.classList.remove('shotBanner');$('endLabel').textContent='NEXT UP';$('endScore').textContent='ROUND '+match.end;$('endDetail').textContent=actor?.name?actor.name+' TO PLAY':'';banner.hidden=false}
  else if(feedback&&t<feedbackUntil&&!result){banner.classList.add('shotBanner');$('endLabel').textContent=feedbackLabel;$('endScore').textContent=feedback;$('endDetail').textContent=feedbackDetail;banner.hidden=false}
@@ -143,7 +142,7 @@ function driveFrame(dt){
  syncDriveTurn();if(canDrive()&&localDrive){
   accum+=dt;const mask=controlMask();for(let i=0;i<controls.length;i++)controls[i].classList.toggle('active',!!(mask&[2,1,4,8][i]));
   // Do not accrue idle inputs while a stationary car awaits the driver's first move.
-  if(!mask&&Math.abs(localDrive.speed)<.012){accum=0;return}
+  if(!mask&&!localDrive.releaseGas&&Math.abs(localDrive.speed)<.012){accum=0;return}
   while(accum>=DRIVE_STEP){accum-=DRIVE_STEP;stepLaunchCar(localDrive,mask);if(online)queue.push(mask);
    if(localDrive.hit){if(online){driveWaiting=true;clearDriveInput();clearTimeout(timer);if(!busy)poll()}else completeLocalHit(localDrive,you);break}
   }
@@ -172,7 +171,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19214');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19215');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -281,7 +280,7 @@ function render(nowMs,dt){
  if(fallRound!==match.end&&!resetting){fallenPucks.clear();fallRound=match.end}
  let board=playing?frameA:match.endResult&&t<match.readyAt?match.endResult.pucks:match.pucks;
  if(sweeping)board=sweepPucks(match.endResult.pucks,round.progress);else if(round?.phase==='next')board=[];
- if(!playing&&!resetting&&current&&match.shot<8&&t>=match.readyAt)board=[...board,{id:'staged-'+current.team,team:current.team,x:0,z:BOARD.launch,out:false}];
+ if(!playing&&!resetting&&current&&match.shot<8&&t>=match.readyAt)board=[...board,{id:'staged-'+current.team,team:current.team,x:currentDrive()?.puckX||0,z:BOARD.launch,out:false}];
  const seen=new Set();let focusZ=BOARD.launch,focusX=0,fallFocus=null;
  for(const p of board){
   const mesh=puckMesh(p);seen.add(p.id);const q=frameB?.find(v=>v.id===p.id)||p;const x=lerp(p.x,q.x,f),z=lerp(p.z,q.z,f);
@@ -309,8 +308,8 @@ function render(nowMs,dt){
  if(shot&&shot.end===match.end&&!match.endResult&&lastFeedbackSerial!==shot.serial&&wallElapsed>=approach+travelMs+(animation?.falls?.size?PUCK_FALL_TAIL_MS-80:0)){
   lastFeedbackSerial=shot.serial;const puck=animation.board.find(p=>p.id===shot.id),points=puck?puckPoints(puck):0;
   feedback=points?points+' '+(points===1?'POINT':'POINTS'):puck?.out?'OUT OF PLAY':'NO POINTS';
-  feedbackLabel=(player(shot.player)?.name||'PLAYER')+' · SHOT RESULT';feedbackDetail=shotReaction(shot,animation.board)+' · ROUND TOTAL AT END';
-  if(points===1||points===2)feedbackDetail='ROUND TOTAL AT END';
+  feedbackLabel=(player(shot.player)?.name||'PLAYER')+' · SHOT RESULT';feedbackDetail=shotReaction(shot,animation.board);
+  if(!feedbackDetail.includes('PUCK'))feedbackDetail='';
   feedbackUntil=Math.max(t+1300,match.readyAt||0);updateUI(true)
  }
  if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(board,!playing||settled)}
@@ -320,7 +319,7 @@ function render(nowMs,dt){
  // stops, drift to a three-quarter close-up; replay alternates the side.
  const focusSide=(shot?.serial||0)%2?1:-1,side=replaying?-focusSide:focusSide;
  const desiredPos=sweeping?new THREE.Vector3(4.2,5.1,focusZ+6.8):round?.phase==='winner'?new THREE.Vector3(3.0,6.1,33.5):viewTop?new THREE.Vector3(0,52,19.5):playing?new THREE.Vector3(focusX+side*lerp(replaying?2.3:.7,2.8,landing),portrait?lerp(4.5,4.8,landing):lerp(2.2,3.5,landing),focusZ-lerp(replaying?4.0:5.0,3.5,landing)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?9.5:5.8,Math.min(BOARD.launch-12,(currentDrive()?.z||BOARD.launch-8)-7.1));
- const desiredLook=sweeping?new THREE.Vector3(0,.35,focusZ):round?.phase==='winner'?new THREE.Vector3(0,.35,36):viewTop?new THREE.Vector3(0,0,20):playing?new THREE.Vector3(focusX,fallFocus?fallFocus.y+.16:.42,focusZ+lerp(1.1,0,landing)):new THREE.Vector3(0,.35,lerp(currentDrive()?.z||BOARD.launch-8,BOARD.launch,.60));
+ const desiredLook=sweeping?new THREE.Vector3(0,.35,focusZ):round?.phase==='winner'?new THREE.Vector3(0,.35,36):viewTop?new THREE.Vector3(0,0,20):playing?new THREE.Vector3(focusX,fallFocus?fallFocus.y+.16:.42,focusZ+lerp(1.1,0,landing)):new THREE.Vector3((currentDrive()?.puckX||0)*.5,.35,lerp(currentDrive()?.z||BOARD.launch-8,BOARD.launch,.60));
  if(portrait&&viewTop&&!sweeping)desiredPos.y=64;
  const fov=viewTop?48:playing?50:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*(playing?9:5));cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }

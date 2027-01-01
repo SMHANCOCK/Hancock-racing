@@ -1,8 +1,9 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=7;
+export const SHUFFLEBOARD_VERSION=8;
 export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:5.1,target:14,alignSpeed:1.9,shots:4,aimMax:.105,friction:2.2});
+export const PUCK_X_LIMIT=BOARD.width/2-BOARD.radius-.12;
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=4200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=p=>p.map(v=>({...v}));
@@ -27,11 +28,11 @@ export function scoreEnd(pucks){
  const totals=boardZoneTotals(pucks),winner=totals.red===totals.blue?null:totals.red>totals.blue?'red':'blue';
  return {...totals,winner,scoring:pucks.filter(p=>puckPoints(p)>0).map(p=>p.id)};
 }
-export function validShot(aim,power,spin=0){return Number.isFinite(spin)&&Math.abs(spin)<=1&& Number.isFinite(aim)&&Math.abs(aim)<=1&&Number.isFinite(power)&&power>=.05&&power<=1}
-export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
- if(!validShot(aim,power,spin))throw Error('Set aim and power within the guide.');
+export function validShot(aim,power,spin=0,startX=0){return Number.isFinite(startX)&&Math.abs(startX)<=PUCK_X_LIMIT&&Number.isFinite(spin)&&Math.abs(spin)<=1&& Number.isFinite(aim)&&Math.abs(aim)<=1&&Number.isFinite(power)&&power>=.05&&power<=1}
+export function resolveShot(previous,{id,team,aim,power,spin=0,startX=0},record=false){
+ if(!validShot(aim,power,spin,startX))throw Error('Set aim and power within the guide.');
  const pucks=copy(previous).map(p=>({...p,vx:0,vz:0,spin:0})), angle=aim*BOARD.aimMax,velocity=4+10.1*power;
- pucks.push({id,team,x:0,z:BOARD.launch,vx:Math.sin(angle)*velocity,vz:Math.cos(angle)*velocity,spin,out:false});
+ pucks.push({id,team,x:startX,z:BOARD.launch,vx:Math.sin(angle)*velocity,vz:Math.cos(angle)*velocity,spin,out:false});
  const frames=[],dt=1/120,R=BOARD.radius,frame=()=>pucks.map(({vx,vz,spin,...p})=>({...p}));
  if(record)frames.push(frame());
  for(let i=0;i<1800;i++){
@@ -76,25 +77,25 @@ export function advanceShuffle(m,now){
   m.readyAt=now+END_MS;m.first=result.winner?teamOther(result.winner):teamOther(m.first);m.end++;m.shot=0;m.pucks=[];
  }
 }
-export function takeShuffleShot(m,player,{aim,power,spin=0,shot},now){
+export function takeShuffleShot(m,player,{aim,power,spin=0,startX=0,shot},now){
  advanceShuffle(m,now);
  if(m.finished)throw Error('Match complete.');
  const turn=shuffleTurn(m);if(!turn||turn.id!==player)throw Error('Wait for your turn.');
  if(now<m.readyAt||m.shot>=BOARD.shots*2)throw Error('Wait for the pucks to settle.');
  if(shot!==turn.shot)throw Error('That shot has already been played.');
- if(!validShot(aim,power,spin))throw Error('Invalid aim or power.');
- const intent={id:'p'+shot,team:turn.team,aim,power,spin},before=copy(m.pucks);
+ if(!validShot(aim,power,spin,startX))throw Error('Invalid aim or power.');
+ const intent={id:'p'+shot,team:turn.team,aim,power,spin,startX},before=copy(m.pucks);
  const {board}=resolveShot(before,intent);
  m.pucks=board;m.lastShot={...intent,player,serial:shot,at:now,before,end:m.end};
  const knockouts=before.some(p=>!p.out&&p.team!==turn.team&&board.find(q=>q.id===p.id)?.out);m.lastShot.replay=knockouts||puckPoints(board.find(p=>p.id===intent.id))>=3;
  m.shot++;m.serial++;m.readyAt=now+SHOT_MS+(m.lastShot.replay?REPLAY_MS:0);m.endResult=null;m.preview=null;m.drive=null;
  return m;
 }
-export function previewShuffleShot(m,player,{aim,power,spin=0,shot},now){
+export function previewShuffleShot(m,player,{aim,power,spin=0,startX=0,shot},now){
  const turn=shuffleTurn(m);
- if(!turn||turn.id!==player||turn.shot!==shot||now<m.readyAt||m.shot>=BOARD.shots*2||!validShot(aim,power,spin))return false;
+ if(!turn||turn.id!==player||turn.shot!==shot||now<m.readyAt||m.shot>=BOARD.shots*2||!validShot(aim,power,spin,startX))return false;
  if(m.preview&&now-m.preview.at<160)return false;
- m.preview={player,shot,aim,power,spin,at:now};return true;
+ m.preview={player,shot,aim,power,spin,startX,at:now};return true;
 }
 export function dropShufflePlayer(m,id,now){
  if(!m||m.finished)return;

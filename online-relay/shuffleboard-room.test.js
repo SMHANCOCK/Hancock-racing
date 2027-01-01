@@ -17,16 +17,16 @@ const ready={ready:true,track:'sunset',laps:1};
 test('four socket clients across Worker share active aim, shot, replay, and complete match with same room identity',async()=>{
  const h=harness();try{
  const clients=Array.from({length:4},()=>h.make());
- const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:7}));
- for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:7}));
+ const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:8}));
+ for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:8}));
  for(const client of clients)await client.request('ready',{ready:true,track:'shuffleboard',laps:1});
  const started=await clients[0].request('start'),server=h.rooms.get(host.code).room;let now=started.startAt;server.clock=()=>now;
  now+=500;
- const data={round:started.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
+ const data={round:started.round,shuffleDrive:{shot:1,from:0,runs:[[4,1],[0,1],[4,28]]}};
  await clients[0].request('poll',data);
  const seen=await clients[1].request('poll',{round:started.round});assert.equal(seen.shuffleboard.drive.steps,30);assert.ok(seen.shuffleboard.drive.z<0);
  now+=3200;
- let r=await clients[0].request('poll',{round:started.round,shuffleDrive:{shot:1,from:30,runs:[[4,35],[0,6],[4,120]]}});
+ let r=await clients[0].request('poll',{round:started.round,shuffleDrive:{shot:1,from:30,runs:[[4,37],[0,6],[4,120]]}});
  assert.equal(r.shuffleboard.serial,1);assert.ok(r.shuffleboard.lastShot.carImpact);assert.equal(r.shuffleboard.lastShot.replay,true);
  assert.deepEqual((await clients[3].request('poll',{round:started.round})).shuffleboard,r.shuffleboard);
  server.shuffleMatch.scores.red=14;
@@ -34,7 +34,7 @@ test('four socket clients across Worker share active aim, shot, replay, and comp
   now=server.shuffleMatch.readyAt+5000;const turn=server.shuffleMatch.teams[i%2?'blue':'red'][Math.floor(i/2)%2];
   const client=clients[started.players.findIndex(p=>p.id===turn)];
   // Blue holds full throttle and overhits; red judges the power with coasting.
-  const runs=i%2?[[4,150]]:[[4,65],[0,12],[4,100]];
+  const runs=i%2?[[4,1],[0,1],[4,150]]:[[4,1],[0,1],[4,65],[0,12],[4,100]];
   r=await client.request('poll',{round:started.round,shuffleDrive:{shot:i+1,from:0,runs}});
   assert.equal(r.shuffleboard.serial,i+1);
  }

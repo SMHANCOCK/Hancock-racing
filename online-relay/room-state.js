@@ -168,7 +168,7 @@ export class Room {
      if(d.round!==this.round||p.disconnected||!packet||typeof packet!=='object')throw Error('Invalid shuffleboard drive.');
      if(turn&&packet.shot<turn.shot)return this.snapshot(key); // retry after accepted collision
      if(!turn||turn.id!==p.id||packet.shot!==turn.shot||t<m.readyAt||m.shot>=8)throw Error('Wait for your turn.');
-     if(!m.drive||m.drive.shot!==turn.shot||m.drive.player!==p.id)m.drive={...newLaunchCar(p.car),player:p.id,shot:turn.shot};
+     if(!m.drive||m.drive.shot!==turn.shot||m.drive.player!==p.id)m.drive={...newLaunchCar(p.car,true),player:p.id,shot:turn.shot};
      applyLaunchBatch(m.drive,packet,Math.max(0,Math.floor((t-m.readyAt)*.06)+30));
      if(m.drive.hit){const impact=drivePose(m.drive),intent={shot:turn.shot,...launchIntent(m.drive)};takeShuffleShot(m,p.id,intent,t);m.lastShot.carImpact=impact;m.drive=null;this.advance(t)}
     }

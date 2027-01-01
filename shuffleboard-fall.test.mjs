@@ -34,6 +34,6 @@ test('three-point placement is reported before the round is committed',()=>{
  assert.match(src,/points=puck\?puckPoints\(puck\):0/);
  assert.match(src,/feedback=points\?points\+' '\+\(points===1\?'POINT':'POINTS'\)/);
  assert.match(src,/landingTail=animation/);
- assert.match(src,/ROUND TOTAL AT END/);
+ assert.doesNotMatch(src,/ROUND TOTAL AT END|BANKED/);
  assert.equal(puckPoints(board[0]),3);
 });

@@ -30,9 +30,9 @@ test('power and spin are easy to place; collision can push rival from board and 
 test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
  assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:7},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:8},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
  const start=room.act('p0','start');time=start.startAt+500;
- const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
+ const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,1],[0,1],[4,28]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
  assert.throws(()=>room.act('p0','poll',{round:start.round,shuffleShot:{shot:1,aim:0,power:.9}}),/update/);
  let snap=room.act('p0','poll',s);assert.equal(snap.shuffleboard.serial,0);assert.equal(snap.shuffleboard.drive.steps,30);assert.ok(snap.shuffleboard.drive.z<0);
@@ -74,7 +74,7 @@ test('compressed driving inputs reproduce pose and enforce step order, clock and
  assert.deepEqual(a,b);applyLaunchBatch(b,packet,60);assert.deepEqual(a,b);
  assert.throws(()=>applyLaunchBatch(b,{from:60,runs:[[4,1]]},80),/gap/);
  assert.throws(()=>applyLaunchBatch(b,{from:55,runs:[[16,1]]},80),/Invalid/);
- assert.throws(()=>applyLaunchBatch(b,{from:55,runs:[[4,30]]},60),/ahead/);
+ assert.throws(()=>applyLaunchBatch(b,{from:55,runs:[[4,1],[0,1],[4,28]]},60),/ahead/);
 });
 
 test('off-centre contact can genuinely send puck into a side gutter; timed coasting can make a hanger',()=>{
@@ -102,22 +102,49 @@ test('touch buttons suppress mobile copy selection without disabling native setu
  assert.match(css,/-webkit-touch-callout:none!important/);assert.match(css,/touch-action:none!important/);
 });
 
-test('a moving driver can correct an otherwise missed puck from either side, preserving opposite spin',()=>{
- const run=(p,runs)=>{for(const [mask,n] of runs)for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask);return p};
- for(const side of [1,2]){
-  const opposite=side===1?2:1,sign=side===2?1:-1;
-  const miss=run(newLaunchCar(),[[side,50],[4,150]]);assert.equal(miss.hit,null);
-  const p=run(newLaunchCar(),[[side,50],[4,25]]),startX=p.x;
-  assert.ok(!canAlignCar(p)&&p.speed>0);
-  run(p,[[4|opposite,36]]);assert.ok(p.x*sign<startX*sign);assert.ok(p.yaw*sign<0);assert.ok(p.steer*sign<0);
-  run(p,[[4,130]]);assert.ok(p.hit);assert.ok(launchIntent(p).spin*sign<-.2);
-  const remote=newLaunchCar();applyLaunchBatch(remote,{from:0,runs:[[side,50],[4,25],[4|opposite,36],[4,69]]},180);
-  assert.deepEqual(remote,p);
+test('after lining up, steering inputs do not move the car while driving',()=>{
+ for(const mask of [1,2]){
+  const p=newLaunchCar();for(let i=0;i<15;i++)stepLaunchCar(p,mask);
+  const x=p.x;for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4|mask);
+  assert.ok(p.hit);assert.equal(p.x,x);assert.equal(p.yaw,0);assert.equal(p.steer,0);
  }
 });
-test('steering controls remain enabled throughout the run-up on touch and keyboard',()=>{
+test('touch and keyboard use position controls while stationary and lock aim during the run-up',()=>{
  const client=readFileSync('car-shuffleboard.js','utf8');
- assert.match(client,/for\(const el of controls\)el.disabled=!ready;/);
- assert.match(client,/align\?'LINE UP':'STEER'/);
- assert.doesNotMatch(client,/if\(!align\)\{pointerMask/);
+ assert.match(client,/el.disabled=!ready\|\|\(!placing&&!align\)/);
+ assert.match(client,/placing\?'MOVE PUCK':align\?'LINE UP':'AIM LOCKED'/);
+});
+
+test('puck positioning precedes car alignment, needs a new throttle press, and shifts the actual launch origin',()=>{
+ const p=newLaunchCar('fiesta',true),initialZ=p.z;
+ const run=(mask,n)=>{for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask)};
+ run(2,40);assert.ok(p.placingPuck);assert.ok(p.puckX>1.2);assert.equal(p.x,0);assert.equal(p.z,initialZ);
+ const start=p.puckX;run(4,30);assert.equal(p.placingPuck,false);assert.equal(p.releaseGas,true);assert.equal(p.speed,0);assert.equal(p.z,initialZ);
+ run(0,1);assert.ok(!p.releaseGas);run(2,40);assert.equal(p.x,start);assert.equal(p.puckX,start);
+ run(4,65);run(0,12);run(4,130);assert.ok(p.hit);
+ const intent=launchIntent(p);assert.equal(intent.startX,start);assert.ok(Math.abs(intent.spin)<.001);
+ const trajectory=resolveShot([],{id:'placed',team:'red',...intent},true);
+ assert.equal(trajectory.frames[0][0].x,start);assert.ok(Math.abs(trajectory.board[0].x-start)<.001);assert.equal(puckPoints(trajectory.board[0]),2);
+ const m=createShuffleMatch(players(2));takeShuffleShot(m,'p0',{shot:1,...intent},0);
+ assert.equal(m.lastShot.startX,start);assert.deepEqual(resolveShot(m.lastShot.before,m.lastShot).board,m.pucks);
+ const bound=newLaunchCar('fiesta',true);for(let i=0;i<400;i++)stepLaunchCar(bound,2);
+ assert.ok(bound.puckX+BOARD.radius<BOARD.width/2);assert.equal(bound.x,0);
+ assert.throws(()=>resolveShot([],{id:'invalid',team:'red',aim:0,power:.8,startX:50}),/guide/);
+});
+test('relay placement packets preserve phase and puck x for spectators and do not allow direct shots',()=>{
+ let t=0;const room=new Room('WXYZ2345',()=>t,{track:'shuffleboard',mode:'online',laps:1,maxPlayers:4});
+ for(const p of players(4)){room.register(p.id,{...p,car:'fiesta',shuffleboardVersion:8},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ const r=room.act('p0','start');t=r.startAt+1500;
+ const packet=(from,runs)=>({round:r.round,shuffleDrive:{shot:1,from,runs}});
+ let snap=room.act('p0','poll',packet(0,[[1,36]]));assert.equal(snap.shuffleboard.drive.x,0);assert.ok(snap.shuffleboard.drive.puckX< -1);
+ for(const q of ['p1','p2','p3'])assert.deepEqual(room.act(q,'poll',{round:r.round}).shuffleboard.drive,snap.shuffleboard.drive);
+ t+=2000;snap=room.act('p0','poll',packet(36,[[4,1],[0,1],[1,36],[4,65],[0,12],[4,65]]));
+ assert.ok(snap.shuffleboard.lastShot);assert.ok(snap.shuffleboard.lastShot.startX< -1);assert.equal(snap.shuffleboard.lastShot.spin,0);
+ for(const q of ['p1','p2','p3'])assert.deepEqual(room.act(q,'poll',{round:r.round}).shuffleboard.lastShot,snap.shuffleboard.lastShot);
+});
+test('clean scoreboard shows only running totals and round score without calculations',()=>{
+ const client=readFileSync('car-shuffleboard.js','utf8'),html=readFileSync('car-shuffleboard.html','utf8');
+ assert.doesNotMatch(client,/BANKED|ROUND TOTAL AT END|zoneChanges/);assert.doesNotMatch(html,/BANKED|redLive|blueLive/);
+ assert.match(client,/textContent=pts\[team\]/);assert.match(client,/textContent=result.red\+' — '\+result.blue/);
+ assert.match(client,/points\+' '\+\(points===1\?'POINT':'POINTS'\)/);
 });
