@@ -21,7 +21,7 @@ function syncDriveTurn(){
  turnIdentity=key;localDrive=t?.id===you?newLaunchCar(player(you)?.car):null;aiDrive=null;remotePose=null;queue=[];queueFrom=0;accum=0;driveWaiting=false;botAt=0;clearDriveInput();
 }
 function controlMask(){
- const pad=readPad(Array.from(navigator.getGamepads?.()||[]).find(Boolean));return keyMask|pointerMask|(pad.steer<-.25?DRIVE_KEYS.LEFT:pad.steer>.25?DRIVE_KEYS.RIGHT:0)|(pad.gas?DRIVE_KEYS.GAS:0)|(pad.brake?DRIVE_KEYS.BRAKE:0);
+ const pad=readPad(Array.from(navigator.getGamepads?.()||[]).find(Boolean));return keyMask|pointerMask|(pad.steer<-.25?DRIVE_KEYS.RIGHT:pad.steer>.25?DRIVE_KEYS.LEFT:0)|(pad.gas?DRIVE_KEYS.GAS:0)|(pad.brake?DRIVE_KEYS.BRAKE:0);
 }
 function currentDrive(){
  const t=turn(),p=player(t?.id);if(!t||!p)return null;
@@ -47,7 +47,7 @@ function updateUI(force=false){
  if(!match)return;
  syncDriveTurn();const current=turn(),ready=canDrive(),settling=now()<match.readyAt&&!!match.lastRoll&&!!match.next,replaying=settling&&match.lastRoll?.replay&&now()-match.lastRoll.at>=SHOT_MS;
  const sig=[match.serial,match.frame,match.index,match.finished,ready,settling,current?.id,feedback,onlineStatus,replaying,match.drive?.steps].join('|');
- if(!force&&sig===uiSignature)return;uiSignature=sig;
+ if(!force&&sig===uiSignature)return;uiSignature=sig;updateHallScore();
  const actor=settling?player(match.lastRoll.id):player(current?.id),active=actor?.id||you;
  const scoreNode=$('scores');scoreNode.replaceChildren(...match.order.map(id=>{const el=document.createElement('div');el.className='bowlingScore'+(id===active?' active':'');const name=document.createElement('span');name.textContent=player(id)?.name||'RACER';const score=document.createElement('b');score.textContent=bowlingScore(match.frames[id]).total;el.append(name,score);return el}));
  const frames=match.frames[active]||match.frames[you],scores=bowlingScore(frames),frame=settling?match.lastRoll.frame:current?.frame||10;
@@ -74,7 +74,7 @@ function pointerButton(id,mask){
  const el=$(id),release=e=>{pointerMask&=~mask;el.classList.remove('active')};
  el.addEventListener('pointerdown',e=>{if(!canDrive())return;e.preventDefault();el.setPointerCapture?.(e.pointerId);pointerMask|=mask;el.classList.add('active')});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,release);
 }
-for(const [id,mask] of [['left',1],['right',2],['gas',4],['brake',8]])pointerButton(id,mask);
+for(const [id,mask] of [['left',2],['right',1],['gas',4],['brake',8]])pointerButton(id,mask);
 $('camera').onclick=()=>{viewTop=!viewTop;$('camera').textContent=viewTop?'◉ CHASE':'◉ VIEW'};
 // Mobile Chrome/iOS: long-held pedals must never launch text selection,
 // callouts or drag images; preserve native form editing and pointer capture.
@@ -82,7 +82,7 @@ const textEntry=target=>!!target?.closest?.('input,textarea,select,[contentedita
 for(const ev of ['selectstart','contextmenu','dragstart'])document.addEventListener(ev,e=>{if(!textEntry(e.target))e.preventDefault()},{capture:true,passive:false});
 document.addEventListener('selectionchange',()=>{if(!textEntry(document.activeElement)){const s=window.getSelection?.();if(s?.rangeCount)s.removeAllRanges()}});
 for(const ev of ['touchstart','touchmove','touchend','gesturestart','gesturechange'])document.addEventListener(ev,e=>{if(e.target?.closest?.('.driveControls')&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
-const KEY_MASK={ArrowLeft:1,KeyA:1,ArrowRight:2,KeyD:2,ArrowUp:4,KeyW:4,Space:4,ArrowDown:8,KeyS:8};
+const KEY_MASK={ArrowLeft:2,KeyA:2,ArrowRight:1,KeyD:1,ArrowUp:4,KeyW:4,Space:4,ArrowDown:8,KeyS:8};
 function driveKey(e,down){if(!(e.code in KEY_MASK))return;if(down&&!canDrive())return;e.preventDefault?.();if(down)keyMask|=KEY_MASK[e.code];else keyMask&=~KEY_MASK[e.code]}
 addEventListener('keydown',e=>driveKey(e,true));addEventListener('keyup',e=>driveKey(e,false));addEventListener('blur',clearDriveInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearDriveInput()});
 if(online)addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.hancockControl){if(e.data.reset)clearDriveInput();else driveKey({code:e.data.code},!!e.data.down)}});
@@ -92,7 +92,7 @@ function completeLocalHit(p,id){
 }
 function driveFrame(dt){
  syncDriveTurn();if(canDrive()&&localDrive){
-  accum+=dt;const mask=controlMask();for(let i=0;i<controls.length;i++)controls[i].classList.toggle('active',!!(mask&[1,2,4,8][i]));
+  accum+=dt;const mask=controlMask();for(let i=0;i<controls.length;i++)controls[i].classList.toggle('active',!!(mask&[2,1,4,8][i]));
   // Do not accrue idle inputs while a stationary car awaits the driver's first move.
   if(!mask&&Math.abs(localDrive.speed)<.012){accum=0;return}
   while(accum>=DRIVE_STEP){accum-=DRIVE_STEP;stepLaunchCar(localDrive,mask);if(online)queue.push(mask);
@@ -123,7 +123,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19209');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19210');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -133,66 +133,96 @@ async function leave(){
 }
 $('exit').onclick=leave;$('home').onclick=e=>{if(online){e.preventDefault();leave()}};
 for(const dialog of [$('results'),$('setup')])dialog.addEventListener('cancel',e=>e.preventDefault());
+let carShadow=null,ballShadow=null,hallScoreCanvas=null,hallScoreTexture=null,hallScoreKey='';
 function setup3D(){
- renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0x332b25);
- renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0x332b25);scene.fog=new THREE.Fog(0x332b25,65,115);
+ renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0xf0eacb);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0xf0eacb);scene.fog=new THREE.Fog(0xf0eacb,85,145);
  camera=new THREE.PerspectiveCamera(52,1,.1,160);
- scene.add(new THREE.HemisphereLight(0xffe4b9,0x4c3527,2.0));const light=new THREE.DirectionalLight(0xfff1d6,2.3);light.position.set(-11,20,-3);scene.add(light);
- const materials=new Map(),mat=(col,metal=0,rough=.75)=>{const key=col+':'+metal+':'+rough;if(!materials.has(key))materials.set(key,new THREE.MeshStandardMaterial({color:col,metalness:metal,roughness:rough}));return materials.get(key)};
- const box=(w,h,l,x,y,z,col)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mat(col));o.position.set(x,y,z);scene.add(o);return o};
- box(70,.3,85,0,-.4,16,0x4d4840);
- // Warm indoor racing-club venue: enclosed timber walls, cream dado,
- // dark steel ribs, warm ceiling strips and red/cream track banners.
- box(28,8,.35,0,3.5,49,0x63442e);box(28,1.6,.39,0,.7,48.7,0xd0b591);
+ scene.add(new THREE.HemisphereLight(0xfff9eb,0xb8bfc8,2.15));const light=new THREE.DirectionalLight(0xfff7e5,2.0);light.position.set(-8,16,8);scene.add(light);
+ // Static solid architecture is batched by material: all lanes, gutters,
+ // columns, beams and rails are instanced rather than individually rendered.
+ const batches=new Map(),box=(w,h,l,x,y,z,col,basic=false,rough=.72)=>{
+  const key=col+':'+basic+':'+rough;if(!batches.has(key))batches.set(key,{col,basic,rough,items:[]});
+  batches.get(key).items.push({w,h,l,x,y,z});
+ };
+ const flushBoxes=()=>{const g=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D();for(const b of batches.values()){const m=b.basic?new THREE.MeshBasicMaterial({color:b.col}):new THREE.MeshStandardMaterial({color:b.col,roughness:b.rough,metalness:b.rough<.35?.12:0});const mesh=new THREE.InstancedMesh(g,m,b.items.length);b.items.forEach((v,i)=>{o.position.set(v.x,v.y,v.z);o.scale.set(v.w,v.h,v.l);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh)}};
+ const textPlane=(canvas,w,h,x,y,z,yaw=0)=>{const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true}));mesh.position.set(x,y,z);mesh.rotation.y=yaw;scene.add(mesh);return tex};
+ const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ // Bright cream bowling centre with muted aqua accents and honey-yellow
+ // pillars. The ceiling stays open for the optional overhead camera.
+ box(49,.26,78,0,-.38,16,0xcac6ba);box(27,9,.34,0,4.3,37.4,0xf2e4ad);
  for(const side of [-1,1]){
-  box(.28,.35,67,side*10.7,8.15,17,0x313435);box(.32,8,67,side*13,3.5,17,0x63442e);box(.38,1.55,67,side*12.76,.7,17,0xd0b591);
-  for(const z of [-10,2,14,26,38,48]){box(.34,8.7,.24,side*12.55,4,z,0x2b3335);box(.2,1.2,.2,side*11.7,6.6,z,0x292a26);const lamp=box(.7,.12,1.8,side*11.1,6.0,z,0xf0ca79);lamp.material=new THREE.MeshBasicMaterial({color:0xffe4a4});box(.95,.12,2,side*11.1,6.18,z,0x2c2b28)}
-  for(const z of [5,23,40]){box(.10,2.3,4.5,side*12.5,4.35,z,0x9d2530);box(.12,.12,4.5,side*12.42,4.35,z,0xe7d5b3)}
+  const x=side*12.7;
+  box(.32,9,55,x,4.3,13,0xf1dfa4);box(.40,1.9,55,x-side*.12,.75,13,0xc2d8d6);
+  box(.42,.18,55,x-side*.12,1.80,13,0x5f969e);
+  for(const z of [-9,1,11,21,31,37]){
+   box(.7,9,.65,x-side*.35,4.3,z,0xeac46c);box(.76,.32,.72,x-side*.35,8.65,z,0xf9edcb);
+   box(1.35,.10,2.4,x-side*1.8,7.7,z,0x5e7180);box(1.17,.035,2.1,x-side*1.8,7.64,z,0xfff9dc,true);
+  }
+  // Cream seating/approach trim, safely outside the driving lane.
+  box(.38,.28,46,x-side*.8,.08,13,0xe2f0ec);
  }
- const grain=document.createElement('canvas');grain.width=256;grain.height=256;const gc=grain.getContext('2d');gc.fillStyle='#735033';gc.fillRect(0,0,256,256);for(let i=0;i<8;i++){gc.fillStyle=i%2?'#5d3d26':'#6c482d';gc.fillRect(i*32,0,31,256);gc.fillStyle='#332419';gc.fillRect(i*32,0,1,256);for(let j=0;j<7;j++){gc.strokeStyle='#a4774432';gc.beginPath();gc.moveTo(i*32+4+j*3,0);gc.lineTo(i*32+3+j*3,256);gc.stroke()}}
- const timber=new THREE.CanvasTexture(grain);timber.colorSpace=THREE.SRGBColorSpace;timber.wrapS=timber.wrapT=THREE.RepeatWrapping;timber.repeat.set(5,1);for(const o of scene.children)if(o.material?.color?.getHex()===0x63442e){o.material=new THREE.MeshStandardMaterial({map:timber,roughness:.9})}
- const logoCanvas=document.createElement('canvas');logoCanvas.width=logoCanvas.height=256;const logoCtx=logoCanvas.getContext('2d'),wallLogo=new THREE.CanvasTexture(logoCanvas);wallLogo.colorSpace=THREE.SRGBColorSpace;const branded=new Image();branded.onload=()=>{logoCtx.save();logoCtx.beginPath();logoCtx.arc(128,128,126,0,Math.PI*2);logoCtx.clip();logoCtx.drawImage(branded,0,0,256,256);logoCtx.restore();wallLogo.needsUpdate=true};branded.src='menu-assets/hancock-logo.webp';
- const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.2,5.2),new THREE.MeshBasicMaterial({map:wallLogo,transparent:true}));sign.position.set(0,4.3,48.42);sign.rotation.y=Math.PI;scene.add(sign);
- const banner=document.createElement('canvas');banner.width=512;banner.height=128;const bc=banner.getContext('2d');bc.fillStyle='#982631';bc.fillRect(0,0,512,128);bc.fillStyle='#efe2c3';bc.fillRect(0,0,512,8);bc.fillRect(0,120,512,8);bc.font='italic 800 42px Arial';bc.textAlign='center';bc.fillText('HANCOCK BOWLING CLUB',256,78);
- const bannerMap=new THREE.CanvasTexture(banner);bannerMap.colorSpace=THREE.SRGBColorSpace;
- for(const side of [-1,1]){const b=new THREE.Mesh(new THREE.PlaneGeometry(7,1.75),new THREE.MeshBasicMaterial({map:bannerMap}));b.rotation.y=-side*Math.PI/2;b.position.set(side*12.31,4.3,15);scene.add(b)}
- // Parked garage silhouettes rendered from the existing real roster, not boxes.
- for(const [id,x,z,yaw,color] of [['sport',-9.6,41,-.18,'#344a59'],['mini',9.6,39,.16,'#b52432']]){const o=createVehicleVisual(THREE,id,color,{});if(o){o.position.set(x,-.22,z);o.rotation.y=yaw;scene.add(o)}}
-
- box(7.4,.6,45,0,-.05,13,0xb68b55);box(6,.12,35,0,.27,17.5,0xe4c68e);box(6,.12,9,0,.27,-4.5,0xd9b980);for(let z=-8;z<.1;z+=.65)box(.036,.009,.27,0,.338,z,0xe5cfab);
- // One baked maple surface: fine grain, subtle plank seams, bold scoring lines,
- // and Hancock's central printed mark. No extra frame-by-frame geometry.
- const wood=document.createElement('canvas');wood.width=384;wood.height=2048;const ctx=wood.getContext('2d');ctx.fillStyle='#e7ca92';ctx.fillRect(0,0,384,2048);
+ // Broad recessed ceiling fixtures like a family bowling alley.
+ for(const z of [-5,5,15,25,33]){
+  box(24,.25,.32,0,8,z,0xe5d7ad);for(const x of [-7.7,0,7.7]){
+   box(3.4,.12,.55,x,7.7,z,0xcbd0c7);box(3.2,.04,.43,x,7.62,z,0xfff9e5,true);
+  }
+ }
+ // One pale maple varnish texture shared by all three lanes. Baked fixture
+ // reflections and fine plank grain cost nothing per frame.
+ const wood=cvs(384,2048),ctx=wood.getContext('2d');ctx.fillStyle='#e8cfa0';ctx.fillRect(0,0,384,2048);
  let rng=325;const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
- for(let n=0;n<12;n++){ctx.fillStyle=n%2?'#f1d6a22c':'#ad81431b';ctx.fillRect(n*32,0,32,2048);ctx.fillStyle='#b18a573c';ctx.fillRect(n*32,0,1,2048)}
- for(let i=0;i<620;i++){const x=random()*384,y=random()*2048,len=12+random()*190;ctx.strokeStyle=random()>.4?'#a97d3320':'#fff8d22d';ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+random()*2-1,y+len*.3,x+random()*2-1,y+len*.7,x,y+len);ctx.stroke()}
- // Baked reflected overhead strips: broad soft bright cores taper into
- // the maple grain, mimicking polished varnish without reflection renders.
- for(let n=0;n<6;n++){
-  const y=120+n*310;
-  for(const x of [84,300]){ctx.save();ctx.translate(x,y);ctx.scale(1,3.7);const shine=ctx.createRadialGradient(0,0,1,0,0,40);shine.addColorStop(0,'rgba(255,250,224,.68)');shine.addColorStop(.18,'rgba(255,248,215,.53)');shine.addColorStop(.52,'rgba(255,238,187,.22)');shine.addColorStop(1,'rgba(255,245,214,0)');ctx.fillStyle=shine;ctx.fillRect(-40,-40,80,80);ctx.restore()}
+ for(let n=0;n<12;n++){ctx.fillStyle=n%2?'#fff4ce48':'#aa85502c';ctx.fillRect(n*32,0,32,2048);ctx.fillStyle='#ae8a5b55';ctx.fillRect(n*32,0,1,2048);for(let j=0;j<4;j++){ctx.fillStyle='#b18a5740';ctx.fillRect(n*32,random()*1950,32,1)}}
+ for(let i=0;i<720;i++){const x=random()*384,y=random()*2048,len=12+random()*190;ctx.strokeStyle=random()>.4?'#ad8a4722':'#fff8d332';ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+random()*2-1,y+len*.3,x+random()*2-1,y+len*.7,x,y+len);ctx.stroke()}
+ for(let n=0;n<6;n++){const y=110+n*340;for(const x of [87,297]){ctx.save();ctx.translate(x,y);ctx.scale(1,3.5);const shine=ctx.createRadialGradient(0,0,0,0,0,42);shine.addColorStop(0,'#fffcebb8');shine.addColorStop(.23,'#fff7d99a');shine.addColorStop(.6,'#fff2cc37');shine.addColorStop(1,'#fff3d000');ctx.fillStyle=shine;ctx.fillRect(-42,-42,84,84);ctx.restore()}}
+ const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fffce44d');satin.addColorStop(.34,'#fff5d400');satin.addColorStop(.77,'#fff8dc40');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,2048);
+ const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const laneMaterial=new THREE.MeshStandardMaterial({map:mark,roughness:.25,metalness:.06});
+ // Lane number markers, matching approach/runway and pin decks. The centre
+ // lane remains exactly the existing physical 6m x 35m surface.
+ for(const [i,x] of [-7.7,0,7.7].entries()){
+  box(7.4,.50,45,x,-.15,13,0xd8bd89);box(6,.12,35,x,.27,17.5,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
+  const surface=new THREE.Mesh(new THREE.PlaneGeometry(6,35),laneMaterial);surface.rotation.x=-Math.PI/2;surface.position.set(x,.337,17.5);scene.add(surface);
+  for(const side of [-1,1]){box(.60,.055,44,x+side*3.33,.145,13,0x263746,true,.23);box(.13,.15,45,x+side*3.69,.23,13,0xd3dce0,false,.30);box(.10,.045,35,x+side*3.03,.225,17.5,0x74828c,false,.24)}
+  box(6,.009,.075,x,.345,0,0x5e5747);box(6,.015,5.4,x,.348,32.3,0xd8bd89);box(7.3,.10,1.5,x,.19,35.8,0x222d39);
+  // Deep dark pinsetter opening surrounded by pale metal and thin light bar.
+  box(6.75,2.8,.4,x,1.4,36.5,0x202b39);box(6.7,.17,.4,x,2.89,36.25,0xeef2dd,true);
+  for(const side of [-1,1])box(.18,3.25,.68,x+side*3.37,1.58,36.48,0x8ba4aa);
+  for(let j=-3;j<=3;j++){const z=9.2+Math.abs(j)*.48,xx=x+j*.58;const marker=new THREE.Shape();marker.moveTo(-.075,-.18);marker.lineTo(.075,-.18);marker.lineTo(0,.16);marker.closePath();const o=new THREE.Mesh(new THREE.ShapeGeometry(marker),new THREE.MeshBasicMaterial({color:0x67543e,side:THREE.DoubleSide}));o.rotation.x=-Math.PI/2;o.position.set(xx,.346,z);scene.add(o)}
  }
- const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fff9e43b');satin.addColorStop(.33,'#fff5d400');satin.addColorStop(.75,'#fff8dc30');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,2048);
- const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const boardSurface=new THREE.Mesh(new THREE.PlaneGeometry(6,35),new THREE.MeshStandardMaterial({map:mark,roughness:.29,metalness:.04}));boardSurface.rotation.x=-Math.PI/2;boardSurface.position.set(0,.337,17.5);scene.add(boardSurface);
- const logo=new Image();logo.onload=()=>{ctx.save();ctx.globalAlpha=.85;ctx.beginPath();ctx.ellipse(192,1024,72.5,58,0,0,Math.PI*2);ctx.clip();ctx.drawImage(logo,119.5,966,145,116);ctx.restore();mark.needsUpdate=true};logo.src='menu-assets/hancock-logo.webp';
- // Outer gullies catch invalid shots. The board itself has no colliding rails.
- for(const x of [-3.32,3.32]){box(.56,.055,44,x,.19,13,0x151817);box(.15,.18,45,x*1.12,.25,13,0xe3c38c)}
- box(7.3,.10,1.5,0,.19,35.8,0x171a19);box(7.4,.18,.14,0,.25,36.55,0xe3c38c);
- // Approach foul line and real lane arrows at the third of the lane.
- box(6,.009,.075,0,.345,0,0x4b3725);
- for(let i=-3;i<=3;i++){const z=9.2+Math.abs(i)*.48,x=i*.58;const marker=new THREE.Shape();marker.moveTo(-.075,-.18);marker.lineTo(.075,-.18);marker.lineTo(0,.16);marker.closePath();const o=new THREE.Mesh(new THREE.ShapeGeometry(marker),new THREE.MeshBasicMaterial({color:0x674b32,side:THREE.DoubleSide}));o.rotation.x=-Math.PI/2;o.position.set(x,.346,z);scene.add(o)}
- // Pin deck and side lanes in a warm bowling hall, with light strips and
- // a dark pinsetter canopy, all static meshes.
- box(6,.015,5.4,0,.348,32.3,0xc49d64);box(6.8,1.5,.45,0,1.1,36.5,0x2b2628);box(7.3,.75,3.0,0,4.5,34.8,0x38212b);box(6.9,.10,.40,0,4.08,33.5,0xffc77e);
- for(const side of [-1,1]){const x=side*7.7;box(6,.11,35,x,.27,17.5,0xc6a878);box(.55,.055,35,x-3.28,.19,17.5,0x222326);box(.55,.055,35,x+3.28,.19,17.5,0x222326);box(6.6,1.4,.4,x,1.05,35.9,0x322831);box(6.6,.6,2.5,x,2.7,34.6,0x4c273b)}
- const tableLegs=[0,10,20,30,40];for(const z of tableLegs)for(const x of [-3,3])box(.32,.6,.4,x,-.3,z,0x3c2920);
- // Arena barriers, lamps and flags are static and inexpensive.
- for(const side of [-1,1]){
-  box(.16,.75,50,side*8,.15,18,0x342f25);
-  for(let i=0;i<7;i++){const z=-4+i*7;box(.22,2.5,.22,side*8,1.15,z,0x4c5046);box(.95,.14,.55,side*8,2.42,z,0xe6cc82);box(.4,.18,.4,side*8,2.6,z,0x9c875e)}
-  for(const z of [3,24,41]){box(.12,1.9,.12,side*5.4,.75,z,0x43473e);box(.06,.8,1.8,side*5.4,1.5,z,side<0?0x9e2431:0x205ea1)}
+ // An original colourful bowling mural over each deck, not a recreation of
+ // any game's protected graphics. Large high-contrast pins, ball and motion stripes.
+ const palettes=[['#407bb9','#b7e6e4','#f7c25a'],['#c75c40','#f7d49a','#4d8dcc'],['#4e9d83','#d5ecc6','#e89953']];
+ for(const [i,x] of [-7.7,0,7.7].entries()){
+  const c=cvs(768,240),g=c.getContext('2d'),[base,pale,accent]=palettes[i],gradient=g.createLinearGradient(0,0,768,240);gradient.addColorStop(0,base);gradient.addColorStop(1,pale);g.fillStyle=gradient;g.fillRect(0,0,768,240);
+  g.fillStyle='#ffffff35';for(let j=0;j<7;j++){g.beginPath();g.moveTo(j*155-180,240);g.lineTo(j*155+40,0);g.lineTo(j*155+110,0);g.lineTo(j*155-110,240);g.closePath();g.fill()}
+  g.save();g.translate(600,118);g.rotate(-.20);for(let j=0;j<3;j++){g.save();g.translate((j-1)*58,0);g.rotate((j-1)*.18);g.fillStyle='#fffdf4';g.beginPath();g.moveTo(-19,72);g.bezierCurveTo(-37,36,-23,9,-10,-12);g.bezierCurveTo(-8,-30,-25,-37,-18,-60);g.bezierCurveTo(-11,-84,17,-84,22,-61);g.bezierCurveTo(26,-40,9,-30,10,-12);g.bezierCurveTo(23,9,36,38,20,72);g.closePath();g.fill();g.fillStyle='#b92531';g.fillRect(-12,-26,25,10);g.fillRect(-11,-10,23,8);g.restore()}g.restore();
+  g.fillStyle=accent;g.beginPath();g.arc(180,145,57,0,Math.PI*2);g.fill();g.fillStyle='#253746';for(const [dx,dy] of [[-15,-18],[16,-14],[0,10]]){g.beginPath();g.arc(180+dx,145+dy,7,0,Math.PI*2);g.fill()}
+  g.fillStyle='#173343';g.font='italic 900 58px Arial';g.fillText(['ROLL','BOWL','STRIKE'][i],32,68);g.fillStyle='#163540';g.font='bold 26px Arial';g.fillText('HANCOCK BOWLING CENTRE',25,220);
+  textPlane(c,7.0,2.18,x,4.02,36.16,Math.PI);
+  const screen=cvs(512,190),sctx=screen.getContext('2d');sctx.fillStyle='#1d3246';sctx.fillRect(0,0,512,190);sctx.strokeStyle='#619ea9';sctx.lineWidth=9;sctx.strokeRect(4,4,504,182);sctx.fillStyle='#dcefdc';sctx.font='900 44px Arial';sctx.textAlign='center';sctx.fillText('LANE 0'+(i+1),256,64);sctx.font='bold 31px Arial';sctx.fillStyle='#ffd37f';sctx.fillText(i===1?'HANCOCK RACING':'OPEN PLAY',256,130);
+  box(5.3,1.96,.16,x,6.42,36.24,0x536c79);
+  const tex=textPlane(screen,5.05,1.87,x,6.42,36.13,Math.PI);if(i===1){hallScoreCanvas=screen;hallScoreTexture=tex}
  }
+ // Round Hancock emblem printed on the playable lane only (small, flat).
+ const logo=cvs(256,256),lc=logo.getContext('2d'),logoTexture=new THREE.CanvasTexture(logo);logoTexture.colorSpace=THREE.SRGBColorSpace;
+ const branded=new Image();branded.onload=()=>{lc.save();lc.beginPath();lc.arc(128,128,126,0,Math.PI*2);lc.clip();lc.drawImage(branded,0,0,256,256);lc.restore();logoTexture.needsUpdate=true};branded.src='menu-assets/hancock-logo.webp';
+ const emblem=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.75),new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,opacity:.85,depthWrite:false}));emblem.rotation.x=-Math.PI/2;emblem.position.set(0,.349,15.5);scene.add(emblem);
+ // Static neighbouring lanes have real ten-pin silhouettes. Two instanced
+ // meshes for all adjacent pins, not sixty separate per-pin draw calls.
+ const pinShape=[[0,0],[.20,0],[.22,.09],[.30,.38],[.32,.62],[.25,.87],[.14,1.08],[.13,1.30],[.20,1.47],[.18,1.63],[.08,1.72],[0,1.74]].map(v=>new THREE.Vector2(...v));
+ const sidePins=new THREE.InstancedMesh(new THREE.LatheGeometry(pinShape,14),new THREE.MeshStandardMaterial({color:0xfbf6e9,roughness:.38}),20),rings=new THREE.InstancedMesh(new THREE.CylinderGeometry(.147,.147,.075,12),new THREE.MeshStandardMaterial({color:0xba2334,roughness:.42}),40),o=new THREE.Object3D();let n=0,k=0;
+ for(const x of [-7.7,7.7])for(let row=0;row<4;row++)for(let col=0;col<=row;col++){o.position.set(x+(col-row/2)*.95,.36,BOARD.head+row*.82);o.updateMatrix();sidePins.setMatrixAt(n++,o.matrix);for(const y of [1.15,1.28]){o.position.y=.36+y;o.updateMatrix();rings.setMatrixAt(k++,o.matrix)}}
+ sidePins.instanceMatrix.needsUpdate=true;rings.instanceMatrix.needsUpdate=true;sidePins.computeBoundingSphere();rings.computeBoundingSphere();scene.add(sidePins,rings);
+ flushBoxes();
+ // Two soft contact shadows follow the actual moving car/ball. No shadow maps
+ // or reflection pass; the transparent planar gradient is very inexpensive.
+ const sc=cvs(96,96),sg=sc.getContext('2d'),fade=sg.createRadialGradient(48,48,2,48,48,46);fade.addColorStop(0,'#242b3780');fade.addColorStop(.5,'#242b3745');fade.addColorStop(1,'#242b3700');sg.fillStyle=fade;sg.fillRect(0,0,96,96);const st=new THREE.CanvasTexture(sc);st.colorSpace=THREE.SRGBColorSpace;
+ const makeShadow=(w,l)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.352;scene.add(m);return m};carShadow=makeShadow(2.65,4.9);ballShadow=makeShadow(1.8,1.8);
  const resize=()=>{const r=$('arena').getBoundingClientRect();if(!r.width||!r.height)return;arenaWidth=r.width;arenaHeight=r.height;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe($('arena'));resize();
+}
+function updateHallScore(){
+ if(!hallScoreCanvas||!match)return;const t=turn(),actor=player(t?.id),key=[match.serial,t?.id,t?.frame,match.finished].join('|');if(key===hallScoreKey)return;hallScoreKey=key;
+ const g=hallScoreCanvas.getContext('2d'),name=actor?.name||'MATCH COMPLETE',score=actor?bowlingScore(match.frames[actor.id]).total:'–';g.fillStyle='#1c344a';g.fillRect(0,0,512,190);g.strokeStyle='#86b4b2';g.lineWidth=9;g.strokeRect(4,4,504,182);g.textAlign='center';g.fillStyle='#f5e0a6';g.font='900 32px Arial';g.fillText('LANE 02  /  FRAME '+(t?.frame||10),256,42);g.fillStyle='#fff9e9';g.font='900 37px Arial';g.fillText(name.slice(0,20),256,101);g.fillStyle='#bdeeee';g.font='900 32px Arial';g.fillText('SCORE '+score,256,153);hallScoreTexture.needsUpdate=true;
 }
 const pinMeshes=new Map();let ballMesh=null;
 function bowlingBall(){
@@ -228,13 +258,13 @@ function render(nowMs,dt){
  for(const p of pins){const mesh=pinMesh(p);seen.add(p.id);const q=frameB?.pins.find(v=>v.id===p.id)||p,fall=lerp(p.fall||0,q.fall||0,f)*1.52,dir=p.fallDir||0;mesh.position.set(lerp(p.x,q.x,f),.36,lerp(p.z,q.z,f));mesh.rotation.set(Math.cos(dir)*fall,0,-Math.sin(dir)*fall);mesh.visible=true}
  for(const [id,m] of pinMeshes)if(!seen.has(id))m.visible=false;
  const ball=playing?frameA.ball:{x:0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
- b.position.set(bx,ball.gutter?.20:.36+BOARD.radius,bz);b.visible=!ball.out&&(playing||!match.finished&&!match.next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);
- const actor=playing?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:currentDrive();if(!pose)pose=newLaunchCar(player(actor)?.car);if(!playing&&current?.id!==you&&online){if(!remotePose)remotePose={...pose};for(const k of ['x','z','yaw','speed','steer'])remotePose[k]=lerp(remotePose[k],pose[k],1-Math.exp(-dt*13));pose=remotePose}carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer})}}else if(carMesh)carMesh.visible=false;
+ b.position.set(bx,ball.gutter?.20:.36+BOARD.radius,bz);b.visible=!ball.out&&(playing||!match.finished&&!match.next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter;ballShadow.position.set(bx,.354,bz)}
+ const actor=playing?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:currentDrive();if(!pose)pose=newLaunchCar(player(actor)?.car);if(!playing&&current?.id!==you&&online){if(!remotePose)remotePose={...pose};for(const k of ['x','z','yaw','speed','steer'])remotePose[k]=lerp(remotePose[k],pose[k],1-Math.exp(-dt*13));pose=remotePose}carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer})}}else if(carMesh)carMesh.visible=false;if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
  if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=SHOT_MS-400){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?REPLAY_MS+500:900);updateUI(true)}
  if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(pins,ball)}
- const focusZ=playing?Math.min(30,bz):0,portrait=arenaWidth<arenaHeight,desiredPos=viewTop?new THREE.Vector3(0,49,18):playing?new THREE.Vector3(replaying?6:0,portrait?8.5:7.2,Math.max(-9,focusZ-8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?9.5:5.8,Math.min(-12.7,(currentDrive()?.z||-5)-7.1));
- const desiredLook=viewTop?new THREE.Vector3(0,0,18.5):playing?new THREE.Vector3(0,.5,Math.min(33,focusZ+3.1)):new THREE.Vector3(0,.35,1.2);
- if(portrait&&viewTop)desiredPos.y=55;const fov=viewTop?48:playing?43:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
+ const focusZ=playing?Math.min(29,bz):0,portrait=arenaWidth<arenaHeight,desiredPos=viewTop?new THREE.Vector3(0,49,18):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:5.4,Math.min(-12.7,(currentDrive()?.z||-5)-7.1));
+ const desiredLook=viewTop?new THREE.Vector3(0,0,18.5):playing?new THREE.Vector3(bx*.12,.9,Math.min(33.2,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
+ if(portrait&&viewTop)desiredPos.y=55;const fov=viewTop?48:playing?49:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }
 function tick(ms){
  requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;

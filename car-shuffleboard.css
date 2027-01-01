@@ -45,3 +45,8 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
  touch-action:none!important;
  -webkit-user-drag:none;
 }
+
+/* Show shot-zone points without obscuring the puck in its landing close-up. */
+#endBanner.shotBanner{inset:auto auto 7px 50%;transform:translateX(-50%);gap:1px;padding:5px 14px;max-width:64%;pointer-events:none;background:#202421ed}
+#endBanner.shotBanner b{font-size:clamp(22px,4vw,34px);line-height:1}
+#endBanner.shotBanner span,#endBanner.shotBanner small{font-size:clamp(8px,1.2vw,11px);max-width:100%;overflow:hidden;text-overflow:ellipsis}
