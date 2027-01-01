@@ -1,8 +1,8 @@
 // Heathfield street scenery: an original, game-scaled interpretation of the
 // public road character. No photographs, addresses, house numbers, identifying
 // private buildings or third-party map tiles are embedded in this track.
-import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldFirwoodWeight,heathfieldMainRoad,HEATHFIELD_LENGTH} from './heathfield-route.js?v=8';
-import {addHeathfieldClosures} from './heathfield-closures.js?v=1';
+import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldFirwoodWeight,heathfieldMainRoad,HEATHFIELD_LENGTH} from './heathfield-route.js?v=9';
+import {addHeathfieldClosures} from './heathfield-closures.js?v=2';
 // Anonymous, generalized footprints sampled from the public OpenStreetMap
 // building layer. © OpenStreetMap contributors, ODbL 1.0.
 // https://www.openstreetmap.org/copyright . Geometry and materials are original;
@@ -326,6 +326,8 @@ function gables(THREE){
 }
 // Anonymous generalized OSM roadside footprints on the scenic B2203 extension.
 const TOWER_FOOTPRINTS=[[301.9,29.8,9.8,9.0,-1.513,0],[252.9,36.5,10.3,9.1,0.373,0],[238.6,41.7,9.6,7.1,-2.709,0],[299.0,43.7,10.2,9.5,-1.478,0],[228.4,45.4,9.4,8.3,-2.773,0],[216.1,53.1,10.2,7.1,1.916,0],[209.4,55.5,10.2,7.1,1.916,0],[196.4,61.4,9.3,8.8,0.328,0],[298.9,62.8,10.0,10.5,-1.458,0],[257.1,72.0,9.8,8.4,-1.513,0],[188.1,78.7,12.7,8.2,-1.872,0],[298.6,79.3,10.9,10.2,-3.047,0],[258.4,85.8,8.9,5.5,-3.048,0],[259.0,91.3,8.9,5.5,-3.048,0],[300.9,95.3,14.3,10.6,-3.03,0],[183.7,95.4,10.0,8.3,-0.093,0],[218.8,96.4,11.9,7.9,-1.539,0],[259.7,98.8,8.5,5.7,-3.042,0],[260.3,104.5,8.5,5.7,0.099,0],[182.0,105.6,8.7,8.3,-1.701,0],[216.1,110.5,8.8,9.9,1.56,0],[299.1,110.7,10.8,9.0,-1.457,0],[262.4,118.9,19.2,6.0,-1.478,0],[216.0,119.3,9.9,8.8,-0.01,0],[178.2,120.2,9.1,8.2,2.692,0],[300.7,125.6,8.7,11.8,0.112,0],[301.1,139.9,10.0,8.2,-1.487,0],[264.6,143.9,28.8,6.2,-1.499,0],[302.2,158.2,8.6,8.5,-1.494,0],[210.3,160.8,10.4,7.6,-2.293,0],[267.7,166.8,12.6,7.6,-1.564,0],[198.6,166.9,9.4,9.2,0.454,0],[184.2,169.6,9.8,9.1,-1.19,0],[303.7,171.4,9.9,8.4,1.703,0],[304.3,189.3,10.0,9.4,1.693,0],[262.0,189.8,8.8,6.0,1.745,0],[256.2,190.8,8.8,6.0,-1.397,0],[249.3,191.6,8.7,5.9,-1.395,0],[243.5,192.7,8.7,5.9,1.747,0],[185.8,197.1,8.8,9.6,1.743,0],[226.7,203.4,9.5,5.6,-3.0,0],[303.4,205.7,13.4,10.3,1.669,0],[187.8,207.2,9.6,8.8,-2.97,0],[227.5,208.9,9.5,5.6,-3.0,0],[228.6,216.3,6.1,8.9,1.695,0],[229.4,222.3,8.9,6.1,0.125,0],[204.8,230.1,8.6,5.8,1.865,0],[199.2,231.8,8.6,5.8,1.865,0],[188.4,237.7,8.5,6.3,1.888,0],[182.4,239.6,6.3,8.5,0.317,0]];
+// Anonymous generalized public OSM footprints alongside the A265 west extension.
+const WEST_FOOTPRINTS=[[-242.3,84.2,11.8,9.4,-2.739,0],[-245.9,127.6,10.6,8.7,-2.77,0],[-252.2,88.4,9.8,9.7,0.389,0],[-264.2,135.9,10.0,9.8,-1.179,0],[-279.0,146.9,16.8,14.4,-1.162,0],[-297.0,154.4,15.9,13.7,1.958,0],[-313.1,161.2,17.0,13.9,1.996,0],[-327.9,170.7,16.2,13.8,-1.109,0],[-343.0,178.0,19.2,7.1,2.017,0],[-360.5,180.4,14.2,10.7,-2.726,0],[-366.8,131.9,31.1,19.5,-1.124,0],[-373.1,190.8,22.2,8.4,-1.135,0],[-373.8,146.1,11.3,5.4,-1.123,0],[-378.7,148.5,11.3,5.6,-1.124,0],[-381.3,198.4,29.8,8.1,-1.112,0],[-383.8,150.9,11.3,5.7,2.018,0],[-388.9,153.4,11.4,5.6,-1.124,0],[-391.8,194.6,13.6,7.5,-1.122,0],[-394.2,155.9,11.4,6.2,-1.124,0],[-399.8,158.6,11.5,6.2,2.018,0],[-402.0,208.0,30.5,17.3,2.015,0],[-423.0,208.1,11.7,7.1,-1.157,0],[-423.4,177.5,14.4,6.2,2.021,1],[-429.2,231.0,19.1,7.9,2.98,0],[-429.2,180.3,14.4,6.7,-1.121,0],[-431.5,212.4,12.6,11.9,1.985,0],[-432.2,221.3,10.7,10.5,2.996,0],[-435.2,183.2,14.4,6.6,2.021,0],[-440.9,186.0,14.4,6.0,-1.121,1],[-452.9,193.2,17.0,10.8,0.438,0],[-460.9,183.2,11.0,10.7,1.999,0],[-462.3,231.7,24.3,19.3,0.458,0],[-462.8,249.0,16.0,8.0,-0.124,0],[-477.0,200.0,21.4,7.0,2.015,0],[-478.6,237.7,15.2,6.0,-1.127,0],[-483.7,240.2,15.2,5.3,2.016,0],[-485.4,185.9,10.1,4.8,-2.729,0],[-487.1,209.4,13.0,6.1,-1.127,0],[-488.6,242.4,15.1,5.3,-1.125,0],[-492.8,212.1,13.0,6.4,2.015,0],[-493.7,244.8,15.0,6.0,-1.126,0],[-499.1,247.3,15.0,6.0,-1.126,0],[-502.3,261.4,8.0,6.7,-2.667,0],[-512.6,254.1,13.1,4.5,-1.125,0],[-516.3,214.1,19.2,18.9,-1.147,0],[-516.6,256.0,13.1,4.5,2.016,0],[-522.7,260.2,15.2,4.7,-1.116,0],[-526.3,222.7,12.1,6.9,2.016,0],[-527.0,262.2,15.1,4.7,-1.12,0],[-532.7,225.8,12.1,7.4,-1.125,0],[-540.7,230.0,12.5,9.2,2.044,1],[-546.4,273.3,19.0,5.9,2.017,0],[-547.9,221.4,9.9,9.4,0.472,0],[-548.8,234.1,12.5,8.9,-1.098,1],[-549.7,280.1,28.6,5.9,-1.124,0],[-558.6,275.3,12.3,6.0,-1.124,0],[-564.6,241.4,12.9,5.1,2.038,0],[-569.2,243.8,12.9,5.2,2.038,0],[-569.7,281.1,13.3,7.2,-1.138,0],[-573.8,246.1,12.9,5.1,2.038,0],[-576.5,282.1,9.3,6.0,-1.135,0],[-578.4,292.6,26.8,6.3,2.006,0],[-580.7,248.7,15.3,5.9,2.05,0],[-585.7,291.5,18.7,6.0,-1.135,0],[-586.1,251.5,15.3,6.4,2.05,0],[-594.7,292.4,12.8,6.7,2.046,0],[-595.8,257.9,12.7,12.7,-2.692,0],[-602.1,296.2,13.0,9.9,-1.096,0],[-613.1,265.4,13.0,15.0,-2.673,0],[-617.8,303.5,11.1,6.2,-1.077,0]];
 function junctionBranches(){
  // The actual non-racing street arms have their own surveyed-map centreline
  // direction, not the tangent of the rounded racing corner.
@@ -884,11 +886,66 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  const hillPaved=o=>hillAprons.some(a=>{const q=a.reduce((q,v)=>({x:q.x+v.x/4,z:q.z+v.z/4}),{x:0,z:0});return Math.hypot(q.x-o.x,q.z-o.z)<1.5;});
  for(let i=trees.length-1;i>=0;i--)if(hillPaved(trees[i])||hillTrees.some(q=>Math.hypot(q.x-trees[i].x,q.z-trees[i].z)<4))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(hillPaved(hedges[i])||hillFences.some(q=>Math.hypot(q.x-hedges[i].x,q.z-hedges[i].z)<1.2))hedges.splice(i,1);
+ // Continue the actual A265 beyond the visible diversion. The nearest
+ // frontages are layered behind tall hedges as in the street references;
+ // distant public footprints form a leafy town silhouette in the fog.
+ const westHomes=[],westTrees=[],westHedges=[],westLamps=[],westGates=[],westDrives=[],westCrossing=[];
+ const westBranches=branches.filter(b=>b.name==='A265 west'),westLength=westBranches.reduce((a,b)=>a+b.length,0);
+ function westAt(d){for(const b of westBranches){if(d<=b.length)return {x:b.x+b.tx*d,z:b.z+b.tz*d,nx:-b.tz,nz:b.tx,tx:b.tx,tz:b.tz};d-=b.length}const b=westBranches.at(-1);return {x:b.x+b.tx*b.length,z:b.z+b.tz*b.length,nx:-b.tz,nz:b.tx,tx:b.tx,tz:b.tz};}
+ const westRand=rng(53844);
+ for(const [x,z,width,depth,yaw,big] of WEST_FOOTPRINTS){
+  if(houses.some(h=>Math.hypot(x-h.x,z-h.z)<4.5))continue;
+  const near=westBranches.map(b=>{const u=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length),px=b.x+b.tx*u,pz=b.z+b.tz*u;return {px,pz,dist:Math.hypot(x-px,z-pz)}}).sort((a,b)=>a.dist-b.dist)[0];
+  if(!near||near.dist<12)continue;
+  let a=yaw,w=width,d=depth,dx=x-near.px,dz=z-near.pz;
+  if(Math.abs(Math.cos(a)*dx-Math.sin(a)*dz)>Math.abs(Math.sin(a)*dx+Math.cos(a)*dz)){a+=Math.PI/2;[w,d]=[d,w]}
+  if(Math.sin(a)*dx+Math.cos(a)*dz<0)a+=Math.PI;
+  const h={x,z,yaw:a,width:w,depth:d,radius:Math.hypot(w,d)/2+.4,mapped:true,west:true,near:near.dist,far:x<-380,style:westRand()<.67?'brick':'render',floors:big||westRand()<.76?2:1,roof:westRand(),shade:westRand()};
+  // Avoid newly widened asphalt, established houses and neighboring plots.
+  let fit=false;for(let o=0;o<=4;o++){h.x=x+dx/near.dist*o;h.z=z+dz/near.dist*o;if(buildingClear(h)&&[...houses,...westHomes].every(v=>boxDistance(h.x,h.z,v)>.22&&boxDistance(v.x,v.z,h)>.22)){fit=true;break}}
+  if(!fit)continue;
+  westHomes.push(h);
+  if(!h.far&&near.dist>h.depth/2+12){
+   const nx=dx/near.dist,nz=dz/near.dist,ex=near.px+nx*8.65,ez=near.pz+nz*8.65,sx=h.x-Math.sin(a)*(h.depth/2+.15),sz=h.z-Math.cos(a)*(h.depth/2+.15);
+   if(Math.hypot(sx-ex,sz-ez)>2&&Math.hypot(sx-ex,sz-ez)<28&&[...houses,...westHomes].filter(v=>v!==h).every(v=>boxDistance(ex,ez,v)>1.5&&boxDistance((sx+ex)/2,(sz+ez)/2,v)>1.4)){
+    westDrives.push({sx,sz,ex,ez,nx:-nz,nz:nx,width:3.2});
+    if(westGates.length<3)westGates.push({x:ex+nx*4.8,z:ez+nz*4.8,yaw:Math.atan2(nx,nz),white:westGates.length!==1});
+   }
+  }
+ }
+ const driveClear=(x,z,r)=>westDrives.every(q=>distanceToAccess(x,z,q)>q.width/2+r+.35);
+ const scenicClear=(x,z,r)=>clear(x,z,r,.2)&&driveClear(x,z,r)&&[...houses,...westHomes].every(h=>boxDistance(x,z,h)>r+.3)&&landmarks.every(o=>Math.hypot(x-o.x,z-o.z)>r+o.radius+.25);
+ // Low/high hedges and mature trees continue along both verges, with
+ // heavier tree cover near the junction, varied and open through the town.
+ for(const side of [-1,1]){
+  let run=[];
+  for(let d=25;d<Math.min(250,westLength-6);d+=3.0){
+   const q=westAt(d),off=side*(11.05+.50*Math.sin(d*.23)),x=q.x+q.nx*off,z=q.z+q.nz*off,half=.98;
+   if(scenicClear(x,z,half)&&d%27>3&&d%43>5){run.push({x,z,half,height:2.3+.58*Math.sin(d*.16+side),nx:q.nx,nz:q.nz});}
+   else{if(run.length>1)westHedges.push(run);run=[];}
+  }if(run.length>1)westHedges.push(run);
+  for(let d=27;d<westLength-12;d+=side===1?12:15){
+   const q=westAt(d),off=side*(14.3+westRand()*5.2),x=q.x+q.nx*off,z=q.z+q.nz*off,size=1.7+westRand()*1.1;
+   if(scenicClear(x,z,size*1.55))westTrees.push({x,z,size,shade:westRand(),pine:d<85&&side===1&&westRand()<.4});
+  }
+  for(let d=26;d<280;d+=40){
+   const q=westAt(d),off=side*9.3,x=q.x+q.nx*off,z=q.z+q.nz*off;
+   if(scenicClear(x,z,.16))westLamps.push({x,z,yaw:Math.atan2(-q.tx,-q.tz),side});
+  }
+ }
+ // Two small signal heads flank the A265 pedestrian crossing before
+ // Firwood. They are decorative green lights, not a new race stop.
+ for(const side of [-1,1]){for(let d=-23;d>=-32;d-=2){
+  const q=qAt(d),v=p(q,side,q.w/2+q.runoff+1.1);
+  if(clear(v.x,v.z,.23,.12)&&cornerClear(v.x,v.z,.23)&&[...houses,...westHomes].every(h=>boxDistance(v.x,v.z,h)>.5)){
+   westCrossing.push({x:v.x,z:v.z,yaw:Math.atan2(q.tx,q.tz)});break;
+  }
+ }}
  const propDistance=(x,z,r)=>landmarks.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+r+.15);
  for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&propDistance(furniture[i].x,furniture[i].z,.75))furniture.splice(i,1);
- return {hillAprons,hillParking,hillTrees,hillFences,hillBins,samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins,alleyHedgeRuns,bungalowGardens,bungalowWalls,mouthProps,exitGarage,firwoodHedges,firwoodGroves,muttonHedges};
+ return {westCrossing,westHomes,westTrees,westHedges,westLamps,westGates,westDrives,westLength,hillAprons,hillParking,hillTrees,hillFences,hillBins,samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins,alleyHedgeRuns,bungalowGardens,bungalowWalls,mouthProps,exitGarage,firwoodHedges,firwoodGroves,muttonHedges};
 
 }
 export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,alleyWeight){
@@ -1204,6 +1261,9 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   const b=frontageParts.drive,rows=[[-65.45,3.5],[-64.4,4.35],[-62.0,4.35],[-59.4,4.05],[-58.5,3.9]];
   let prev=-1;for(const [z,w] of rows){const j=b.p.length/3;for(const x of [plan.exitGarage.x-w,plan.exitGarage.x+w]){b.p.push(x,elevation(x,z)-.044,z);b.u.push(x/4,z/4);}if(prev>=0)b.i.push(prev,prev+1,j,prev+1,j+1,j);prev=j;}
  }
+ // West A265 connected forecourts and access drives share the existing
+ // surface batch; no extra draw and no new playable lane.
+ for(const q of plan.westDrives){const b=frontageParts.drive,n=Math.ceil(Math.hypot(q.sx-q.ex,q.sz-q.ez)/2),o=b.p.length/3;for(let i=0;i<=n;i++){const u=i/n,x=q.sx+(q.ex-q.sx)*u,z=q.sz+(q.ez-q.sz)*u;for(const side of [-1,1]){const xx=x+q.nx*q.width*.5*side,zz=z+q.nz*q.width*.5*side;b.p.push(xx,elevation(xx,zz)-.04,zz);b.u.push(xx/4,zz/4)}if(i){const j=o+i*2;b.i.push(j-2,j-1,j,j-1,j+1,j);}}}
  // Sloping asphalt forecourts: reuse the continuous driveway mesh.
  for(const quad of plan.hillAprons){const b=frontageParts.drive,o=b.p.length/3;for(const q of quad){b.p.push(q.x,elevation(q.x,q.z)-.048,q.z);b.u.push(q.x/4,q.z/4);}b.i.push(o,o+1,o+2,o+1,o+3,o+2);}
  for(const [i,q] of plan.hillFences.entries()){
@@ -1220,6 +1280,36 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   b.material.side=THREE.DoubleSide;const m=mesh(lineGeometry(THREE,b.p,b.u,b.i),b.material,0,0,0);m.name='Heathfield connected '+name+' frontages';
  }
  for(const h of plan.houses)house(h);
+ for(const h of plan.westHomes){
+  const {x,z,width:w,depth:d,yaw:a}=h,y=elevation(x,z),H=h.floors===2?5.35:3.1,front=-d/2-.07,body=h.style==='brick'?'brick':'wall',tint=body==='brick'?0xbba197:0xdddaca;
+  const local=(g,m,lx,ly,lz,sx,sy,sz,t=0xffffff,rot=0)=>row(g,m,x+lx*Math.cos(a)+lz*Math.sin(a),y+ly,z-lx*Math.sin(a)+lz*Math.cos(a),sx,sy,sz,a+rot,t);
+  local('box','pave',0,-.55,0,w+.15,1.16,d+.16,0xa69e91);local('box',body,0,H/2,0,w,H,d,tint);
+  local(h.roof>.4?'hipped':'roof','roof',0,H,0,w+.36,1.7+h.roof*.6,d+.36,0x958780);
+  if(h.roof<=.4)local('gable',body,0,H,0,w,1.7+h.roof*.6,d,tint);
+  local('box','door',w*.18,1.05,front,1.06,2.1,.11);
+  for(const u of [-w*.28,w*.28]){local('box','sash',u,1.55,front,Math.min(1.85,w*.26),1.35,.11);if(h.floors===2)local('box','sash',u,3.9,front,Math.min(1.85,w*.26),1.25,.11);}
+  if(!h.far){local('box','sash',w/2+.06,1.55,0,.11,1.25,1.35);if(h.floors===2)local('box','sash',-w/2-.06,3.9,0,.11,1.25,1.35);local('box','brick',-w*.2,H+1.5,0,.60,1.55,.62,0xbe9c90);}
+ }
+ for(const q of plan.westTrees){const y=elevation(q.x,q.z)-.3,s=q.size,H=5.6+s*2.3;
+  row('trunk','bark',q.x,y+H*.42,q.z,.52*s,H*.84,.5*s,0,0x7b745f);
+  if(q.pine){for(let i=0;i<4;i++){const k=1-i*.20;row('leaf','foliage',q.x,y+H*(.43+i*.15),q.z,s*1.7*k,s*1.1,s*1.5*k,.35*i,0x486749);}}
+  else{row('leaf','foliage',q.x,y+H*.80,q.z,s*2.0,s*1.7,s*1.9,.3,0x527742);row('leaf','foliage',q.x+s*.55,y+H*.92,q.z-s*.45,s*1.65,s*1.4,s*1.6,.9,0x6f8d4a);}
+ }
+ for(const q of plan.westLamps){const y=elevation(q.x,q.z);
+  row('trunk','metal',q.x,y+3.4,q.z,.13,6.8,.13,0,0x69777a);
+  row('box','metal',q.x+.45*Math.cos(q.yaw),y+6.7,q.z-.45*Math.sin(q.yaw),1.15,.17,.22,q.yaw,0x526064);
+ }
+ for(const q of plan.westCrossing){const y=elevation(q.x,q.z),dx=-Math.sin(q.yaw)*.20,dz=-Math.cos(q.yaw)*.20;
+  row('trunk','metal',q.x,y+1.76,q.z,.14,3.55,.14,0,0x606a6a);
+  row('box','metal',q.x,y+3.28,q.z,.42,1.04,.28,q.yaw,0x242d31);
+  for(let i=0;i<3;i++){const yy=y+3.6-i*.32;row('sphere','metal',q.x+dx,yy,q.z+dz,.12,.12,.065,q.yaw,i===2?0x57ff78:0x283334);row('box','metal',q.x+dx,yy+.11,q.z+dz,.25,.055,.15,q.yaw,0x2b3336);}
+ }
+ for(const q of plan.westGates){
+  const y=elevation(q.x,q.z),c=Math.cos(q.yaw),z=-Math.sin(q.yaw);
+  row('box','wood',q.x,y+.9,q.z,3.1,1.8,.12,q.yaw,0xb5a18c);
+  for(const side of [-1,1]){row('box','wall',q.x+c*side*1.77,y+.9,q.z+z*side*1.77,.34,1.87,.38,q.yaw,0xe4e0d6);row('box','wall',q.x+c*side*2.95,y+.74,q.z+z*side*2.95,2.1,1.48,.18,q.yaw,0xe1dfd5);}
+ }
+
  {
   const {x,z,width:w,depth:d,yaw:a}=plan.exitGarage,y=elevation(x,z),H=2.75;
   const local=(g,m,lx,ly,lz,wx,hy,dz,t=0xffffff,rot=0)=>row(g,m,x+lx*Math.cos(a)+lz*Math.sin(a),y+ly,z-lx*Math.sin(a)+lz*Math.cos(a),wx,hy,dz,a+rot,t);
@@ -1397,7 +1487,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  // low-poly bushes. One batch for all runs and the rounded corner return.
  {
   const p=[],u=[],i=[],profile=[[-.78,0],[-1,.24],[-.98,.84],[-.54,1],[.54,1],[.98,.84],[1,.24],[.78,0]];
-  for(const run of [...plan.alleyHedgeRuns,...plan.muttonHedges,...plan.firwoodHedges]){
+  for(const run of [...plan.alleyHedgeRuns,...plan.muttonHedges,...plan.firwoodHedges,...plan.westHedges]){
    let prev=-1,dist=0;
    for(let k=0;k<run.length;k++){
     const q=run[k],base=p.length/3;if(k)dist+=Math.hypot(q.x-run[k-1].x,q.z-run[k-1].z);
@@ -1604,13 +1694,19 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  }
  // Grassy height field with a fine enough spacing to preserve the road
  // elevations. A conservative offset keeps underlying triangles under tarmac.
- const bounds=[...samples,...plan.branches.flatMap(b=>[{x:b.x,z:b.z},{x:b.x+b.tx*b.length,z:b.z+b.tz*b.length}])];
+ const bounds=[...samples,...plan.branches.filter(b=>b.name!=='A265 west'||b.x>-400).flatMap(b=>[{x:b.x,z:b.z},{x:b.x+b.tx*b.length,z:b.z+b.tz*b.length}])];
  const minX=Math.min(...bounds.map(s=>s.x))-85,maxX=Math.max(...bounds.map(s=>s.x))+85,minZ=Math.min(...bounds.map(s=>s.z))-85,maxZ=Math.max(...bounds.map(s=>s.z))+85;
  const NX=Math.min(110,Math.max(48,Math.ceil((maxX-minX)/9))),NZ=Math.min(110,Math.max(48,Math.ceil((maxZ-minZ)/9))),tp=[],tu=[],ti=[];
  for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){
   const x=minX+(maxX-minX)*i/NX,z=minZ+(maxZ-minZ)*j/NZ;tp.push(x,elevation(x,z)-.58,z);tu.push(x/13,z/13);
  }
  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const k=j*(NX+1)+i;ti.push(k,k+NX+1,k+1,k+1,k+NX+1,k+NX+2);}
+ // Additional western terrain shares the original z sampling and seam:
+ // the old road/grass mesh retains its exact established tessellation.
+ const westMin=Math.min(...plan.branches.filter(b=>b.name==='A265 west').flatMap(b=>[b.x,b.x+b.tx*b.length]))-85;
+ const westN=Math.ceil((minX-westMin)/13),base=tp.length/3;
+ for(let j=0;j<=NZ;j++)for(let i=0;i<=westN;i++){const x=westMin+(minX-westMin)*i/westN,z=minZ+(maxZ-minZ)*j/NZ;tp.push(x,elevation(x,z)-.58,z);tu.push(x/13,z/13);}
+ for(let j=0;j<NZ;j++)for(let i=0;i<westN;i++){const k=base+j*(westN+1)+i;ti.push(k,k+westN+1,k+1,k+1,k+westN+1,k+2);}
  const terrain=mesh(lineGeometry(THREE,tp,tu,ti),mat('textured grassy terrain',0xa3bd7e,grassTexture(THREE)),0,0,0);terrain.name='Heathfield undulating terrain';
  // A continuous scenic, solid-looking plank fence on both sides of the
  // wooded alley. Match every road section width and grade; no intersection
@@ -1713,7 +1809,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
     for(let i=0;i<=5;i++){const u=i/5,r=1-u;softened.push([r*r*start[0]+2*r*u*b[0]+u*u*end[0],r*r*start[1]+2*r*u*b[1]+u*u*end[1]])}
    }softened.push(pts.at(-1));
    const dense=[];for(let k=1;k<softened.length;k++){const a=softened[k-1],b=softened[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.6);for(let i=0;i<n;i++)dense.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);}dense.push(softened.at(-1));
-   strip(-w/2,w/2,'road',-.14,dense);
+   if(arm.name==='A265 west'){strip(-w/2,0,'road',-.14,dense);strip(0,w/2,'road',-.14,dense);}else strip(-w/2,w/2,'road',-.14,dense);
    // Pavement starts beyond a clear mouth at larger intersections.
    const walks=arm.name==='Firwood mouth connector'?[]:dense.filter((_,i)=>i>=4);
    // Do not pave over junction mouths: split the footpath by the actual
@@ -1924,5 +2020,5 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  const closures=addHeathfieldClosures(THREE,scene,samples,elevation);
  projectHeathfieldPaint(scene.children);
  const objects=scene.children.slice(childrenBefore),staticTriangles=objects.reduce((n,o)=>{const g=o.geometry;if(!g)return n;return n+(g.index?.count||g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);},0);
- return {tick,closures:closures.length,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
+ return {tick,westHomes:plan.westHomes.length,westLength:plan.westLength,closures:closures.length,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
 }

@@ -224,3 +224,15 @@ test('Mutton Hall Hill uses original architecture and public Willow Close connec
  assert.ok(p.branches.some(b=>b.name==='Willow Close'));
  for(const q of p.hillAprons.flat())assert.ok(p.samples.every(s=>Math.hypot(s.x-q.x,s.z-q.z)>s.w/2+.15));
 });
+
+test('A265 continues far beyond its diversion, with mapped frontages and a leafy verged extension',()=>{
+ const p=plan(),west=p.branches.filter(b=>b.name==='A265 west');
+ assert.ok(west.reduce((n,b)=>n+b.length,0)>430);
+ assert.ok(p.westHomes.length>=40&&p.westTrees.length>=10&&p.westHedges.flat().length>=40&&p.westLamps.length>=8);
+ assert.ok(p.westDrives.length>=4&&p.westGates.length>=2);
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight),surface=heathfieldRoadSurfaceSampler(scene.children);
+ for(const b of west)for(let d=5;d<b.length-5;d+=7){const x=b.x+b.tx*d,z=b.z+b.tz*d;assert.ok(Number.isFinite(surface(x,z)),'continued road surface');assert.ok(Math.abs(surface(x,z)-heathfieldElevation(x,z))<.4,'continuous scenic grade');}
+ assert.equal(stats.closures,13);
+ assert.ok(stats.triangles<132000&&stats.draws<270);
+});

@@ -39,7 +39,7 @@ export const HEATHFIELD_SECTIONS=Object.freeze({firwood:firstJ,alleyEntry:alleyI
 const branch=(name,width,points)=>Object.freeze({name,width,points:Object.freeze(points.map(p=>Object.freeze(local(p))))});
 export const HEATHFIELD_JUNCTIONS=Object.freeze([
  Object.freeze({id:'firwood',t:firstJ,point:local([-479,125.4]),arms:Object.freeze([
-  branch('A265 west',17,[[-479,125.4],[-557,156.7],[-603.6,177.6],[-663.2,205.3]]),
+  branch('A265 west',17,[[-479,125.4],[-557,156.7],[-603.6,177.6],[-663.2,205.3],[-678.9,213.6],[-701.3,225.1],[-707.5,230.2],[-720.8,235.8],[-786.4,269.4],[-807.5,280.1],[-855.7,302.7],[-876.3,313.5]]),
   branch('Marshlands Lane',9.5,[[-479,125.4],[-451.5,199.5],[-444,218.9]])
  ])}),
  Object.freeze({id:'estate',t:tAt('estate-junction'),point:local([-523.2,16.6]),arms:Object.freeze([
