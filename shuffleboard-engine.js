@@ -1,8 +1,8 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=2;
-export const BOARD=Object.freeze({width:6,length:40,radius:.43,launch:1.1,one:25,two:31,three:36,target:15,shots:4,aimMax:.105,friction:2.2});
+export const SHUFFLEBOARD_VERSION=3;
+export const BOARD=Object.freeze({width:6,length:40,radius:.43,launch:1.1,one:20,two:31,three:36,target:15,shots:4,aimMax:.105,friction:2.2});
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=2200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=p=>p.map(v=>({...v}));
@@ -84,7 +84,7 @@ export function takeShuffleShot(m,player,{aim,power,spin=0,shot},now){
  const intent={id:'p'+shot,team:turn.team,aim,power,spin},before=copy(m.pucks);
  const {board}=resolveShot(before,intent);
  m.pucks=board;m.lastShot={...intent,player,serial:shot,at:now,before,end:m.end};
- const reaction=shotReaction(m.lastShot,board);m.lastShot.replay=reaction!==''&&reaction!=='OH PUCK!';
+ const knockouts=before.some(p=>!p.out&&p.team!==turn.team&&board.find(q=>q.id===p.id)?.out);m.lastShot.replay=knockouts||puckPoints(board.find(p=>p.id===intent.id))>=3;
  m.shot++;m.serial++;m.readyAt=now+SHOT_MS+(m.lastShot.replay?REPLAY_MS:0);m.endResult=null;m.preview=null;m.drive=null;
  return m;
 }
@@ -121,5 +121,7 @@ export function shotReaction(shot,board){
  const points=puck&&puckPoints(puck);
  if(points===4)return 'PUCK ME, GREAT SHOT!';
  if(points===3)return shot.serial%2?'PUCK YEAH!':'PUCK-TASTIC!';
- return '';
+ if(points===2)return '2 POINT ZONE';
+ if(points===1)return '1 POINT ZONE';
+ return 'SHORT OF HALFWAY';
 }

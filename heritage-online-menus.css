@@ -869,3 +869,10 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
 /* Nine individual events now fit three even rows. Shuffleboard should not
    add a fourth row or shrink the two existing tournament cards. */
 #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=shuffleboard]) .lanLobbyMapCard{grid-column:span 2}
+
+/* Ten events, three rows: six circuit/survival cards, then four special events. */
+@media(orientation:landscape){
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bowling]){grid-template-columns:repeat(12,minmax(0,1fr))}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bowling]) .lanLobbyMapCard{grid-column:span 4}
+ #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bowling]) .lanLobbyMapCard:is([data-track=motorway-race],[data-track=football],[data-track=shuffleboard],[data-track=bowling]){grid-column:span 3}
+}

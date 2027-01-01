@@ -334,3 +334,44 @@
     font-size:clamp(20px,5.3vw,32px)!important;
   }
 }
+
+/* New party modes retain the exact same photographic card system. Six
+   cards fit two equal rows; seven use three racing and four party/online
+   cards. Do not vertically centre overflowing content above the viewport. */
+#menu:not(.finished) #panel #menuHome #shuffleboardMode {
+ --heritage-art:url('hancock-track-art/shuffleboard-menu.webp?v=1');
+ --heritage-index:'05'; text-decoration:none;
+}
+#menu:not(.finished) #panel #menuHome #bowlingMode {
+ --heritage-art:url('hancock-track-art/car-bowling-menu.webp?v=1');
+ --heritage-index:'06'; text-decoration:none;
+}
+#menu:not(.finished) #panel #menuHome:has(#shuffleboardMode) #lanMode{--heritage-index:'06'}
+#menu:not(.finished) #panel #menuHome:has(#bowlingMode) #lanMode{--heritage-index:'07'}
+#menu:not(.finished) #panel:has(> #menuHome:not([hidden]) #shuffleboardMode){justify-content:flex-start}
+@media(orientation:landscape){
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode){grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode) > .modeCard{grid-column:span 2}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode){grid-template-columns:repeat(12,minmax(0,1fr))!important}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > .modeCard{grid-column:span 3}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > :is(#race,#trial,#motorwayMode){grid-column:span 4}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode) > .modeCard {
+  min-height:clamp(67px,22vh,104px);
+  padding:clamp(5px,1.45vh,10px) clamp(8px,1.5vw,18px)!important;
+ }
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode) > .modeCard strong {
+  font-size:clamp(15px,min(2.6vw,5.4vh),27px)!important;
+ }
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > :is(#footballMode,#shuffleboardMode,#bowlingMode,#lanMode) strong {
+  font-size:clamp(13px,min(2.25vw,4.6vh),23px)!important;
+ }
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > :is(#footballMode,#shuffleboardMode,#bowlingMode,#lanMode) small {
+  font-size:clamp(9px,min(1.35vw,2.5vh),14px)!important;
+ }
+}
+@media(orientation:portrait){
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode) > .modeCard{grid-column:span 1}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > #lanMode{grid-column:span 2}
+}

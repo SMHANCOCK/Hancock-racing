@@ -17,8 +17,8 @@ const ready={ready:true,track:'sunset',laps:1};
 test('four socket clients across Worker share active aim, shot, replay, and complete match with same room identity',async()=>{
  const h=harness();try{
  const clients=Array.from({length:4},()=>h.make());
- const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:2}));
- for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:2}));
+ const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:3}));
+ for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:3}));
  for(const client of clients)await client.request('ready',{ready:true,track:'shuffleboard',laps:1});
  const started=await clients[0].request('start'),server=h.rooms.get(host.code).room;let now=started.startAt;server.clock=()=>now;
  now+=500;

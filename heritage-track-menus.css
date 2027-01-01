@@ -359,3 +359,9 @@
  #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=shuffleboard]) .lanTrackChoice:not(.hrc-tour-option) strong{font-size:clamp(12px,3.2vh,16px)!important;padding:1px 4px}
  #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=shuffleboard]) .lanTrackChoice[data-track=topgear]::before{height:clamp(30px,10vh,48px)}
 }
+@media(orientation:landscape){
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=bowling]){grid-template-columns:repeat(12,minmax(0,1fr))!important}
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=bowling]) .lanTrackChoice:not(.hrc-tour-option){grid-column:span 4!important}
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=bowling]) .lanTrackChoice:is([data-track=motorway-race],[data-track=football],[data-track=shuffleboard],[data-track=bowling]){grid-column:span 3!important}
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=bowling]) .hrc-tour-option[data-track]{grid-column:span 6!important}
+}

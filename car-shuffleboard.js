@@ -1,7 +1,7 @@
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive} from './shuffleboard-drive.js?v=2';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive} from './shuffleboard-drive.js?v=3';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=2';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=3';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -58,7 +58,7 @@ function updateUI(force=false){
  $('turnName').textContent=match.finished?'MATCH COMPLETE':settling?(actor?.id===you?'YOUR SHOT':(actor?.name||'PLAYER')+' SHOOTS'):teamName;
  $('turnHint').textContent=match.finished?'FIRST TO 15':settling?(replaying?'REPLAY · GREAT SHOT':'PUCK IN MOTION'):ready?'DRIVE INTO THE PUCK':current?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WAIT FOR YOUR TURN';
  for(const el of controls)el.disabled=!ready;
- $('status').textContent=onlineStatus||'Only the furthest team scores · 4 shots per side · knock rival pucks off the edge.';
+ $('status').textContent=onlineStatus||'Cross halfway to score · only the furthest team counts · 4 shots per side.';
  const banner=$('endBanner'),result=match.endResult;
  if(result&&result.end!==seenEnd){
   seenEnd=result.end;feedback='';$('endLabel').textContent='END '+result.end+' COMPLETE';$('endScore').textContent=result.winner?result.winner.toUpperCase()+' +'+result[result.winner]:'NO SCORE';$('endDetail').textContent='RED '+match.scores.red+'  ·  BLUE '+match.scores.blue;banner.hidden=false;
@@ -73,6 +73,11 @@ function showResults(){
  $('resultTeams').textContent=['red','blue'].map(t=>t.toUpperCase()+': '+match.teams[t].map(id=>player(id)?.name||'Player').join(' & ')).join('\n');
  $('continue').textContent=online?'RETURN TO LOBBY →':'PLAY AGAIN →';$('continue').disabled=false;$('results').showModal();
 }
+// Mobile browser text selection/long-press must not intercept throttle.
+function shuffleTextEntry(target){return !!target?.closest?.('input,textarea,select,[contenteditable=true]')}
+for(const event of ['selectstart','contextmenu','dragstart'])document.addEventListener(event,e=>{if(!shuffleTextEntry(e.target))e.preventDefault()},{capture:true,passive:false});
+document.addEventListener('selectionchange',()=>{if(shuffleTextEntry(document.activeElement))return;const selection=window.getSelection?.();if(selection?.rangeCount)selection.removeAllRanges()});
+for(const event of ['touchstart','touchmove','touchend','gesturestart','gesturechange'])document.addEventListener(event,e=>{if(e.target?.closest?.('.controls,#view')&&e.cancelable)e.preventDefault()},{capture:true,passive:false});
 function pointerButton(id,mask){
  const el=$(id),release=e=>{pointerMask&=~mask;el.classList.remove('active')};
  el.addEventListener('pointerdown',e=>{if(!canDrive())return;e.preventDefault();el.setPointerCapture?.(e.pointerId);pointerMask|=mask;el.classList.add('active')});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,release);
@@ -120,7 +125,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19208');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19209');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -171,11 +176,11 @@ function setup3D(){
  }
  const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fff9e43b');satin.addColorStop(.33,'#fff5d400');satin.addColorStop(.75,'#fff8dc30');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,2048);
  const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const boardSurface=new THREE.Mesh(new THREE.PlaneGeometry(6,40),new THREE.MeshStandardMaterial({map:mark,roughness:.29,metalness:.04}));boardSurface.rotation.x=-Math.PI/2;boardSurface.position.set(0,.337,20);scene.add(boardSurface);
- const logo=new Image();logo.onload=()=>{ctx.save();ctx.globalAlpha=.85;ctx.beginPath();ctx.ellipse(192,1024,72.5,58,0,0,Math.PI*2);ctx.clip();ctx.drawImage(logo,119.5,966,145,116);ctx.restore();mark.needsUpdate=true};logo.src='menu-assets/hancock-logo.webp';
+ const logo=new Image();logo.onload=()=>{ctx.save();ctx.globalAlpha=.85;ctx.beginPath();ctx.ellipse(192,940,72.5,58,0,0,Math.PI*2);ctx.clip();ctx.drawImage(logo,119.5,882,145,116);ctx.restore();mark.needsUpdate=true};logo.src='menu-assets/hancock-logo.webp';
  // Outer gullies catch invalid shots. The board itself has no colliding rails.
  for(const x of [-3.32,3.32]){box(.56,.055,49,x,.19,15.5,0x151817);box(.15,.18,50,x*1.12,.25,15.5,0xe3c38c)}
  box(7.3,.10,.8,0,.19,40.4,0x171a19);box(7.4,.18,.14,0,.25,40.86,0xe3c38c);
- for(const z of [BOARD.one,BOARD.two,BOARD.three])box(6,.007,.075,0,.345,z,0x343028);
+ for(const z of [BOARD.one,BOARD.two,BOARD.three])box(6,.007,z===BOARD.one?.13:.075,0,.345,z,0x343028);
  // Gold scoring overlays and painted edge identifiers.
  for(const [z,n] of [[(BOARD.one+BOARD.two)/2,1],[(BOARD.two+BOARD.three)/2,2],[(BOARD.three+BOARD.length)/2,3]]){
   const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#442b25';x.textAlign='center';x.textBaseline='middle';x.font='italic bold 94px Arial';x.fillText(String(n),64,64);

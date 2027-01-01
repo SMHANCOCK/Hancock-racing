@@ -34,3 +34,14 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 .driveButton.active:not(:disabled){filter:brightness(1.32);box-shadow:inset 0 0 0 2px #ffd17a,0 0 7px #ffcb7870}
 @media(orientation:portrait){.driveControls{gap:7px;padding:8px 6px}.driveButton{height:61px}.driveButton b{font-size:16px}.driveButton small{font-size:8px;letter-spacing:.3px}}
 @media(orientation:landscape) and (max-height:360px){.driveControls{padding:5px 8px;gap:7px}.driveButton{height:47px}.driveButton svg{width:25px;height:25px}.driveButton b{font-size:19px}}
+
+/* Android's long-press text menu and iOS callout must never break steering
+   or throttle. Keep actual native setup select and editing controls usable. */
+#game,#game *{
+ -webkit-user-select:none!important;user-select:none!important;
+ -webkit-touch-callout:none!important;
+}
+#game .controls,#game .controls *,#game #view{
+ touch-action:none!important;
+ -webkit-user-drag:none;
+}

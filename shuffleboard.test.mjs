@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {newLaunchCar,stepLaunchCar,launchIntent,packDrive,applyLaunchBatch,DRIVE_KEYS} from './shuffleboard-drive.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ test('power and spin are easy to place; collision can push rival from board and 
 test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
  assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:2},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:3},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
  const start=room.act('p0','start');time=start.startAt+500;
  const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
@@ -78,4 +79,22 @@ test('angled driving can genuinely send puck into a side gutter; partial reverse
  assert.ok(p.hit);const q=resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0];assert.equal(q.out,true);assert.ok(Math.abs(q.x)>BOARD.width/2);
  const h=newLaunchCar('fiesta');for(let i=0;i<25;i++)stepLaunchCar(h,8);for(let i=0;i<200&&!h.hit;i++)stepLaunchCar(h,4);
  assert.ok(h.hit);assert.equal(puckPoints(resolveShot([],{id:'h',team:'red',...launchIntent(h)}).board[0]),4);
+});
+
+test('the whole puck must cross the halfway line to earn the first point; short shots do not register',()=>{
+ assert.equal(BOARD.one,BOARD.length/2);
+ const puck=z=>({id:'p',team:'red',x:0,z,out:false});
+ assert.equal(puckPoints(puck(BOARD.one+BOARD.radius-.01)),0);
+ assert.equal(puckPoints(puck(BOARD.one+BOARD.radius+.01)),1);
+ assert.equal(puckPoints(puck(24)),1);
+ assert.equal(scoreEnd([puck(19)]).red,0);assert.equal(scoreEnd([puck(23)]).red,1);
+ assert.equal(shotReaction({id:'p',team:'red',before:[]},[puck(19)]),'SHORT OF HALFWAY');
+ assert.equal(shotReaction({id:'p',team:'red',before:[]},[puck(23)]),'1 POINT ZONE');
+});
+
+test('touch buttons suppress mobile copy selection without disabling native setup inputs',()=>{
+ const html=readFileSync('car-shuffleboard.js','utf8'),css=readFileSync('car-shuffleboard.css','utf8');
+ assert.match(html,/\['selectstart','contextmenu','dragstart'\]/);
+ assert.match(html,/selectionchange/);assert.match(html,/\.controls,#view/);
+ assert.match(css,/-webkit-touch-callout:none!important/);assert.match(css,/touch-action:none!important/);
 });
