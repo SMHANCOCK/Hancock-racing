@@ -189,6 +189,72 @@ function dunsfoldContactShadows(THREE,scene,rows){
  for(let i=0;i<rows.length;i++){const [x,y,z,w,d,a]=rows[i];o.position.set(x,y,z);o.rotation.set(-Math.PI/2,0,a);o.scale.set(w,d,1);o.updateMatrix();result.setMatrixAt(i,o.matrix)}
  result.instanceMatrix.needsUpdate=true;result.name='Dunsfold baked contact shadows';scene.add(result);
 }
+// The existing orange cone markers, outside the legal line of both branches.
+export function planDunsfoldCones(frame,width=TOP_GEAR_WIDTH){
+ const samples=Array.from({length:420},(_,i)=>frame(i/420).p),cones=[];
+ for(const t of [.18,.26,.37,.48,.53,.66,.74,.95]){
+  const f=frame(t);
+  for(const side of [-1,1])for(const d of [-5,0,5]){
+   const nx=f.normal.x*side,nz=f.normal.z*side;
+   const x=f.p.x+nx*(width/2+.9)+f.tan.x*d,z=f.p.z+nz*(width/2+.9)+f.tan.z*d;
+   if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<=(width/2+.25)**2))continue;
+   cones.push({x,z,nx,nz,t});
+  }
+ }
+ return cones;
+}
+// Sweep the car centre against the cone's visible base plus the car's
+// modest contact radius. A single long substep cannot tunnel through it.
+export function sweptDunsfoldCone(x0,z0,x1,z1,cone,radius=1.5){
+ const dx=x1-x0,dz=z1-z0,length2=dx*dx+dz*dz;
+ const t=length2>1e-8?Math.max(0,Math.min(1,((cone.x-x0)*dx+(cone.z-z0)*dz)/length2)):0;
+ return (x0+t*dx-cone.x)**2+(z0+t*dz-cone.z)**2<=radius*radius;
+}
+// Lightweight local visual/physics field: two draws for all cones and their
+// bases. Knocked cones are cosmetic debris, never additional road blockers.
+export function createDunsfoldConeField(THREE,scene,frame,width=TOP_GEAR_WIDTH){
+ const positions=planDunsfoldCones(frame,width),cones=positions.map(c=>({...c,hit:false,age:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0}));
+ const body=new THREE.InstancedMesh(new THREE.ConeGeometry(.55,1.35,7),new THREE.MeshStandardMaterial({color:0xdb7435,roughness:1,flatShading:true}),cones.length);
+ const base=new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,.16,1.2),new THREE.MeshStandardMaterial({color:0x25282a,roughness:1}),cones.length);
+ body.name='Dunsfold moving cone bodies';base.name='Dunsfold moving cone bases';
+ for(const mesh of [body,base]){mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh)}
+ const moving=new Set(),matrix=new THREE.Matrix4(),translated=new THREE.Matrix4(),result=new THREE.Matrix4(),q=new THREE.Quaternion(),axis=new THREE.Vector3(),p=new THREE.Vector3(),unit=new THREE.Vector3(1,1,1);
+ function draw(i){
+  const c=cones[i];axis.set(c.axisX,0,c.axisZ);q.setFromAxisAngle(axis,c.angle);p.set(c.x,c.y,c.z);
+  matrix.compose(p,q,unit);translated.makeTranslation(0,.35,0);body.setMatrixAt(i,result.copy(matrix).multiply(translated));translated.makeTranslation(0,-.08,0);base.setMatrixAt(i,matrix.multiply(translated));
+ }
+ function upload(){body.instanceMatrix.needsUpdate=true;base.instanceMatrix.needsUpdate=true}
+ function reset(){
+  moving.clear();for(let i=0;i<cones.length;i++){Object.assign(cones[i],positions[i],{hit:false,age:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0});draw(i)}upload()
+ }
+ function strike(x0,z0,x1,z1,speed){
+  const dx=x1-x0,dz=z1-z0,d=Math.hypot(dx,dz),pace=Math.abs(speed);
+  if(!Number.isFinite(pace)||pace<1||d<.001||d>18)return 0;
+  let loss=0;
+  for(let i=0;i<cones.length;i++){
+   const c=cones[i];if(c.hit||!sweptDunsfoldCone(x0,z0,x1,z1,c))continue;
+   const strength=Math.min(1,pace/55),forward=3+5*strength,side=3.7+3.8*strength;
+   c.hit=true;c.age=0;c.vx=dx/d*forward+c.nx*side;c.vz=dz/d*forward+c.nz*side;c.vy=2.8+3.4*strength;
+   const l=Math.hypot(c.vx,c.vz)||1;c.axisX=c.vz/l;c.axisZ=-c.vx/l;c.spin=5+5*strength;moving.add(i);
+   // No rigid barrier separation, heading change or drift/boost wipe.
+   loss=Math.max(loss,.06+.07*strength);
+  }
+  return loss;
+ }
+ function tick(dt){
+  if(!moving.size)return;
+  for(const i of moving){
+   const c=cones[i];c.age+=dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.y+=c.vy*dt;c.vy-=17*dt;c.angle+=c.spin*dt;
+   const drag=Math.exp(-dt*(c.y>.12?1.5:5));c.vx*=drag;c.vz*=drag;
+   if(c.y<.12&&c.vy<0){c.y=.12;if(c.vy<-.75)c.vy=-c.vy*.25;else{c.vy=0;c.spin*=Math.exp(-dt*7)}}
+   if(c.age>=1.7){c.y=.18;c.angle=Math.PI/2;c.vx=c.vy=c.vz=c.spin=0;moving.delete(i)}
+   draw(i);
+  }
+  upload();
+ }
+ reset();
+ return {reset,strike,tick,cones};
+}
 export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  const M=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness,flatShading:true});
  const runway=M(0x77736e),apron=M(0x99958a),darkPatch=M(0x4c4945),pale=M(0xe8e5db),yellow=M(0xd7b83e),rubber=M(0x242525),concrete=M(0xaaa79d),roof=M(0x747c72),cream=M(0xc3c5b9),glass=M(0x33474e),black=M(0x21282c),red=M(0xb33b37),blue=M(0x233c62),silver=M(0xaab1b4);
@@ -297,15 +363,6 @@ export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
   plane(x,z,6.8,6.8,darkPatch,0,-.015);
   for(let i=-2;i<=2;i++)plane(x+i*1.16,z,.12,6.5,concrete,0,-.009);
   for(let i=-2;i<=2;i++)plane(x,z+i*1.16,6.5,.12,concrete,0,-.008);
- }
- // Corner cones guide the route without intruding into the racing corridor.
- const cone=M(0xdb7435),coneGeo=new THREE.ConeGeometry(.55,1.35,7);
- for(const t of [.18,.26,.37,.48,.53,.66,.74,.95]){
-  const f=frame(t);
-  for(const side of [-1,1])for(const d of [-5,0,5]){
-   let x=f.p.x+f.normal.x*side*(width/2+.9)+f.tan.x*d,z=f.p.z+f.normal.z*side*(width/2+.9)+f.tan.z*d;if(!safe(x,z,.25))continue;
-   mesh(coneGeo,cone,x,.35,z);box(x,-.08,z,1.2,.16,1.2,rubber);
-  }
  }
  // Three clusters of original broadleaf trees around the actual wooded margins.
  const trunkGeo=new THREE.CylinderGeometry(.45,.65,5,6),leafGeo=new THREE.IcosahedronGeometry(1,1),leafMats=[new THREE.MeshStandardMaterial({color:0x446e35,roughness:1,flatShading:false}),new THREE.MeshStandardMaterial({color:0x577b39,roughness:1,flatShading:false}),new THREE.MeshStandardMaterial({color:0x6e8948,roughness:1,flatShading:false})],trunkMat=M(0x655643);
