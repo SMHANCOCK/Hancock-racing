@@ -29,7 +29,7 @@ test('all gold arrow vertices follow real road height inside the locally narrowe
    const t=table.progress(z.distance+offset*z.scale+ahead*Math.max(.52,z.scale)),f=frame(t),w=widthAt(t);
    minWidth=Math.min(minWidth,w);gradeRange.push(f.p.y);
    const x=vertices[at++],y=vertices[at++],p=vertices[at++];
-   assert.ok(Math.abs(y-(heathfieldElevation(x,p)-.05))<.00001,z.name+' vertical surface');
+   assert.ok(Math.abs(y-(heathfieldElevation(x,p)-.02))<.00001,z.name+' vertical surface');
    assert.ok(Math.hypot(x-f.p.x,p-f.p.z)<w/2-.1,z.name+' paved clearance');
    assert.ok(y>heathfieldElevation(x,p)-.105,z.name+' clears asphalt');
   }

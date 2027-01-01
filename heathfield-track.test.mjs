@@ -26,10 +26,41 @@ test('Four bot drivers queue through the wooded section and clear it without pas
  assert.ok(bots.every(b=>b.t>HEATHFIELD_ALLEY.clear),JSON.stringify(bots.map(b=>b.t)));console.log('Minimum queued progress gap',minGap);
 });
 test('Heathfield room capability, registration, elevated positions and four-player result return',()=>{
- let now=10000;const cfg={track:'heathfield',laps:1,mode:'online'},feature={name:'Driver',car:'mx5',heathfieldCircuit:1,circuitContactVersion:1,circuitFinishView:1,rosterVersion:13};
- const old=new Room('HEATHOLD',()=>now,cfg);old.register('a',feature,true);old.register('b',{...feature,heathfieldCircuit:0});for(const k of ['a','b'])old.act(k,'ready',{ready:true,track:'heathfield',laps:1});assert.throws(()=>old.act('a','start'),/latest game link/);
+ let now=10000;const cfg={track:'heathfield',laps:1,mode:'online'},feature={name:'Driver',car:'mx5',heathfieldCircuit:2,circuitContactVersion:1,circuitFinishView:1,rosterVersion:13};
+ const old=new Room('HEATHOLD',()=>now,cfg);old.register('a',feature,true);old.register('b',{...feature,heathfieldCircuit:1});for(const k of ['a','b'])old.act(k,'ready',{ready:true,track:'heathfield',laps:1});assert.throws(()=>old.act('a','start'),/latest game link/);
  const room=new Room('HEATHNEW',()=>now,cfg);for(let i=0;i<4;i++)room.register('p'+i,{...feature,name:'Test '+i},i===0);for(let i=0;i<4;i++)room.act('p'+i,'ready',{ready:true,track:'heathfield',laps:1});const start=room.act('p0','start');assert.equal(start.track,'heathfield');assert.equal(start.circuitContacts,true);assert.equal(start.players.length,4);
- now=start.startAt+1500;const f=heathfieldFrame(.3);assert.ok(f.p.y>10);
- const pose={x:f.p.x,y:f.p.y,z:f.p.z,yaw:0,roll:0,progress:.3,vx:0,vz:20,circuitElapsed:1500};room.act('p0','poll',{round:start.round,state:pose});room.act('p1','poll',{round:start.round,state:{...pose,z:pose.z+1,vz:0}});assert.ok(room.circuitContactState.events.length>0,'contact is enabled at hill elevation');
+ now=start.startAt+1500;const f=heathfieldFrame(.40);assert.ok(f.p.y>10);
+ const pose={x:f.p.x,y:f.p.y,z:f.p.z,yaw:0,roll:0,progress:.40,vx:0,vz:20,circuitElapsed:1500};room.act('p0','poll',{round:start.round,state:pose});room.act('p1','poll',{round:start.round,state:{...pose,z:pose.z+1,vz:0}});assert.ok(room.circuitContactState.events.length>0,'contact is enabled at hill elevation');
  now+=20000;for(let i=0;i<4;i++)room.act('p'+i,'poll',{round:start.round,state:{...pose,progress:1,finished:true}});for(let i=0;i<4;i++)room.act('p'+i,'continue');const next=room.act('p0','poll');assert.equal(next.phase,'lobby');assert.equal(next.track,'heathfield');assert.ok(validCircuitTrack('heathfield'));assert.deepEqual(OFFLINE_CUPS[0].events,['sunset','london','cliff','motorway','football']);
+});
+test('Heathfield public road geometry retains all four-arm junctions, actual road order and realistic grades',async()=>{
+ const {HEATHFIELD_SECTIONS:s,HEATHFIELD_JUNCTIONS:j,heathfieldMainRoad}=await import('./heathfield-route.js');
+ const mainDrop=heathfieldFrame(.99).p.y-heathfieldFrame(s.firwood-.02).p.y;
+ const estateRise=heathfieldFrame(s.alleyEntry-.01).p.y-heathfieldFrame(s.firwood+.02).p.y;
+ assert.ok(mainDrop>9&&estateRise>12,'main road descends and Firwood Rise ascends');
+ assert.ok(heathfieldWidth(.12)>=16&&heathfieldWidth(.34)<12&&heathfieldWidth(.45)<4);
+ assert.ok(heathfieldMainRoad(.10)&&!heathfieldMainRoad(.34));
+ assert.ok((s.alleyEntry-s.firwood)*HEATHFIELD_LENGTH>190,'substantial housing estate before twitten');
+ const alleyLength=(HEATHFIELD_ALLEY.exit-HEATHFIELD_ALLEY.entry)*HEATHFIELD_LENGTH;
+ assert.ok(alleyLength>75&&alleyLength<100,'actual short footpath');
+ const hks=j.find(k=>k.id==='hks'),fir=j.find(k=>k.id==='firwood'),estate=j.find(k=>k.id==='estate'),alley=j.find(k=>k.id==='alley');
+ assert.equal(hks.arms.length,4);assert.equal(fir.arms.length,2);assert.equal(estate.arms.length,1);assert.equal(alley.arms.length,1);
+ for(const junction of j)for(const branch of junction.arms){
+  assert.ok(Math.hypot(branch.points[0][0]-junction.point[0],branch.points[0][1]-junction.point[1])<.1,'branch begins at junction center');
+  assert.ok(branch.points.length>=3&&branch.width>=9);
+ }
+ assert.ok(hks.arms.find(a=>a.name==='Burwash Road').points.at(-1)[0]>hks.point[0]+100);assert.ok(hks.arms.find(a=>a.name==='A265 west connector').points.at(-1)[0]<hks.point[0]-40);
+ assert.ok(hks.arms.find(a=>a.name==='Tower Street').points.at(-1)[1]>hks.point[1]+50);
+ assert.ok(hks.arms.find(a=>a.name==='Marklye Lane').points.at(-1)[1]<hks.point[1]-100);
+ console.log('Route topology:',HEATHFIELD_LENGTH.toFixed(0),'m; estate',((s.alleyEntry-s.firwood)*HEATHFIELD_LENGTH).toFixed(0),'m; twitten',alleyLength.toFixed(0),'m');
+});
+test('Four AI racers complete a full lap through both main junctions and the wooded ascent',()=>{
+ const geometry={width:heathfieldWidth,singleFile:heathfieldSingleFile,centerLimit:heathfieldCenterLimit,length:t=>dist(heathfieldFrame(t-.0005).p,heathfieldFrame(t+.0005).p)*1000,bend:t=>{const a=heathfieldFrame(t-.004).tan,b=heathfieldFrame(t+.004).tan;return Math.atan2(a.x*b.z-a.z*b.x,a.x*b.x+a.z*b.z)}};
+ const bots=Array.from({length:4},(_,i)=>({t:.03-i*.008,offset:(i%2?1:-1)*2,speed:0,lap:1,skill:1,angle:0}));
+ let finish=0;
+ for(let i=0;i<7200;i++){const plans=bots.map(b=>planCircuitBot(b,bots,geometry,1/60,i/60));bots.forEach((b,j)=>Object.assign(b,plans[j]));
+  for(const b of bots){assert.ok(Number.isFinite(b.t));assert.ok(Math.abs(b.offset)<=heathfieldCenterLimit(b.t)+1e-6);}
+  if(bots.every(b=>b.lap>=2)){finish=i/60;break;}
+ }
+ assert.ok(finish>20&&finish<90,'all four AI cars finish');console.log('Full four-AI lap completed',finish.toFixed(2),'s');
 });

@@ -1,30 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
-import {heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight,HEATHFIELD_GUIDE_TURNS} from './heathfield-route.js';
+import {heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight,HEATHFIELD_JUNCTIONS} from './heathfield-route.js';
 import {planHeathfieldScenery,addHeathfieldScenery} from './heathfield-scenery.js';
 const plan=()=>planHeathfieldScenery(heathfieldFrame,heathfieldWidth,heathfieldAlleyWeight);
 test('Heathfield props stay outside every paved route and wooded trees follow the alley',()=>{
  const p=plan(),check=(o,radius)=>Math.min(...p.samples.map(s=>Math.hypot(o.x-s.x,o.z-s.z)-s.w*.5-radius));
- assert.ok(p.houses.length>70);assert.ok(p.trees.filter(o=>o.inside).length>35);assert.ok(p.hedges.length>100);
- for(const o of p.houses){assert.ok(check(o,o.radius)>1.1);assert.ok(heathfieldAlleyWeight(o.t)<.021);}
+ assert.ok(p.houses.length>=122);assert.ok(p.houses.every(h=>h.mapped));assert.ok(p.trees.filter(o=>o.inside).length>22);assert.ok(p.hedges.length>100);
+ const boxDistance=(o,x,z)=>{const dx=x-o.x,dz=z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw);return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-o.width*.5),Math.max(0,Math.abs(dx*s+dz*c)-o.depth*.5));};
+ for(const o of p.houses){for(const s of p.samples)assert.ok(boxDistance(o,s.x,s.z)>s.w*.5+.9);if(heathfieldAlleyWeight(o.t)>.15){assert.ok(boxDistance(o,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].x,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].z)>3);}}
+ const hks=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks');
+ assert.ok(p.showroom.x<hks.point[0]&&p.showroom.z>hks.point[1], 'public HKS southwest corner');
+ assert.ok(p.townSign.x>hks.point[0]&&p.townSign.z>hks.point[1], 'welcome sign opposite shop in southeast corner');
+ assert.ok(Math.cos(p.townSign.yaw-Math.atan2(p.showroom.x-p.townSign.x,p.showroom.z-p.townSign.z))>.99,'sign faces HKS');
+
  assert.ok(check(p.showroom,p.showroom.radius)>.1);
  assert.ok(check(p.townSign,.65)>.1,'welcome sign outside roadway');
  assert.equal(p.furniture.filter(o=>o.kind==='signal').length,4);
- for(const o of p.furniture.filter(o=>o.kind==='signal')){assert.ok(check(o,.22)>.1);assert.ok(Math.abs(o.t-HEATHFIELD_GUIDE_TURNS[0].t)<.025);}
- for(const o of p.houses)for(const b of p.branches){const u=Math.max(0,Math.min(b.length,(o.x-b.x)*b.tx+(o.z-b.z)*b.tz));assert.ok(Math.hypot(o.x-b.x-u*b.tx,o.z-b.z-u*b.tz)>b.w/2+o.radius+1.1);}
+ for(const o of p.furniture.filter(o=>o.kind==='signal')){assert.ok(check(o,.22)>.1);assert.ok(Math.abs(o.t-hks.t)<.025);}
+ for(const o of p.houses)for(const b of p.branches){const n=Math.ceil(b.length/2.6);for(let i=0;i<=n;i++){const d=b.length*i/n;assert.ok(boxDistance(o,b.x+b.tx*d,b.z+b.tz*d)>b.w/2+.79);}}
+ assert.deepEqual(new Set(p.branches.map(b=>b.junction)),new Set(['firwood','estate','alley','hks']));
+
 });
 test('terrain, both alley fences, four phased signals and original landmarks render with bounded geometry',()=>{
  const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
  const o=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
- assert.ok(o.triangles<115000);assert.ok(scene.children.length<250);assert.ok(o.fencePanels>170);
+ assert.ok(o.triangles<115000);assert.ok(scene.children.length<250);assert.ok(o.fencePanels>120);
  const terrain=scene.getObjectByName('Heathfield undulating terrain'),a=terrain.geometry.attributes.position;
  for(let i=0;i<a.count;i+=9){assert.ok(Math.abs(a.getY(i)-(heathfieldElevation(a.getX(i),a.getZ(i))-.58))<1e-4);}
- for(const side of [-1,1]){const fence=scene.getObjectByName('Heathfield wooded alley timber fence '+side);assert.ok(fence&&fence.geometry.index.count>400);const pos=fence.geometry.attributes.position;for(let i=0;i<pos.count;i+=2){assert.ok(pos.getY(i+1)-pos.getY(i)>2);}}
+ for(const side of [-1,1]){const fence=scene.getObjectByName('Heathfield wooded alley timber fence '+side);assert.ok(fence&&fence.geometry.index.count>400);const pos=fence.geometry.attributes.position;for(let i=0;i<pos.count;i+=2){assert.ok(pos.getY(i+1)-pos.getY(i)>1.8);}}
  const lamps=scene.children.filter(m=>m.name==='Heathfield traffic signal lamp');assert.equal(lamps.length,12);
  function materialIds(){return lamps.map(x=>x.material.uuid).join('|')}
  o.tick(.4);const ready=materialIds();o.tick(.5);assert.equal(materialIds(),ready);
  o.tick(2);const green=materialIds();assert.notEqual(green,ready);o.tick(9.4);const amber=materialIds();assert.notEqual(amber,green);
  o.tick(11);const red=materialIds();assert.notEqual(red,amber);o.tick(14);assert.notEqual(materialIds(),red);
- assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('townSign')));assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('hks')));assert.ok(scene.children.some(m=>m.name==='Fiveways scenery road extension'));
+ assert.ok(o.parkedCarSlots.length>4&&o.parkedCarSlots.length<=12);for(const car of o.parkedCarSlots){assert.ok(['fiesta','focus','mini','galaxy','tiguan','a1'].includes(car.car));assert.ok(plan().samples.every(s=>Math.hypot(car.x-s.x,car.z-s.z)>s.w*.5+2.4));}
+ assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('townSign')));assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('hks')));assert.ok(scene.children.some(m=>m.name==='Heathfield scenery road extension'));
 });

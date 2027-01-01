@@ -339,3 +339,6 @@
  #menu:not(.finished) #mapMenu .mapName{margin-top:2px!important}
  #menu:not(.finished) #mapMenu .mapHeritageFooter{padding:4px 8px}
 }
+
+.heathfieldMapCredit{font:600 8px/1.05 system-ui,sans-serif;letter-spacing:0;color:#72695f;display:inline-block;margin-top:2px}
+@media (orientation:landscape) and (max-height:320px){#menu:not(.finished) #mapMenu #chooseHeathfield .mapArt{height:clamp(53px,22vh,80px)!important}}

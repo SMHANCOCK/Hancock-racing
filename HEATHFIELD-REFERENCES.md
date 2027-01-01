@@ -1,0 +1,10 @@
+# Heathfield Street Circuit — reference and implementation notes
+
+The racing neighbourhood is an original, game-scaled recreation of public streets, not a survey or a photographic map. No private address, personal marker, map raster, Street View panorama or satellite tile is embedded in the game.
+
+## Geometry and terrain
+
+- Public road centre lines, side roads and anonymous generalized roadside building locations: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License 1.0. The race route is adapted from the public A265 Mutton Hall Hill, Firwood Rise, public footpath connection, Mutton Hall Lane and Marklye/Tower junction graph. The street layout is deliberately widened/rounded where needed for the racing controls. Building sizes and appearance are generalized and the model does not designate any private home.
+- Ground elevation: [Environment Agency LIDAR Composite Digital Terrain Model (DTM) 2m](https://www.data.gov.uk/dataset/e529ca2f-b4ce-403e-8cef-ab821061c4f3/lidar-composite-digital-terrain-model-dtm-2m). © Environment Agency copyright and/or database right 2022. All rights reserved. Open Government Licence v3.0. Elevation was sampled onto a smoothed local 10m grid for stable movement and rendering; only local relative height values are retained, not the raw data raster. The real-road sampled range is about 21 metres.
+- Google Maps aerial and covered street-level views (July 2024), supplemented by the user's public-street screenshots, were used solely as visual references for junctions, verge/pavement, general houses, hedges, driveways, wooded passage entrances and landmark appearance. The road layout and terrain data come from the open sources above. The wooded path and Firwood Rise did not have continuous Street View coverage, so the original geometry and scenery there are approximate.
+- HKS showroom and the town sign are recreated as original game assets in their public landmark setting. The existing vehicle roster provides parked car meshes; none of the public imagery is used as a game texture.
