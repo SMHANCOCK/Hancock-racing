@@ -17,8 +17,8 @@ const ready={ready:true,track:'sunset',laps:1};
 test('four Worker clients share validated live bowler, pinfall, replay, 10th frame and synchronized lobby return',async()=>{
  const h=harness();try{
  const cs=Array.from({length:4},()=>h.make());
- const host=await cs[0].request('host',racer('Bowler 1',{track:'bowling',laps:1,maxPlayers:4,bowlingVersion:1}));
- for(let i=1;i<4;i++)await cs[i].request('join',racer('Bowler '+(i+1),{code:host.code,bowlingVersion:1}));
+ const host=await cs[0].request('host',racer('Bowler 1',{track:'bowling',laps:1,maxPlayers:4,bowlingVersion:2}));
+ for(let i=1;i<4;i++)await cs[i].request('join',racer('Bowler '+(i+1),{code:host.code,bowlingVersion:2}));
  for(const c of cs)await c.request('ready',{ready:true,track:'bowling',laps:1});
  let r=await cs[0].request('start');const room=h.rooms.get(host.code).room,round=r.round;let now=r.startAt;room.clock=()=>now;
  // End-game fixture: all nine completed frames are strikes, no private accounts.

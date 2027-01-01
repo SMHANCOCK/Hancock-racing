@@ -1,7 +1,8 @@
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive} from './bowling-drive.js?v=1';
+import {installPartyFullscreen} from './party-fullscreen.js?v=1';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive} from './bowling-drive.js?v=2';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,chooseBowlingAI,resolveBowlingRoll,bowlingScore,bowlingMark} from './bowling-engine.js?v=1';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,chooseBowlingAI,resolveBowlingRoll,bowlingScore,bowlingMark} from './bowling-engine.js?v=2';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -13,7 +14,8 @@ let room=online?pending.room:null,match=online?room.bowling:null,players=online?
 const now=()=>Date.now()+clockOffset,teamColor=t=>t==='red'?0xcc2337:0x277cd6,player=id=>players.find(p=>p.id===id),turn=()=>bowlingTurn(match);
 const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id));
 let localDrive=null,remotePose=null,aiDrive=null,turnIdentity='',queue=[],queueFrom=0,accum=0,driveWaiting=false,keyMask=0,pointerMask=0;
-const canDrive=()=>!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&!match.next&&!$('setup').open&&!$('results').open;
+let partyScreen=null;
+const canDrive=()=>!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&!match.next&&!$('setup').open&&!$('results').open;
 function clearDriveInput(){keyMask=pointerMask=0;for(const el of controls)el.classList.remove('active')}
 function syncDriveTurn(){
  const t=turn(),key=t?.id+'|'+t?.shot;
@@ -41,21 +43,23 @@ function localStart(){
  match=createBowlingMatch(players,now()+500);lastSerial=0;lastFeedbackSerial=0;animation=null;seenEnd=0;botAt=0;feedback='';feedbackUntil=0;shotPending=false;guideDirty=true;
  if($('setup').open)$('setup').close();if($('results').open)$('results').close();updateUI(true);
 }
-$('play').onclick=localStart;
+$('play').onclick=()=>{partyScreen?.request();localStart();partyScreen?.sync()};
 let uiSignature='';
 function updateUI(force=false){
  if(!match)return;
  syncDriveTurn();const current=turn(),ready=canDrive(),settling=now()<match.readyAt&&!!match.lastRoll&&!!match.next,replaying=settling&&match.lastRoll?.replay&&now()-match.lastRoll.at>=SHOT_MS;
- const sig=[match.serial,match.frame,match.index,match.finished,ready,settling,current?.id,feedback,onlineStatus,replaying,match.drive?.steps].join('|');
- if(!force&&sig===uiSignature)return;uiSignature=sig;updateHallScore();
+ const unrevealed=bowlingRollUnrevealed(match,now());
+ const sig=[match.serial,match.frame,match.index,match.finished,ready,settling,current?.id,feedback,onlineStatus,replaying,unrevealed,match.drive?.steps].join('|');
+ if(!force&&sig===uiSignature)return;uiSignature=sig;const visibleFrames=bowlingDisplayFrames(match,now());updateHallScore(visibleFrames,unrevealed);
  const actor=settling?player(match.lastRoll.id):player(current?.id),active=actor?.id||you;
- const scoreNode=$('scores');scoreNode.replaceChildren(...match.order.map(id=>{const el=document.createElement('div');el.className='bowlingScore'+(id===active?' active':'');const name=document.createElement('span');name.textContent=player(id)?.name||'RACER';const score=document.createElement('b');score.textContent=bowlingScore(match.frames[id]).total;el.append(name,score);return el}));
- const frames=match.frames[active]||match.frames[you],scores=bowlingScore(frames),frame=settling?match.lastRoll.frame:current?.frame||10;
+ const scoreNode=$('scores');scoreNode.replaceChildren(...match.order.map(id=>{const el=document.createElement('div');el.className='bowlingScore'+(id===active?' active':'');const name=document.createElement('span');name.textContent=player(id)?.name||'RACER';const score=document.createElement('b');score.textContent=bowlingScore(visibleFrames[id]).total;el.append(name,score);return el}));
+ const frames=visibleFrames[active]||visibleFrames[you],scores=bowlingScore(frames),frame=settling?match.lastRoll.frame:current?.frame||10;
  $('framePlayer').textContent='FRAME '+frame;$('frameGrid').replaceChildren(...frames.map((f,i)=>{const n=document.createElement('div');n.className='frameCell'+(i===frame-1?' active':'');const label=document.createElement('small'),marks=document.createElement('span'),total=document.createElement('b');label.textContent=i+1;marks.textContent=bowlingMark(f,i).join(' ');total.textContent=scores.totals[i]??'–';n.append(label,marks,total);return n}));
  $('turnTeam').textContent='BALL '+(settling?match.lastRoll.ball:current?.ball||1);$('turnTeam').classList.toggle('blue',actor?.id!==you);
  $('turnName').textContent=match.finished?'MATCH COMPLETE':settling?(actor?.id===you?'YOUR SHOT':(actor?.name||'PLAYER')+' BOWLS'):actor?.id===you?'YOUR TURN':actor?'WAITING FOR '+actor.name:'WAITING';
  $('turnHint').textContent=match.finished?'TEN FRAMES':settling?(replaying?'REPLAY · GREAT SHOT':'BALL IN MOTION'):ready?'DRIVE INTO THE BALL':actor?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WAIT FOR YOUR TURN';
- $('pinsLeft').textContent=match.pins.length+' PIN'+(match.pins.length===1?'':'S');
+ const visibleCount=unrevealed?match.lastRoll.before.length:match.pins.length;
+ $('pinsLeft').textContent=visibleCount+' PIN'+(visibleCount===1?'':'S');
  for(const el of controls)el.disabled=!ready;
  $('status').textContent=onlineStatus||'Ten frames · two rolls per frame · strikes and spares earn bonus pins.';
  const banner=$('endBanner');
@@ -123,9 +127,9 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19211');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19212');url.searchParams.set('track',track);location.assign(url.href);
 }
-$('continue').onclick=async()=>{if(!online){localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
+$('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
  if(!online){location.assign('play.html');return}
  if(!match?.finished&&!confirm('Leave this bowling match?'))return;
@@ -136,8 +140,8 @@ for(const dialog of [$('results'),$('setup')])dialog.addEventListener('cancel',e
 let carShadow=null,ballShadow=null,hallScoreCanvas=null,hallScoreTexture=null,hallScoreKey='';
 function setup3D(){
  renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0xf0eacb);
- renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0xf0eacb);scene.fog=new THREE.Fog(0xf0eacb,85,145);
- camera=new THREE.PerspectiveCamera(52,1,.1,160);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0xf0eacb);scene.fog=new THREE.Fog(0xf0eacb,104,165);
+ camera=new THREE.PerspectiveCamera(52,1,.1,185);
  scene.add(new THREE.HemisphereLight(0xfff9eb,0xb8bfc8,2.15));const light=new THREE.DirectionalLight(0xfff7e5,2.0);light.position.set(-8,16,8);scene.add(light);
  // Static solid architecture is batched by material: all lanes, gutters,
  // columns, beams and rails are instanced rather than individually rendered.
@@ -147,46 +151,47 @@ function setup3D(){
  };
  const flushBoxes=()=>{const g=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D();for(const b of batches.values()){const m=b.basic?new THREE.MeshBasicMaterial({color:b.col}):new THREE.MeshStandardMaterial({color:b.col,roughness:b.rough,metalness:b.rough<.35?.12:0});const mesh=new THREE.InstancedMesh(g,m,b.items.length);b.items.forEach((v,i)=>{o.position.set(v.x,v.y,v.z);o.scale.set(v.w,v.h,v.l);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh)}};
  const textPlane=(canvas,w,h,x,y,z,yaw=0)=>{const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true}));mesh.position.set(x,y,z);mesh.rotation.y=yaw;scene.add(mesh);return tex};
+ const extra=BOARD.length-35,half=BOARD.length/2;
  const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  // Bright cream bowling centre with muted aqua accents and honey-yellow
  // pillars. The ceiling stays open for the optional overhead camera.
- box(49,.26,78,0,-.38,16,0xcac6ba);box(27,9,.34,0,4.3,37.4,0xf2e4ad);
+ box(49,.26,78+extra,0,-.38,16+extra/2,0xcac6ba);box(27,9,.34,0,4.3,BOARD.length+2.4,0xf2e4ad);
  for(const side of [-1,1]){
   const x=side*12.7;
-  box(.32,9,55,x,4.3,13,0xf1dfa4);box(.40,1.9,55,x-side*.12,.75,13,0xc2d8d6);
-  box(.42,.18,55,x-side*.12,1.80,13,0x5f969e);
-  for(const z of [-9,1,11,21,31,37]){
+  box(.32,9,55+extra,x,4.3,13+extra/2,0xf1dfa4);box(.40,1.9,55+extra,x-side*.12,.75,13+extra/2,0xc2d8d6);
+  box(.42,.18,55+extra,x-side*.12,1.80,13+extra/2,0x5f969e);
+  for(const z of [-9,1,11,21,31,41,51,BOARD.length+2]){
    box(.7,9,.65,x-side*.35,4.3,z,0xeac46c);box(.76,.32,.72,x-side*.35,8.65,z,0xf9edcb);
    box(1.35,.10,2.4,x-side*1.8,7.7,z,0x5e7180);box(1.17,.035,2.1,x-side*1.8,7.64,z,0xfff9dc,true);
   }
   // Cream seating/approach trim, safely outside the driving lane.
-  box(.38,.28,46,x-side*.8,.08,13,0xe2f0ec);
+  box(.38,.28,46+extra,x-side*.8,.08,13+extra/2,0xe2f0ec);
  }
  // Broad recessed ceiling fixtures like a family bowling alley.
- for(const z of [-5,5,15,25,33]){
+ for(const z of [-5,5,15,25,35,45,BOARD.length-2]){
   box(24,.25,.32,0,8,z,0xe5d7ad);for(const x of [-7.7,0,7.7]){
    box(3.4,.12,.55,x,7.7,z,0xcbd0c7);box(3.2,.04,.43,x,7.62,z,0xfff9e5,true);
   }
  }
  // One pale maple varnish texture shared by all three lanes. Baked fixture
  // reflections and fine plank grain cost nothing per frame.
- const wood=cvs(384,2048),ctx=wood.getContext('2d');ctx.fillStyle='#e8cfa0';ctx.fillRect(0,0,384,2048);
+ const wood=cvs(384,3072),ctx=wood.getContext('2d');ctx.fillStyle='#e8cfa0';ctx.fillRect(0,0,384,3072);
  let rng=325;const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
- for(let n=0;n<12;n++){ctx.fillStyle=n%2?'#fff4ce48':'#aa85502c';ctx.fillRect(n*32,0,32,2048);ctx.fillStyle='#ae8a5b55';ctx.fillRect(n*32,0,1,2048);for(let j=0;j<4;j++){ctx.fillStyle='#b18a5740';ctx.fillRect(n*32,random()*1950,32,1)}}
- for(let i=0;i<720;i++){const x=random()*384,y=random()*2048,len=12+random()*190;ctx.strokeStyle=random()>.4?'#ad8a4722':'#fff8d332';ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+random()*2-1,y+len*.3,x+random()*2-1,y+len*.7,x,y+len);ctx.stroke()}
- for(let n=0;n<6;n++){const y=110+n*340;for(const x of [87,297]){ctx.save();ctx.translate(x,y);ctx.scale(1,3.5);const shine=ctx.createRadialGradient(0,0,0,0,0,42);shine.addColorStop(0,'#fffcebb8');shine.addColorStop(.23,'#fff7d99a');shine.addColorStop(.6,'#fff2cc37');shine.addColorStop(1,'#fff3d000');ctx.fillStyle=shine;ctx.fillRect(-42,-42,84,84);ctx.restore()}}
- const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fffce44d');satin.addColorStop(.34,'#fff5d400');satin.addColorStop(.77,'#fff8dc40');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,2048);
+ for(let n=0;n<12;n++){ctx.fillStyle=n%2?'#fff4ce48':'#aa85502c';ctx.fillRect(n*32,0,32,3072);ctx.fillStyle='#ae8a5b55';ctx.fillRect(n*32,0,1,3072);for(let j=0;j<4;j++){ctx.fillStyle='#b18a5740';ctx.fillRect(n*32,random()*2970,32,1)}}
+ for(let i=0;i<1040;i++){const x=random()*384,y=random()*3072,len=12+random()*190;ctx.strokeStyle=random()>.4?'#ad8a4722':'#fff8d332';ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+random()*2-1,y+len*.3,x+random()*2-1,y+len*.7,x,y+len);ctx.stroke()}
+ for(let n=0;n<9;n++){const y=110+n*340;for(const x of [87,297]){ctx.save();ctx.translate(x,y);ctx.scale(1,3.5);const shine=ctx.createRadialGradient(0,0,0,0,0,42);shine.addColorStop(0,'#fffcebb8');shine.addColorStop(.23,'#fff7d99a');shine.addColorStop(.6,'#fff2cc37');shine.addColorStop(1,'#fff3d000');ctx.fillStyle=shine;ctx.fillRect(-42,-42,84,84);ctx.restore()}}
+ const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fffce44d');satin.addColorStop(.34,'#fff5d400');satin.addColorStop(.77,'#fff8dc40');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,3072);
  const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const laneMaterial=new THREE.MeshStandardMaterial({map:mark,roughness:.25,metalness:.06});
  // Lane number markers, matching approach/runway and pin decks. The centre
- // lane remains exactly the existing physical 6m x 35m surface.
+ // lane and all pinsetter architecture share the authoritative 50m length.
  for(const [i,x] of [-7.7,0,7.7].entries()){
-  box(7.4,.50,45,x,-.15,13,0xd8bd89);box(6,.12,35,x,.27,17.5,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
-  const surface=new THREE.Mesh(new THREE.PlaneGeometry(6,35),laneMaterial);surface.rotation.x=-Math.PI/2;surface.position.set(x,.337,17.5);scene.add(surface);
-  for(const side of [-1,1]){box(.60,.055,44,x+side*3.33,.145,13,0x263746,true,.23);box(.13,.15,45,x+side*3.69,.23,13,0xd3dce0,false,.30);box(.10,.045,35,x+side*3.03,.225,17.5,0x74828c,false,.24)}
-  box(6,.009,.075,x,.345,0,0x5e5747);box(6,.015,5.4,x,.348,32.3,0xd8bd89);box(7.3,.10,1.5,x,.19,35.8,0x222d39);
+  box(7.4,.50,BOARD.length+10,x,-.15,13+extra/2,0xd8bd89);box(6,.12,BOARD.length,x,.27,half,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
+  const surface=new THREE.Mesh(new THREE.PlaneGeometry(6,BOARD.length),laneMaterial);surface.rotation.x=-Math.PI/2;surface.position.set(x,.337,half);scene.add(surface);
+  for(const side of [-1,1]){box(.60,.055,BOARD.length+9,x+side*3.33,.145,13+extra/2,0x263746,true,.23);box(.13,.15,BOARD.length+10,x+side*3.69,.23,13+extra/2,0xd3dce0,false,.30);box(.10,.045,BOARD.length,x+side*3.03,.225,half,0x74828c,false,.24)}
+  box(6,.009,.075,x,.345,0,0x5e5747);box(6,.015,5.4,x,.348,BOARD.length-2.7,0xd8bd89);box(7.3,.10,1.5,x,.19,BOARD.length+.8,0x222d39);
   // Deep dark pinsetter opening surrounded by pale metal and thin light bar.
-  box(6.75,2.8,.4,x,1.4,36.5,0x202b39);box(6.7,.17,.4,x,2.89,36.25,0xeef2dd,true);
-  for(const side of [-1,1])box(.18,3.25,.68,x+side*3.37,1.58,36.48,0x8ba4aa);
+  box(6.75,2.8,.4,x,1.4,BOARD.length+1.5,0x202b39);box(6.7,.17,.4,x,2.89,BOARD.length+1.25,0xeef2dd,true);
+  for(const side of [-1,1])box(.18,3.25,.68,x+side*3.37,1.58,BOARD.length+1.48,0x8ba4aa);
   for(let j=-3;j<=3;j++){const z=9.2+Math.abs(j)*.48,xx=x+j*.58;const marker=new THREE.Shape();marker.moveTo(-.075,-.18);marker.lineTo(.075,-.18);marker.lineTo(0,.16);marker.closePath();const o=new THREE.Mesh(new THREE.ShapeGeometry(marker),new THREE.MeshBasicMaterial({color:0x67543e,side:THREE.DoubleSide}));o.rotation.x=-Math.PI/2;o.position.set(xx,.346,z);scene.add(o)}
  }
  // An original colourful bowling mural over each deck, not a recreation of
@@ -198,15 +203,15 @@ function setup3D(){
   g.save();g.translate(600,118);g.rotate(-.20);for(let j=0;j<3;j++){g.save();g.translate((j-1)*58,0);g.rotate((j-1)*.18);g.fillStyle='#fffdf4';g.beginPath();g.moveTo(-19,72);g.bezierCurveTo(-37,36,-23,9,-10,-12);g.bezierCurveTo(-8,-30,-25,-37,-18,-60);g.bezierCurveTo(-11,-84,17,-84,22,-61);g.bezierCurveTo(26,-40,9,-30,10,-12);g.bezierCurveTo(23,9,36,38,20,72);g.closePath();g.fill();g.fillStyle='#b92531';g.fillRect(-12,-26,25,10);g.fillRect(-11,-10,23,8);g.restore()}g.restore();
   g.fillStyle=accent;g.beginPath();g.arc(180,145,57,0,Math.PI*2);g.fill();g.fillStyle='#253746';for(const [dx,dy] of [[-15,-18],[16,-14],[0,10]]){g.beginPath();g.arc(180+dx,145+dy,7,0,Math.PI*2);g.fill()}
   g.fillStyle='#173343';g.font='italic 900 58px Arial';g.fillText(['ROLL','BOWL','STRIKE'][i],32,68);g.fillStyle='#163540';g.font='bold 26px Arial';g.fillText('HANCOCK BOWLING CENTRE',25,220);
-  textPlane(c,7.0,2.18,x,4.02,36.16,Math.PI);
+  textPlane(c,7.0,2.18,x,4.02,BOARD.length+1.16,Math.PI);
   const screen=cvs(512,190),sctx=screen.getContext('2d');sctx.fillStyle='#1d3246';sctx.fillRect(0,0,512,190);sctx.strokeStyle='#619ea9';sctx.lineWidth=9;sctx.strokeRect(4,4,504,182);sctx.fillStyle='#dcefdc';sctx.font='900 44px Arial';sctx.textAlign='center';sctx.fillText('LANE 0'+(i+1),256,64);sctx.font='bold 31px Arial';sctx.fillStyle='#ffd37f';sctx.fillText(i===1?'HANCOCK RACING':'OPEN PLAY',256,130);
-  box(5.3,1.96,.16,x,6.42,36.24,0x536c79);
-  const tex=textPlane(screen,5.05,1.87,x,6.42,36.13,Math.PI);if(i===1){hallScoreCanvas=screen;hallScoreTexture=tex}
+  box(5.3,1.96,.16,x,6.42,BOARD.length+1.24,0x536c79);
+  const tex=textPlane(screen,5.05,1.87,x,6.42,BOARD.length+1.13,Math.PI);if(i===1){hallScoreCanvas=screen;hallScoreTexture=tex}
  }
  // Round Hancock emblem printed on the playable lane only (small, flat).
  const logo=cvs(256,256),lc=logo.getContext('2d'),logoTexture=new THREE.CanvasTexture(logo);logoTexture.colorSpace=THREE.SRGBColorSpace;
  const branded=new Image();branded.onload=()=>{lc.save();lc.beginPath();lc.arc(128,128,126,0,Math.PI*2);lc.clip();lc.drawImage(branded,0,0,256,256);lc.restore();logoTexture.needsUpdate=true};branded.src='menu-assets/hancock-logo.webp';
- const emblem=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.75),new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,opacity:.85,depthWrite:false}));emblem.rotation.x=-Math.PI/2;emblem.position.set(0,.349,15.5);scene.add(emblem);
+ const emblem=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.75),new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,opacity:.85,depthWrite:false}));emblem.rotation.x=-Math.PI/2;emblem.position.set(0,.349,BOARD.length*.443);scene.add(emblem);
  // Static neighbouring lanes have real ten-pin silhouettes. Two instanced
  // meshes for all adjacent pins, not sixty separate per-pin draw calls.
  const pinShape=[[0,0],[.20,0],[.22,.09],[.30,.38],[.32,.62],[.25,.87],[.14,1.08],[.13,1.30],[.20,1.47],[.18,1.63],[.08,1.72],[0,1.74]].map(v=>new THREE.Vector2(...v));
@@ -220,9 +225,9 @@ function setup3D(){
  const makeShadow=(w,l)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.352;scene.add(m);return m};carShadow=makeShadow(2.65,4.9);ballShadow=makeShadow(1.8,1.8);
  const resize=()=>{const r=$('arena').getBoundingClientRect();if(!r.width||!r.height)return;arenaWidth=r.width;arenaHeight=r.height;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe($('arena'));resize();
 }
-function updateHallScore(){
- if(!hallScoreCanvas||!match)return;const t=turn(),actor=player(t?.id),key=[match.serial,t?.id,t?.frame,match.finished].join('|');if(key===hallScoreKey)return;hallScoreKey=key;
- const g=hallScoreCanvas.getContext('2d'),name=actor?.name||'MATCH COMPLETE',score=actor?bowlingScore(match.frames[actor.id]).total:'–';g.fillStyle='#1c344a';g.fillRect(0,0,512,190);g.strokeStyle='#86b4b2';g.lineWidth=9;g.strokeRect(4,4,504,182);g.textAlign='center';g.fillStyle='#f5e0a6';g.font='900 32px Arial';g.fillText('LANE 02  /  FRAME '+(t?.frame||10),256,42);g.fillStyle='#fff9e9';g.font='900 37px Arial';g.fillText(name.slice(0,20),256,101);g.fillStyle='#bdeeee';g.font='900 32px Arial';g.fillText('SCORE '+score,256,153);hallScoreTexture.needsUpdate=true;
+function updateHallScore(visibleFrames,unrevealed){
+ if(!hallScoreCanvas||!match)return;const t=turn(),actor=player(t?.id),key=[match.serial,t?.id,t?.frame,match.finished,unrevealed].join('|');if(key===hallScoreKey)return;hallScoreKey=key;
+ const g=hallScoreCanvas.getContext('2d'),name=actor?.name||'MATCH COMPLETE',score=actor?bowlingScore(visibleFrames[actor.id]).total:'–';g.fillStyle='#1c344a';g.fillRect(0,0,512,190);g.strokeStyle='#86b4b2';g.lineWidth=9;g.strokeRect(4,4,504,182);g.textAlign='center';g.fillStyle='#f5e0a6';g.font='900 32px Arial';g.fillText('LANE 02  /  FRAME '+(t?.frame||10),256,42);g.fillStyle='#fff9e9';g.font='900 37px Arial';g.fillText(name.slice(0,20),256,101);g.fillStyle='#bdeeee';g.font='900 32px Arial';g.fillText('SCORE '+score,256,153);hallScoreTexture.needsUpdate=true;
 }
 const pinMeshes=new Map();let ballMesh=null;
 function bowlingBall(){
@@ -260,11 +265,11 @@ function render(nowMs,dt){
  const ball=playing?frameA.ball:{x:0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
  b.position.set(bx,ball.gutter?.20:.36+BOARD.radius,bz);b.visible=!ball.out&&(playing||!match.finished&&!match.next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter;ballShadow.position.set(bx,.354,bz)}
  const actor=playing?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:currentDrive();if(!pose)pose=newLaunchCar(player(actor)?.car);if(!playing&&current?.id!==you&&online){if(!remotePose)remotePose={...pose};for(const k of ['x','z','yaw','speed','steer'])remotePose[k]=lerp(remotePose[k],pose[k],1-Math.exp(-dt*13));pose=remotePose}carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer})}}else if(carMesh)carMesh.visible=false;if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
- if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=SHOT_MS-400){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?REPLAY_MS+500:900);updateUI(true)}
+ if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=REVEAL_MS){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?REPLAY_MS+500:900);updateUI(true)}
  if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(pins,ball)}
- const focusZ=playing?Math.min(29,bz):0,portrait=arenaWidth<arenaHeight,desiredPos=viewTop?new THREE.Vector3(0,49,18):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:5.4,Math.min(-12.7,(currentDrive()?.z||-5)-7.1));
- const desiredLook=viewTop?new THREE.Vector3(0,0,18.5):playing?new THREE.Vector3(bx*.12,.9,Math.min(33.2,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
- if(portrait&&viewTop)desiredPos.y=55;const fov=viewTop?48:playing?49:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
+ const focusZ=playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,desiredPos=viewTop?new THREE.Vector3(0,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:5.4,Math.min(-12.7,(currentDrive()?.z||-5)-7.1));
+ const desiredLook=viewTop?new THREE.Vector3(0,0,BOARD.length/2+1):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
+ if(portrait&&viewTop)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=viewTop?48:playing?49:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }
 function tick(ms){
  requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;
@@ -277,4 +282,4 @@ function tick(ms){
  if(match)driveFrame(dt);
  if(feedback&&now()>=feedbackUntil){feedback='';updateUI(true)}updateUI();render(ms,dt);
 }
-try{setup3D();if(online){consumeMatch(room.bowling);const token=transport.handoffToken?.();transport.attach();transport.completeHandoff?.(token);poll()}else $('setup').showModal();updateUI(true);requestAnimationFrame(tick)}catch(e){console.error(e);$('status').textContent='Unable to initialize 3D. Please refresh on a WebGL-enabled device.'}
+try{partyScreen=installPartyFullscreen({notice:$('partyRotate'),button:$('partyFullscreen'),hint:$('partyRotateHint'),setupOpen:()=>!online&&(!match||$('setup').open),onChange:()=>{clearDriveInput();if(match)updateUI(true)}});setup3D();if(online){consumeMatch(room.bowling);const token=transport.handoffToken?.();transport.attach();transport.completeHandoff?.(token);poll()}else $('setup').showModal();partyScreen.sync();updateUI(true);requestAnimationFrame(tick)}catch(e){console.error(e);$('status').textContent='Unable to initialize 3D. Please refresh on a WebGL-enabled device.'}

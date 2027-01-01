@@ -8,14 +8,14 @@ for(const id of ['menuHome','menuRacerName','menuRacerStatus','garageOpen','gara
 }
 assert.match(home,/<label for="menuRacerName">/);
 assert.match(home,/<span id="menuRacerStatus" role="status">/);
-assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=43-19211" target="_top">/);
+assert.match(home,/<a class="modeCard" id="motorwayMode" href="motorway-mayhem\.html\?v=43-19212" target="_top">/);
 assert.match(html,/heritage-menu\.css\?v=5/);
 assert.match(css,/#menu:not\(\.finished\) #panel:has\(> #menuHome:not\(\[hidden\]\)\)/);
 assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
-assert.match(home,/<a class="modeCard" id="footballMode" href="car-football\.html\?v=155&amp;offline=1" target="_top">/);
-assert.match(home,/<a class="modeCard" id="shuffleboardMode" href="car-shuffleboard\.html\?v=5" target="_top">/);
+assert.match(home,/<a class="modeCard" id="footballMode" href="car-football\.html\?v=156&amp;offline=1" target="_top">/);
+assert.match(home,/<a class="modeCard" id="shuffleboardMode" href="car-shuffleboard\.html\?v=6" target="_top">/);
 assert.equal((home.match(/class="modeCard"/g)||[]).length,7);
-assert.match(home,/<a class="modeCard" id="bowlingMode" href="car-bowling\.html\?v=3" target="_top">/);
+assert.match(home,/<a class="modeCard" id="bowlingMode" href="car-bowling\.html\?v=4" target="_top">/);
 assert.match(css,/#footballMode/);
 assert.match(css,/@media \(orientation:portrait\)/);
 assert.match(css,/overflow-y:auto!important/);

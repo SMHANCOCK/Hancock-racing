@@ -26,11 +26,11 @@ test('round winner, sweep, next round and turn readiness share a deterministic t
  assert.ok(end.every(p=>p.z<BOARD.launch));assert.equal(roundScene(m,100+END_MS-1).phase,'next');
  assert.equal(roundScene(m,m.readyAt),null);assert.equal(m.end,2);
 });
-test('longer approach gives more than two seconds to steer, normal hit scores two, real edge hanger scores four, full reverse overhits',()=>{
- const straight=(reverse=0)=>{const p=newLaunchCar('fiesta');for(let i=0;i<reverse;i++)stepLaunchCar(p,8);let count=0;while(!p.hit&&count++<360)stepLaunchCar(p,4);assert.ok(p.hit);return {count,p:resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0]}};
- assert.ok(newLaunchCar().z< -10);const normal=straight();assert.ok(normal.count>120);assert.equal(puckPoints(normal.p),2);
- const hanger=straight(30).p;assert.equal(puckPoints(hanger),4);assert.ok(hanger.z<BOARD.length&&hanger.z+BOARD.radius>BOARD.length);
- assert.equal(straight(150).p.out,true);
+test('quicker car reaches the puck in under two seconds; full throttle overhits and coasting scores or hangs',()=>{
+ const straight=(gas=360,coast=0)=>{const p=newLaunchCar('fiesta');let count=0;while(!p.hit&&count<360){stepLaunchCar(p,count<gas?4:count<gas+coast?0:4);count++}assert.ok(p.hit);return {count,p:resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0]}};
+ assert.ok(newLaunchCar().z< -10);const full=straight();assert.ok(full.count<120);assert.equal(full.p.out,true);
+ assert.equal(puckPoints(straight(65,12).p),2);
+ const hanger=straight(65,6).p;assert.equal(puckPoints(hanger),4);assert.ok(hanger.z<BOARD.length&&hanger.z+BOARD.radius>BOARD.length);
 });
 test('twenty actual AI car shots vary by strength rather than always getting three points',()=>{
  const scores=[];for(let n=1;n<40;n+=2){const m=make();m.serial=n;m.shot=1;const choice=chooseShuffleAI(m),c=newLaunchCar('mini');

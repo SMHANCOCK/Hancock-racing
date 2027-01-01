@@ -68,3 +68,12 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 @media(max-width:650px){.team{min-width:67px;max-width:90px;padding:2px 4px}.team>span{max-width:57px}.livePoints{font-size:7px}.arenaHeader{grid-template-columns:58px minmax(0,1fr);max-width:75%}#turnCar{width:58px;height:34px}}
 
 .arenaHeader[hidden]{display:none}
+
+#partyRotate[hidden]{display:none!important}
+#partyRotate{position:fixed;inset:0;z-index:15;background:radial-gradient(ellipse at center,#312921,#111817 72%);display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));text-align:center}
+.partyRotateCard{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:92vw;color:var(--cream)}
+.partyRotateCard img{width:clamp(70px,22vh,125px);height:auto}
+.partyRotateCard strong{font:clamp(28px,8vw,44px)/1 Barlow,Arial,sans-serif;color:var(--gold)}
+.partyRotateCard p{margin:0 0 4px;font-weight:bold;font-size:14px;line-height:1.4}
+#partyFullscreen{min-height:46px;padding:10px 25px;background:#a91b29;border-color:#f5bf78;color:#fff}
+#partyFullscreen[hidden]{display:none}

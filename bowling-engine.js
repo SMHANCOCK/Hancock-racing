@@ -1,8 +1,9 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=1;
-export const BOWLING_LANE=Object.freeze({width:6,length:35,radius:.73,launch:1.1,head:29.5,pinRadius:.21});
-export const BOWLING_ROLL_MS=4700,BOWLING_REPLAY_MS=2400;
+export const BOWLING_VERSION=2;
+export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21});
+export const BOWLING_ROLL_MS=6400,BOWLING_REPLAY_MS=3100;
+export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=a=>a.map(p=>({...p}));
 export function newPins(){
@@ -24,7 +25,7 @@ export function validBowlingImpact(o){return !!o&&Number.isFinite(o.aim)&&Math.a
 export function resolveBowlingRoll(standing,impact,record=false){
  if(!validBowlingImpact(impact))throw Error('Invalid bowling impact.');
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
- const angle=impact.aim*.125,v=4.5+12*impact.power,ball={x:0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,mass:5,gutter:false,out:false};
+ const angle=impact.aim*.083,v=4.5+12*impact.power,ball={x:0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,mass:5,gutter:false,out:false};
  const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius;
  const sample=()=>({ball:{x:ball.x,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
  const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<.85)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
@@ -41,8 +42,8 @@ export function resolveBowlingRoll(standing,impact,record=false){
  for(let i=0;i<1800;i++){
   let moving=false;
   if(!ball.out){
-   let speed=Math.hypot(ball.vx,ball.vz),next=Math.max(0,speed-.62*dt);
-   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*.50*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
+   let speed=Math.hypot(ball.vx,ball.vz),next=Math.max(0,speed-.40*dt);
+   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*.30*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
    if(Math.abs(ball.x)>=BOWLING_LANE.width*.5-BR*.25)ball.gutter=true;
    if(ball.gutter){ball.x=clamp(ball.x,-3.35,3.35);ball.vx=0;ball.spin=0}
    if(ball.z>BOWLING_LANE.length+1.7||ball.z<-.8){ball.out=true;ball.vx=ball.vz=0}
@@ -104,4 +105,15 @@ export function dropBowler(m,id,now){
 export function bowlingMark(frame,i){const marks=[];for(let j=0;j<frame.length;j++){const n=frame[j];marks.push(n===10?'X':j>0&&frame[j-1]!==10&&frame[j-1]+n===10&&!(i===9&&j===2&&frame[0]!==10)?'/':n===0?'–':String(n))}return marks}
 export function chooseBowlingAI(m){
  let best=null,value=-Infinity;for(const aim of [-.6,-.4,-.23,0,.23,.4,.6])for(const power of [.77,.86,.95]){const impact={aim,power,spin:0},r=resolveBowlingRoll(m.pins,impact),v=r.knocked+Math.sin(m.serial*8+aim*51+power*14)*.45;if(v>value){best=impact;value=v}}return best;
+}
+
+// The authoritative result is recorded at impact; hide it in presentation
+// until the animation has shown the ball reaching the deck and the pins falling.
+export function bowlingRollUnrevealed(m,now){
+ return !!(m?.next&&m.lastRoll&&now<m.lastRoll.at+BOWLING_REVEAL_MS);
+}
+export function bowlingDisplayFrames(m,now){
+ if(!bowlingRollUnrevealed(m,now))return m.frames;
+ const {id,frame}=m.lastRoll;
+ return {...m.frames,[id]:m.frames[id].map((balls,i)=>i===frame-1?balls.slice(0,-1):balls)};
 }
