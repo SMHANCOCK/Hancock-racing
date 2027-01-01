@@ -1,4 +1,4 @@
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=53';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=54';
 import {createCupHud} from './cup-hud.js?v=19';
 import {createCupEventIntro} from './cup-event-intro.js?v=18';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
@@ -132,7 +132,7 @@ export function installLAN(game){
    if(isTournament()){body.querySelector('.lanHostHint').textContent='Sunset Cup: '+hostSettings.tournamentEvents.map(e=>tournamentMapName(e.track)).join(' → ')+' · '+hostSettings.laps+' laps per circuit.';body.querySelector('#lanHostPickTrack span').textContent='EDIT CUP EVENTS →';body.querySelector('.heritageHostCircuitLabel').textContent='SUNSET CUP TOURNAMENT';$('lanCreate').querySelector('span').textContent='CREATE SUNSET CUP →';return}
    if(isWorldCup()){body.querySelector('.lanHostHint').textContent='World Cup: two human teammates, elite AI opponents, three knockout rounds. Choose your nation in the team lobby.';body.querySelector('#lanHostPickTrack span').textContent='CHANGE EVENT →';body.querySelector('.heritageHostCircuitLabel').textContent='WORLD CUP TOURNAMENT';$('lanCreate').querySelector('span').textContent='CREATE WORLD CUP →';laps.options[0].textContent='3 KNOCKOUT ROUNDS';return}
    body.querySelector('#lanHostPickTrack span').textContent='CHANGE CIRCUIT →';body.querySelector('.heritageHostCircuitLabel').textContent='RACE CIRCUIT';$('lanCreate').querySelector('span').textContent='CREATE ROOM →';
-   if(state.mode==='online')body.querySelector('.lanHostHint').textContent=shuffleboard?'Aim, power and spin. Alternate team shots, knock rival pucks off, first to 15 wins. Teams balance automatically.':distanceRace?'First to the selected distance wins. Traffic impacts cause a severe speed loss. Rotate to portrait to race.':motorway?'Race side by side. Avoid shared traffic; one crash eliminates you. Slipstream rivals and earn 1.5× overtake points while leading. Highest points wins. Rotate to portrait to race.':football?'Ready up with your family, then enter the Car Football team lobby. Choose teams and match length there. Your room code stays the same.':'Share your private room code after creating the room. Keep this game open.';
+   if(state.mode==='online')body.querySelector('.lanHostHint').textContent=shuffleboard?'Drive into the puck! Impact speed, angle and spin decide each shot. Knock rival pucks off, first to 15 wins. Teams balance automatically.':distanceRace?'First to the selected distance wins. Traffic impacts cause a severe speed loss. Rotate to portrait to race.':motorway?'Race side by side. Avoid shared traffic; one crash eliminates you. Slipstream rivals and earn 1.5× overtake points while leading. Highest points wins. Rotate to portrait to race.':football?'Ready up with your family, then enter the Car Football team lobby. Choose teams and match length there. Your room code stays the same.':'Share your private room code after creating the room. Keep this game open.';
 
  }
  function openTrackPicker(){
@@ -180,7 +180,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),shuffleboardVersion:1,motorwayRaceVersion:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,circuitAssistVersion:1,circuitFinishView:1,topgearCircuit:1,heathfieldCircuit:4,dunsfoldConeVersion:1,heathfieldConeVersion:1,rosterVersion:13,footballHandoff:shared?1:0,footballTeamColourVersion:3,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
+   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),shuffleboardVersion:2,motorwayRaceVersion:1,motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,circuitAssistVersion:1,circuitFinishView:1,topgearCircuit:1,heathfieldCircuit:4,dunsfoldConeVersion:1,heathfieldConeVersion:1,rosterVersion:13,footballHandoff:shared?1:0,footballTeamColourVersion:3,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
    // A late join to the same private room code may land directly in the
    // football team lobby. Keep the already-open shell connection intact.
    if(r.integrated===true&&r.footballProtocol===1){
@@ -415,18 +415,18 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','151');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','152');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend('LOADING '+trackName(r.track));say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps,code:r.code,you:r.you});return}
    if(r.phase==='race'&&r.track==='shuffleboard'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR SHUFFLEBOARD');
     sessionStorage.setItem('hancockShuffleboardRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','1');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','2');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&roadTrack(r.track)&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING '+trackName(r.track));
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19207');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19208');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}

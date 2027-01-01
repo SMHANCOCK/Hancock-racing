@@ -1,7 +1,7 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=1;
+export const SHUFFLEBOARD_VERSION=2;
 export const BOARD=Object.freeze({width:6,length:40,radius:.43,launch:1.1,one:25,two:31,three:36,target:15,shots:4,aimMax:.105,friction:2.2});
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=2200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -58,7 +58,7 @@ export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
 export function createShuffleMatch(players,now=0){
  const teams=shuffleTeams(players);
  if(!teams.red.length||!teams.blue.length||players.length>4)throw Error('Shuffleboard requires two to four players.');
- return {teams: {red:teams.red.map(p=>p.id),blue:teams.blue.map(p=>p.id)},scores:{red:0,blue:0},end:1,shot:0,serial:0,first:'red',pucks:[],readyAt:now,lastShot:null,preview:null,endResult:null,winner:null,finished:false};
+ return {teams: {red:teams.red.map(p=>p.id),blue:teams.blue.map(p=>p.id)},scores:{red:0,blue:0},end:1,shot:0,serial:0,first:'red',pucks:[],readyAt:now,lastShot:null,drive:null,preview:null,endResult:null,winner:null,finished:false};
 }
 export function shuffleTurn(m){
  if(!m||m.finished)return null;const team=m.shot%2===0?m.first:teamOther(m.first),idx=Math.floor(m.shot/2),players=m.teams[team];
@@ -85,7 +85,7 @@ export function takeShuffleShot(m,player,{aim,power,spin=0,shot},now){
  const {board}=resolveShot(before,intent);
  m.pucks=board;m.lastShot={...intent,player,serial:shot,at:now,before,end:m.end};
  const reaction=shotReaction(m.lastShot,board);m.lastShot.replay=reaction!==''&&reaction!=='OH PUCK!';
- m.shot++;m.serial++;m.readyAt=now+SHOT_MS+(m.lastShot.replay?REPLAY_MS:0);m.endResult=null;m.preview=null;
+ m.shot++;m.serial++;m.readyAt=now+SHOT_MS+(m.lastShot.replay?REPLAY_MS:0);m.endResult=null;m.preview=null;m.drive=null;
  return m;
 }
 export function previewShuffleShot(m,player,{aim,power,spin=0,shot},now){

@@ -1,3 +1,4 @@
+import {SHUFFLE_DRIVE_VERSION,newLaunchCar,applyLaunchBatch,launchIntent,drivePose} from '../shuffleboard-drive.js';
 import {createShuffleMatch,advanceShuffle,takeShuffleShot,dropShufflePlayer,shuffleTurn,previewShuffleShot} from '../shuffleboard-engine.js';
 import {isMotorwayTrack,raceMiles,raceTarget,MOTORWAY_MAX_SPEED} from '../motorway-distance-race.js';
 import {freeVehicleSkinAllowed,isFreeVehicleSkin} from '../vehicle-exclusive-livery.js';
@@ -27,7 +28,7 @@ function profile(d){
 // Shared player construction also makes integrated football joins safely
 // returnable to a racing lobby without changing the player's identity.
 export function createRacePlayer(d,slot,now,id=randomId()){
- return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),shuffleboardVersion:d.shuffleboardVersion===1?1:0,motorwayRaceVersion:d.motorwayRaceVersion===1?1:0,motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitAssistVersion:d.circuitAssistVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,topgearCircuit:d.topgearCircuit===1?1:0,heathfieldCircuit:[2,3,4].includes(d.heathfieldCircuit)?d.heathfieldCircuit:0,dunsfoldConeVersion:d.dunsfoldConeVersion===1?1:0,heathfieldConeVersion:d.heathfieldConeVersion===1?1:0,coneAck:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+ return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),shuffleboardVersion:d.shuffleboardVersion===SHUFFLE_DRIVE_VERSION?SHUFFLE_DRIVE_VERSION:0,motorwayRaceVersion:d.motorwayRaceVersion===1?1:0,motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitAssistVersion:d.circuitAssistVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,topgearCircuit:d.topgearCircuit===1?1:0,heathfieldCircuit:[2,3,4].includes(d.heathfieldCircuit)?d.heathfieldCircuit:0,dunsfoldConeVersion:d.dunsfoldConeVersion===1?1:0,heathfieldConeVersion:d.heathfieldConeVersion===1?1:0,coneAck:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null;this.motorwayContactState=new MotorwayRoomContacts();this.circuitContactState=new CircuitRoomContacts();this.dunsfoldCones=new DunsfoldRoomCones()}
@@ -47,7 +48,7 @@ export class Room {
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
-  if(this.track==='shuffleboard'&&d.shuffleboardVersion!==1)throw Error('Open the latest game to join Car Shuffleboard.');
+  if(this.track==='shuffleboard'&&d.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION)throw Error('Open the latest game to join Car Shuffleboard.');
   if(this.track==='motorway-race'&&d.motorwayRaceVersion!==1)throw Error('Open the latest game to join Motorway Race.');
   if(this.worldCupEntry&&d.footballTeamColourVersion!==3)throw Error('Open the latest game to join World Cup.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
@@ -98,7 +99,7 @@ export class Room {
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
   else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if((isMotorwayTrack(this.track)||this.track==='shuffleboard')&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.skin=roomSkin(d.skin,d.car);p.paintFinish=roomPaint(d.paintFinish);p.ready=false}
-  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.track==='shuffleboard'&&[...this.players.values()].some(p=>p.shuffleboardVersion!==1))throw Error('Everyone must update for Car Shuffleboard.');if(next.track==='motorway-race'&&[...this.players.values()].some(p=>p.motorwayRaceVersion!==1))throw Error('Everyone must update for Motorway Race.');if(next.maxPlayers<this.players.size)throw Error(next.worldCupEntry?'World Cup supports up to two human teammates.':'Cannot set fewer slots than connected racers.');if(next.worldCupEntry&&[...this.players.values()].some(p=>p.footballTeamColourVersion<3))throw Error('Everyone needs the latest game to play World Cup.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers||next.worldCupEntry!==this.worldCupEntry){
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.track==='shuffleboard'&&[...this.players.values()].some(p=>p.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION))throw Error('Everyone must update for Car Shuffleboard.');if(next.track==='motorway-race'&&[...this.players.values()].some(p=>p.motorwayRaceVersion!==1))throw Error('Everyone must update for Motorway Race.');if(next.maxPlayers<this.players.size)throw Error(next.worldCupEntry?'World Cup supports up to two human teammates.':'Cannot set fewer slots than connected racers.');if(next.worldCupEntry&&[...this.players.values()].some(p=>p.footballTeamColourVersion<3))throw Error('Everyone needs the latest game to play World Cup.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers||next.worldCupEntry!==this.worldCupEntry){
     if(next.track==='football'&&this.track!=='football')this.raceReturnConfig={track:this.track,laps:this.laps,maxPlayers:this.maxPlayers,...(this.worldCupEntry?{worldCupEntry:true}:{})};
     Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(isMotorwayTrack(this.track)||this.track==='shuffleboard')forceRoadCar(v)}}}
   else if(action==='start'){
@@ -106,7 +107,7 @@ export class Room {
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
    if([...this.players.values()].some(v=>!CARS.has(v.car)))throw Error('A retired vehicle is selected. Choose another car.');
    if(this.track==='shuffleboard'){
-    if(this.mode!=='online'||[...this.players.values()].some(v=>v.shuffleboardVersion!==1))throw Error('Everyone must update for Car Shuffleboard.');
+    if(this.mode!=='online'||[...this.players.values()].some(v=>v.shuffleboardVersion!==SHUFFLE_DRIVE_VERSION))throw Error('Everyone must update for Car Shuffleboard.');
     this.phase='race';this.startAt=t+1500;this.returnAt=0;this.round++;this.shuffleMatch=createShuffleMatch([...this.players.values()],this.startAt);for(const v of this.players.values()){v.state=null;v.finish=null;v.finishPlace=null;v.continued=false}
     return this.snapshot(key);
    }
@@ -135,8 +136,16 @@ export class Room {
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
   }else if(action==='continue'){if(this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');p.continued=true;if([...this.players.values()].every(v=>v.continued||v.disconnected)){this.returnAt=t;this.advance(t)}}else if(action==='poll'){
    if(this.track==='shuffleboard'){
-    if(this.phase==='race'&&d.round===this.round&&d.shufflePreview&&typeof d.shufflePreview==='object'&&!p.disconnected)previewShuffleShot(this.shuffleMatch,p.id,d.shufflePreview,t);
-    if(this.phase==='race'&&d.shuffleShot!==undefined){if(d.round!==this.round||p.disconnected||!d.shuffleShot||typeof d.shuffleShot!=='object')throw Error('Invalid shuffleboard shot.');takeShuffleShot(this.shuffleMatch,p.id,d.shuffleShot,t);this.advance(t)}
+    if(this.phase==='race'&&d.shuffleDrive!==undefined){
+     const m=this.shuffleMatch,turn=shuffleTurn(m),packet=d.shuffleDrive;
+     if(d.round!==this.round||p.disconnected||!packet||typeof packet!=='object')throw Error('Invalid shuffleboard drive.');
+     if(turn&&packet.shot<turn.shot)return this.snapshot(key); // retry after accepted collision
+     if(!turn||turn.id!==p.id||packet.shot!==turn.shot||t<m.readyAt||m.shot>=8)throw Error('Wait for your turn.');
+     if(!m.drive||m.drive.shot!==turn.shot||m.drive.player!==p.id)m.drive={...newLaunchCar(p.car),player:p.id,shot:turn.shot};
+     applyLaunchBatch(m.drive,packet,Math.max(0,Math.floor((t-m.readyAt)*.06)+30));
+     if(m.drive.hit){const impact=drivePose(m.drive),intent={shot:turn.shot,...launchIntent(m.drive)};takeShuffleShot(m,p.id,intent,t);m.lastShot.carImpact=impact;m.drive=null;this.advance(t)}
+    }
+    if(d.shuffleShot!==undefined||d.shufflePreview!==undefined)throw Error('Please update to drive into the puck.');
     return this.snapshot(key);
    }
    if(this.phase==='race'&&d.round===this.round&&this.coneSync()&&Number.isSafeInteger(d.coneAck)&&d.coneAck>=0&&d.coneAck<=this.dunsfoldCones.events.length)p.coneAck=Math.max(p.coneAck,d.coneAck);

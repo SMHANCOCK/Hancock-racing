@@ -17,22 +17,27 @@ const ready={ready:true,track:'sunset',laps:1};
 test('four socket clients across Worker share active aim, shot, replay, and complete match with same room identity',async()=>{
  const h=harness();try{
  const clients=Array.from({length:4},()=>h.make());
- const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:1}));
- for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:1}));
+ const host=await clients[0].request('host',racer('Red One',{track:'shuffleboard',laps:1,maxPlayers:4,shuffleboardVersion:2}));
+ for(let i=1;i<4;i++)await clients[i].request('join',racer('Player '+i,{code:host.code,shuffleboardVersion:2}));
  for(const client of clients)await client.request('ready',{ready:true,track:'shuffleboard',laps:1});
  const started=await clients[0].request('start'),server=h.rooms.get(host.code).room;let now=started.startAt;server.clock=()=>now;
- const data={round:started.round,shufflePreview:{shot:1,aim:.2,power:.9,spin:-.4}};
+ now+=500;
+ const data={round:started.round,shuffleDrive:{shot:1,from:0,runs:[[8,25],[4,5]]}};
  await clients[0].request('poll',data);
- const seen=await clients[1].request('poll',{round:started.round});assert.equal(seen.shuffleboard.preview.spin,-.4);
- let r=await clients[0].request('poll',{round:started.round,shuffleShot:{shot:1,aim:0,power:.9,spin:0}});
- assert.equal(r.shuffleboard.lastShot.replay,true);
+ const seen=await clients[1].request('poll',{round:started.round});assert.equal(seen.shuffleboard.drive.steps,30);assert.ok(seen.shuffleboard.drive.z<0);
+ now+=1800;
+ let r=await clients[0].request('poll',{round:started.round,shuffleDrive:{shot:1,from:30,runs:[[4,100]]}});
+ assert.equal(r.shuffleboard.serial,1);assert.ok(r.shuffleboard.lastShot.carImpact);assert.equal(r.shuffleboard.lastShot.replay,true);
  assert.deepEqual((await clients[3].request('poll',{round:started.round})).shuffleboard,r.shuffleboard);
- // Complete all eight legitimate shots, and set the local fixture's score
- // to the last end to exercise the production match-complete transition.
  server.shuffleMatch.scores.red=14;
  for(let i=1;i<8;i++){
-  now=server.shuffleMatch.readyAt;const turn=server.shuffleMatch.teams[i%2?'blue':'red'][Math.floor(i/2)%2];
-  const client=clients[started.players.findIndex(p=>p.id===turn)];r=await client.request('poll',{round:started.round,shuffleShot:{shot:i+1,aim:i%2?1:0,power:i%2?1:.88,spin:0}});
+  now=server.shuffleMatch.readyAt+5000;const turn=server.shuffleMatch.teams[i%2?'blue':'red'][Math.floor(i/2)%2];
+  const client=clients[started.players.findIndex(p=>p.id===turn)];
+  // Blue deliberately reverses right back then overhits; red uses a normal run-up.
+  const runs=i%2?[[8,150],[4,30]]:[[4,90]];
+  r=await client.request('poll',{round:started.round,shuffleDrive:{shot:i+1,from:0,runs}});
+  if(i%2){now+=2000;r=await client.request('poll',{round:started.round,shuffleDrive:{shot:i+1,from:180,runs:[[4,120]]}});}
+  assert.equal(r.shuffleboard.serial,i+1);
  }
  now=server.shuffleMatch.readyAt;r=await clients[0].request('poll',{round:started.round});
  assert.equal(r.shuffleboard.finished,true);assert.equal(r.shuffleboard.winner,'red');assert.ok(r.returnAt);

@@ -1,3 +1,4 @@
+import {newLaunchCar,stepLaunchCar,launchIntent,packDrive,applyLaunchBatch,DRIVE_KEYS} from './shuffleboard-drive.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BOARD,SHOT_MS,END_MS,createShuffleMatch,shuffleTurn,takeShuffleShot,advanceShuffle,resolveShot,scoreEnd,puckPoints,chooseShuffleAI,dropShufflePlayer,shotReaction} from './shuffleboard-engine.js';
@@ -25,17 +26,20 @@ test('power and spin are easy to place; collision can push rival from board and 
  const victim={id:'v',team:'blue',x:0,z:39,out:false},hard={...shot,power:1,serial:3,before:[victim]},knock=resolveShot([victim],hard).board;
  assert.ok(knock.find(p=>p.id==='v').out);assert.equal(shotReaction(hard,knock),'PUCK OFF!');
 });
-test('relay gates capabilities, rejects out-of-turn or duplicate/stale intent, no account results',()=>{
+test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
- assert.throws(()=>room.register('legacy',{name:'Old'}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:1},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
- const start=room.act('p0','start');time=start.startAt;
- const s={round:start.round,shuffleShot:{aim:0,power:.88,spin:.3,shot:1}};
+ assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:2},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ const start=room.act('p0','start');time=start.startAt+500;
+ const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
- const snap=room.act('p0','poll',s);assert.equal(snap.shuffleboard.serial,1);assert.deepEqual(room.act('p1','poll',{round:start.round}).shuffleboard.pucks,snap.shuffleboard.pucks);
- assert.throws(()=>room.act('p0','poll',s),/turn/);
- time=room.shuffleMatch.readyAt;assert.throws(()=>room.act('p1','poll',{...s,shuffleShot:{...s.shuffleShot,shot:2,spin:2}}),/Invalid/);
- assert.equal(room.act('p1','poll',{...s,shuffleShot:{...s.shuffleShot,shot:2}}).shuffleboard.serial,2);
+ assert.throws(()=>room.act('p0','poll',{round:start.round,shuffleShot:{shot:1,aim:0,power:.9}}),/update/);
+ let snap=room.act('p0','poll',s);assert.equal(snap.shuffleboard.serial,0);assert.equal(snap.shuffleboard.drive.steps,30);assert.ok(snap.shuffleboard.drive.z<0);
+ assert.equal(room.act('p0','poll',s).shuffleboard.drive.steps,30); // duplicate ignored
+ assert.deepEqual(room.act('p1','poll',{round:start.round}).shuffleboard.drive,snap.shuffleboard.drive);
+ time+=750;snap=room.act('p0','poll',{round:start.round,shuffleDrive:{shot:1,from:30,runs:[[4,37]]}});
+ assert.equal(snap.shuffleboard.serial,1);assert.ok(snap.shuffleboard.lastShot.carImpact.speed>7);
+ assert.equal(room.act('p0','poll',s).shuffleboard.serial,1);
  assert.deepEqual(completedOnlineEntries(room),[]);assert.deepEqual(completedRaceParticipations(room),[]);
 });
 test('first to fifteen and disconnect resolve correctly; AI picks a legal competitive shot',()=>{
@@ -43,16 +47,35 @@ test('first to fifteen and disconnect resolve correctly; AI picks a legal compet
  m.scores.red=12;m.pucks=[{id:'a',team:'red',x:0,z:38,out:false}];m.shot=8;m.readyAt=0;advanceShuffle(m,0);assert.equal(m.finished,true);assert.equal(m.winner,'red');assert.equal(m.scores.red,15);
  const d=createShuffleMatch(players(3));dropShufflePlayer(d,'p2',0);assert.deepEqual(d.teams.red,['p0']);dropShufflePlayer(d,'p1',0);assert.equal(d.finished,true);assert.equal(d.winner,'red');
 });
-test('live preview only accepts active player and correct turn; spectacular shot replay locks next turn',()=>{
- let time=0;const r=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:1,maxPlayers:2});
- for(const p of players(2)){r.register(p.id,{...p,car:'mini',shuffleboardVersion:1},p.slot===0);r.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
- const start=r.act('p0','start');time=start.startAt;
- const q={round:start.round,shufflePreview:{aim:.3,power:.9,spin:-.5,shot:1}};
- assert.equal(r.act('p1','poll',q).shuffleboard.preview,null);
- const preview=r.act('p0','poll',q).shuffleboard.preview;
- assert.equal(preview.spin,-.5);assert.deepEqual(r.act('p1','poll',{round:start.round}).shuffleboard.preview,preview);
- const result=r.act('p0','poll',{round:start.round,shuffleShot:{aim:0,power:.9,spin:0,shot:1}}).shuffleboard;
- assert.equal(result.lastShot.replay,true);assert.equal(result.preview,null);time+=SHOT_MS;
- assert.throws(()=>r.act('p1','poll',{round:start.round,shuffleShot:{aim:0,power:.88,spin:0,shot:2}}),/settle/);
- time=result.readyAt;assert.equal(r.act('p1','poll',{round:start.round,shuffleShot:{aim:0,power:.88,spin:0,shot:2}}).shuffleboard.serial,2);
+test('ordinary acceleration lands in scoring zone, longer reverse run-up overhits, offset produces spin',()=>{
+ for(const car of ['fiesta','mini','sport','veyron','estate']){
+  const p=newLaunchCar(car);for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4);assert.ok(p.hit);
+  assert.ok(puckPoints(resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0])>=2);
+  const q=newLaunchCar(car);for(let i=0;i<150;i++)stepLaunchCar(q,8);const backed=q.z;assert.ok(backed<p.z);
+  for(let i=0;i<250&&!q.hit;i++)stepLaunchCar(q,4);assert.ok(q.hit);
+  assert.equal(resolveShot([],{id:'p',team:'red',...launchIntent(q)}).board[0].out,true,'long run-up can overhit the far end');
+ }
+ const p=newLaunchCar('fiesta');for(let i=0;i<140&&!p.hit;i++)stepLaunchCar(p,i<10?6:4);assert.ok(p.hit);assert.ok(Math.abs(launchIntent(p).spin)>.3);
+});
+test('miss the puck, reverse, realign and try again without losing the turn or escaping launch lane',()=>{
+ const p=newLaunchCar('fiesta'),run=(mask,n)=>{for(let i=0;i<n;i++)stepLaunchCar(p,mask)};
+ run(6,48);run(4,70);assert.equal(p.hit,null);assert.ok(Math.abs(p.x)<3);
+ const before=p.z;run(8,85);assert.ok(p.z<before);run(1,85);run(4,120);assert.ok(p.hit);
+ assert.ok(Math.abs(p.x)<3&&p.z<1.1);
+});
+test('compressed driving inputs reproduce pose and enforce step order, clock and masks',()=>{
+ const inputs=Array.from({length:55},(_,i)=>i<10?6:4),a=newLaunchCar('fiesta'),b=newLaunchCar('fiesta');
+ for(const m of inputs)stepLaunchCar(a,m);
+ const packet=packDrive(inputs,0);assert.deepEqual(packet.runs,[[6,10],[4,45]]);applyLaunchBatch(b,packet,60);
+ assert.deepEqual(a,b);applyLaunchBatch(b,packet,60);assert.deepEqual(a,b);
+ assert.throws(()=>applyLaunchBatch(b,{from:60,runs:[[4,1]]},80),/gap/);
+ assert.throws(()=>applyLaunchBatch(b,{from:55,runs:[[16,1]]},80),/Invalid/);
+ assert.throws(()=>applyLaunchBatch(b,{from:55,runs:[[4,30]]},60),/ahead/);
+});
+
+test('angled driving can genuinely send puck into a side gutter; partial reverse can make a hanger',()=>{
+ const p=newLaunchCar('fiesta');for(const [mask,n] of [[5,10],[4,30],[6,25],[4,120]])for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask);
+ assert.ok(p.hit);const q=resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0];assert.equal(q.out,true);assert.ok(Math.abs(q.x)>BOARD.width/2);
+ const h=newLaunchCar('fiesta');for(let i=0;i<25;i++)stepLaunchCar(h,8);for(let i=0;i<200&&!h.hit;i++)stepLaunchCar(h,4);
+ assert.ok(h.hit);assert.equal(puckPoints(resolveShot([],{id:'h',team:'red',...launchIntent(h)}).board[0]),4);
 });
