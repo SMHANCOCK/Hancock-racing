@@ -37,3 +37,23 @@ test('terrain, both alley fences, four phased signals and original landmarks ren
  assert.ok(o.parkedCarSlots.length>4&&o.parkedCarSlots.length<=12);for(const car of o.parkedCarSlots){assert.ok(['fiesta','focus','mini','galaxy','tiguan','a1'].includes(car.car));assert.ok(plan().samples.every(s=>Math.hypot(car.x-s.x,car.z-s.z)>s.w*.5+2.4));}
  assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('townSign')));assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.name.includes('hks')));assert.ok(scene.children.some(m=>m.name==='Heathfield scenery road extension'));
 });
+test('mapped homes retain varied setbacks and connected driveway mouths with clear gardens',()=>{
+ const p=plan(),drives=p.frontages.filter(a=>a.drive),paths=p.frontages.filter(a=>!a.drive);
+ assert.equal(p.houses.length,124);assert.ok(drives.length>=30&&paths.length>=85);
+ assert.ok(drives.some(a=>a.length>20));assert.ok(drives.some(a=>a.length<7));
+ for(const a of p.frontages){
+  assert.ok(p.houses.includes(a.h));assert.ok(a.length>1&&a.length<35);
+  assert.equal(a.width,a.drive?2.65:a.width);
+  const dx=a.ex-a.sx,dz=a.ez-a.sz;
+  const edge=Math.min(...p.samples.map(s=>Math.hypot(a.ex-s.x,a.ez-s.z)-s.w/2),...p.branches.map(b=>{const t=Math.max(0,Math.min(b.length,(a.ex-b.x)*b.tx+(a.ez-b.z)*b.tz));return Math.hypot(a.ex-b.x-t*b.tx,a.ez-b.z-t*b.tz)-b.w/2}));
+  assert.ok(edge>=-.13&&edge<.6,'drive connects to curb without invading racing lane');
+  for(const h of p.hedges){const u=Math.max(0,Math.min(1,((h.x-a.sx)*dx+(h.z-a.sz)*dz)/(a.length*a.length)));assert.ok(Math.hypot(h.x-a.sx-u*dx,h.z-a.sz-u*dz)>a.width/2+h.radius+.6)}
+ }
+});
+test('scenery pins the route module version so cached previous builds cannot break main menu startup',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const index=await readFile(new URL('./index.html',import.meta.url),'utf8');
+ const scene=await readFile(new URL('./heathfield-scenery.js',import.meta.url),'utf8');
+ const pinned=index.match(/heathfield-route\.js\?v=(\d+)/)?.[1];
+ assert.ok(pinned);assert.ok(scene.includes("from './heathfield-route.js?v="+pinned+"'"));
+});
