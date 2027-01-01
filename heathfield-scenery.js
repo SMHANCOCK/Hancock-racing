@@ -1,7 +1,7 @@
 // Heathfield street scenery: an original, game-scaled interpretation of the
 // public road character. No photographs, addresses, house numbers, identifying
 // private buildings or third-party map tiles are embedded in this track.
-import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff} from './heathfield-route.js?v=4';
+import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff} from './heathfield-route.js?v=5';
 // Anonymous, generalized footprints sampled from the public OpenStreetMap
 // building layer. © OpenStreetMap contributors, ODbL 1.0.
 // https://www.openstreetmap.org/copyright . Geometry and materials are original;
@@ -261,6 +261,9 @@ function junctionSignTexture(THREE,kind){return tile(THREE,'junction-'+kind,256,
   c.fillStyle='#775033';c.fillRect(7,213,242,36);c.fillStyle='#fff';label('LOCAL ROUTES',21,232,18);
  }else if(kind==='deadEnd'){
   c.fillStyle='#265ca7';c.fillRect(8,8,240,240);c.fillStyle='#f1f0ec';c.fillRect(110,57,36,152);c.fillStyle='#b93631';c.fillRect(68,48,120,45);
+ }else if(kind==='firwood'||kind==='marshlands'){
+  c.fillStyle='#29453a';c.fillRect(7,7,242,242);c.strokeStyle='#e3dfd1';c.lineWidth=3;c.strokeRect(10,10,236,236);c.fillStyle='#f2efe3';c.textAlign='center';
+  label(kind==='firwood'?'FIRWOOD':'MARSHLANDS',128,82,kind==='firwood'?40:32);label(kind==='firwood'?'RISE':'LANE',128,170,45);
  }else if(kind==='busFlag'){
   c.fillStyle='#345d44';c.fillRect(5,5,246,72);c.fillStyle='#fff';label('BUS STOP',22,40,34);
   c.fillStyle='#202b31';c.fillRect(30,94,95,62);c.fillStyle='#dbe5db';c.fillRect(39,103,77,27);c.fillStyle='#202b31';c.beginPath();c.arc(48,158,12,0,TAU);c.arc(107,158,12,0,TAU);c.fill();
@@ -504,12 +507,18 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  // and blue litter bin on the northern Burwash verge, another bench near
  // the welcome sign, direction boards flanking the junction and utility
  // cabinets. The two flag positions are based on recorded public stops.
+ // A red-brick gabled house sits behind shrubs on the western entrance.
+ // Reuse the original generalized mapped footprint, with a more readable
+ // roof silhouette and public-facing dormer rather than identifying details.
+ const firwoodJ=HEATHFIELD_JUNCTIONS.find(j=>j.id==='firwood'),[fx,fz]=firwoodJ.point;
+ const signature=houses.filter(h=>h.x<fx-8&&h.z<fz-5&&h.z>fz-30).sort((a,b)=>Math.hypot(a.x-(fx-24),a.z-(fz-16))-Math.hypot(b.x-(fx-24),b.z-(fz-16)))[0];
+ if(signature){signature.firwoodSignature=true;signature.floors=2;signature.style='brick';signature.roof=.25;signature.shade=.48}
  const landmarks=[];
  function landmark(kind,x,z,radius,yaw,extra={}){
   const candidates=[];for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)candidates.push({x:x+dx,z:z+dz,score:dx*dx+dz*dz});
   candidates.sort((a,b)=>a.score-b.score);
   for(const q of candidates){
-   if(!clear(q.x,q.z,radius,.12)||!cornerClear(q.x,q.z,radius)||!shopClear(q.x,q.z,radius)||!accessClear(q.x,q.z,radius+.05)||cottageDist(q.x,q.z)<radius+.15||houses.some(h=>boxDistance(q.x,q.z,h)<radius+.1)||landmarks.some(h=>!(h.kind===kind&&['hedgeBank','towerFence'].includes(kind))&&Math.hypot(h.x-q.x,h.z-q.z)<h.radius+radius+.22)||furniture.some(h=>h.kind==='signal'&&Math.hypot(h.x-q.x,h.z-q.z)<radius+.6))continue;
+   if(!clear(q.x,q.z,radius,.12)||!cornerClear(q.x,q.z,radius)||!shopClear(q.x,q.z,radius)||!accessClear(q.x,q.z,radius+.05)||cottageDist(q.x,q.z)<radius+.15||houses.some(h=>boxDistance(q.x,q.z,h)<radius+.1)||landmarks.some(h=>!(h.kind===kind&&['hedgeBank','towerFence','firwoodHedge','firwoodFence','firwoodRetaining'].includes(kind))&&!(kind==='firwoodOverhang'&&['firwoodHedge','firwoodFence','firwoodRetaining'].includes(h.kind))&&Math.hypot(h.x-q.x,h.z-q.z)<h.radius+radius+.22)||furniture.some(h=>h.kind==='signal'&&Math.hypot(h.x-q.x,h.z-q.z)<radius+.6))continue;
    landmarks.push({kind,x:q.x,z:q.z,yaw,radius,...extra});return true;
   }return false;
  }
@@ -546,6 +555,67 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  landmark('conifer',318,-43,3.2,0);landmark('conifer',335,-43,3.0,.3);
  landmark('conifer',297,7,3.0,0);
  for(let x=300;x<=352;x+=2.2)landmark('hedgeBank',x,-39.4-(x-300)*.055,1.8,0);
+ // Firwood Rise entrance: the west flank has a copper beech and
+ // glimpses of red brick, the east side is enclosed by a tall hedge and a
+ // low retaining timber edge. Keep all trunks and panels beyond the
+ // widened corner envelope; reserve entrances using actual access paths.
+ const fj=firwoodJ.t;
+ // The signage and street furniture are based on the reference views.
+ landmark('streetName',fx+5,fz-18,.78,-.18,{label:'firwood',side:'firwood'});
+ landmark('streetName',fx+19,fz+15,.78,Math.PI+.35,{label:'marshlands',side:'marshlands'});
+ landmark('bench',fx+27,fz+8,1.3,-.35,{side:'marshlands'});
+ landmark('litter',fx+30,fz+8,.43,0,{blue:true,side:'marshlands'});
+ landmark('cabinet',fx+18,fz+17,.65,.35,{side:'marshlands'});
+ landmark('curvedLamp',fx+24,fz+9,.22,.35,{side:'firwood'});
+ landmark('curvedLamp',fx-24,fz-8,.22,Math.PI+.35,{side:'firwood'});
+ // Both public bus stops near Marshlands Lane are represented by flags.
+ landmark('busFlag',fx-20,fz-2,.43,-1.2,{stop:'Marshlands Lane opposite'});
+ landmark('busFlag',fx+44,fz-8,.43,1.9,{stop:'Marshlands Lane adjacent'});
+ const qAt=d=>samples[Math.round(wrap(fj+d/length)*samples.length)%samples.length];
+ for(let d=10;d<=67;d+=2.5){
+  const q=qAt(d),yaw=Math.atan2(-q.tz,q.tx);
+  for(const side of [-1,1]){
+   const dist=q.w/2+q.runoff+1.7,v=p(q,side,dist);
+   landmark('firwoodHedge',v.x,v.z,1.16,yaw,{side:'firwood',height:(side===1?2.8:2.4)+(d<32?.55:0),shade:side===1?0x52753b:0x6a8449});
+  }
+ }
+ // Broadleaf canopies and taller narrow conifers rise *behind* the verge.
+ for(const [d,side,kind,dist] of [[20,1,'firwoodBroadleaf',5.3],[28,-1,'firwoodCopperBeech',5.3],[43,1,'firwoodBroadleaf',6],[53,-1,'firwoodPine',6.2],[65,1,'firwoodBroadleaf',5.8],[13,-1,'firwoodCopperBeech',5.8]]){
+  const q=qAt(d),v=p(q,side,q.w/2+q.runoff+dist);landmark(kind,v.x,v.z,2.4,Math.atan2(-q.tz,q.tx),{side:'firwood'});
+ }
+ // Additional taller broadleaf canopy with its trunk recessed behind the
+ // clipped hedge, adding the leafy enclosed feel without blocking cars.
+ for(const [d,side] of [[14,1],[24,1],[35,1],[15,-1],[31,-1],[46,-1]]){
+  const q=qAt(d),v=p(q,side,q.w/2+q.runoff+3.35);
+  landmark('firwoodOverhang',v.x,v.z,.98,Math.atan2(-q.tz,q.tx),{side:'firwood',copper:side<0&&d<25});
+ }
+ // Wrap the tall green boundary around the east corner of Firwood
+ // and back along the A265, matching the prominent hedge in the photo.
+ for(let d=6;d<=32;d+=2.9){
+  const q=qAt(-d),v=p(q,1,q.w/2+q.runoff+2.0);
+  landmark('firwoodHedge',v.x,v.z,1.18,Math.atan2(-q.tz,q.tx),{side:'firwood',height:2.85,shade:0x52723e});
+ }
+ const westFirwood=branches.find(b=>b.name==='A265 west');
+ if(westFirwood)for(let d=13;d<=32;d+=3.0){
+  const b=westFirwood,off=b.w/2+2.1,x=b.x+b.tx*d-b.tz*off,z=b.z+b.tz*d+b.tx*off;
+  landmark('firwoodHedge',x,z,1.18,Math.atan2(-b.tz,b.tx),{side:'firwood',height:2.4,shade:0x647744});
+ }
+ // Along the A265 approach the photographs show the long garden fence
+ // and dense foliage behind the bench, rather than a bare brick wall.
+ for(let d=15;d<=43;d+=3.1){
+  const q=qAt(-d),v=p(q,-1,q.w/2+q.runoff+2.5);
+  landmark('firwoodFence',v.x,v.z,1.05,Math.atan2(-q.tz,q.tx),{side:'marshlands'});
+ }
+ // The opposite Marshlands entrance has a curved road, long wooden
+ // fences and mixed trees. A few carefully located low-poly groups avoid
+ // the previous sparse, exposed-looking junction.
+ const mb=branches.filter(b=>b.name==='Marshlands Lane');
+ if(mb.length){const b=mb[0];for(let d=13;d<48;d+=3){
+  for(const side of [-1,1]){const off=side*(b.w/2+2.0),x=b.x+b.tx*d-b.tz*off,z=b.z+b.tz*d+b.tx*off;landmark('firwoodFence',x,z,1.05,Math.atan2(-b.tz,b.tx),{side:'marshlands'});}
+ }}
+ landmark('firwoodPine',fx+24,fz+24,2.5,0,{side:'marshlands'});
+ landmark('firwoodPine',fx+5,fz+32,2.5,.4,{side:'marshlands'});
+ landmark('firwoodBroadleaf',fx+33,fz+25,2.4,0,{side:'marshlands'});
  const propDistance=(x,z,r)=>landmarks.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+r+.15);
  for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
@@ -564,7 +634,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   sash:mat('painted sash windows',0xffffff,sashTexture(THREE)),door:mat('painted residential doors',0xffffff,doorTexture(THREE)),metal:mat('painted street furniture',0xffffff),green:mat('signal green lamp',0x51a641),signal:mat('signal housing',0x222528),hks:mat('HKS showroom sign',0xffffff,showroomSign(THREE)),townSign:mat('Heathfield welcome sign',0xffffff,townSignTexture(THREE))
  };
  materials.shelterGlass=new THREE.MeshStandardMaterial({color:0x9fcbba,transparent:true,opacity:.34,depthWrite:false,roughness:.24,side:THREE.DoubleSide});
- for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
+ for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview','firwood','marshlands'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
  // Low triangles, few spatially partitioned instanced batches, color tint
  // per instance rather than extra materials or a scene object per window.
  const geos={box:new THREE.BoxGeometry(1,1,1),townSign:townSignGeo(THREE),roof:pitchedRoof(THREE),hipped:hippedRoof(THREE),gable:gables(THREE),trunk:new THREE.CylinderGeometry(.32,.5,1,6),leaf:new THREE.DodecahedronGeometry(1,0),softleaf:new THREE.IcosahedronGeometry(1,1),sphere:new THREE.IcosahedronGeometry(1,0)};
@@ -608,6 +678,12 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   // camera never drives up beside these houses, so front elevations and
   // roof silhouettes are enough. Trim low-value rear and side geometry.
   if(h.tower&&h.z>105)return;
+  if(h.firwoodSignature){
+   local('box','wall',0,height+.68,-d*.31,1.26,1.00,.78,0xe0dcd1);
+   local('box','sash',0,height+.69,-d*.31-.40,.84,.81,.055,0xffffff);
+   local('roof','roof',0,height+1.17,-d*.31,1.45,.56,1.02,0x8b817c);
+   local('box','brick',w*.30,height+1.45,-.1,.66,1.55,.65,0xb98977);
+  }
   // Side window creates readable side elevations while cornering.
   for(const side of [-1,1])if(r()<.86){
    for(const z0 of d>9?[-d*.24,d*.24]:[.1]){
@@ -789,6 +865,35 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    local('box','metal',0,.66,0,.92,1.18,.55,0x425d42);
    local('box','metal',0,1.28,0,.98,.10,.59,0x536d4d);
    local('box','dark',.32,.70,-.29,.045,.14,.03,0x363f38);
+  }else if(f.kind==='firwoodHedge'){
+   const h=f.height||2.2,col=f.shade||0x476a42;
+   local('leaf','foliage',0,h*.57,0,1.68,h*.74,.94,col);
+   local('leaf','foliage',.56,h*.83,-.16,.91,h*.55,.72,0x678347,.25);
+   local('leaf','foliage',-.52,h*.43,.11,.88,h*.47,.84,0x49683c,-.26);
+  }else if(f.kind==='firwoodOverhang'){
+   const tint=f.copper?0x694c47:0x507340;
+   local('trunk','bark',0,4.0,0,.5,8,.53,0x7f7567);
+   local('softleaf','foliage',0,7.15,0,3.0,3.2,2.55,tint);
+   for(const [lx,ly,lz,sz] of [[-1.4,6.2,.35,1.74],[1.4,6.6,-.45,1.83],[.3,9.1,.3,1.45],[-.25,5.7,-.6,1.48]])local('leaf','foliage',lx,ly,lz,sz,sz*.95,sz,f.copper?0x75534d:0x60844a,lx*.21);
+  }else if(f.kind==='firwoodFence'){
+   local('box','wood',0,.79,0,3.04,1.6,.13,0xa39a86);
+   local('box','wood',-1.38,.85,0,.14,1.72,.19,0x8f8572);
+   local('leaf','foliage',0,2.0,.7,1.55,1.45,.85,0x48693b);
+  }else if(f.kind==='firwoodRetaining'){
+   local('box','wood',0,.28,0,2.65,.57,.16,0xc3bbab);
+   local('box','wood',0,.58,0,2.65,.13,.19,0xb9ae99);
+   for(const x of [-1.18,1.18])local('box','wood',x,.39,0,.13,.78,.25,0x9d9687);
+  }else if(f.kind==='firwoodBroadleaf'||f.kind==='firwoodCopperBeech'||f.kind==='firwoodPine'){
+   const pine=f.kind==='firwoodPine',copper=f.kind==='firwoodCopperBeech',col=copper?0x654a43:pine?0x405e46:0x557842;
+   const height=pine?10.8:8.9;
+   local('trunk','bark',0,height*.39,0,.62,height*.79,.63,0x7a7367);
+   if(pine){
+    for(let i=0;i<6;i++){const k=1-i*.13;local('leaf','foliage',0,3.2+i*1.18,0,2.60*k,1.27*k,2.1*k,i%2?0x47674b:0x3d5742,i*.22);}
+    local('softleaf','foliage',0,height-.5,0,.65,1.31,.68,0x49674b);
+   }else{
+    local('softleaf','foliage',0,6.9,0,2.65,2.68,2.2,col);
+    for(const [lx,ly,lz,sz] of [[-1.08,6.15,.50,1.48],[1.1,6.75,-.42,1.45],[.35,8.15,.48,1.35],[-.22,5.65,-.64,1.2]])local('softleaf','foliage',lx,ly,lz,sz,sz*.92,sz,copper?0x704d45:0x66874c,lx*.24);
+   }
   }else if(f.kind==='hedgeBank'){
    local('softleaf','foliage',0,1.45,0,2.1,1.9,1.2,0x466a3c);
    local('leaf','foliage',.8,2.18,-.30,1.5,1.3,.85,0x527c3e,.4);
@@ -974,7 +1079,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    const dense=[];for(let k=1;k<softened.length;k++){const a=softened[k-1],b=softened[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.6);for(let i=0;i<n;i++)dense.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);}dense.push(softened.at(-1));
    strip(-w/2,w/2,'road',-.14,dense);
    // Pavement starts beyond a clear mouth at larger intersections.
-   const walks=dense.filter((_,i)=>i>=4);
+   const walks=arm.name==='Firwood mouth connector'?[]:dense.filter((_,i)=>i>=4);
    // Do not pave over junction mouths: split the footpath by the actual
    // other road geometry, taper the ends at public corner connections.
    function safeWalk(q,side){
@@ -982,7 +1087,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
     return samples.every(v=>Math.hypot(x-v.x,z-v.z)>v.w/2+.68)&&plan.branches.every(b=>{if(b.name===arm.name)return true;const u=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length);return Math.hypot(x-b.x-b.tx*u,z-b.z-b.tz*u)>b.w/2+.55});
    }
    for(const side of [-1,1]){let run=[];for(const q of walks){if(safeWalk(q,side))run.push(q);else{if(run.length>1)strip(side>0?w/2:-w/2-1.1,side>0?w/2+1.1:-w/2,'pavement',-.045,run);run=[];}}if(run.length>1)strip(side>0?w/2:-w/2-1.1,side>0?w/2+1.1:-w/2,'pavement',-.045,run);}
-   if(w>11||arm.name==='Tower Street')for(let i=4;i<dense.length-1;i+=4)strip(-.085,.085,'markings',-.086,[dense[i],dense[i+1]]);
+   if((w>11||arm.name==='Tower Street')&&arm.name!=='A265 Firwood east connector')for(let i=4;i<dense.length-1;i+=4)strip(-.085,.085,'markings',-.086,[dense[i],dense[i+1]]);
    if(arm.name==='Tower Street')for(const side of [-1,1])for(const inset of [.20,.43]){
     const a=side*(w/2-inset),b=a+.067;
     let run=[];for(const q of dense.slice(6)){if(safeWalk(q,side))run.push(q);else{if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);run=[];}}if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);
@@ -1032,6 +1137,37 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    }
   }
   for(const [name,m] of Object.entries(parts))if(m.i.length){m.material.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,m.p,m.u,m.i),m.material,0,0,0);o.name='Heathfield rounded junction '+name;}
+ }
+ // Low timber retaining boards under the dense hedge, following the
+ // curving paved edge instead of independent fence panels on the lawn.
+ {
+  const j=HEATHFIELD_JUNCTIONS.find(j=>j.id==='firwood'),points=[],uv=[],idx=[];let prev=-1;
+  const frontClear=(x,z)=>plan.frontages.every(a=>{const dx=a.ex-a.sx,dz=a.ez-a.sz,u=clamp(((x-a.sx)*dx+(z-a.sz)*dz)/(a.length*a.length));return Math.hypot(x-a.sx-u*dx,z-a.sz-u*dz)>a.width*.5+.32});
+  for(let d=13;d<=32;d+=.8){
+   const t=j.t+d/plan.length,q=frame(t),off=widthAt(t)/2+heathfieldCornerRunoff(t)+.86,x=q.p.x+q.normal.x*off,z=q.p.z+q.normal.z*off;
+   const safe=samples.every(v=>Math.hypot(x-v.x,z-v.z)>v.w/2+v.runoff+.20)&&plan.branches.every(b=>{const u=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length);return Math.hypot(x-b.x-b.tx*u,z-b.z-b.tz*u)>b.w/2+.20;})&&frontClear(x,z);
+   if(!safe){prev=-1;continue;}
+   const k=points.length/3,y=elevation(x,z)-.42;points.push(x,y,z,x,y+.82,z);uv.push(d/2.7,0,d/2.7,1);
+   if(prev>=0)idx.push(prev,prev+1,k,prev+1,k+1,k);prev=k;
+  }
+  if(idx.length){const m=mat('weathered Firwood retaining boards',0xc9c1b1,heathfieldWoodTexture(THREE));m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,points,uv,idx),m,0,0,0);o.name='Heathfield Firwood continuous retaining boards';}
+ }
+ // Original painted road details from the user's A265 junction photos.
+ // Zig-zag approach lines, a broken give-way mouth and paired drain covers
+ // sit on the real straight-through road, not on the wooded lane.
+ {
+  const j=HEATHFIELD_JUNCTIONS.find(j=>j.id==='firwood'),[x,z]=j.point;
+  const tx=.940,tz=-.341,nx=-tz,nz=tx;
+  const paint={p:[],u:[],i:[]},metal={p:[],u:[],i:[]};
+  function quad(b,a0,b0,a1,b1,width,dy){const x0=x+tx*a0+nx*b0,z0=z+tz*a0+nz*b0,x1=x+tx*a1+nx*b1,z1=z+tz*a1+nz*b1,l=Math.hypot(x1-x0,z1-z0)||1,sx=-(z1-z0)/l*width/2,sz=(x1-x0)/l*width/2,base=b.p.length/3;for(const [xx,zz] of [[x0+sx,z0+sz],[x0-sx,z0-sz],[x1+sx,z1+sz],[x1-sx,z1-sz]]){b.p.push(xx,elevation(xx,zz)+dy,zz);b.u.push(xx/4,zz/4)}b.i.push(base,base+1,base+2,base+1,base+3,base+2);}
+  for(let i=0;i<8;i++){
+   const a=9+i*3.1,b=a+3.1;
+   quad(paint,a,i%2?.49:-.49,b,i%2?-.49:.49,.13,-.075);for(const side of [-1,1])quad(paint,a,side*(6.85+(i%2?.49:-.49)),b,side*(6.85+(i%2?-.49:.49)),.13,-.075);
+  }
+  // Broken mouth on the actual side-road approach, no physics.
+  for(let i=-3;i<=3;i+=2)quad(paint,i-.58,7.7,i+.58,7.7,.15,-.074);
+  quad(metal,9.1,4.9,9.95,4.9,.56,-.070);quad(metal,3.9,-4.9,4.65,-4.9,.56,-.070);
+  for(const [name,b,m] of [['paint',paint,mat('faded A265 white approach markings',0xbcbcb1)],['drains',metal,mat('weathered drain covers',0x65665f)]]){m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),m,0,0,0);o.name='Heathfield Firwood junction '+name;}
  }
  // Authentic little markings on the Burwash approach: double yellow
  // kerb lines and the bus stop dashed yellow edge. Conform to the
@@ -1087,5 +1223,5 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  }
  tick(0);
  const objects=scene.children.slice(childrenBefore),staticTriangles=objects.reduce((n,o)=>{const g=o.geometry;if(!g)return n;return n+(g.index?.count||g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);},0);
- return {tick,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
+ return {tick,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
 }

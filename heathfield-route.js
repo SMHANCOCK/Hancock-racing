@@ -62,7 +62,12 @@ export const HEATHFIELD_JUNCTIONS=Object.freeze([
 // centreline and do not add any driveable alternate route or checkpoint.
 export const HEATHFIELD_SCENIC_SIDE_ROADS=Object.freeze([
  branch('Downsview',7.5,[[12.8,77],[-6.2,79.9],[-24,86.9],[-45.6,99.1],[-58.8,117.5]]),
- branch('Beeches Close',7, [[-37.2,268.1],[-52.8,219.3],[-28.1,214.4]])
+ branch('Beeches Close',7, [[-37.2,268.1],[-52.8,219.3],[-28.1,214.4]]),
+ // Actual straight-through A265 and narrow Firwood mouth. These short
+ // asphalt connectors restore the visible crossroad beneath the smoothly
+ // rounded race spline; neither creates a new lap route.
+ branch('A265 Firwood east connector',17,[[-479,125.4],[-462,119.2],[-444,112.7]]),
+ branch('Firwood mouth connector',8.6,[[-479,125.4],[-484.6,111.6],[-490.2,97.8]])
 ]);
 export const HEATHFIELD_WIDTH=17;
 export function heathfieldAlleyWeight(t){
@@ -73,10 +78,16 @@ export function heathfieldAlleyWeight(t){
  return 1-smooth(clamp((t-a.exit)/(a.clear-a.exit),0,1));
 }
 export function heathfieldMainRoad(t){t=norm(t);return t<firstJ-7/total||t>secondJ+8/total}
+// At the entrance the real residential lane is a narrow, leafy road
+// without a continuous footway. Taper in and out gently while leaving the
+// public junction and the wider estate itself unchanged.
+export function heathfieldFirwoodWeight(t){
+ t=norm(t);const m=(t-firstJ)*total;return smooth(clamp((m-9)/15,0,1))*smooth(clamp((85-m)/25,0,1));
+}
 export function heathfieldWidth(t){
  t=norm(t);const mainOut=smooth(clamp((t-firstJ+9/total)/(25/total),0,1)),mainIn=smooth(clamp((t-secondJ+7/total)/(25/total),0,1));
  const base=lerp(HEATHFIELD_WIDTH,10.5,mainOut*(1-mainIn));
- return lerp(base,3.65,heathfieldAlleyWeight(t));
+ return lerp(base-1.75*heathfieldFirwoodWeight(t),3.65,heathfieldAlleyWeight(t));
 }
 // A small, tapered verge allowance at the broad public junctions and
 // estate bends. No extra width along the wooded single-file corridor.

@@ -25,7 +25,7 @@ test('Heathfield props stay outside every paved route and wooded trees follow th
 test('terrain, both alley fences, four phased signals and original landmarks render with bounded geometry',()=>{
  const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
  const o=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
- assert.ok(o.triangles<125000);assert.ok(scene.children.length<250);assert.ok(o.fencePanels>120);
+ assert.ok(o.triangles<132000);assert.ok(scene.children.length<270);assert.ok(o.fencePanels>120);
  const terrain=scene.getObjectByName('Heathfield undulating terrain'),a=terrain.geometry.attributes.position;
  for(let i=0;i<a.count;i+=9){assert.ok(Math.abs(a.getY(i)-(heathfieldElevation(a.getX(i),a.getZ(i))-.58))<1e-4);}
  for(const side of [-1,1]){const fence=scene.getObjectByName('Heathfield wooded alley timber fence '+side);assert.ok(fence&&fence.geometry.index.count>400);const pos=fence.geometry.attributes.position;for(let i=0;i<pos.count;i+=2){assert.ok(pos.getY(i+1)-pos.getY(i)>1.8);}}
@@ -60,7 +60,7 @@ test('scenery pins the route module version so cached previous builds cannot bre
 test('Fiveways wedge cottage, street furniture and bus stops preserve the road clearance',()=>{
  const p=plan(),j=HEATHFIELD_JUNCTIONS.find(x=>x.id==='hks');
  const count=k=>p.landmarks.filter(o=>o.kind===k).length;
- assert.equal(count('bench'),2);assert.ok(count('busFlag')>=3);assert.ok(count('streetName')>=4);assert.equal(count('busShelter'),1);
+ assert.ok(count('bench')>=3);assert.ok(count('busFlag')>=3);assert.ok(count('streetName')>=4);assert.equal(count('busShelter'),1);
  assert.equal(count('directionsEast'),1);assert.equal(count('directionsSouth'),1);assert.equal(count('deadEnd'),1);
  assert.ok(count('curvedLamp')>=3);assert.ok(count('cabinet')>=2);assert.ok(count('hedgeBank')>=6);
  const east=p.landmarks.find(o=>o.stop==='Tower Street'),west=p.landmarks.find(o=>o.stop==='St Catherine’s Court');
@@ -71,7 +71,7 @@ test('Fiveways wedge cottage, street furniture and bus stops preserve the road c
  for(let dx=-p.cottage.width/2;dx<=p.cottage.width/2;dx+=.25)for(let dz=-p.cottage.depth/2;dz<=p.cottage.depth/2;dz+=.25)assert.ok(clear(p.cottage.x+dx,p.cottage.z+dz)>.6,'compact cottage avoids driving envelope');
  const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
  const scenery=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
- assert.equal(scenery.junctionLandmarks,p.landmarks.length);assert.ok(scenery.triangles<125000);
+ assert.equal(scenery.junctionLandmarks,p.landmarks.length);assert.ok(scenery.triangles<132000);
  for(const name of ['Heathfield HKS paved forecourt','Heathfield Burwash yellow kerb and bus markings'])assert.ok(scene.getObjectByName(name));
  for(const sign of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview'])assert.ok(scene.children.some(o=>o.isInstancedMesh&&o.name.endsWith(' '+sign)));
  // Distant canopy batches must never put a trunk/crown centre in a branch.
@@ -86,7 +86,7 @@ test('Tower Street scenery extends down the real B2203 and provides public corne
  const {HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldCenterLimit,HEATHFIELD_SECTIONS}=await import('./heathfield-route.js');
  const p=plan(),tower=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks').arms.find(a=>a.name==='Tower Street');
  assert.ok(tower.points.at(-1)[1]-tower.points[0][1]>280);
- assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close']);
+ assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close','A265 Firwood east connector','Firwood mouth connector']);
  assert.ok(p.houses.filter(h=>h.tower).length>=45);
  assert.ok(p.landmarks.some(o=>o.kind==='busShelter'));
  assert.ok(p.landmarks.some(o=>o.kind==='towerFence'));
@@ -107,4 +107,25 @@ test('Tower Street scenery extends down the real B2203 and provides public corne
  }
 
  assert.ok(result.towerBuildings>=45);
+});
+
+test('Firwood entrance retains the real crossroads and clear leafy lane',async()=>{
+ const {HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldFirwoodWeight,heathfieldCenterLimit,HEATHFIELD_LENGTH}=await import('./heathfield-route.js');
+ const j=HEATHFIELD_JUNCTIONS.find(q=>q.id==='firwood'),p=plan(),d=35/HEATHFIELD_LENGTH;
+ assert.ok(heathfieldFirwoodWeight(j.t+d)>.99);assert.ok(heathfieldWidth(j.t+d)<9);
+ assert.ok(heathfieldWidth(j.t+d)>8);assert.ok(heathfieldWidth(.34)>=10.4);
+ assert.ok(heathfieldCenterLimit(j.t)>heathfieldWidth(j.t)/2-.05);
+ assert.equal(heathfieldFirwoodWeight(.45),0);
+ const add=HEATHFIELD_SCENIC_SIDE_ROADS.filter(a=>a.name.includes('Firwood'));
+ assert.equal(add.length,2);for(const a of add)assert.deepEqual(a.points[0],j.point);
+ assert.ok(p.landmarks.filter(h=>h.kind==='firwoodHedge').length>=30);
+ assert.ok(p.landmarks.filter(h=>h.kind==='firwoodOverhang').length>=3);
+ for(const label of ['firwood','marshlands'])assert.ok(p.landmarks.some(h=>h.label===label));
+ assert.equal(p.landmarks.filter(h=>h.stop?.includes('Marshlands Lane')).length,2);
+ assert.equal(p.houses.filter(h=>h.firwoodSignature).length,1);
+ for(const o of p.landmarks.filter(h=>h.side==='firwood'||h.side==='marshlands'))for(const q of p.samples)assert.ok(Math.hypot(o.x-q.x,o.z-q.z)>q.w/2+o.radius+.10);
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const result=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ for(const name of ['Heathfield Firwood continuous retaining boards','Heathfield Firwood junction paint','Heathfield Firwood junction drains'])assert.ok(scene.getObjectByName(name),name);
+ assert.ok(result.firwoodLandmarks>=75&&result.triangles<132000);
 });
