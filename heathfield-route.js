@@ -54,9 +54,15 @@ export const HEATHFIELD_JUNCTIONS=Object.freeze([
   // the rounded playable turning line into the lane. This is a short
   // scenery connector, not a second racing progress path.
   branch('A265 west connector',17,[[7.9,5.6],[-8,8.2],[-35.5,8]]),
-  branch('Tower Street',10.5,[[7.9,5.6],[8.4,13.2],[8.9,20.7],[9.6,29.7],[12.8,77]]),
+  branch('Tower Street',10.5,[[7.9,5.6],[8.4,13.2],[8.9,20.7],[9.6,29.7],[12.8,77],[14.3,97.3],[21.5,213.2],[19,227.6],[15.1,238.1],[7.6,245.3],[-2.8,252.5],[-37.2,268.1],[-87.1,294.5]]),
   branch('Marklye Lane',9.5,[[7.9,5.6],[4.6,-4.5],[6.7,-9.3],[6.8,-91.8],[-2.6,-120.8]])
  ])})
+]);
+// Scenery only: these real public street connections are outside the lap
+// centreline and do not add any driveable alternate route or checkpoint.
+export const HEATHFIELD_SCENIC_SIDE_ROADS=Object.freeze([
+ branch('Downsview',7.5,[[12.8,77],[-6.2,79.9],[-24,86.9],[-45.6,99.1],[-58.8,117.5]]),
+ branch('Beeches Close',7, [[-37.2,268.1],[-52.8,219.3],[-28.1,214.4]])
 ]);
 export const HEATHFIELD_WIDTH=17;
 export function heathfieldAlleyWeight(t){
@@ -72,8 +78,15 @@ export function heathfieldWidth(t){
  const base=lerp(HEATHFIELD_WIDTH,10.5,mainOut*(1-mainIn));
  return lerp(base,3.65,heathfieldAlleyWeight(t));
 }
+// A small, tapered verge allowance at the broad public junctions and
+// estate bends. No extra width along the wooded single-file corridor.
+export function heathfieldCornerRunoff(t){
+ t=norm(t);if(heathfieldAlleyWeight(t)>.001)return 0;
+ const distance=a=>Math.abs(norm(t-a+.5)-.5)*total;
+ return Math.max(...[firstJ,tAt('estate-junction'),secondJ].map(a=>1.35*smooth(clamp(1-distance(a)/20,0,1))));
+}
 export function heathfieldCenterLimit(t,halfVehicle=1.23){
- return Math.max(.24,Math.min(heathfieldWidth(t)*.5-halfVehicle,lerp(100,.37,heathfieldAlleyWeight(t))));
+ return Math.max(.24,Math.min(heathfieldWidth(t)*.5-halfVehicle+heathfieldCornerRunoff(t),lerp(100,.37,heathfieldAlleyWeight(t))));
 }
 export function heathfieldSingleFile(t){return heathfieldAlleyWeight(t)>.65}
 export const HEATHFIELD_SECTORS=Object.freeze([.14,.28,.41,.54,.68,.81,.93]);
