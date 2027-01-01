@@ -59,6 +59,13 @@ export function createCockpitBonnetView(THREE,renderer){
   look.copy(localLook.set(p.eyeX,p.lookY,p.lookZ).applyMatrix4(group.matrixWorld));
   return true;
  }
+ function attachCamera(group,id,excluded,view){
+  if(!camera(group,id,excluded,view.position,localLook))return false;
+  // The view and bonnet share the same body transform, including pitch and roll.
+  view.up.set(0,1,0).transformDirection(group.matrixWorld);
+  view.lookAt(localLook);
+  return true;
+ }
  function draw(group,id,excluded,render,camera=null){
   const data=get(group,id,excluded);if(!data){render();return}
   group.updateWorldMatrix(true,false);
@@ -66,7 +73,7 @@ export function createCockpitBonnetView(THREE,renderer){
   // Widen only the visible bonnet horizontally about the right-seat viewpoint.
   // Its scale, pose and surfaces are restored before any physics/network tick.
   const canvas=renderer.domElement,aspect=canvas?.height?canvas.width/canvas.height:2.16;
-  const widen=clamp(1.55*aspect/2.16,1.10,1.90);
+  const widen=clamp(1.23*aspect/2.16,1.00,1.58);
   savedPosition.copy(group.position);savedScale.copy(group.scale);
   lateral.set(data.pose.eyeX*savedScale.x*.52,0,0).applyQuaternion(group.quaternion);
   group.position.add(lateral);group.scale.x*=widen;group.updateWorldMatrix(true,true);
@@ -89,5 +96,5 @@ export function createCockpitBonnetView(THREE,renderer){
    group.position.copy(savedPosition);group.scale.copy(savedScale);group.updateWorldMatrix(true,true);
   }
  }
- return {camera,draw,get};
+ return {camera,attachCamera,draw,get};
 }

@@ -37,3 +37,21 @@ test('right pillar plane keeps front bonnet but removes any spill into right sid
  },camera);
  assert.equal(m.material.clippingPlanes,null);
 });
+
+test('driver eye is rigidly attached through acceleration, turning, roll and hill pitch',()=>{
+ const g=new THREE.Group(),m=createVehicleVisual(THREE,'focus','#174e9d',{});g.add(m);g.scale.setScalar(1.155);
+ const camera=new THREE.PerspectiveCamera(76,844/390,.1,100),v=createCockpitBonnetView(THREE,{domElement:{width:844,height:390}});
+ const {bounds,pose}=v.get(g,'focus');
+ const reference=new THREE.Vector3(bounds.min.x*.8,pose.hoodY,bounds.max.z-.12);
+ let fixed;
+ for(let i=0;i<20;i++){
+  g.rotation.set(Math.sin(i*.5)*.2,i*.35,Math.cos(i*.3)*.12,'YXZ');g.position.set(i*8,Math.cos(i*.4)*7,i*i*.9);
+  assert.ok(v.attachCamera(g,'focus',null,camera));camera.updateMatrixWorld(true);
+  v.draw(g,'focus',null,()=>{
+   const projected=g.localToWorld(reference.clone()).project(camera);
+   if(!fixed)fixed=projected.clone();
+   assert.ok(projected.distanceTo(fixed)<1e-8,'bonnet remains fixed in screen coordinates');
+   assert.ok(g.scale.x/g.scale.z<1.34,'moderately narrowed bonnet');
+  },camera);
+ }
+});
