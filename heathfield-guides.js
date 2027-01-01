@@ -1,7 +1,7 @@
 // Active, local-only chevrons for Heathfield's street junctions. The current
 // turn is selected by ordered arc distance, never world-space proximity.
 // Every road arrow is draped onto the route's actual height profile.
-import {HEATHFIELD_GUIDE_TURNS,heathfieldElevation} from './heathfield-route.js?v=7';
+import {HEATHFIELD_GUIDE_TURNS,heathfieldElevation} from './heathfield-route.js?v=8';
 import {createGuideDistanceTable} from './dunsfold-route-guides.js?v=4';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));

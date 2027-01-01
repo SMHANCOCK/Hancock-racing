@@ -66,6 +66,7 @@ export const HEATHFIELD_SCENIC_SIDE_ROADS=Object.freeze([
  branch('Stonegate Way',7.5,[[-63.2,-30.7],[-56.6,-70.9],[-23.7,-69.8]]),
  branch('Windmill Close',7.2,[[-124.5,-44.1],[-115.8,-84.7]]),
  branch('Ridgeway Close',7.5,[[-340.8,-45.8],[-340.4,-71.1],[-332.5,-85.1],[-321.8,-92.7],[-264.4,-101.0]]),
+ branch('Willow Close',7.2,[[-178.9,33.1],[-168,113.8]]),
  // Actual straight-through A265 and narrow Firwood mouth. These short
  // asphalt connectors restore the visible crossroad beneath the smoothly
  // rounded race spline; neither creates a new lap route.

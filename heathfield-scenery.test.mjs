@@ -6,7 +6,7 @@ import {planHeathfieldScenery,addHeathfieldScenery,heathfieldRoadMarkingPolicy,h
 const plan=()=>planHeathfieldScenery(heathfieldFrame,heathfieldWidth,heathfieldAlleyWeight);
 test('Heathfield props stay outside every paved route and wooded trees follow the alley',()=>{
  const p=plan(),check=(o,radius)=>Math.min(...p.samples.map(s=>Math.hypot(o.x-s.x,o.z-s.z)-s.w*.5-radius));
- assert.ok(p.houses.length>=122);assert.ok(p.houses.every(h=>h.mapped));assert.ok(p.trees.filter(o=>o.inside).length>22);assert.ok(p.hedges.length>100);
+ assert.ok(p.houses.length>=122);assert.ok(p.houses.every(h=>h.mapped));assert.ok(p.trees.filter(o=>o.inside).length>22);assert.ok(p.hedges.length+[...p.firwoodHedges,...p.muttonHedges].flat().length>100,'continuous tall hedge runs replace random shrubs');
  const boxDistance=(o,x,z)=>{const dx=x-o.x,dz=z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw);return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-o.width*.5),Math.max(0,Math.abs(dx*s+dz*c)-o.depth*.5));};
  for(const o of p.houses){for(const s of p.samples)assert.ok(boxDistance(o,s.x,s.z)>s.w*.5+.9);if(heathfieldAlleyWeight(o.t)>.15){assert.ok(boxDistance(o,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].x,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].z)>3);}}
  const hks=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks');
@@ -86,7 +86,7 @@ test('Tower Street scenery extends down the real B2203 and provides public corne
  const {HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldCenterLimit,HEATHFIELD_SECTIONS}=await import('./heathfield-route.js');
  const p=plan(),tower=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks').arms.find(a=>a.name==='Tower Street');
  assert.ok(tower.points.at(-1)[1]-tower.points[0][1]>280);
- assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close','A265 Firwood east connector','Firwood mouth connector']);
+ assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close','Willow Close','A265 Firwood east connector','Firwood mouth connector']);
  assert.ok(p.houses.filter(h=>h.tower).length>=45);
  assert.ok(p.landmarks.some(o=>o.kind==='busShelter'));
  assert.ok(p.landmarks.some(o=>o.kind==='towerFence'));
@@ -133,7 +133,7 @@ test('Firwood entrance retains the real crossroads and clear leafy lane',async()
 test('classified UK road markings stay on paved roads, preserve narrow branches and include four signal stops',()=>{
  const p=plan(),policy=heathfieldRoadMarkingPolicy;
  for(const n of ['A265 west','Burwash Road','Tower Street'])assert.ok(policy(n).centre,n);
- for(const n of ['Firwood mouth connector','Marshlands Lane','Firwood estate','Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close']){assert.ok(policy(n).giveWay,n);assert.ok(!policy(n).centre,n);}
+ for(const n of ['Firwood mouth connector','Marshlands Lane','Firwood estate','Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close','Willow Close']){assert.ok(policy(n).giveWay,n);assert.ok(!policy(n).centre,n);}
  assert.ok(!policy('Firwood Rise north').centre&&!policy('Firwood Rise north').giveWay,'the real footpath is not a public junction marking');
  assert.equal(['A265 west connector','Burwash Road','Tower Street','Marklye Lane'].filter(n=>policy(n).signal).length,4);
  const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
@@ -195,4 +195,32 @@ test('wooded Mutton Hall Lane mouth has a continuous tall privet and planted bun
  const hedge=scene.getObjectByName('Heathfield Mutton Hall Lane continuous tall hedge');
  assert.ok(hedge.geometry.index.count>500&&hedge.geometry.attributes.uv.count===hedge.geometry.attributes.position.count);
  assert.ok(stats.triangles<132000&&stats.draws<270);
+});
+
+test('Firwood estate driveways and tall high hedges follow the imagery while the garage opens by the woodland exit',()=>{
+ const p=plan();
+ assert.ok(p.houses.filter(h=>h.firwoodEstate&&h.driveway).length>=10);
+ assert.ok(p.frontages.some(a=>a.h.firwoodEstate&&a.visualWidth>a.width&&a.length>5));
+ assert.ok(p.firwoodGroves.length>=10&&p.firwoodHedges.flat().length>60);
+ assert.ok(p.muttonHedges.flat().length>35&&p.muttonHedges.flat().every(h=>h.height>2.2));
+ assert.ok(p.houses.filter(h=>h.laneBungalow).every(h=>h.z<-84));
+ assert.ok(p.bungalowGardens.length>=18&&p.bungalowWalls.length>=5);
+ assert.ok(p.exitGarage.width>6&&p.exitGarage.depth>5);
+ for(const run of [...p.firwoodHedges,...p.muttonHedges])for(const q of run)for(const side of [-1,1]){
+  const x=q.x+q.nx*q.half*side,z=q.z+q.nz*q.half*side;
+  assert.ok(p.samples.every(v=>Math.hypot(x-v.x,z-v.z)>v.w/2+.06),'tall hedge never invades racing road');
+ }
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ assert.ok(stats.parkedCarSlots.some(s=>s.exitGarage&&s.car==='tiguan'));
+ assert.ok(stats.triangles<132000&&stats.draws<270);
+});
+
+test('Mutton Hall Hill uses original architecture and public Willow Close connection',()=>{
+ const p=plan(), styles=p.houses.map(h=>h.hillStyle);
+ assert.equal(styles.filter(s=>s==='mansard').length,3);
+ for(const s of ['redDormer','crossGable','willow','hipFlats'])assert.ok(styles.includes(s));
+ assert.ok(p.hillAprons.length>80);assert.ok(p.hillParking.length>=3);assert.ok(p.hillTrees.length>=2);assert.ok(p.hillFences.length>=12);
+ assert.ok(p.branches.some(b=>b.name==='Willow Close'));
+ for(const q of p.hillAprons.flat())assert.ok(p.samples.every(s=>Math.hypot(s.x-q.x,s.z-q.z)>s.w/2+.15));
 });
