@@ -4,11 +4,11 @@ export const neutralDrive=()=>({steer:0,gas:false,brake:false,drift:false});
 export function readPad(pad,fallbackDpad=false){
  const b=i=>{const x=pad?.buttons?.[i];return typeof x==='number'?x:(x?.pressed?Math.max(1,x.value||0):x?.value||0)};
  const a=i=>Number.isFinite(pad?.axes?.[i])?clamp(pad.axes[i],-1,1):0;
- if(!pad)return {...neutralDrive(),x:0,y:0,accept:false,back:false,start:false};
+ if(!pad)return {...neutralDrive(),x:0,y:0,accept:false,back:false,start:false,camera:false};
  const dx=Number(b(15)>.5)-Number(b(14)>.5),dy=Number(b(13)>.5)-Number(b(12)>.5);
  const hatX=fallbackDpad?a(6):0,hatY=fallbackDpad?a(7):0,x=dx||hatX||a(0),y=dy||hatY||a(1);
  const steer=Math.abs(x)>.17?Math.sign(x)*(Math.abs(x)-.17)/.83:0;
- return {steer,gas:b(7)>.2||b(0)>.5,brake:b(6)>.2||b(1)>.5,drift:b(5)>.5||b(4)>.5,x,y,accept:b(0)>.5,back:b(1)>.5,start:b(9)>.5};
+ return {steer,gas:b(7)>.2||b(0)>.5,brake:b(6)>.2||b(1)>.5,drift:b(5)>.5||b(4)>.5,x,y,accept:b(0)>.5,back:b(1)>.5,start:b(9)>.5,camera:b(3)>.5};
 }
 export function directionOf(x,y){return Math.max(Math.abs(x),Math.abs(y))<.55?'':Math.abs(x)>=Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up')}
 export function spatialNext(rects,current,dir){
@@ -23,7 +23,7 @@ export function spatialNext(rects,current,dir){
 const MENU_KEYS={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 const DRIVE_KEYS=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','Space']);
 const ACTIONS='button, [role="button"][tabindex], a[href], input:not([type=hidden]), select, textarea, [tabindex="0"]';
-export function createGameInput({keys,isDriving,getScope,onBack,onPause,onRestart,onMethod,onStatus,window:win=window,document:doc=document}){
+export function createGameInput({keys,isDriving,getScope,onBack,onPause,onRestart,onCamera,onMethod,onStatus,window:win=window,document:doc=document}){
  let method='pointer',selected=null,lastScope=null,padIndex=null,previous=null,drive=neutralDrive(),repeatDir='',repeatAt=0,fallbackDpad=false,editor=null;
  const visible=e=>!!e?.isConnected&&!e.closest('[hidden], [inert]')&&!!e.getClientRects().length&&win.getComputedStyle(e).visibility!=='hidden'&&win.getComputedStyle(e).display!=='none';
  const eligible=e=>visible(e)&&!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&e.tabIndex!==-1;
@@ -50,7 +50,7 @@ export function createGameInput({keys,isDriving,getScope,onBack,onPause,onRestar
  function keyDown(code,{repeat=false,target=null}={}){
   if(target?.matches?.('input,textarea,select,[contenteditable]')){if(code==='Escape'){target.blur();setMethod('keyboard');return true}return false}
   setMethod('keyboard');
-  if(isDriving()){if(DRIVE_KEYS.has(code)){keys[code]=true;return true}if(!repeat&&code==='Escape'){onPause();return true}if(!repeat&&code==='KeyR'){onRestart?.();return true}return false}
+  if(isDriving()){if(DRIVE_KEYS.has(code)){keys[code]=true;return true}if(!repeat&&code==='Escape'){onPause();return true}if(!repeat&&code==='KeyR'){onRestart?.();return true}if(!repeat&&code==='KeyC'&&onCamera){onCamera();return true}return false}
   if(code==='Tab')return false;
   if(MENU_KEYS[code]){move(MENU_KEYS[code]);return true}
   if(code==='Enter'||code==='Space'){if(!repeat){if(!selected&&target&&eligible(target)&&scope()?.contains(target))pick(target);activate('keyboard')}return true}
@@ -64,10 +64,10 @@ export function createGameInput({keys,isDriving,getScope,onBack,onPause,onRestar
   if(!pad){if(padIndex!==null){padIndex=null;previous=null;drive=neutralDrive();repeatDir='';if(method==='gamepad')setMethod('pointer');onStatus?.('CONTROLLER DISCONNECTED')}if(method!=='pointer'&&!isDriving())ensure();return}
   const fresh=padIndex!==pad.index;if(fresh){padIndex=pad.index;fallbackDpad=pad.mapping!=='standard'&&pad.axes?.length>=8&&Math.abs(pad.axes[6]||0)<.2&&Math.abs(pad.axes[7]||0)<.2;previous=null;repeatDir='';onStatus?.('CONTROLLER CONNECTED')}
   const p=readPad(pad,fallbackDpad);drive=p;
-  const active=Math.abs(p.x)>.25||Math.abs(p.y)>.25||p.gas||p.brake||p.drift||p.accept||p.back||p.start;
+  const active=Math.abs(p.x)>.25||Math.abs(p.y)>.25||p.gas||p.brake||p.drift||p.accept||p.back||p.start||p.camera;
   if(active){setMethod('gamepad');if(doc.activeElement?.matches?.('input,textarea,select'))doc.activeElement.blur()}
   const prev=previous||p;previous=p;
-  if(isDriving()){repeatDir='';if(p.start&&!prev.start)onPause();return}
+  if(isDriving()){repeatDir='';if(p.start&&!prev.start)onPause();if(p.camera&&!prev.camera)onCamera?.();return}
   if(method!=='pointer')ensure();
   const dir=directionOf(p.x,p.y);if(dir){if(dir!==repeatDir||now>=repeatAt){move(dir);repeatAt=now+(dir!==repeatDir?330:115);repeatDir=dir}}else repeatDir='';
   if(!fresh&&p.back&&!prev.back){back();return}if(!fresh&&((p.accept&&!prev.accept)||(p.start&&!prev.start)))activate('gamepad');
