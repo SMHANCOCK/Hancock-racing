@@ -45,7 +45,7 @@ assert.equal(room.snapshot('0').players[0].car,'galaxy');
 // Ensure gameplay transition does not accidentally target a physical circuit load.
 const lobby=readFileSync(new URL('./garage-client.js',import.meta.url),'utf8');
 const road=readFileSync(new URL('./motorway-mayhem.html',import.meta.url),'utf8');
-assert.ok(lobby.includes("r.track==='motorway'&&shared"));
+assert.ok(lobby.includes("roadTrack(r.track)&&shared"));
 assert.ok(lobby.includes("sessionStorage.setItem('hancockMotorwayRoom'"));
 assert.ok(lobby.includes("!specialTrack(r.track)&&game.track()!==r.track"));
 assert.ok(road.includes("if(online){finishOnline(reason);return}"));

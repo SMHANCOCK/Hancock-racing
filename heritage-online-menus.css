@@ -860,3 +860,8 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
 @media(orientation:portrait), (max-width:699px){
  #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupGrid>.lanLobbyCupCard{grid-column:1/-1}
 }
+
+/* Eight individual events: three, three, two. Keep the new distance race
+   aligned with Football while preserving equal-height image cards. */
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=motorway-race]) .lanLobbyMapCard:is([data-track=topgear],[data-track=heathfield],[data-track=motorway]){grid-column:span 2}
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid .lanLobbyMapCard[data-track=motorway-race]{grid-column:span 3}

@@ -1,3 +1,4 @@
+import {isMotorwayTrack,raceMiles,raceTarget} from '../motorway-distance-race.js';
 import {freeVehicleSkinAllowed,isFreeVehicleSkin} from '../vehicle-exclusive-livery.js';
 // Shared game room logic mirrored from Hancock Racing v19.027 (garage-transport.js).
 import {MotorwayRoomContacts} from './motorway-room-contact.js';
@@ -10,9 +11,9 @@ const roomPaint=value=>value==='metallic'||value==='gold'?value:'standard';
 const CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export function normalizeOnlineCode(value){const code=String(value??'').toUpperCase().replace(/[\s-]/g,'');return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:null}
 export function createOnlineCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>CODE_CHARS[b%CODE_CHARS.length]).join('')}
-const TRACKS=new Set(['sunset','london','cliff','topgear','heathfield','motorway','football']);
+const TRACKS=new Set(['sunset','london','cliff','topgear','heathfield','motorway','motorway-race','football']);
 const validLaps=n=>Number.isInteger(n)&&n>=1&&n<=10;
-function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const worldCupEntry=d.track==='football'&&d.worldCupEntry===true,maxPlayers=worldCupEntry?2:d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway'||d.track==='football'?1:d.laps,maxPlayers,worldCupEntry}}
+function raceConfig(d={}){if(!TRACKS.has(d.track)||!validLaps(d.laps))throw Error('Choose a valid circuit and 1–10 laps.');const worldCupEntry=d.track==='football'&&d.worldCupEntry===true,maxPlayers=worldCupEntry?2:d.maxPlayers??4;if(!Number.isInteger(maxPlayers)||maxPlayers<2||maxPlayers>4)throw Error('Choose 2–4 racers.');return {track:d.track,laps:d.track==='motorway-race'?raceMiles(d.laps):d.track==='motorway'||d.track==='football'?1:d.laps,maxPlayers,worldCupEntry}}
 const CARS=new Set(['original','mx5','mini','clio','zx','sport','mr2','estate','fiesta','focus','p406','synergy','galaxy','tiguan','midget','aygo','impreza','a1','f40','skyline','modely','mclarenf1','veyron','porsche911','countach','etype','db9','gt40','shelbygt500','enzo','chiron']);
 function randomId(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}
 const liveryPaint=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#ffffff';
@@ -25,7 +26,7 @@ function profile(d){
 // Shared player construction also makes integrated football joins safely
 // returnable to a racing lobby without changing the player's identity.
 export function createRacePlayer(d,slot,now,id=randomId()){
- return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitAssistVersion:d.circuitAssistVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,topgearCircuit:d.topgearCircuit===1?1:0,heathfieldCircuit:[2,3,4].includes(d.heathfieldCircuit)?d.heathfieldCircuit:0,dunsfoldConeVersion:d.dunsfoldConeVersion===1?1:0,heathfieldConeVersion:d.heathfieldConeVersion===1?1:0,coneAck:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
+ return {...profile(d),accountId:typeof d.accountId==='string'?d.accountId:null,accountUsername:typeof d.accountUsername==='string'?d.accountUsername:null,skin:roomSkin(d.skin,d.car),paintFinish:roomPaint(d.paintFinish),motorwayRaceVersion:d.motorwayRaceVersion===1?1:0,motorwayProtocol:d.motorwayProtocol===2?2:1,motorwayBonusVersion:d.motorwayBonusVersion===1?1:0,motorwayDraftVersion:d.motorwayDraftVersion===2?2:1,motorwayContactVersion:[1,2].includes(d.motorwayContactVersion)?d.motorwayContactVersion:0,motorwayCatchupVersion:d.motorwayCatchupVersion===1?1:0,circuitContactVersion:d.circuitContactVersion===1?1:0,circuitAssistVersion:d.circuitAssistVersion===1?1:0,circuitFinishView:d.circuitFinishView===1?1:0,topgearCircuit:d.topgearCircuit===1?1:0,heathfieldCircuit:[2,3,4].includes(d.heathfieldCircuit)?d.heathfieldCircuit:0,dunsfoldConeVersion:d.dunsfoldConeVersion===1?1:0,heathfieldConeVersion:d.heathfieldConeVersion===1?1:0,coneAck:0,resultsViewed:false,contactPose:null,rosterVersion:[7,8,9,10,11,12,13].includes(d.rosterVersion)?d.rosterVersion:0,footballHandoff:d.footballHandoff===1?1:0,footballTeamColourVersion:[1,2,3].includes(d.footballTeamColourVersion)?d.footballTeamColourVersion:0,tournamentProtocol:d.tournamentProtocol===1?1:0,id,slot,ready:false,state:null,finish:null,finishPlace:null,bestLap:null,continued:false,disconnected:false,seen:now};
 }
 export class Room {
  constructor(code,clock=Date.now,config={track:'sunset',laps:3}){Object.assign(this,raceConfig(config));this.code=code;this.mode=config.mode==='online'?'online':'lan';if(this.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');this.raceReturnConfig=this.track==='football'?{track:'sunset',laps:3,maxPlayers:this.maxPlayers}:null;this.clock=clock;this.phase='lobby';this.startAt=0;this.returnAt=0;this.finishCount=0;this.round=0;this.seed=0;this.players=new Map();this.host=null;this.motorwayContactState=new MotorwayRoomContacts();this.circuitContactState=new CircuitRoomContacts();this.dunsfoldCones=new DunsfoldRoomCones()}
@@ -37,7 +38,7 @@ export class Room {
   const used=new Set();for(const [key,source] of entries){
    const slot=Number.isInteger(source.slot)&&source.slot>=0&&source.slot<this.maxPlayers&&!used.has(source.slot)?source.slot:Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>!used.has(i));
    if(slot===undefined)throw Error('Cannot restore room: too many players.');
-   const racer=createRacePlayer(source,slot,this.clock(),source.id);if(this.track==='motorway')forceRoadCar(racer);used.add(slot);this.players.set(key,racer);
+   const racer=createRacePlayer(source,slot,this.clock(),source.id);if(isMotorwayTrack(this.track))forceRoadCar(racer);used.add(slot);this.players.set(key,racer);
   }
   if(!this.players.has(host))throw Error('Cannot restore room without its host.');
   return this;
@@ -45,9 +46,10 @@ export class Room {
  register(key,d,host=false){
   if(this.phase!=='lobby')throw Error('Race already underway.');if(this.players.size>=this.maxPlayers)throw Error('Match full ('+this.maxPlayers+' players).');
   if(this.players.has(key))throw Error('Already joined.');
+  if(this.track==='motorway-race'&&d.motorwayRaceVersion!==1)throw Error('Open the latest game to join Motorway Race.');
   if(this.worldCupEntry&&d.footballTeamColourVersion!==3)throw Error('Open the latest game to join World Cup.');
   const used=new Set([...this.players.values()].map(p=>p.slot)),slot=Array.from({length:this.maxPlayers},(_,i)=>i).find(s=>!used.has(s));
-  const p=createRacePlayer(d,slot,this.clock());if(this.track==='motorway')forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
+  const p=createRacePlayer(d,slot,this.clock());if(isMotorwayTrack(this.track))forceRoadCar(p);this.players.set(key,p);if(host)this.host=key;
   return this.snapshot(key);
  }
  snapshot(key,coneReplay=false){
@@ -58,9 +60,9 @@ export class Room {
  coneSync(){return ['topgear','heathfield'].includes(this.track)&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>this.track==='heathfield'?p.heathfieldConeVersion===1:p.dunsfoldConeVersion===1)}
  circuitAssists(){return ['sunset','london','cliff','topgear','heathfield'].includes(this.track)&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.circuitAssistVersion===1)}
  circuitContacts(){return ['sunset','london','cliff','topgear','heathfield'].includes(this.track)&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.circuitContactVersion===1)}
- motorwayContacts(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayContactVersion>=1)}
- motorwayCatchup(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayCatchupVersion===1)}
- motorwayDraftVersion(){return this.motorwayBonus()&&[...this.players.values()].every(p=>p.motorwayDraftVersion===2)?2:1}
+ motorwayContacts(){return isMotorwayTrack(this.track)&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayContactVersion>=1)}
+ motorwayCatchup(){return (this.motorwayBonus()||this.track==='motorway-race')&&[...this.players.values()].every(p=>p.motorwayCatchupVersion===1)}
+ motorwayDraftVersion(){return (this.motorwayBonus()||this.track==='motorway-race')&&[...this.players.values()].every(p=>p.motorwayDraftVersion===2)?2:1}
  motorwayBonus(){return this.track==='motorway'&&this.mode==='online'&&this.players.size>=2&&[...this.players.values()].every(p=>p.motorwayBonusVersion===1)}
  // Compare active racers at a common race time, not at different packet arrival
  // times. No bonus on a tie, stale/missing pose, or after the last rival is out.
@@ -75,8 +77,8 @@ export class Room {
  advance(t){
   if(this.phase!=='race')return;
   if(!this.returnAt&&[...this.players.values()].every(p=>p.finish!==null||p.disconnected)){
-   if(this.track==='motorway'){
-    const ranked=[...this.players.values()].sort((a,b)=>Number(a.finish===null)-Number(b.finish===null)||(b.state?.score??0)-(a.state?.score??0)||(b.finish??0)-(a.finish??0)||a.slot-b.slot);
+   if(isMotorwayTrack(this.track)){
+    const ranked=[...this.players.values()].sort((a,b)=>Number(a.finish===null)-Number(b.finish===null)||(this.track==='motorway-race'?((a.finish??Infinity)-(b.finish??Infinity)||(b.state?.distance??0)-(a.state?.distance??0)):((b.state?.score??0)-(a.state?.score??0)||(b.finish??0)-(a.finish??0)))||a.slot-b.slot);
     let rank=0;for(const p of ranked){p.finishPlace=p.finish!==null?++rank:null}
     this.returnAt=t+60000;
    }else this.returnAt=this.manualCircuitResults()?Number.MAX_SAFE_INTEGER:t+12000;
@@ -87,10 +89,10 @@ export class Room {
   const p=this.players.get(key);if(!p)throw Error('Session ended. Please rejoin.');
   const t=this.clock();p.seen=t;this.advance(t);
   if(action==='ready'){if(this.phase!=='lobby')throw Error('Race already started.');if(d.ready===true&&(d.track!==this.track||d.laps!==this.laps))throw Error('Race settings changed. Wait for the new circuit to load.');p.ready=d.ready===true}
-  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if(this.track==='motorway'&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.skin=roomSkin(d.skin,d.car);p.paintFinish=roomPaint(d.paintFinish);p.ready=false}
-  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.maxPlayers<this.players.size)throw Error(next.worldCupEntry?'World Cup supports up to two human teammates.':'Cannot set fewer slots than connected racers.');if(next.worldCupEntry&&[...this.players.values()].some(p=>p.footballTeamColourVersion<3))throw Error('Everyone needs the latest game to play World Cup.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers||next.worldCupEntry!==this.worldCupEntry){
+  else if(action==='loadout'){if(this.phase!=='lobby')throw Error('Cars are locked during the race.');if(!CARS.has(d.car)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid vehicle or paint.');if(isMotorwayTrack(this.track)&&d.car==='original')throw Error('The original kart is for circuit races only. Choose a road car.');p.car=d.car;p.color=d.color;delete p.roofColor;delete p.stripeColor;Object.assign(p,miniLivery(d.car,d));p.skin=roomSkin(d.skin,d.car);p.paintFinish=roomPaint(d.paintFinish);p.ready=false}
+  else if(action==='config'){if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can change race settings in the lobby.');const next=raceConfig({...d,maxPlayers:d.maxPlayers??this.maxPlayers});if(next.track==='football'&&this.mode!=='online')throw Error('Car Football is available in online multiplayer.');if(next.track==='motorway-race'&&[...this.players.values()].some(p=>p.motorwayRaceVersion!==1))throw Error('Everyone must update for Motorway Race.');if(next.maxPlayers<this.players.size)throw Error(next.worldCupEntry?'World Cup supports up to two human teammates.':'Cannot set fewer slots than connected racers.');if(next.worldCupEntry&&[...this.players.values()].some(p=>p.footballTeamColourVersion<3))throw Error('Everyone needs the latest game to play World Cup.');if(next.track!==this.track||next.laps!==this.laps||next.maxPlayers!==this.maxPlayers||next.worldCupEntry!==this.worldCupEntry){
     if(next.track==='football'&&this.track!=='football')this.raceReturnConfig={track:this.track,laps:this.laps,maxPlayers:this.maxPlayers,...(this.worldCupEntry?{worldCupEntry:true}:{})};
-    Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(this.track==='motorway')forceRoadCar(v)}}}
+    Object.assign(this,next);if([...this.players.values()].some(v=>v.slot>=this.maxPlayers))[...this.players.values()].sort((a,b)=>a.slot-b.slot).forEach((v,i)=>v.slot=i);for(const v of this.players.values()){v.ready=false;if(isMotorwayTrack(this.track))forceRoadCar(v)}}}
   else if(action==='start'){
    if(key!==this.host||this.phase!=='lobby')throw Error('Only the host can start a lobby.');
    if(this.players.size<2||![...this.players.values()].every(v=>v.ready))throw Error('At least two ready racers are required.');
@@ -109,12 +111,13 @@ export class Room {
    if([...this.players.values()].some(v=>v.car==='modely')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<11))throw Error('Everyone must open the latest game link to race the Tesla Model Y.');
    if([...this.players.values()].some(v=>v.car==='a1')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<9))throw Error('Everyone must open the latest game link to race the Audi A1.');
    if([...this.players.values()].some(v=>v.car==='midget')&&[...this.players.values()].some(v=>(v.rosterVersion??0)<8))throw Error('Everyone must open the latest game link to race the MG Midget.');
-   if(this.track==='motorway'&&[...this.players.values()].some(v=>v.car==='original'))throw Error('The original kart is for circuit races only. Choose a road car.');
-   if(this.track==='motorway'&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Mayhem.');
+   if(isMotorwayTrack(this.track)&&[...this.players.values()].some(v=>v.car==='original'))throw Error('The original kart is for circuit races only. Choose a road car.');
+   if(isMotorwayTrack(this.track)&&[...this.players.values()].some(v=>v.motorwayProtocol!==2))throw Error('All racers must open the latest game link before starting online Motorway Survival.');
+   if(this.track==='motorway-race'&&[...this.players.values()].some(v=>v.motorwayRaceVersion!==1))throw Error('Everyone must update for Motorway Race.');
    if(this.track==='heathfield'&&(![3,4].includes([...this.players.values()][0].heathfieldCircuit)||[...this.players.values()].some(v=>v.heathfieldCircuit!==[...this.players.values()][0].heathfieldCircuit)))throw Error('Everyone must open the latest game link for Heathfield Street Circuit.');
    if(this.track==='topgear'&&[...this.players.values()].some(v=>v.topgearCircuit!==1))throw Error('All racers must open the latest game link before starting the Top Gear Test Track.');
    if([...this.players.values()].some(v=>v.car==='tiguan')&&[...this.players.values()].some(v=>v.rosterVersion<7))throw Error('Everyone must open the latest game link to race the Volkswagen Tiguan.');
-   this.phase='race';this.startAt=t+(this.track==='motorway'?12000:4500+1000*(this.cupIntroSeconds||0));this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];this.motorwayContactState.reset();this.circuitContactState.reset();this.dunsfoldCones.reset();for(const v of this.players.values()){v.coneAck=0;v.state=null;v.contactPose=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false;v.resultsViewed=false}
+   this.phase='race';this.startAt=t+(isMotorwayTrack(this.track)?12000:4500+1000*(this.cupIntroSeconds||0));this.returnAt=0;this.finishCount=0;this.round++;this.seed=crypto.getRandomValues(new Uint32Array(1))[0];this.motorwayContactState.reset();this.circuitContactState.reset();this.dunsfoldCones.reset();for(const v of this.players.values()){v.coneAck=0;v.state=null;v.contactPose=null;v.finish=null;v.finishPlace=null;v.bestLap=null;v.continued=false;v.resultsViewed=false}
   }else if(action==='reset'){
    if(key!==this.host||this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');this.advance(this.returnAt)
   }else if(action==='continue'){if(this.phase!=='race'||!this.returnAt)throw Error('Wait for all racers to finish.');p.continued=true;if([...this.players.values()].every(v=>v.continued||v.disconnected)){this.returnAt=t;this.advance(t)}}else if(action==='poll'){
@@ -122,7 +125,7 @@ export class Room {
    if(this.phase==='race'&&d.round===this.round&&p.finish!==null&&d.resultsViewed===true)p.resultsViewed=true;
    if(this.phase==='race'&&d.round===this.round&&t>=this.startAt&&p.finish===null&&d.state&&typeof d.state==='object'){
     const s=d.state;
-    if(this.track==='motorway'){
+    if(isMotorwayTrack(this.track)){
      if(!Number.isSafeInteger(s.score)||s.score<0||s.score>100000||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>t-this.startAt+3000)throw Error('Invalid survival state.');
      const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),bonus=this.motorwayBonus();
      const old=p.state,passedCars=Math.max(old?.passedCars??old?.score??0,s.score);
@@ -146,8 +149,17 @@ export class Room {
      p.state={score:old?.score??0,passedCars,elapsed,...pose,sampleAt:t};
      const multiplier=bonus&&this.motorwayLeader(elapsed,t)===p.id?1.5:1;
      p.state.score+=delta*multiplier;
-     if(s.finished===true){p.finish=elapsed;p.contactPose=null;p.bestLap=null;this.advance(t)}
-     else if(this.motorwayContacts()&&(!p.contactPose||elapsed>p.contactPose.elapsed)&&(!old||elapsed>old.elapsed)){
+     if(this.track==='motorway-race'){
+      const prior=old?.distance??0,priorElapsed=old?.elapsed??0,dt=Math.max(0,elapsed-priorElapsed);
+      // Ignore regenerative/out-of-order state and impossible distance jumps.
+      // State poses remain client-simulated, but a finish flag alone cannot win.
+      p.state.distance=Math.max(prior,Math.min(pose.distance,prior+85*dt/1000+0.25,85*elapsed/1000+1,raceTarget(this.laps)));
+      if(p.state.distance>=raceTarget(this.laps)){
+       const fraction=Math.max(0,Math.min(1,(raceTarget(this.laps)-prior)/Math.max(.001,pose.distance-prior)));
+       p.finish=Math.round(priorElapsed+dt*fraction);p.contactPose=null;p.bestLap=null;this.advance(t);
+      }
+     }else if(s.finished===true){p.finish=elapsed;p.contactPose=null;p.bestLap=null;this.advance(t)}
+     if(p.finish===null&&this.motorwayContacts()&&(!p.contactPose||elapsed>p.contactPose.elapsed)&&(!old||elapsed>old.elapsed)){
       p.contactPose={elapsed,distance:pose.distance,offset:pose.offset,speed:pose.speed,steer:pose.steer,bump:pose.bump??0,contactAck:pose.contactAck,sampleAt:t};
       this.motorwayContactState.detect([...this.players.values()],t,t-this.startAt,this.round);
      }

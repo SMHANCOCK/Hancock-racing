@@ -80,7 +80,7 @@ export function createFootballWinProgress({load,identity,now=Date.now,ttl=15000}
  return {value,refresh};
 }
 const footballWinProgress=createFootballWinProgress({
- load:()=>import('./account-career.js?v=12').then(m=>m.fetchCareerRecords()),
+ load:()=>import('./account-career.js?v=13').then(m=>m.fetchCareerRecords()),
  identity:currentAccount
 });
 const tileProgressRequests=new WeakMap();

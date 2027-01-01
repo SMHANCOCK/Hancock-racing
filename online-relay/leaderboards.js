@@ -68,7 +68,7 @@ export async function leaderboardRoute(request,env){
    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();throw Error('Score submission too large.')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
    const d=JSON.parse(raw);if(!validKey(d.runId,100))throw Error('Invalid run ID.');
    if(d.car==='modely'&&!account.unlocks?.includes('circuit-launch-boosts-20'))return response({error:'Complete 20 successful circuit start boosts to unlock the Tesla Model Y.'},403);
-   if(d.car==='skyline'&&!account.unlocks?.includes('motorway-overtakes-100'))return response({error:'Overtake 100 vehicles in a single Motorway Mayhem run to unlock the Nissan Skyline.'},403);
+   if(d.car==='skyline'&&!account.unlocks?.includes('motorway-overtakes-100'))return response({error:'Overtake 100 vehicles in a single Motorway Survival run to unlock the Nissan Skyline.'},403);
    if(d.car==='f40'&&!account.unlocks?.includes('circuit-gp-wins-10'))return response({error:'Win ten circuit Grand Prix races to unlock the Ferrari F40.'},403);
    if(d.car==='impreza'&&!account.unlocks?.includes('circuit-wins-10'))return response({error:'Win ten online circuit races to unlock the Subaru Impreza.'},403);
    if(d.car==='aygo'&&!account.unlocks?.includes('football-wins-5'))return response({error:'Win five online football matches to unlock the Toyota Aygo.'},403);

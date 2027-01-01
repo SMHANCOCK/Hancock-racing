@@ -19,7 +19,7 @@ export function tournamentEvents(value){
 export function requireTournamentPlayers(players,events){
  if(players.some(p=>p.tournamentProtocol!==TOURNAMENT_PROTOCOL))throw Error('Everyone must open the latest game link for tournaments.');
  if(events.some(e=>e.track==='football')&&players.some(p=>p.footballHandoff!==1))throw Error('Everyone must update for Car Football.');
- if(events.some(e=>e.track==='motorway')&&players.some(p=>p.motorwayProtocol!==2))throw Error('Everyone must update for Motorway Mayhem.');
+ if(events.some(e=>e.track==='motorway')&&players.some(p=>p.motorwayProtocol!==2))throw Error('Everyone must update for Motorway Survival.');
 }
 const active=room=>[...room.players.values()].filter(p=>!p.disconnected);
 const placementPoints=rank=>PLACES[rank-1]??0;

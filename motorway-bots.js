@@ -1,3 +1,4 @@
+import {laneTargetScrub,laneSpeedScrub,trafficImpactSpeed} from './motorway-distance-race.js?v=1';
 import {ROAD_COLLISION_DIMS,roadCollisionDims} from './vehicle-scale.js?v=2';
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
@@ -126,7 +127,7 @@ function racerTactics(b,rows,active,link,time){
  }
  return b.lane;
 }
-export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTraffic,contacts=new Map(),onImpact=()=>{}}={}){
+export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTraffic,contacts=new Map(),onImpact=()=>{},distanceRace=false,targetDistance=Infinity}={}){
  const difficulty=clamp(time/180,0,1),active=[player,...bots].filter(r=>!r.out);
  const links=motorwayDraftLinks(active,true),passes=new Map(),moved=[];
  for(const b of bots){
@@ -174,11 +175,11 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   const racerAhead=active.filter(o=>o.id!==b.id&&!o.out&&o.s>b.s&&o.s-b.s<10&&Math.abs(o.x-b.x)<1.25).sort((a,c)=>a.s-c.s)[0];
   if(racerAhead&&!changing&&b.maneuver!=='pass')target=Math.min(target,Math.max(20,racerAhead.speed+(racerAhead.s-b.s-6)*.48));
   const braking=target<baseTarget-.1&&target<b.speed-.5,draft=motorwayDraftStep(b.draftStrength,b.draftHold,link?.strength??0,dt,braking,true);
-  b.draftStrength=draft.strength;b.draftHold=draft.hold;target=Math.min(81,target+motorwayDraftSpeed(b.draftStrength,braking,true));
+  b.draftStrength=draft.strength;b.draftHold=draft.hold;target=Math.min(81,target+motorwayDraftSpeed(b.draftStrength,braking,true));if(!braking)target-=laneTargetScrub(b.steer);
   const acceleration=braking?10:15.8+b.aggression*3.3+(attacking?2.2:0)+Math.max(0,b.draftStrength)*3.6;
   b.targetSpeed=target;b.pedal=braking?'brake':target>b.speed+.2?'gas':'hold';
   b.speed+=clamp(target-b.speed,-17*dt,acceleration*dt*(b.stun>0?.35:1));
-  b.bump=decayMotorwayBump(b.bump||0,dt);b.x+=(b.steer+b.bump)*dt;b.s+=b.speed*dt;
+  b.speed=laneSpeedScrub(b.speed,b.steer,dt);b.bump=decayMotorwayBump(b.bump||0,dt);b.x+=(b.steer+b.bump)*dt;b.s+=b.speed*dt;
   moved.push({b,oldS});
  }
  // The player and bots have all advanced to the same simulation timestamp.
@@ -186,7 +187,13 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
  for(const impact of resolveMotorwayContacts([player,...bots],time,contacts))onImpact(impact);
  for(const {b,oldS} of moved){
   const after=sample(seed,time,b.s,95,225,true,true);
-  if(crashed(b,after)){b.out=true;b.finish=time;continue}
+  if(crashed(b,after)){
+   if(!distanceRace){b.out=true;b.finish=time;continue}
+   if(time>=(b.impactUntil||0)){b.speed=trafficImpactSpeed(b.speed);b.impactUntil=time+.65;b.stun=.65;b.draftHold=0;b.draftStrength=0}
+   b.x=clamp(b.x,-ROAD-roadExtra(b.s)+b.width*.45,ROAD-b.width*.45);
+   if(closes(b.s)&&b.x<-LANE/2)b.x=-LANE/2+b.width*.18;
+  }
+  if(distanceRace&&b.s>=targetDistance){b.finish=time-dt*(b.s-targetDistance)/Math.max(.001,b.s-oldS);b.s=targetDistance;b.out=true;continue}
   let passed=0;
   for(const r of after){
    const [,len]=dimensions(r);

@@ -19,7 +19,7 @@ export const MODEL_Y_UNLOCK='circuit-launch-boosts-20';
 export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK))||(requested==='f40'&&!account?.unlocks?.includes(F40_UNLOCK))||(requested==='skyline'&&!account?.unlocks?.includes(SKYLINE_UNLOCK))||(requested==='modely'&&!account?.unlocks?.includes(MODEL_Y_UNLOCK)))?'mx5':requested;
 export function permittedPaintFinish(requested,account){return requested===GOLD_PAINT_FINISH&&account?.unlocks?.includes(WORLD_CUP_GOLD_UNLOCK)?GOLD_PAINT_FINISH:requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
 export function completedRaceAccounts(room){
- if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','topgear','heathfield','motorway'].includes(room.track))return [];
+ if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','topgear','heathfield','motorway','motorway-race'].includes(room.track))return [];
  return [...room.players.values()].filter(p=>p.accountId&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>p.accountId);
 }
 // Circuit positions come from the relay, never a browser reward flag.
@@ -51,7 +51,7 @@ export function completedOnlineEntries(room){
    if(room.match.winner===p.team)entries.push({...who,category:'football_online_wins',value:1});
   }else if(p.finish!==null&&Number.isFinite(p.finish)){
    if(room.track==='motorway')entries.push({...who,category:'motorway_online',value:p.state?.score??0});
-   else{
+   else if(room.track!=='motorway-race'){
     if(Number.isFinite(p.bestLap))entries.push({...who,category:'circuit_best_lap',track:room.track,value:p.bestLap});
     if(room.laps===3)entries.push({...who,category:'circuit_total',track:room.track,value:p.finish});
    }

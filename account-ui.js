@@ -2,10 +2,10 @@ import {freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
 import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=7';
 import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=8';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=43';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=16';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=17';
 import {skinUnlockFor} from './champion-livery.js?v=6';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=12';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=13';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);

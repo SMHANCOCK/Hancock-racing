@@ -21,7 +21,7 @@ assert.equal(room.returnAt,0);
 const context=(key)=>{
  const storage=new Map([['hancockMotorwayRoom','present']]);
  const nav=[],actions=[],renders=[];let suspended=0;
- const ctx={syncRoomAccountRewards(){},online:true,onlineRoom:room.snapshot(key),onlineLeaving:false,onlineFinished:true,onlineStarted:true,onlineFinalElapsed:key==='host'?10000:5000,onlineFinalPose:{distance:225,offset:0,speed:45,steer:0},score:key==='host'?10:5,onlineClock:0,onlineReturnAt:0,onlineFailures:0,onlineConnected:true,onlineBusy:false,onlineTimer:0,watchTimer:0,motorwayPending:{returnTrack:'sunset'},
+ const ctx={isMotorwayTrack:id=>id==='motorway'||id==='motorway-race',distanceRace:false,syncRoomAccountRewards(){},online:true,onlineRoom:room.snapshot(key),onlineLeaving:false,onlineFinished:true,onlineStarted:true,onlineFinalElapsed:key==='host'?10000:5000,onlineFinalPose:{distance:225,offset:0,speed:45,steer:0},score:key==='host'?10:5,onlineClock:0,onlineReturnAt:0,onlineFailures:0,onlineConnected:true,onlineBusy:false,onlineTimer:0,watchTimer:0,motorwayPending:{returnTrack:'sunset'},
   URL,Date:{now:()=>now},Math,Number,JSON,window:{screen:{orientation:{unlock(){}}}},location:{href:'https://example.test/motorway-mayhem.html?online=1',assign:url=>nav.push(String(url))},
   sessionStorage:{setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   syncPortraitGuard(){},onlineRender:r=>renders.push(r),syncOnlineClock(){},$(){return{}},clearTimeout(){},setTimeout(){return 1},
@@ -73,7 +73,7 @@ const resume=garage.slice(garage.indexOf('async function resume(pending)'),garag
 for(const [c,key] of [[host,'host'],[guest,'guest']]){
  let attempts=0,attached=0,lobby=null,consumed=null,scheduled=0;
  const state={switching:false};
- const ctx={syncRoomAccountRewards(){},state,shared:{attach(){attached++}},transport:{close(){throw Error('Must keep original socket')}},
+ const ctx={isMotorwayTrack:id=>id==='motorway'||id==='motorway-race',distanceRace:false,syncRoomAccountRewards(){},state,shared:{attach(){attached++}},transport:{close(){throw Error('Must keep original socket')}},
   request:async()=>{if(++attempts===1)throw Error('Temporary timeout');return room.snapshot(key)},
   setTimeout:(fn)=>{fn();return 0},showLobby:r=>lobby=r,consume:r=>consumed=r,keepAwake(){},schedule(){scheduled++},endLocal:e=>{throw Error(e)}};
  runInNewContext(resume+'\nthis.resume=resume;',ctx);

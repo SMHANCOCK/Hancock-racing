@@ -342,3 +342,8 @@
 
 .heathfieldMapCredit{font:600 8px/1.05 system-ui,sans-serif;letter-spacing:0;color:#72695f;display:inline-block;margin-top:2px}
 @media (orientation:landscape) and (max-height:320px){#menu:not(.finished) #mapMenu #chooseHeathfield .mapArt{height:clamp(53px,22vh,80px)!important}}
+
+@media(orientation:landscape){
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=motorway-race]) .lanTrackChoice[data-track=motorway]{grid-column:span 2}
+ #lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices .lanTrackChoice[data-track=motorway-race]{grid-column:span 3}
+}

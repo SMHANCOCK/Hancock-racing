@@ -3,7 +3,7 @@ export const TOURNAMENT_MAPS={
  sunset:{name:'Sunset Raceway',art:'hancock-track-art/sunset-circuit.jpg'},
  london:{name:'Metro Grand Prix',art:'hancock-track-art/metro-grand-prix.jpg'},
  cliff:{name:'Cliffhanger',art:'hancock-track-art/cliffhanger.jpg'},
- motorway:{name:'Motorway Mayhem',art:'hancock-track-art/motorway-sunset.webp'},
+ motorway:{name:'Motorway Survival',art:'hancock-track-art/motorway-sunset.webp'},
  football:{name:'Car Football',art:'hancock-track-art/car-football.webp'}
 };
 export function tournamentMapName(id){return TOURNAMENT_MAPS[id]?.name||String(id||'Event')}
