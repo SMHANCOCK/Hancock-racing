@@ -50,3 +50,21 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #endBanner.shotBanner{inset:auto auto 7px 50%;transform:translateX(-50%);gap:1px;padding:5px 14px;max-width:64%;pointer-events:none;background:#202421ed}
 #endBanner.shotBanner b{font-size:clamp(22px,4vw,34px);line-height:1}
 #endBanner.shotBanner span,#endBanner.shotBanner small{font-size:clamp(8px,1.2vw,11px);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+.team{min-width:99px;max-width:155px}
+.team>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:108px}
+.livePoints{grid-column:1/3;font-size:9px;font-weight:800;line-height:1;white-space:nowrap;color:#fff2be;text-align:center}
+.livePoints.scoreUp{color:#fff;animation:zonePop .6s ease-out}
+.livePoints.scoreDown{color:#ffbbb6;animation:zonePop .6s ease-out}
+@keyframes zonePop{0%{transform:scale(1.17);filter:brightness(1.4)}100%{transform:scale(1);filter:brightness(1)}}
+.arenaHeader{grid-template-columns:80px minmax(0,1fr);gap:5px 8px;padding:4px 8px;max-width:36%;text-align:left}
+#turnCar{width:80px;height:42px;object-fit:contain}
+.turnPlayer{display:flex;flex-direction:column;min-width:0;gap:1px}
+.turnPlayer>span{font-size:9px;color:var(--gold);font-weight:bold}
+.turnPlayer>strong{font-size:clamp(15px,2.1vw,21px);line-height:1.05}
+.turnPlayer>small{font-size:8px;color:#e7dcc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#endBanner:not(.shotBanner){max-width:80%;pointer-events:none;background:linear-gradient(135deg,#2c3026f7,#141c1cf5);border:2px solid #eec975}
+#endBanner:not(.shotBanner) b{font-size:clamp(25px,5vw,44px);white-space:normal}
+@media(max-width:650px){.team{min-width:67px;max-width:90px;padding:2px 4px}.team>span{max-width:57px}.livePoints{font-size:7px}.arenaHeader{grid-template-columns:58px minmax(0,1fr);max-width:75%}#turnCar{width:58px;height:34px}}
+
+.arenaHeader[hidden]{display:none}

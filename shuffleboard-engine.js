@@ -1,9 +1,9 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=3;
-export const BOARD=Object.freeze({width:6,length:40,radius:.43,launch:1.1,one:20,two:31,three:36,target:15,shots:4,aimMax:.105,friction:2.2});
-export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=2200;
+export const SHUFFLEBOARD_VERSION=4;
+export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:3.45,target:15,shots:4,aimMax:.105,friction:2.2});
+export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=4200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=p=>p.map(v=>({...v}));
 const teamOther=t=>t==='red'?'blue':'red';
@@ -18,6 +18,9 @@ export function puckPoints(p){
  if(p.z-BOARD.radius>=BOARD.two)return 2;
  return 1;
 }
+export function boardZoneTotals(pucks){
+ const totals={red:0,blue:0};for(const p of pucks||[])if(p.team in totals)totals[p.team]+=puckPoints(p);return totals;
+}
 export function scoreEnd(pucks){
  const valid=pucks.filter(p=>puckPoints(p)>0);
  const ranked=[...valid].sort((a,b)=>b.z-a.z);
@@ -28,7 +31,7 @@ export function scoreEnd(pucks){
 export function validShot(aim,power,spin=0){return Number.isFinite(spin)&&Math.abs(spin)<=1&& Number.isFinite(aim)&&Math.abs(aim)<=1&&Number.isFinite(power)&&power>=.05&&power<=1}
 export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
  if(!validShot(aim,power,spin))throw Error('Set aim and power within the guide.');
- const pucks=copy(previous).map(p=>({...p,vx:0,vz:0,spin:0})), angle=aim*BOARD.aimMax,velocity=4+9.55*power;
+ const pucks=copy(previous).map(p=>({...p,vx:0,vz:0,spin:0})), angle=aim*BOARD.aimMax,velocity=4+10.1*power;
  pucks.push({id,team,x:0,z:BOARD.launch,vx:Math.sin(angle)*velocity,vz:Math.cos(angle)*velocity,spin,out:false});
  const frames=[],dt=1/120,R=BOARD.radius,frame=()=>pucks.map(({vx,vz,spin,...p})=>({...p}));
  if(record)frames.push(frame());
@@ -36,9 +39,9 @@ export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
   let moving=false;
   for(const p of pucks){
    if(p.out)continue;
-   const speed=Math.hypot(p.vx,p.vz),next=Math.max(0,speed-BOARD.friction*dt);
+   const speed=Math.hypot(p.vx,p.vz),edgeGrip=p.z+R>BOARD.length&&p.vz>0&&speed<1.35?1.9:0,next=Math.max(0,speed-(BOARD.friction+edgeGrip)*dt);
    if(next>0){moving=true;const f=next/speed;p.vx*=f;p.vz*=f;p.vx+=(p.spin||0)*.43*dt*(next/13);p.spin=(p.spin||0)*Math.exp(-dt*.65);p.x+=p.vx*dt;p.z+=p.vz*dt}else{p.vx=p.vz=0}
-   if(Math.abs(p.x)>BOARD.width/2||p.z>BOARD.length||p.z<0){p.out=true;p.vx=p.vz=0}
+   if(Math.abs(p.x)>BOARD.width/2||p.z>BOARD.length||p.z<BOARD.start){p.out=true;p.vx=p.vz=0}
   }
   for(let a=0;a<pucks.length;a++)for(let b=a+1;b<pucks.length;b++){
    const p=pucks[a],q=pucks[b];if(p.out||q.out)continue;
@@ -69,7 +72,7 @@ export function advanceShuffle(m,now){
  if(m.shot===BOARD.shots*2&&now>=m.readyAt){
   const result=scoreEnd(m.pucks);
   m.scores.red+=result.red;m.scores.blue+=result.blue;
-  m.endResult={...result,end:m.end,pucks:copy(m.pucks)};
+  m.endResult={...result,end:m.end,pucks:copy(m.pucks),at:now};
   if(m.scores.red>=BOARD.target||m.scores.blue>=BOARD.target){m.winner=m.scores.red>=BOARD.target?'red':'blue';m.finished=true;return}
   m.readyAt=now+END_MS;m.first=result.winner?teamOther(result.winner):teamOther(m.first);m.end++;m.shot=0;m.pucks=[];
  }
@@ -109,6 +112,14 @@ export function chooseShuffleAI(m){
   const score=scoreEnd(board),mine=board.find(p=>p.id==='ai-test'),other=teamOther(turn.team);
   const rating=(score[turn.team]-score[other])*5+puckPoints(mine)*1.2+(mine.out?-6:mine.z/BOARD.length)+Math.sin((m.serial+1)*23+aim*31+power*15)*.45;
   if(rating>bestValue){bestValue=rating;best={aim,power,shot:turn.shot}}
+ }
+ // Club AI has a real driving error; not an unbeatable mathematical shot.
+ // Deterministic variation is reproducible across refreshes/tests.
+ if(best){
+  const n=Math.sin((m.serial+1)*127.1+19.7)*43758.5453,noise=n-Math.floor(n);
+  const v=Math.sin((m.serial+1)*74.7+3.8)*19341.102,angle=v-Math.floor(v);
+  best.power=clamp(best.power+(noise-.62)*.30,.52,1);
+  best.aim=clamp(best.aim+(angle-.5)*.56,-1,1);
  }
  return best;
 }

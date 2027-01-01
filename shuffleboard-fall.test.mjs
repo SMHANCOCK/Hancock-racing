@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {BOARD,resolveShot,puckPoints} from './shuffleboard-engine.js';
-import {collectPuckFalls,puckFallPose,PUCK_FALL_MS} from './shuffleboard-fall.js';
-test('overhit and side-gutter pucks visibly fall, then disappear, without changing score state',()=>{
+import {collectPuckFalls,puckFallPose,puckFloorPose,PUCK_FALL_MS} from './shuffleboard-fall.js';
+test('overhit and side-gutter pucks visibly fall, then land on the room floor, without changing score state',()=>{
  for(const aim of [0,1]){
   const {frames,board}=resolveShot([],{id:'p',team:'red',aim,power:1,spin:0},true);
   assert.ok(board[0].out);const saved=JSON.stringify(board);
   const fall=collectPuckFalls(frames,BOARD).get('p');assert.ok(fall);const due=fall.index/(frames.length-1)*3500;
   assert.equal(puckFallPose(fall,due-1,3500,frames.length),null);
-  const first=puckFallPose(fall,due+1,3500,frames.length),later=puckFallPose(fall,due+400,3500,frames.length);
+  const first=puckFallPose(fall,due+1,3500,frames.length),later=puckFallPose(fall,due+760,3500,frames.length);
   assert.ok(first&&later&&later.y<first.y);assert.ok(Math.abs(later.rx)+Math.abs(later.rz)>.5);
-  assert.equal(puckFallPose(fall,due+PUCK_FALL_MS+1,3500,frames.length),null);assert.equal(JSON.stringify(board),saved);
+  assert.equal(puckFallPose(fall,due+PUCK_FALL_MS+1,3500,frames.length),null);assert.equal(puckFloorPose(fall).y,-.25);assert.ok(Math.hypot(puckFloorPose(fall).x-fall.x,puckFloorPose(fall).z-fall.z)>1.5);assert.equal(JSON.stringify(board),saved);
  }
 });
 test('already removed pucks cannot fall again; same animation samples replay deterministically',()=>{

@@ -3,12 +3,12 @@
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
 import {BOARD} from './shuffleboard-engine.js';
-export const SHUFFLE_DRIVE_VERSION=3, DRIVE_STEP=1/60;
+export const SHUFFLE_DRIVE_VERSION=4, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function newLaunchCar(car='fiesta'){
  const [w,l]=roadCollisionDims(car),halfLength=l*.5;
- return {x:0,z:BOARD.launch-BOARD.radius-halfLength-4.35,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null};
+ return {x:0,z:BOARD.launch-BOARD.radius-halfLength-BOARD.runup,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null};
 }
 export function launchIntent(pose){
  const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
@@ -19,7 +19,7 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
  const steer=Number(!!(mask&DRIVE_KEYS.RIGHT))-Number(!!(mask&DRIVE_KEYS.LEFT)),gas=!!(mask&DRIVE_KEYS.GAS),brake=!!(mask&DRIVE_KEYS.BRAKE);
  p.steer+=(steer-p.steer)*(1-Math.exp(-dt*12));
  if(brake){p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt)}
- else if(gas){p.speed=Math.min(9.1,p.speed+6.8*dt)}
+ else if(gas){p.speed=Math.min(9.1,p.speed+BOARD.accel*dt)}
  else p.speed*=Math.exp(-dt*2.6);
  if(Math.abs(p.speed)<.012)p.speed=0;
  // Neutral heading is along +Z. Forward and reverse use the same steering
@@ -27,7 +27,7 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
  p.yaw=clamp(p.yaw+p.steer*(p.speed<-.04?-1:1)*Math.min(1.05,Math.max(.5,Math.abs(p.speed)*.27))*dt,-1.05,1.05);
  p.x+=Math.sin(p.yaw)*p.speed*dt;p.z+=Math.cos(p.yaw)*p.speed*dt;
  const halfL=p.length*.5,halfW=p.width*.5,side=Math.abs(Math.sin(p.yaw))*halfL+Math.abs(Math.cos(p.yaw))*halfW,long=Math.abs(Math.cos(p.yaw))*halfL+Math.abs(Math.sin(p.yaw))*halfW;
- const bx=Math.max(.2,BOARD.width/2-side),zmin=-9+long,zmax=4.6-long;
+ const bx=Math.max(.2,BOARD.width/2-side),zmin=BOARD.launchMin+long,zmax=BOARD.launch+3.5-long;
  const x=clamp(p.x,-bx,bx),z=clamp(p.z,zmin,zmax);
  if(x!==p.x||z!==p.z)p.speed*=.2;
  p.x=x;p.z=z;p.steps++;

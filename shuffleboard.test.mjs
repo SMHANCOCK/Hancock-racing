@@ -30,7 +30,7 @@ test('power and spin are easy to place; collision can push rival from board and 
 test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
  assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:3},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:4},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
  const start=room.act('p0','start');time=start.startAt+500;
  const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
@@ -38,7 +38,7 @@ test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies 
  let snap=room.act('p0','poll',s);assert.equal(snap.shuffleboard.serial,0);assert.equal(snap.shuffleboard.drive.steps,30);assert.ok(snap.shuffleboard.drive.z<0);
  assert.equal(room.act('p0','poll',s).shuffleboard.drive.steps,30); // duplicate ignored
  assert.deepEqual(room.act('p1','poll',{round:start.round}).shuffleboard.drive,snap.shuffleboard.drive);
- time+=750;snap=room.act('p0','poll',{round:start.round,shuffleDrive:{shot:1,from:30,runs:[[4,37]]}});
+ time+=2000;snap=room.act('p0','poll',{round:start.round,shuffleDrive:{shot:1,from:30,runs:[[4,120]]}});
  assert.equal(snap.shuffleboard.serial,1);assert.ok(snap.shuffleboard.lastShot.carImpact.speed>7);
  assert.equal(room.act('p0','poll',s).shuffleboard.serial,1);
  assert.deepEqual(completedOnlineEntries(room),[]);assert.deepEqual(completedRaceParticipations(room),[]);
@@ -60,9 +60,9 @@ test('ordinary acceleration lands in scoring zone, longer reverse run-up overhit
 });
 test('miss the puck, reverse, realign and try again without losing the turn or escaping launch lane',()=>{
  const p=newLaunchCar('fiesta'),run=(mask,n)=>{for(let i=0;i<n;i++)stepLaunchCar(p,mask)};
- run(6,48);run(4,70);assert.equal(p.hit,null);assert.ok(Math.abs(p.x)<3);
- const before=p.z;run(8,85);assert.ok(p.z<before);run(1,85);run(4,120);assert.ok(p.hit);
- assert.ok(Math.abs(p.x)<3&&p.z<1.1);
+ run(6,48);run(4,100);assert.equal(p.hit,null);assert.ok(Math.abs(p.x)<3);
+ const before=p.z;run(8,120);assert.ok(p.z<before);run(1,80);run(4,180);assert.ok(p.hit);
+ assert.ok(Math.abs(p.x)<3&&p.z<BOARD.launch);
 });
 test('compressed driving inputs reproduce pose and enforce step order, clock and masks',()=>{
  const inputs=Array.from({length:55},(_,i)=>i<10?6:4),a=newLaunchCar('fiesta'),b=newLaunchCar('fiesta');
@@ -75,20 +75,20 @@ test('compressed driving inputs reproduce pose and enforce step order, clock and
 });
 
 test('angled driving can genuinely send puck into a side gutter; partial reverse can make a hanger',()=>{
- const p=newLaunchCar('fiesta');for(const [mask,n] of [[5,10],[4,30],[6,25],[4,120]])for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask);
+ const p=newLaunchCar('fiesta');for(const [mask,n] of [[5,5],[4,95],[6,20],[4,180]])for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask);
  assert.ok(p.hit);const q=resolveShot([],{id:'p',team:'red',...launchIntent(p)}).board[0];assert.equal(q.out,true);assert.ok(Math.abs(q.x)>BOARD.width/2);
- const h=newLaunchCar('fiesta');for(let i=0;i<25;i++)stepLaunchCar(h,8);for(let i=0;i<200&&!h.hit;i++)stepLaunchCar(h,4);
+ const h=newLaunchCar('fiesta');for(let i=0;i<30;i++)stepLaunchCar(h,8);for(let i=0;i<200&&!h.hit;i++)stepLaunchCar(h,4);
  assert.ok(h.hit);assert.equal(puckPoints(resolveShot([],{id:'h',team:'red',...launchIntent(h)}).board[0]),4);
 });
 
 test('the whole puck must cross the halfway line to earn the first point; short shots do not register',()=>{
- assert.equal(BOARD.one,BOARD.length/2);
+ assert.equal(BOARD.one,(BOARD.start+BOARD.length)/2);
  const puck=z=>({id:'p',team:'red',x:0,z,out:false});
  assert.equal(puckPoints(puck(BOARD.one+BOARD.radius-.01)),0);
  assert.equal(puckPoints(puck(BOARD.one+BOARD.radius+.01)),1);
  assert.equal(puckPoints(puck(24)),1);
- assert.equal(scoreEnd([puck(19)]).red,0);assert.equal(scoreEnd([puck(23)]).red,1);
- assert.equal(shotReaction({id:'p',team:'red',before:[]},[puck(19)]),'SHORT OF HALFWAY');
+ assert.equal(scoreEnd([puck(18)]).red,0);assert.equal(scoreEnd([puck(23)]).red,1);
+ assert.equal(shotReaction({id:'p',team:'red',before:[]},[puck(18)]),'SHORT OF HALFWAY');
  assert.equal(shotReaction({id:'p',team:'red',before:[]},[puck(23)]),'1 POINT ZONE');
 });
 
