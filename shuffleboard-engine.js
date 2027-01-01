@@ -1,8 +1,8 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=5;
-export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:5.1,target:15,shots:4,aimMax:.105,friction:2.2});
+export const SHUFFLEBOARD_VERSION=6;
+export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:5.1,target:14,alignSpeed:1.9,shots:4,aimMax:.105,friction:2.2});
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=4200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=p=>p.map(v=>({...v}));
@@ -21,12 +21,11 @@ export function puckPoints(p){
 export function boardZoneTotals(pucks){
  const totals={red:0,blue:0};for(const p of pucks||[])if(p.team in totals)totals[p.team]+=puckPoints(p);return totals;
 }
+// Both sides bank every valid puck after each completed round. A tie
+// banks both scores and the match continues if the overall score is tied.
 export function scoreEnd(pucks){
- const valid=pucks.filter(p=>puckPoints(p)>0);
- const ranked=[...valid].sort((a,b)=>b.z-a.z);
- if(!ranked.length||ranked[1]&&Math.abs(ranked[0].z-ranked[1].z)<1e-6&&ranked[0].team!==ranked[1].team)return {red:0,blue:0,winner:null,scoring:[]};
- const winner=ranked[0].team,rival=ranked.find(p=>p.team!==winner),scoring=ranked.filter(p=>p.team===winner&&(!rival||p.z>rival.z+1e-6));
- return {red:winner==='red'?scoring.reduce((n,p)=>n+puckPoints(p),0):0,blue:winner==='blue'?scoring.reduce((n,p)=>n+puckPoints(p),0):0,winner,scoring:scoring.map(p=>p.id)};
+ const totals=boardZoneTotals(pucks),winner=totals.red===totals.blue?null:totals.red>totals.blue?'red':'blue';
+ return {...totals,winner,scoring:pucks.filter(p=>puckPoints(p)>0).map(p=>p.id)};
 }
 export function validShot(aim,power,spin=0){return Number.isFinite(spin)&&Math.abs(spin)<=1&& Number.isFinite(aim)&&Math.abs(aim)<=1&&Number.isFinite(power)&&power>=.05&&power<=1}
 export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
@@ -73,7 +72,7 @@ export function advanceShuffle(m,now){
   const result=scoreEnd(m.pucks);
   m.scores.red+=result.red;m.scores.blue+=result.blue;
   m.endResult={...result,end:m.end,pucks:copy(m.pucks),at:now};
-  if(m.scores.red>=BOARD.target||m.scores.blue>=BOARD.target){m.winner=m.scores.red>=BOARD.target?'red':'blue';m.finished=true;return}
+  if(Math.max(m.scores.red,m.scores.blue)>=BOARD.target&&m.scores.red!==m.scores.blue){m.winner=m.scores.red>m.scores.blue?'red':'blue';m.finished=true;return}
   m.readyAt=now+END_MS;m.first=result.winner?teamOther(result.winner):teamOther(m.first);m.end++;m.shot=0;m.pucks=[];
  }
 }
@@ -107,8 +106,8 @@ export function dropShufflePlayer(m,id,now){
 export function chooseShuffleAI(m){
  const turn=shuffleTurn(m);if(!turn)return null;
  let best=null,bestValue=-Infinity;
- for(const aim of [-.6,-.3,0,.3,.6])for(const power of [.76,.81,.86,.91,.95,.98,1]){
-  const {board}=resolveShot(m.pucks,{id:'ai-test',team:turn.team,aim,power});
+ for(const aim of [-.95,-.6,-.3,0,.3,.6,.95])for(const power of [.76,.81,.86,.91,.95,.98,1]){
+  const {board}=resolveShot(m.pucks,{id:'ai-test',team:turn.team,aim:aim*.58,spin:aim,power});
   const score=scoreEnd(board),mine=board.find(p=>p.id==='ai-test'),other=teamOther(turn.team);
   const rating=(score[turn.team]-score[other])*5+puckPoints(mine)*1.2+(mine.out?-6:mine.z/BOARD.length)+Math.sin((m.serial+1)*23+aim*31+power*15)*.45;
   if(rating>bestValue){bestValue=rating;best={aim,power,shot:turn.shot}}

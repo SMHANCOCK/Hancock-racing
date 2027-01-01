@@ -1,3 +1,4 @@
+import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=1';
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive} from './bowling-drive.js?v=2';
 import {readPad} from './game-input.js?v=2';
@@ -14,8 +15,9 @@ let room=online?pending.room:null,match=online?room.bowling:null,players=online?
 const now=()=>Date.now()+clockOffset,teamColor=t=>t==='red'?0xcc2337:0x277cd6,player=id=>players.find(p=>p.id===id),turn=()=>bowlingTurn(match);
 const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id));
 let localDrive=null,remotePose=null,aiDrive=null,turnIdentity='',queue=[],queueFrom=0,accum=0,driveWaiting=false,keyMask=0,pointerMask=0;
-let partyScreen=null;
-const canDrive=()=>!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&!match.next&&!$('setup').open&&!$('results').open;
+let partyScreen=null,graphicsLost=false;
+const carCache=createPartyCache(4,disposePartyCar);
+const canDrive=()=>!graphicsLost&&!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&!match.next&&!$('setup').open&&!$('results').open;
 function clearDriveInput(){keyMask=pointerMask=0;for(const el of controls)el.classList.remove('active')}
 function syncDriveTurn(){
  const t=turn(),key=t?.id+'|'+t?.shot;
@@ -61,7 +63,7 @@ function updateUI(force=false){
  const visibleCount=unrevealed?match.lastRoll.before.length:match.pins.length;
  $('pinsLeft').textContent=visibleCount+' PIN'+(visibleCount===1?'':'S');
  for(const el of controls)el.disabled=!ready;
- $('status').textContent=onlineStatus||'Ten frames · two rolls per frame · strikes and spares earn bonus pins.';
+ $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Ten frames · two rolls per frame · strikes and spares earn bonus pins.';
  const banner=$('endBanner');
  if(feedback&&now()<feedbackUntil){$('endLabel').textContent='FRAME '+(match.lastRoll?.frame||frame);$('endScore').textContent=feedback;$('endDetail').textContent=(match.lastRoll?.knocked??0)+' PINS DOWN';banner.hidden=false}else banner.hidden=true;
  if(match.finished&&!$('results').open){clearTimeout(flowTimer);flowTimer=setTimeout(showResults,1200)}
@@ -127,7 +129,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19212');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19213');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -139,7 +141,7 @@ $('exit').onclick=leave;$('home').onclick=e=>{if(online){e.preventDefault();leav
 for(const dialog of [$('results'),$('setup')])dialog.addEventListener('cancel',e=>e.preventDefault());
 let carShadow=null,ballShadow=null,hallScoreCanvas=null,hallScoreTexture=null,hallScoreKey='';
 function setup3D(){
- renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0xf0eacb);
+ renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));watchPartyContext(renderer.domElement,{lost:()=>{graphicsLost=true;clearDriveInput();if(match)updateUI(true)},restored:()=>{graphicsLost=false;renderer.setPixelRatio(Math.min(1,devicePixelRatio||1));if(match)updateUI(true)}});renderer.setClearColor(0xf0eacb);
  renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0xf0eacb);scene.fog=new THREE.Fog(0xf0eacb,104,165);
  camera=new THREE.PerspectiveCamera(52,1,.1,185);
  scene.add(new THREE.HemisphereLight(0xfff9eb,0xb8bfc8,2.15));const light=new THREE.DirectionalLight(0xfff7e5,2.0);light.position.set(-8,16,8);scene.add(light);
@@ -246,7 +248,7 @@ function pinMesh(p){
 }
 function ensureCar(id){
  const p=player(id)||players[0];if(!p)return;const key=[p.car,p.color,p.roofColor,p.stripeColor,p.skin,p.paintFinish].join('|');if(key===carKey&&carMesh)return;
- if(carMesh){scene.remove(carMesh);carMesh.geometry?.dispose();carMesh.material?.dispose()}carKey=key;carMesh=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#c9ad16',p,{animateWheels:true});if(carMesh){scene.add(carMesh);resetVehicleWheels(carMesh)}
+ if(carMesh)scene.remove(carMesh);carKey=key;carMesh=carCache.use(key,()=>createVehicleVisual(THREE,p.car||'fiesta',p.color||'#c9ad16',p,{animateWheels:true}));if(carMesh){scene.add(carMesh);resetVehicleWheels(carMesh)}
 }
 let lastTactical=0,lastRenderAt=0;
 function tacticalBoard(pins,ball){
@@ -256,7 +258,7 @@ function tacticalBoard(pins,ball){
 }
 let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0;
 function render(nowMs,dt){
- if(!renderer||!match||$('setup').open||$('results').open)return;
+ if(graphicsLost||!renderer||!match||$('setup').open||$('results').open)return;
  const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&!!match.next;
  const fraction=playing?clamp(elapsed/SHOT_MS,0,1):1,frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
  const current=turn(),pins=playing?frameA.pins:match.pins,seen=new Set();
@@ -273,7 +275,7 @@ function render(nowMs,dt){
 }
 function tick(ms){
  requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;
- if(match&&!online){advanceBowling(match,now());syncDriveTurn();const current=turn();
+ if(match&&!online&&!graphicsLost){advanceBowling(match,now());syncDriveTurn();const current=turn();
   if(!match.finished&&current?.id==='ai'&&now()>=match.readyAt&&!match.next){
    if(!botAt){botAt=now()+650;const choice=chooseBowlingAI(match),c=newLaunchCar(player('ai')?.car);if(choice){const yaw=clamp(choice.aim*.25,-.19,.19),gap=(choice.power*8.65)**2/(2*6.8),distance=gap+c.length*.5+BOARD.radius;c.yaw=yaw;c.x=-Math.sin(yaw)*distance;c.z=Math.max(-9+c.length*.5,BOARD.launch-Math.cos(yaw)*distance)}aiDrive=c;accum=0}
    if(now()>=botAt&&aiDrive){accum+=dt;while(accum>=DRIVE_STEP){accum-=DRIVE_STEP;stepLaunchCar(aiDrive,DRIVE_KEYS.GAS);if(aiDrive.hit){completeLocalHit(aiDrive,'ai');botAt=0;break}if(aiDrive.steps>200){aiDrive=newLaunchCar(player('ai')?.car);break}}}
