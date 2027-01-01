@@ -57,3 +57,27 @@ test('scenery pins the route module version so cached previous builds cannot bre
  const pinned=index.match(/heathfield-route\.js\?v=(\d+)/)?.[1];
  assert.ok(pinned);assert.ok(scene.includes("from './heathfield-route.js?v="+pinned+"'"));
 });
+test('Fiveways wedge cottage, street furniture and bus stops preserve the road clearance',()=>{
+ const p=plan(),j=HEATHFIELD_JUNCTIONS.find(x=>x.id==='hks');
+ const count=k=>p.landmarks.filter(o=>o.kind===k).length;
+ assert.equal(count('bench'),2);assert.equal(count('busFlag'),2);assert.equal(count('streetName'),4);
+ assert.equal(count('directionsEast'),1);assert.equal(count('directionsSouth'),1);assert.equal(count('deadEnd'),1);
+ assert.equal(count('curvedLamp'),3);assert.ok(count('cabinet')>=2);assert.ok(count('hedgeBank')>=6);
+ const east=p.landmarks.find(o=>o.stop==='Tower Street'),west=p.landmarks.find(o=>o.stop==='St Catherine’s Court');
+ assert.ok(east.x>j.point[0]+35&&east.z<j.point[1]-10);assert.ok(west.x<j.point[0]-90&&west.z>-10);
+ const clear=(x,z)=>Math.min(...p.samples.map(s=>Math.hypot(x-s.x,z-s.z)-s.w/2),...p.branches.map(b=>{const d=Math.max(0,Math.min(b.length,(x-b.x)*b.tx+(z-b.z)*b.tz));return Math.hypot(x-b.x-b.tx*d,z-b.z-b.tz*d)-b.w/2}));
+ for(const o of p.landmarks)assert.ok(clear(o.x,o.z)>o.radius+.10,'prop remains off all streets');
+ assert.ok(p.cottage.x<j.point[0]&&p.cottage.z<j.point[1]);
+ for(let dx=-p.cottage.width/2;dx<=p.cottage.width/2;dx+=.25)for(let dz=-p.cottage.depth/2;dz<=p.cottage.depth/2;dz+=.25)assert.ok(clear(p.cottage.x+dx,p.cottage.z+dz)>.6,'compact cottage avoids driving envelope');
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const scenery=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ assert.equal(scenery.junctionLandmarks,p.landmarks.length);assert.ok(scenery.triangles<115000);
+ for(const name of ['Heathfield HKS paved forecourt','Heathfield Burwash yellow kerb and bus markings'])assert.ok(scene.getObjectByName(name));
+ for(const sign of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton'])assert.ok(scene.children.some(o=>o.isInstancedMesh&&o.name.endsWith(' '+sign)));
+ // Distant canopy batches must never put a trunk/crown centre in a branch.
+ const matrix=new THREE.Matrix4(),point=new THREE.Vector3(),scale=new THREE.Vector3(),rotation=new THREE.Quaternion();
+ for(const o of scene.children)if(o.isInstancedMesh&&o.name==='Heathfield leaf foliage')for(let i=0;i<o.count;i++){
+  o.getMatrixAt(i,matrix);matrix.decompose(point,rotation,scale);if(scale.x>=4)for(const b of p.branches){const d=Math.max(0,Math.min(b.length,(point.x-b.x)*b.tx+(point.z-b.z)*b.tz));assert.ok(Math.hypot(point.x-b.x-b.tx*d,point.z-b.z-b.tz*d)>b.w/2)}
+ }
+
+});

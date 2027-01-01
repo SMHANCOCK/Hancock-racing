@@ -244,6 +244,33 @@ function showroomSign(THREE){return tile(THREE,'hks-sign',256,(c,n)=>{
  c.font='11px Arial,sans-serif';c.fillText('INTERIORS',128,146);
  c.fillStyle='#22313e';c.font='bold 16px Arial,sans-serif';c.fillText('KITCHENS',128,217);
 });}
+// Compact, original sign faces based on the observed white direction boards,
+ // blue no-through-road plate and bus stop flags; no Street View pixels used.
+function junctionSignTexture(THREE,kind){return tile(THREE,'junction-'+kind,256,(c,n)=>{
+ c.fillStyle='#e8e8df';c.fillRect(0,0,n,n);c.strokeStyle='#333a3c';c.lineWidth=7;c.strokeRect(5,5,246,246);
+ c.textBaseline='middle';c.textAlign='left';c.fillStyle='#182326';
+ function label(text,x,y,size=23){c.font='bold '+size+'px Arial,sans-serif';c.fillText(text,x,y)}
+ function arrow(x,y,right){c.strokeStyle='#192124';c.lineWidth=11;c.lineJoin='round';c.beginPath();c.moveTo(x+(right?-16:16),y-29);c.lineTo(x+(right?16:-16),y);c.lineTo(x+(right?-16:16),y+29);c.stroke()}
+ if(kind==='directionsEast'){
+  for(const y of [83,164]){c.beginPath();c.moveTo(7,y);c.lineTo(249,y);c.lineWidth=4;c.stroke()}
+  label('MARKLYE LANE',16,27,20);label('Local access',16,55,21);arrow(222,43,true);
+  label('TOWN CENTRE',16,109,23);label('A265',16,140,24);arrow(222,125,false);
+  label('TOWER STREET',16,190,21);label('B2203',16,222,24);arrow(222,207,false);
+ }else if(kind==='directionsSouth'){
+  label('EASTBOURNE',14,32,25);label('HAILSHAM',14,77,25);label('HORAM',14,122,25);label('B2203',14,185,28);arrow(222,184,false);
+  c.fillStyle='#775033';c.fillRect(7,213,242,36);c.fillStyle='#fff';label('LOCAL ROUTES',21,232,18);
+ }else if(kind==='deadEnd'){
+  c.fillStyle='#265ca7';c.fillRect(8,8,240,240);c.fillStyle='#f1f0ec';c.fillRect(110,57,36,152);c.fillStyle='#b93631';c.fillRect(68,48,120,45);
+ }else if(kind==='busFlag'){
+  c.fillStyle='#345d44';c.fillRect(5,5,246,72);c.fillStyle='#fff';label('BUS STOP',22,40,34);
+  c.fillStyle='#202b31';c.fillRect(30,94,95,62);c.fillStyle='#dbe5db';c.fillRect(39,103,77,27);c.fillStyle='#202b31';c.beginPath();c.arc(48,158,12,0,TAU);c.arc(107,158,12,0,TAU);c.fill();
+  label('HEATHFIELD',16,190,25);label('Local services',16,224,22);
+ }else{
+  const names={marklye:['MARKLYE','LANE'],tower:['TOWER','STREET'],burwash:['BURWASH','ROAD'],mutton:['MUTTON HALL','HILL']};
+  const words=names[kind]||['HEATHFIELD',''];c.textAlign='center';
+  label(words[0],128,94,30);label(words[1],128,162,35);
+ }
+});}
 function townSignTexture(THREE){return tile(THREE,'town-sign',256,(c,n)=>{
  c.fillStyle='#e8e8e0';c.fillRect(0,0,n,n);
  c.strokeStyle='#292d2a';c.lineWidth=7;c.beginPath();c.moveTo(7,249);c.lineTo(7,45);
@@ -438,8 +465,56 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   const v=p(mouth,side,offset);
   if(clear(v.x,v.z,.35,.15)&&shopClear(v.x,v.z,.35))furniture.push({...v,kind:side===1?'pole':'utility'});
  }
- const stop=sampleAtDistance(length*.17),sign=p(stop,1,stop.w/2+1.4);if(stop.wood<.01&&clear(sign.x,sign.z,.24,.25))furniture.push({...sign,kind:'bus'});
- return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages};
+ // Preserve the distinctive tight wedge frontage between the playable
+ // Mutton Hall Lane approach and A265. This is a stylised streetscape
+ // landmark, compacted to the racing widths, not a marked private address.
+ const cottage={x:244.5,z:-31.7,width:8.4,depth:6.0,yaw:0,radius:5.2};
+ const cottageDist=(x,z)=>boxDistance(x,z,cottage);
+ if(!buildingClear(cottage)||houses.some(h=>boxDistance(cottage.x,cottage.z,h)<cottage.radius))throw new Error('Fiveways cottage clearance');
+ function reserveCottage(items,rad){for(let i=items.length-1;i>=0;i--)if(cottageDist(items[i].x,items[i].z)<rad(items[i]))items.splice(i,1)}
+ reserveCottage(trees,o=>o.size*2+.65);reserveCottage(hedges,o=>o.radius+.35);
+ reserveCottage(furniture,o=>o.kind==='signal'?0:.9);
+ // Purposeful frontages and roadside props: the July imagery shows a bench
+ // and blue litter bin on the northern Burwash verge, another bench near
+ // the welcome sign, direction boards flanking the junction and utility
+ // cabinets. The two flag positions are based on recorded public stops.
+ const landmarks=[];
+ function landmark(kind,x,z,radius,yaw,extra={}){
+  const candidates=[];for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)candidates.push({x:x+dx,z:z+dz,score:dx*dx+dz*dz});
+  candidates.sort((a,b)=>a.score-b.score);
+  for(const q of candidates){
+   if(!clear(q.x,q.z,radius,.12)||!shopClear(q.x,q.z,radius)||!accessClear(q.x,q.z,radius+.05)||cottageDist(q.x,q.z)<radius+.15||houses.some(h=>boxDistance(q.x,q.z,h)<radius+.1)||landmarks.some(h=>!(h.kind==='hedgeBank'&&kind==='hedgeBank')&&Math.hypot(h.x-q.x,h.z-q.z)<h.radius+radius+.22)||furniture.some(h=>h.kind==='signal'&&Math.hypot(h.x-q.x,h.z-q.z)<radius+.6))continue;
+   landmarks.push({kind,x:q.x,z:q.z,yaw,radius,...extra});return true;
+  }return false;
+ }
+ landmark('bench',316,-37,1.30,Math.PI,{side:'burwash'});landmark('litter',319,-36,.43,0,{blue:true});
+ landmark('busFlag',321,-35,.43,-Math.PI/2,{stop:'Tower Street'});
+ landmark('bench',288,8,1.30,0,{side:'welcome'});
+ landmark('litter',291,8,.43,0,{blue:false});
+ landmark('busFlag',147,5,.43,Math.PI/2,{stop:'St Catherine’s Court'});
+ landmark('directionsEast',287,-34,1.40,-Math.PI/2);
+ landmark('directionsSouth',282,-1,1.30,Math.PI/2);
+ landmark('deadEnd',250,-30,.43,-Math.PI/2);
+ landmark('streetName',287,-32,.65,-Math.PI/2,{label:'burwash'});
+ landmark('streetName',279,3,.65,-Math.PI/2,{label:'tower'});
+ landmark('streetName',267,-35,.65,-Math.PI/2,{label:'marklye'});
+ landmark('streetName',238,-7,.65,Math.PI/2,{label:'mutton'});
+ landmark('cabinet',286,5,.65,-Math.PI/2);landmark('cabinet',284,4,.65,-Math.PI/2);
+ landmark('curvedLamp',292,-34,.22,Math.PI,{side:'burwash'});
+ landmark('curvedLamp',280,9,.22,Math.PI/2,{side:'welcome'});
+ landmark('curvedLamp',250,-7,.22,0,{side:'showroom'});
+ // The tall evergreen hedge behind the east-side bench is a particularly
+ // recognizable silhouette. Sparse trunks and layered conifer crowns are
+ // static and stay behind the verge, not in the driving envelope.
+ landmark('conifer',318,-43,3.2,0);landmark('conifer',335,-43,3.0,.3);
+ landmark('conifer',297,7,3.0,0);
+ for(let x=300;x<=352;x+=2.2)landmark('hedgeBank',x,-39.4-(x-300)*.055,1.8,0);
+ const propDistance=(x,z,r)=>landmarks.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+r+.15);
+ for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
+ for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
+ for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&propDistance(furniture[i].x,furniture[i].z,.75))furniture.splice(i,1);
+ return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks};
+
 }
 export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,alleyWeight){
  const childrenBefore=scene.children.length,plan=planHeathfieldScenery(frame,widthAt,alleyWeight),samples=plan.samples,r=rng(4189);
@@ -451,6 +526,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   foliage:mat('mixed leafy foliage',0xffffff,leafTexture(THREE)),bark:mat('bark and utility wood',0xffffff,heathfieldWoodTexture(THREE)),
   sash:mat('painted sash windows',0xffffff,sashTexture(THREE)),door:mat('painted residential doors',0xffffff,doorTexture(THREE)),metal:mat('painted street furniture',0xffffff),green:mat('signal green lamp',0x51a641),signal:mat('signal housing',0x222528),hks:mat('HKS showroom sign',0xffffff,showroomSign(THREE)),townSign:mat('Heathfield welcome sign',0xffffff,townSignTexture(THREE))
  };
+ for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
  // Low triangles, few spatially partitioned instanced batches, color tint
  // per instance rather than extra materials or a scene object per window.
  const geos={box:new THREE.BoxGeometry(1,1,1),townSign:townSignGeo(THREE),roof:pitchedRoof(THREE),hipped:hippedRoof(THREE),gable:gables(THREE),trunk:new THREE.CylinderGeometry(.32,.5,1,6),leaf:new THREE.DodecahedronGeometry(1,0),softleaf:new THREE.IcosahedronGeometry(1,1),sphere:new THREE.IcosahedronGeometry(1,0)};
@@ -544,6 +620,32 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   b.material.side=THREE.DoubleSide;const m=mesh(lineGeometry(THREE,b.p,b.u,b.i),b.material,0,0,0);m.name='Heathfield connected '+name+' frontages';
  }
  for(const h of plan.houses)house(h);
+ // Cream gabled wedge landmark with tile-hung side, small dormer, weathered
+ // timber screen and low masonry wall, matching the public street view.
+ {
+  const {x,z,width:d,depth:w}=plan.cottage,y=elevation(x,z),h=5.05;
+  const local=(g,m,lx,ly,lz,wx,hy,dz,t=0xffffff,rot=0)=>row(g,m,x+lz,y+ly,z-lx,wx,hy,dz,Math.PI/2+rot,t);
+  local('box','pave',0,-.33,0,w+.18,.76,d+.22,0xb9b3a4);
+  local('box','wall',0,h/2,0,w,h,d,0xe6ddc8);
+  local('roof','roof',0,h,0,w+.28,2.13,d+.35,0x7b7671);
+  local('gable','brick',0,h,0,w,2.13,d,0xc8aa98);
+  // Clay tile-hung gable above the lower cream body.
+  local('box','brick',w/2+.025,3.50,0,.07,2.05,d,0xc9a28e);
+  local('box','sash',w/2+.065,3.23,0,.10,1.16,1.0);
+  for(const lx of [-2.35,2.05]){local('box','sash',lx,3.28,d/2+.04,1.05,1.15,.11);local('box','sash',lx,1.30,d/2+.04,1.00,1.12,.10)}
+  local('box','door',-1.45,1.05,d/2+.045,1.0,2.0,.13);
+  local('box','wall',.35,h+.7,d*.34,1.22,1.12,.83,0xd0c6b8);
+  local('box','sash',.35,h+.74,d*.34+.43,.99,1.0,.10);
+  local('box','roof',.35,h+1.33,d*.34,1.46,.14,1.05,0x77726e);
+  local('box','brick',-1.5,h+1.98,0,.48,1.2,.55,0xbfa28d);
+  local('box','dark',-1.5,h+2.56,0,.60,.12,.68);
+  // Timber privacy screen attached to the visible side of the cream cottage.
+  local('box','wall',w*.25,1.10,d/2+.35,w*.48,2.22,.70,0xd8d1bd);
+  for(let i=0;i<6;i++)local('box','wood',w*.25,2.05+i*.23,d/2+.75,w*.48,.24,.10,0xc1ae93);
+  local('box','wall',.1,.34,d/2+1.0,w*.88,.70,.22,0xd4c8ae);
+  local('box','pave',.1,.73,d/2+1.0,w*.90,.12,.30,0xc9c5b9);
+ }
+
  // Hill House's recognisable public showroom: brick two-storey corner
  // structure, clay hipped roof, white vertical pilasters and glazed
  // showroom bays, navy HKS circular marks on cream fascias. Not copied
@@ -584,6 +686,9 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   }
   glazedBay(-2.8,-d/2,3.3);glazedBay(2.8,-d/2,3.3);
   glazedBay(-w/2,-2,3.0,Math.PI/2);glazedBay(-w/2,2,3.0,Math.PI/2);glazedBay(w/2,-2,3.0,Math.PI/2);glazedBay(w/2,2,3.0,Math.PI/2);
+  // Small skylight and clean white quoins distinguish the real showroom.
+  local('box','glass',w*.12,H+1.06,-d*.28,1.45,.08,.75,0xb2ccd0);
+  for(const side of [-1,1])for(const lz of [-d/2-.05,d/2+.05])local('box','wall',side*(w/2-.2),H/2,lz,.36,H,.10,0xf4eee0);
   // Dark navy entrance and cream vertical details, upper sash windows.
   local('box','wall',0,1.3,-d/2-.09,1.32,2.75,.21,0xf1eee4);
   local('box','metal',0,1.22,-d/2-.22,1.09,2.48,.09,0x1b4267);
@@ -607,6 +712,63 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   // Sussex residential silhouette rather than uniform conifer rows.
   row('leaf','foliage',h.x,base+h.height*.50,h.z,h.length*.60,h.height*.66,.77,h.yaw,tint);
   if(h.length>2.85)row('leaf','foliage',h.x+Math.cos(h.yaw)*h.length*.24,base+h.height*.55,h.z-Math.sin(h.yaw)*h.length*.24,h.length*.40,h.height*.61,.73,h.yaw+.05,tint);
+ }
+ for(const f of plan.landmarks){
+  const y=elevation(f.x,f.z)-.33,c=Math.cos(f.yaw),s=Math.sin(f.yaw);
+  const local=(g,m,lx,ly,lz,wx,hy,dz,t=0xffffff,rot=0,tilt=0)=>row(g,m,f.x+lx*c+lz*s,y+ly,f.z-lx*s+lz*c,wx,hy,dz,f.yaw+rot,t,tilt);
+  if(f.kind==='bench'){
+   local('box','pave',0,.12,0,2.7,.10,1.10,0xb8b4ac);
+   // Cast metal arms and wooden seat/back slats.
+   for(const side of [-1,1]){local('box','metal',side*.86,.47,0,.10,.85,.57,0x292d30);local('box','metal',side*.86,.76,-.03,.13,.11,.62,0x292d30);}
+   for(let i=0;i<4;i++)local('box','wood',0,.57,-.24+i*.15,2.05,.095,.13,0x77664f);
+   for(let i=0;i<3;i++)local('box','wood',0,.86+i*.16,.30,2.04,.13,.075,0x675d50);
+  }else if(f.kind==='litter'){
+   local('trunk','metal',0,.52,0,.62,.92,.62,f.blue?0x6b9eb8:0x394945);
+   local('box','metal',0,.95,0,.58,.11,.54,f.blue?0x7aaec7:0x394945);
+   local('box','dark',0,1.04,-.17,.37,.046,.18,0x242d30);
+  }else if(f.kind==='cabinet'){
+   local('box','pave',0,.11,0,1.12,.18,.72,0xa2a79c);
+   local('box','metal',0,.66,0,.92,1.18,.55,0x425d42);
+   local('box','metal',0,1.28,0,.98,.10,.59,0x536d4d);
+   local('box','dark',.32,.70,-.29,.045,.14,.03,0x363f38);
+  }else if(f.kind==='hedgeBank'){
+   local('softleaf','foliage',0,1.45,0,2.1,1.9,1.2,0x466a3c);
+   local('leaf','foliage',.8,2.18,-.30,1.5,1.3,.85,0x527c3e,.4);
+  }else if(f.kind==='conifer'){
+   local('trunk','bark',0,4.2,0,.94,8.4,.88,0x65604e);
+   // Uneven horizontal evergreen tiers with an exposed trunk.
+   for(let i=0;i<6;i++){const k=1-i*.115,cy=3.5+i*1.05;
+    local('leaf','foliage',0,cy,0,3.1*k,1.0*k,2.5*k,i%2?0x3c5d3f:0x52714b,i*.60);
+    local('leaf','foliage',-.6*k,cy-.1,.78*k,2.0*k,.8*k,1.5*k,0x496544,i*.20);
+   }
+  }else if(f.kind==='curvedLamp'){
+   local('trunk','metal',0,3.92,0,.15,7.84,.15,0x898f8b);
+   for(let i=0;i<4;i++){const t=(i+.5)/4*Math.PI/2,lz=-.46*(1-Math.cos(t)),ly=7.8+.46*Math.sin(t);local('box','metal',0,ly,lz,.12,.16,.25,0x898f8b,0,t)}
+   local('box','metal',0,8.25,-.96,.11,.11,1.15,0x8c9391);
+   local('box','metal',0,8.23,-1.58,.34,.14,.63,0x70766e);
+  }else if(f.kind==='busFlag'){
+   local('trunk','metal',0,1.50,0,.10,3.0,.10,0x83918e);
+   local('box','busFlag',0,2.75,0,.65,.56,.058);
+   local('box','metal',0,1.66,-.03,.36,.53,.075,0xe0ded4);
+   // Printed timetable ruled lines.
+   for(let i=0;i<6;i++)local('box','dark',0,1.49+i*.063,-.071,.29,.015,.008,0x7b8278);
+  }else if(f.kind==='streetName'){
+   for(const side of [-1,1])local('trunk','metal',side*.48,.43,0,.08,.85,.08,0x343d3a);
+   local('box',f.label,0,.82,0,1.15,.36,.06);
+  }else if(f.kind==='deadEnd'){
+   local('trunk','metal',0,1.08,0,.09,2.16,.09,0x87918b);
+   local('box','deadEnd',0,2.09,0,.55,.55,.065);
+  }else{
+   for(const side of [-1,1])local('trunk','metal',side*.68,1.30,0,.09,2.6,.09,0x8c9290);
+   local('box',f.kind,0,2.02,0,1.78,f.kind==='directionsEast'?1.90:1.48,.075);
+  }
+ }
+ // The HKS is not a lawn-fronted house: paved shop approaches are
+ // close to the two road edges. These strips end outside both traffic arms.
+ {
+  const v=[],uv=[],idx=[];const tiles=[[252.6,-4.6,259.0,6.0],[244.7,-8.9,252.8,-4.3]];
+  for(const [x0,z0,x1,z1] of tiles){const base=v.length/3;for(const [x,z] of [[x0,z0],[x0,z1],[x1,z0],[x1,z1]]){v.push(x,elevation(x,z)-.065,z);uv.push(x/5,z/5)}idx.push(base,base+1,base+2,base+1,base+3,base+2)}
+  const o=mesh(lineGeometry(THREE,v,uv,idx),materials.pave,0,0,0);o.name='Heathfield HKS paved forecourt';
  }
  const signalLenses=[],lensGeo=new THREE.SphereGeometry(.10,8,6),lampColors=[0xea3c29,0xffbf2d,0x4cd45f];
  const offLamps=lampColors.map(color=>{const m=new THREE.MeshBasicMaterial({color});m.color.multiplyScalar(.14);return m});
@@ -752,6 +914,17 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   }
   for(const s of Object.values(strips)){if(s.i.length){const m=mesh(lineGeometry(THREE,s.p,s.u,s.i),s.m,0,0,0);m.name='Heathfield scenery road extension';}}
  }
+ // Authentic little markings on the Burwash approach: double yellow
+ // kerb lines and the bus stop dashed yellow edge. Conform to the
+ // non-racing branch geometry; keep the playable route and arrows unchanged.
+ {
+  const pos=[],uv=[],idx=[],arm=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks').arms.find(a=>a.name==='Burwash Road');
+  const [ax,az]=arm.points[0],[bx,bz]=arm.points.at(-1),len=Math.hypot(bx-ax,bz-az),tx=(bx-ax)/len,tz=(bz-az)/len,nx=-tz,nz=tx;
+  function dash(from,to,off,w){const base=pos.length/3;for(const [d,o] of [[from,off],[from,off+w],[to,off],[to,off+w]]){const x=ax+d*tx+o*nx,z=az+d*tz+o*nz;pos.push(x,elevation(x,z)-.115,z);uv.push(x/5,z/5)}idx.push(base,base+1,base+2,base+1,base+3,base+2);}
+  for(const side of [-1,1])for(const offset of [.25,.50])for(let d=16;d<65;d+=3)dash(d,d+2.96,side*(8.5-offset)-.045,.09);
+  for(let d=37;d<70;d+=4.5)dash(d,d+2.6,-6.3,.11);
+  const m=mat('faded UK yellow curb markings',0xb8a058);m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,pos,uv,idx),m,0,0,0);o.name='Heathfield Burwash yellow kerb and bus markings';
+ }
  // Extra backdrop cottages and trees hide bare horizon around the crest.
  // These low-detail silhouettes are deliberately beyond the street frontages.
  for(let i=0;i<21;i++){
@@ -762,17 +935,21 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   row('box','brick',x,y+h*.5,z,bw,h,bd,a,0xb4a29a);row('hipped','roof',x,y+h,z,bw+.18,1.5,bd+.18,a,0xaf9384);
  }
  const sky=heathfieldSky(THREE);if(sky)scene.background=sky;
+ // Background crowns must also clear the *non-racing* junction arms.
+ // Otherwise a large low-poly tree can appear to sit directly on Burwash
+ // Road even though the race's progress path doesn't go there.
+ const backdropClear=(x,z,r)=>plan.branches.every(b=>{const t=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length);return Math.hypot(x-b.x-t*b.tx,z-b.z-t*b.tz)>b.w/2+r+2;})&&Math.hypot(x-plan.cottage.x,z-plan.cottage.z)>plan.cottage.radius+r+3&&plan.landmarks.every(o=>Math.hypot(x-o.x,z-o.z)>o.radius+r+2);
  // Distant woodland framing the horizon: a few irregular dark silhouettes
  // beyond the populated route with long-range frustum culling.
  for(let i=0;i<80;i++){
   const s=samples[Math.floor(r()*samples.length)],side=r()<.5?-1:1,dist=30+r()*45,x=s.x+s.nx*side*dist,z=s.z+s.nz*side*dist;
-  if(samples.some(v=>Math.hypot(x-v.x,z-v.z)<v.w/2+13))continue;
+  if(samples.some(v=>Math.hypot(x-v.x,z-v.z)<v.w/2+13)||!backdropClear(x,z,8))continue;
   const y=elevation(x,z)-.45,sz=4+r()*3;
   row('leaf','foliage',x,y+sz*.75,z,sz,sz*.9,sz,0,0x7d9a61);
  }
  // Broad, irregular canopy banks at the edge of the local landscape.
  for(let i=0;i<44;i++){const t=i/44*TAU,x=(minX+maxX)/2+Math.cos(t)*(maxX-minX)*.43,z=(minZ+maxZ)/2+Math.sin(t)*(maxZ-minZ)*.45;
-  if(samples.some(v=>Math.hypot(x-v.x,z-v.z)<v.w/2+19))continue;
+  if(samples.some(v=>Math.hypot(x-v.x,z-v.z)<v.w/2+19)||!backdropClear(x,z,12))continue;
   const y=elevation(x,z),sz=6+r()*5;row('leaf','foliage',x,y+sz*.64,z,sz*1.4,sz,sz,0,0x819d67);
  }
  let triangles=0,instances=0,draws=0;
@@ -791,5 +968,5 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  }
  tick(0);
  const objects=scene.children.slice(childrenBefore),staticTriangles=objects.reduce((n,o)=>{const g=o.geometry;if(!g)return n;return n+(g.index?.count||g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);},0);
- return {tick,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
+ return {tick,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
 }
