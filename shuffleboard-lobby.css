@@ -1,5 +1,5 @@
 /* Team selection is a separate full-screen phase of the same private room.
-   The warm venue artwork replaces the football arena; roster and cars stay live. */
+   The real 3D clubhouse replaces the cinematic; roster and cars stay live. */
 #lanDialog.shuffleTeamScreen{background:#171410;color:#fff4df;padding:0}
 #lanDialog.shuffleTeamScreen .lanPanel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;gap:clamp(3px,1vh,12px);padding:clamp(4px,1.1vh,13px) max(clamp(7px,1.6vw,24px),env(safe-area-inset-left)) max(clamp(4px,1vh,11px),env(safe-area-inset-bottom));border:0;border-top:4px solid #b7172e;border-radius:0;background:linear-gradient(180deg,#191815,#2d2117);box-shadow:none;overflow:auto}
 #lanDialog.shuffleTeamScreen .lanTop{flex:none;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:0;padding:0 0 4px;border-bottom:1px solid #ad94655c;background:none}
@@ -19,7 +19,7 @@
 #lanDialog.shuffleTeamScreen .shuffleTeamLobby{display:flex;flex:1;flex-direction:column;min-height:0;gap:clamp(4px,1vh,11px)}
 #lanDialog.shuffleTeamScreen .shuffleLobbyIntro{display:flex;align-items:center;justify-content:space-between;flex:none;gap:6px;font:800 clamp(8px,1.6vh,14px)/1 system-ui;color:#c5ab85}
 #lanDialog.shuffleTeamScreen .shuffleLobbyIntro strong{font-size:clamp(10px,2.2vh,17px);color:#f7e9ca;text-align:center}
-#lanDialog.shuffleTeamScreen .shuffleTeamGrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,5vw,76px);flex:1;min-height:0;padding:clamp(5px,1.2vh,15px) clamp(5px,1.2vw,16px);background:linear-gradient(180deg,#20150bdc,#2a1d13a4 43%,#17110bd6),url('hancock-track-art/shuffleboard-menu.webp?v=2') center 57%/cover;border:1px solid #a68b5b;border-radius:7px}
+#lanDialog.shuffleTeamScreen .shuffleTeamGrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,5vw,76px);flex:1;min-height:0;padding:clamp(5px,1.2vh,15px) clamp(5px,1.2vw,16px);background:#36281e;overflow:hidden;isolation:isolate;border:1px solid #a68b5b;border-radius:7px}
 #lanDialog.shuffleTeamScreen .shuffleVersus{position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#f7cf70;font:italic 900 clamp(18px,6vh,45px)/1 'Hancock Heritage',Impact,sans-serif;text-shadow:0 2px 6px #000}
 #lanDialog.shuffleTeamScreen .shuffleTeam{display:flex;flex-direction:column;min-height:0;min-width:0;gap:5px}
 #lanDialog.shuffleTeamScreen .shuffleTeam header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px}
@@ -44,3 +44,7 @@
 #lanDialog.shuffleTeamScreen #shuffleTeamStatus{color:#e5ca96;text-align:center;font:800 clamp(8px,1.6vh,14px) system-ui;flex:1}
 @media(orientation:portrait){#lanDialog.shuffleTeamScreen .shuffleTeamGrid{grid-template-columns:1fr;gap:8px;min-height:350px}#lanDialog.shuffleTeamScreen .shuffleTeamGrid .shuffleVersus{display:none}#lanDialog.shuffleTeamScreen .shuffleTeamLobby{min-height:420px}#lanDialog.shuffleTeamScreen .shuffleLobbyIntro span:first-child{display:none}#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:85px}}
 @media(orientation:landscape) and (max-height:350px){#lanDialog.shuffleTeamScreen .shuffleMemberCar{height:clamp(32px,15vh,58px)}#lanDialog.shuffleTeamScreen .shuffleTeamGrid{gap:4vw}}
+
+#lanDialog.shuffleTeamScreen .shuffleCourt{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:-2;pointer-events:none}
+#lanDialog.shuffleTeamScreen .shuffleTeamGrid::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#15110c40,transparent 40%,#19130d10 55%,#17110bbd 100%)}
+#lanDialog.shuffleTeamScreen .shuffleMemberName,#lanDialog.shuffleTeamScreen .shuffleMemberModel{text-shadow:0 2px 3px #000}

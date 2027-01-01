@@ -1,4 +1,4 @@
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=63';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=64';
 import {createCupHud} from './cup-hud.js?v=19';
 import {createCupEventIntro} from './cup-event-intro.js?v=18';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
@@ -47,8 +47,10 @@ export function installLAN(game){
  const body=$('lanBody'),message=$('lanMessage');
  const logoSrc=document.querySelector('#menu .hancockLogo')?.getAttribute('src');if(logoSrc)$('lanSelectionLogo').src=logoSrc;
  function say(s=''){message.textContent=s}
+ let shuffleCourtView=null;
+ function disposeShuffleCourt(){shuffleCourtView?.dispose();shuffleCourtView=null}
  function page(title,html){
-  cupEventsViewer.close();
+  disposeShuffleCourt();cupEventsViewer.close();
   const selecting=title==='MULTIPLAYER',online=true;state.view=title;setCupBadge($('lanSelectionLogo'),null,logoSrc);
   $('onlineInvite')?.remove();dialog.classList.toggle('onlineMode',online);dialog.classList.toggle('offlineCupMode',!!state.localCup);
   dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.classList.toggle('lanHostScreen',title==='HOST GAME');dialog.classList.toggle('lanLobbyScreen',title==='RACE LOBBY');dialog.classList.toggle('lanResultsScreen',title==='RACE RESULTS');dialog.classList.toggle('shuffleTeamScreen',title==='SHUFFLEBOARD LOBBY');
@@ -367,13 +369,18 @@ export function installLAN(game){
  function showShuffleTeamLobby(r){
   page('SHUFFLEBOARD LOBBY',`<section class="shuffleTeamLobby" aria-label="Shuffleboard team selection">
    <div class="shuffleLobbyIntro"><span>HANCOCK CLUBHOUSE</span><strong>CHOOSE YOUR TEAM</strong><span>FIRST TO 14 · FOUR PUCKS PER SIDE</span></div>
-   <div class="shuffleTeamGrid">
+   <div class="shuffleTeamGrid"><canvas id="shuffleCourt" class="shuffleCourt" aria-label="3D shuffleboard court"></canvas>
     <section class="shuffleTeam red" aria-label="Red team"><header><h2>RED TEAM</h2><button id="shuffleJoinRed" type="button">JOIN RED</button></header><div id="shuffleRedMembers" class="shuffleMembers"></div></section>
     <span class="shuffleVersus">VS</span>
     <section class="shuffleTeam blue" aria-label="Blue team"><header><h2>BLUE TEAM</h2><button id="shuffleJoinBlue" type="button">JOIN BLUE</button></header><div id="shuffleBlueMembers" class="shuffleMembers"></div></section>
    </div>
    <div class="shuffleTeamFooter"><button id="shuffleBackMain" type="button">‹ MAIN LOBBY</button><span id="shuffleTeamStatus" aria-live="polite"></span><button id="shuffleStart" type="button">START MATCH →</button></div>
   </section>`);
+  const court=$('shuffleCourt');
+  import('./shuffleboard-lobby-scene.js?v=1').then(({createShuffleLobbyCourt})=>{
+   if(!court.isConnected||$('shuffleCourt')!==court)return;
+   shuffleCourtView=createShuffleLobbyCourt(court);
+  }).catch(()=>{if(court.isConnected)court.hidden=true});
   showInvite(r);button('shuffleJoinRed',()=>shuffleLobbyAction('team',{team:'red'}));button('shuffleJoinBlue',()=>shuffleLobbyAction('team',{team:'blue'}));
   button('shuffleBackMain',()=>shuffleLobbyAction('shuffle-return-lobby'));button('shuffleStart',()=>shuffleLobbyAction('start'));updateShuffleTeamLobby(r);
  }
@@ -471,7 +478,7 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','161');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','162');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='shuffle-lobby'&&r.track==='shuffleboard'){state.readyIntent=null;if(!$('shuffleRedMembers'))showShuffleTeamLobby(r);else updateShuffleTeamLobby(r);return}
    if(r.phase==='lobby'&&state.view==='SHUFFLEBOARD LOBBY'){showLobby(r);return}
@@ -479,17 +486,17 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='bowling'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR BOWLING');
     sessionStorage.setItem('hancockBowlingRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','9');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','10');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='shuffleboard'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR SHUFFLEBOARD');
     sessionStorage.setItem('hancockShuffleboardRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','11');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','12');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&roadTrack(r.track)&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING '+trackName(r.track));
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19217');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19218');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
