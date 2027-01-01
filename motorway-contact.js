@@ -1,4 +1,4 @@
-import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=3';
 // Solid racer-to-racer contact in track coordinates. The same pure resolver
 // can later be run on a room authority; a contact never eliminates a racer.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

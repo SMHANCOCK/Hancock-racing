@@ -30,7 +30,7 @@ test('persistent keyed rows move only by rank, render one car per frame, hide re
 });
 test('motorway integration uses existing AI and online order, solo reset, and compact absolute overlay',()=>{
  const html=readFileSync(new URL('./motorway-mayhem.html',import.meta.url),'utf8'),css=readFileSync(new URL('./live-standings.css',import.meta.url),'utf8');
- assert.match(html,/function resetSimulation\(active\)\{impactUntil=0;raceStandings.hide\(\)/);
+ assert.match(html,/function resetSimulation\(active\)\{[^\n]*impactUntil=0;raceStandings.hide\(\)/);
  assert.match(html,/const rows=botRows\(\).map/);
  assert.match(html,/raceStandings.update\(rows.map\(p=>\(\{\.\.\.p,points:distanceRace\?milesText\(p.id===r.you&&!onlineFinished\?distance:p.state\?\.distance\?\?0\):p.id===r.you\?shownScore\(\):p.state\?\.score\?\?0/);
  assert.ok(html.includes('drawLiveStandingsCar(canvas,{...racer,...car,car:car.id})'));assert.match(css,/position:absolute!important/);assert.match(css,/max-width:40vw/);

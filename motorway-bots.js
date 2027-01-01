@@ -1,9 +1,9 @@
-import {laneTargetScrub,laneSpeedScrub,trafficImpactSpeed,capMotorwaySpeed,MOTORWAY_IMPACT_COOLDOWN,MOTORWAY_IMPACT_STUN} from './motorway-distance-race.js?v=2';
+import {laneTargetScrub,laneSpeedScrub,trafficImpactSpeed,capMotorwaySpeed,MOTORWAY_IMPACT_COOLDOWN,MOTORWAY_IMPACT_STUN} from './motorway-distance-race.js?v=3';
 import {ROAD_COLLISION_DIMS,roadCollisionDims} from './vehicle-scale.js?v=2';
 // Local opponents for Motorway Mayhem. The same deterministic traffic,
 // drafting and leader bonus rules are used as the online race.
-import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=13';
-import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=4';
+import {sampleSharedTraffic,sharedRampCenter,MOTORWAY_ENHANCED_DRAFT_RANGE,motorwayDraftLinks,motorwayDraftStep,motorwayDraftSpeed,motorwayDraftAcceleration} from './motorway-shared.js?v=14';
+import {resolveMotorwayContacts,decayMotorwayBump} from './motorway-contact.js?v=5';
 const LANE=3.55, LANES=[-LANE,0,LANE], ROAD=LANE*1.5;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const part=s=>((s%1600)+1600)%1600;
@@ -164,7 +164,7 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   // Full pedal on open road, with an extra short push during a committed
   // pass. Brakes override this only for actual predicted obstacles.
   const attacking=time<(b.attackUntil||0);
-  const baseTarget=b.pace+difficulty*18+(attacking?6.0:3.5);let target=baseTarget;
+  const baseTarget=b.pace+10+difficulty*18+(attacking?6.0:3.5);let target=baseTarget;
   const predicted=sample(seed,time+.45,b.s,95,225,true,true),laneFront=throttleHazard(b,rows,predicted),changing=Math.abs(b.x-LANES[b.lane])>.30;
   if(laneFront.front){
    const closing=Math.max(0,b.speed-laneFront.front.speed),brakingDistance=closing*closing/34+7;
@@ -178,7 +178,7 @@ export function stepMotorwayBots(bots,player,seed,time,dt,{sample=sampleSharedTr
   b.draftStrength=draft.strength;b.draftHold=draft.hold;target=capMotorwaySpeed(target+motorwayDraftSpeed(b.draftStrength,braking,true));if(!braking)target-=laneTargetScrub(b.steer);
   const acceleration=braking?10:15.8+b.aggression*3.3+(attacking?2.2:0)+Math.max(0,b.draftStrength)*3.6;
   b.targetSpeed=target;b.pedal=braking?'brake':target>b.speed+.2?'gas':'hold';
-  b.speed+=clamp(target-b.speed,-17*dt,acceleration*dt*(b.stun>0?(distanceRace?.55:.35):1));
+  b.speed+=clamp(target-b.speed,-17*dt,acceleration*dt*(b.stun>0?(distanceRace?.80:.55):1));
   b.speed=capMotorwaySpeed(laneSpeedScrub(b.speed,b.steer,dt));b.bump=decayMotorwayBump(b.bump||0,dt);b.x+=(b.steer+b.bump)*dt;b.s+=b.speed*dt;
   moved.push({b,oldS});
  }

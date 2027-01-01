@@ -1,4 +1,4 @@
-import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=3';
 // Online-only shared motorway world. Every car is a pure function of room seed,
 // absolute race time and a stable traffic ID. Querying a different camera window
 // or running a different frame rate cannot influence another vehicle's path.

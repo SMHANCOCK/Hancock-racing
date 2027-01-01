@@ -1,4 +1,4 @@
-import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=3';
 // Online contacts are awarded once by the room authority. The browser only
 // applies its own bounded effect and keeps local steering responsive.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

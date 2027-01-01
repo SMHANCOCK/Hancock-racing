@@ -212,3 +212,10 @@ html[data-hrc-page="motorway"] body #hud #driveStatus{
 }
 html[data-hrc-page="motorway"] body #hud #driveStatus[hidden],
 html[data-hrc-page="motorway"] body.spectating #hud #driveStatus{display:none!important}
+
+/* Spectators use the entire lower bar, not the active driver pedals. */
+html[data-hrc-page="motorway"] body.spectating #hud .hudbottom > :is(.touch,.touch-area,.speed){display:none!important}
+html[data-hrc-page="motorway"] body.spectating #hud .hudbottom{justify-content:center!important}
+html[data-hrc-page="motorway"] body.spectating #hud #spectatorControls:not([hidden]){display:flex!important;width:100%!important;max-width:760px;gap:clamp(5px,1.4vw,12px);padding:0!important}
+html[data-hrc-page="motorway"] body.spectating #hud #spectatorControls button{flex:0 0 auto;min-width:44px;min-height:44px}
+html[data-hrc-page="motorway"] body.spectating #hud #spectatorControls .watchName{font-size:clamp(11px,3.1vw,17px);white-space:normal;line-height:1.1;overflow-wrap:anywhere}
