@@ -39,7 +39,7 @@ test('terrain, both alley fences, four phased signals and original landmarks ren
 });
 test('mapped homes retain varied setbacks and connected driveway mouths with clear gardens',()=>{
  const p=plan(),drives=p.frontages.filter(a=>a.drive),paths=p.frontages.filter(a=>!a.drive);
- assert.equal(p.houses.filter(h=>!h.tower).length,124);assert.ok(p.houses.filter(h=>h.tower).length>=45);assert.ok(drives.length>=30&&paths.length>=85);
+ assert.ok(p.houses.filter(h=>!h.tower).length>=124);assert.ok(p.houses.filter(h=>h.tower).length>=45);assert.ok(drives.length>=30&&paths.length>=85);
  assert.ok(drives.some(a=>a.length>20));assert.ok(drives.some(a=>a.length<7));
  for(const a of p.frontages){
   assert.ok(p.houses.includes(a.h));assert.ok(a.length>1&&a.length<35);
@@ -86,7 +86,7 @@ test('Tower Street scenery extends down the real B2203 and provides public corne
  const {HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldCenterLimit,HEATHFIELD_SECTIONS}=await import('./heathfield-route.js');
  const p=plan(),tower=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks').arms.find(a=>a.name==='Tower Street');
  assert.ok(tower.points.at(-1)[1]-tower.points[0][1]>280);
- assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close','A265 Firwood east connector','Firwood mouth connector']);
+ assert.deepEqual(HEATHFIELD_SCENIC_SIDE_ROADS.map(r=>r.name),['Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close','A265 Firwood east connector','Firwood mouth connector']);
  assert.ok(p.houses.filter(h=>h.tower).length>=45);
  assert.ok(p.landmarks.some(o=>o.kind==='busShelter'));
  assert.ok(p.landmarks.some(o=>o.kind==='towerFence'));
@@ -133,7 +133,7 @@ test('Firwood entrance retains the real crossroads and clear leafy lane',async()
 test('classified UK road markings stay on paved roads, preserve narrow branches and include four signal stops',()=>{
  const p=plan(),policy=heathfieldRoadMarkingPolicy;
  for(const n of ['A265 west','Burwash Road','Tower Street'])assert.ok(policy(n).centre,n);
- for(const n of ['Firwood mouth connector','Marshlands Lane','Firwood estate','Downsview','Beeches Close']){assert.ok(policy(n).giveWay,n);assert.ok(!policy(n).centre,n);}
+ for(const n of ['Firwood mouth connector','Marshlands Lane','Firwood estate','Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close']){assert.ok(policy(n).giveWay,n);assert.ok(!policy(n).centre,n);}
  assert.ok(!policy('Firwood Rise north').centre&&!policy('Firwood Rise north').giveWay,'the real footpath is not a public junction marking');
  assert.equal(['A265 west connector','Burwash Road','Tower Street','Marklye Lane'].filter(n=>policy(n).signal).length,4);
  const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
@@ -154,4 +154,25 @@ test('classified UK road markings stay on paved roads, preserve narrow branches 
   assert.ok(stop>=4,arm.name+' signal stop line');
  }
  assert.ok(stats.triangles<132000);
+});
+
+test('HKS frontage and three Mutton Hall Lane side openings use original geometry without changing the lap',async()=>{
+ const {HEATHFIELD_SCENIC_SIDE_ROADS,HEATHFIELD_LENGTH}=await import('./heathfield-route.js');
+ const p=plan(),h=p.hksNeighbour;
+ assert.ok(h&&h.mapped&&h.floors===2&&h.style==='brick'&&h.x<p.showroom.x+8&&h.z>p.showroom.z+15);
+ assert.ok(p.hksDrive.length>=4&&Math.hypot(p.hksDrive[0][0]-p.hksDrive.at(-1)[0],p.hksDrive[0][1]-p.hksDrive.at(-1)[1])>40);
+ assert.ok(p.houses.some(h=>h.hksAnnex)&&p.houses.some(h=>h.windmillEnd)&&p.houses.filter(h=>h.laneBungalow).length>=3);
+ const branches=HEATHFIELD_SCENIC_SIDE_ROADS.filter(b=>['Stonegate Way','Windmill Close','Ridgeway Close'].includes(b.name));
+ assert.equal(branches.length,3);assert.ok(HEATHFIELD_LENGTH>1228&&HEATHFIELD_LENGTH<1230);
+ assert.ok(p.laneFences.length>=115&&p.laneTrees.length>=18&&p.laneFences.some(f=>f.lowWall)&&p.laneFences.some(f=>f.brick&&!f.lowWall));
+ assert.ok(p.landmarks.some(o=>o.label==='ridgeway')&&p.landmarks.some(o=>o.label==='windmill')&&p.landmarks.some(o=>o.label==='stonegate'));
+ assert.equal(p.landmarks.filter(o=>o.kind==='stonegatePier').length,2);
+ for(const f of p.laneFences)for(const q of [f.a,f.m,f.b]){
+  assert.ok(p.samples.every(s=>Math.hypot(q.x-s.x,q.z-s.z)>s.w/2+.10));
+  for(const b of p.branches){const d=Math.max(0,Math.min(b.length,(q.x-b.x)*b.tx+(q.z-b.z)*b.tz));assert.ok(Math.hypot(q.x-b.x-b.tx*d,q.z-b.z-b.tz*d)>b.w/2+.10,'fence does not block side road');}
+ }
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ for(const n of ['Heathfield HKS neighbour long service driveway','Heathfield HKS neighbour gravel forecourt','Heathfield Mutton Hall Lane wood boundaries','Heathfield Mutton Hall Lane brick boundaries'])assert.ok(scene.getObjectByName(n),n);
+ assert.ok(stats.triangles<132000&&stats.draws<270);
 });

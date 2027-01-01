@@ -1,7 +1,7 @@
 // Heathfield street scenery: an original, game-scaled interpretation of the
 // public road character. No photographs, addresses, house numbers, identifying
 // private buildings or third-party map tiles are embedded in this track.
-import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldMainRoad,HEATHFIELD_LENGTH} from './heathfield-route.js?v=5';
+import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldMainRoad,HEATHFIELD_LENGTH} from './heathfield-route.js?v=6';
 // Anonymous, generalized footprints sampled from the public OpenStreetMap
 // building layer. © OpenStreetMap contributors, ODbL 1.0.
 // https://www.openstreetmap.org/copyright . Geometry and materials are original;
@@ -186,6 +186,15 @@ export function heathfieldWoodTexture(THREE){return tile(THREE,'wood',256,(c,n)=
  c.putImageData(im,0,0);
  for(let x=16;x<n;x+=32){const y=20+r()*210;c.strokeStyle='rgba(60,55,43,.22)';c.lineWidth=1;c.beginPath();c.ellipse(x,y,2,7,0,0,TAU);c.stroke();}
 });}
+function gravelTexture(THREE){return tile(THREE,'hks-gravel',256,(c,n)=>{
+ const r=rng(772),im=c.createImageData(n,n),m=pattern(n,20,r);
+ for(let i=0;i<n*n;i++){const v=155+(m[i]-.5)*42+(r()-.5)*62,k=i*4;im.data[k]=v+25;im.data[k+1]=v+15;im.data[k+2]=v-7;im.data[k+3]=255}
+ c.putImageData(im,0,0);
+ for(let i=0;i<3800;i++){const x=r()*n,y=r()*n,a=.4+r()*1.4,v=110+r()*95;c.fillStyle='rgb('+Math.round(v+23)+','+Math.round(v+16)+','+Math.round(v)+')';c.fillRect(x,y,a,a*.65);}
+});}
+function whiteCladdingTexture(THREE){return tile(THREE,'white-gable-cladding',128,(c,n)=>{
+ c.fillStyle='#dcdad0';c.fillRect(0,0,n,n);for(let y=0;y<n;y+=12){c.fillStyle='#bfbdb3';c.fillRect(0,y,n,1.3);c.fillStyle='#f3f1e7';c.fillRect(0,y+1.3,n,.8);}
+});}
 function brickTexture(THREE){const t=tile(THREE,'brick',256,(c,n)=>{
  const r=rng(703);c.fillStyle='#d2c7b6';c.fillRect(0,0,n,n);
  for(let row=0;row<16;row++)for(let x=-32+(row%2)*16;x<n;x+=32){
@@ -261,15 +270,15 @@ function junctionSignTexture(THREE,kind){return tile(THREE,'junction-'+kind,256,
   c.fillStyle='#775033';c.fillRect(7,213,242,36);c.fillStyle='#fff';label('LOCAL ROUTES',21,232,18);
  }else if(kind==='deadEnd'){
   c.fillStyle='#265ca7';c.fillRect(8,8,240,240);c.fillStyle='#f1f0ec';c.fillRect(110,57,36,152);c.fillStyle='#b93631';c.fillRect(68,48,120,45);
- }else if(kind==='firwood'||kind==='marshlands'){
+ }else if(kind==='firwood'||kind==='marshlands'||kind==='windmill'){
   c.fillStyle='#29453a';c.fillRect(7,7,242,242);c.strokeStyle='#e3dfd1';c.lineWidth=3;c.strokeRect(10,10,236,236);c.fillStyle='#f2efe3';c.textAlign='center';
-  label(kind==='firwood'?'FIRWOOD':'MARSHLANDS',128,82,kind==='firwood'?40:32);label(kind==='firwood'?'RISE':'LANE',128,170,45);
+  label(kind==='firwood'?'FIRWOOD':kind==='windmill'?'WINDMILL':'MARSHLANDS',128,82,kind==='firwood'?40:32);label(kind==='firwood'?'RISE':kind==='windmill'?'CLOSE':'LANE',128,170,45);
  }else if(kind==='busFlag'){
   c.fillStyle='#345d44';c.fillRect(5,5,246,72);c.fillStyle='#fff';label('BUS STOP',22,40,34);
   c.fillStyle='#202b31';c.fillRect(30,94,95,62);c.fillStyle='#dbe5db';c.fillRect(39,103,77,27);c.fillStyle='#202b31';c.beginPath();c.arc(48,158,12,0,TAU);c.arc(107,158,12,0,TAU);c.fill();
   label('HEATHFIELD',16,190,25);label('Local services',16,224,22);
  }else{
-  const names={marklye:['MARKLYE','LANE'],tower:['TOWER','STREET'],burwash:['BURWASH','ROAD'],mutton:['MUTTON HALL','HILL'],downsview:['DOWNS','VIEW']};
+  const names={marklye:['MARKLYE','LANE'],tower:['TOWER','STREET'],burwash:['BURWASH','ROAD'],mutton:['MUTTON HALL','HILL'],downsview:['DOWNS','VIEW'],stonegate:['STONEGATE','WAY'],ridgeway:['RIDGEWAY','CLOSE']};
   const words=names[kind]||['HEATHFIELD',''];c.textAlign='center';
   label(words[0],128,94,30);label(words[1],128,162,35);
  }
@@ -355,7 +364,7 @@ function projectHeathfieldPaint(objects){
 export function heathfieldRoadMarkingPolicy(name){
  const main=['A265 west','Burwash Road','Tower Street'].includes(name);
  const signal=['Burwash Road','A265 west connector','Tower Street','Marklye Lane'].includes(name);
- const mouth=({'Marshlands Lane':10.5,'Firwood mouth connector':10.5,'Firwood estate':7.5,'Downsview':6.6,'Beeches Close':6.6})[name];
+ const mouth=({'Marshlands Lane':10.5,'Firwood mouth connector':10.5,'Firwood estate':7.5,'Downsview':6.6,'Beeches Close':6.6,'Stonegate Way':6.6,'Windmill Close':6.6,'Ridgeway Close':6.6})[name];
  return {centre:main,signal,giveWay:mouth!==undefined,mouth};
 }
 export function planHeathfieldScenery(frame,widthAt,alleyWeight){
@@ -387,7 +396,11 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   if(Math.hypot(x-258,z+5)<4)continue;
   const a=(Math.sin(yaw)*(x-q.x)+Math.cos(yaw)*(z-q.z))<0?yaw+Math.PI:yaw;
   const h={x,z,t,side,yaw:a,width:clamp(width,4,36),depth:clamp(depth,4,22),radius:Math.hypot(width,depth)/2+.45};
-  let fit=false;for(let d=0;d<=14;d+=2){
+  // Compact the large mapped footprint beside Stonegate Way to preserve its
+  // silhouette without placing any wall across the newly restored mouth.
+  const stonegateBuilding=x===220&&z===-74;
+  if(stonegateBuilding)Object.assign(h,{x:225.5,z:-76.5,width:19.0,depth:13.4,yaw:0,radius:12.1});
+  let fit=stonegateBuilding&&buildingClear(h)&&shopClear(h.x,h.z,Math.min(h.width,h.depth)/2)&&!houses.some(v=>boxDistance(h.x,h.z,v)<.6||boxDistance(v.x,v.z,h)<.6);for(let d=0;!fit&&d<=14;d+=2){
    h.x=x+q.nx*side*d;h.z=z+q.nz*side*d;
    if(buildingClear(h)&&shopClear(h.x,h.z,Math.min(h.width,h.depth)/2)&&!houses.some(v=>boxDistance(h.x,h.z,v)<.6||boxDistance(v.x,v.z,h)<.6)){fit=true;break;}
   }
@@ -429,6 +442,27 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
    }
   }
  }
+ // The public dead-end view closes on a pair of brick semis. Merge
+ // the adjacent anonymous footprints into a simple period-faithful facade
+ // with matched doors, pitched roof and a tiny turning forecourt.
+ const windmillEnd={x:149.5,z:-126.1,t:.73,side:-1,yaw:Math.PI+.20,width:12.0,depth:7.7,radius:7.55,floors:2,style:'brick',roof:.22,shade:.46,garage:false,mapped:true,windmillEnd:true};
+ if(buildingClear(windmillEnd)&&houses.every(h=>boxDistance(windmillEnd.x,windmillEnd.z,h)>windmillEnd.radius*.65))houses.push(windmillEnd);
+ // Give the publicly visible cul-de-sac edge a variety of traditional
+ // semi-detached roof silhouettes instead of plain generic boxes.
+ for(const h of houses)if(h.x>115&&h.x<175&&h.z<-78&&h.z>-106&&!h.windmillEnd){h.floors=2;h.roof=.28;h.style='brick';h.closeStyle=true;}
+ for(const h of houses)if(h.x<-95&&h.x>-179&&h.z<-75&&h.z>-96&&Math.abs(Math.cos(h.yaw))>.8){h.floors=1;h.roof=.24;h.style='brick';h.laneBungalow=true;h.garage=true;}
+ // The detached brick house directly south of the showroom is a recognisable
+ // public-facing silhouette. Reuse its anonymous footprint and restore the
+ // mapped angle, with a modest extra setback for the wider game carriageway.
+ const hksNeighbour=houses.find(h=>Math.hypot(h.x-256,h.z-18)<.2);
+ const hksAnnex=houses.find(h=>Math.hypot(h.x-242,h.z-12)<1);
+ if(hksNeighbour)Object.assign(hksNeighbour,{x:251.5,z:20.8,yaw:-1.30,width:8.6,depth:9.4,radius:6.82,floors:2,style:'brick',roof:.2,shade:.45,garage:false,hksNeighbour:true});
+ if(hksAnnex)Object.assign(hksAnnex,{x:239.3,z:3.9,yaw:-1.50,width:7.4,depth:9.0,radius:6.23,floors:1,style:'render',roof:.3,shade:.45,garage:false,hksAnnex:true});
+ if(!hksNeighbour||!hksAnnex||!buildingClear(hksNeighbour)||!buildingClear(hksAnnex))throw new Error('HKS frontage clearance');
+ // Original public-view landscaping, using the mapped service-lane
+ // alignment but not reproducing private access data or property markers.
+ const hksDrive=[[264.7,4.9],[262,5.1],[247,12],[232,18.9],[219,24.9]];
+ const hksPlotClear=(x,z,r=0)=>!(x>232-r&&x<264+r&&z>7-r&&z<30+r);
  // Connect visible homes to the nearest plausible public street edge. The
  // building centres and dimensions remain map-derived; entrance surfacing
  // is illustrative, not a claim about individual private properties.
@@ -437,8 +471,9 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   const d=Math.min(b.length,i*1.2);return {x:b.x+b.tx*d,z:b.z+b.tz*d,w:b.w,tx:b.tx,tz:b.tz,nx:-b.tz,nz:b.tx,wood:0}
  }))];
  function distanceToAccess(x,z,a){const dx=a.ex-a.sx,dz=a.ez-a.sz,u=clamp(((x-a.sx)*dx+(z-a.sz)*dz)/(dx*dx+dz*dz||1));return Math.hypot(x-a.sx-u*dx,z-a.sz-u*dz)}
- const accessClear=(x,z,radius=0)=>frontages.every(a=>distanceToAccess(x,z,a)>a.width/2+radius+.18);
+ const accessClear=(x,z,radius=0)=>hksPlotClear(x,z,radius)&&frontages.every(a=>distanceToAccess(x,z,a)>a.width/2+radius+.18);
  for(const h of houses){
+  if(h.hksNeighbour||h.hksAnnex)continue;
   const c=Math.cos(h.yaw),s=Math.sin(h.yaw),doorX=h.shade>.5?-h.width*.28:h.width*.28;
   const build=(lx,width,drive)=>{
    const sx=h.x+lx*c-(h.depth/2+.18)*s,sz=h.z-lx*s-(h.depth/2+.18)*c;
@@ -648,11 +683,62 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  landmark('firwoodPine',fx+24,fz+24,2.5,0,{side:'marshlands'});
  landmark('firwoodPine',fx+5,fz+32,2.5,.4,{side:'marshlands'});
  landmark('firwoodBroadleaf',fx+33,fz+25,2.4,0,{side:'marshlands'});
+ // Mutton Hall Lane: the reference shows close-set vertical timber
+ // fencing, a low brick plinth, sections of high brick wall with coping,
+ // bins and dense deciduous trees behind rather than widely scattered props.
+ const laneFences=[],laneTrees=[],laneBins=[];
+ // Place name plates and the two pale entrance posts outside each
+ // mapped road mouth; no private labels, addresses or map pins.
+ landmark('streetName',129.5,-76.8,.62,.18,{label:'windmill'});
+ landmark('streetName',199.4,-65.9,.62,.17,{label:'stonegate'});
+ landmark('streetName',-86.5,-79.4,.62,.12,{label:'ridgeway'});
+ // Soft green entrance banks and a large mature canopy on the alley side.
+ for(const t of [.502,.507,.512,.518])for(const side of [-1,1]){const q=frame(t),off=widthAt(t)/2+1.6,x=q.p.x+q.normal.x*side*off,z=q.p.z+q.normal.z*side*off;if(side>0||t<.507)landmark('closeHedge',x,z,.98,0,{side:'mutton'});}
+ for(const [name,pier] of [['Stonegate Way',true],['Windmill Close',false]]){
+  const a=HEATHFIELD_SCENIC_SIDE_ROADS.find(a=>a.name===name),[x,z]=a.points[0],dx=a.points[1][0]-x,dz=a.points[1][1]-z,l=Math.hypot(dx,dz),tx=dx/l,tz=dz/l;
+  for(const side of [-1,1]){
+   const d=pier?10:12,off=side*(a.width/2+.72);
+   if(pier)landmark('stonegatePier',x+tx*d-tz*off,z+tz*d+tx*off,.26,.0);
+   else for(let k=0;k<3;k++)landmark('closeHedge',x+tx*(d+k*3.0)-tz*(off+side*.50),z+tz*(d+k*3.0)+tx*(off+side*.50),.94,.0);
+  }
+ }
+
+ const laneStart=.515*length,laneEnd=(junction-.013)*length;
+ const stonegate=HEATHFIELD_SCENIC_SIDE_ROADS.find(a=>a.name==='Stonegate Way').points[0];
+ const fenceClear=(x,z,r)=>clear(x,z,r,.05)&&cornerClear(x,z,r)&&shopClear(x,z,r)&&accessClear(x,z,r+.08)&&cottageDist(x,z)>r+.15&&houses.every(h=>boxDistance(x,z,h)>r+.18)&&landmarks.every(h=>Math.hypot(x-h.x,z-h.z)>r+h.radius+.12);
+ for(const side of [-1,1]){
+  for(let d=laneStart;d<laneEnd-3.0;d+=3.4){
+   // Fence starts just behind the narrow footway. Sample both ends and
+   // centres so neither panels nor masonry can cross a path or side road.
+   const coords=[d,d+1.7,d+3.4].map(m=>{const q=frame(wrap(m/length)),off=widthAt(wrap(m/length))/2+1.55;return {x:q.p.x+q.normal.x*side*off,z:q.p.z+q.normal.z*side*off};});
+   if(coords.some(q=>!fenceClear(q.x,q.z,.18)))continue;
+   const lowWall=(side<0&&d/length<.558)||(d/length>.686&&d/length<.751&&Math.floor(d/13)%3===0);const brick=lowWall||side<0&&d/length>.756&&d/length<.809;
+   const slat=side<0&&d/length>=.809;
+   const [a,m,b]=coords;
+   laneFences.push({a,b,m,side,brick,slat,lowWall,height:lowWall?.53:brick?1.64:1.50+(Math.floor(d/12)%3)*.09,t:d/length});
+  }
+  for(let d=laneStart+13+(side>0?7:0);d<laneEnd-5;d+=21.7){
+   const t=d/length,q=frame(wrap(t)),off=widthAt(t)/2+3.5+(side===-1?1.0:0),x=q.p.x+q.normal.x*side*off,z=q.p.z+q.normal.z*side*off;
+   if(!fenceClear(x,z,1.15)||Math.hypot(x-stonegate[0],z-stonegate[1])<10||laneTrees.some(a=>Math.hypot(x-a.x,z-a.z)<8))continue;
+   laneTrees.push({x,z,size:1.0+(Math.floor(d/7)%5)*.13,t,side});
+  }
+ }
+ // A few roadside wheelie bins sit on widened verge entrances, not in the
+ // actual racing lane, with no private house signs or identifying details.
+ for(const side of [-1,1])for(const t of [.789,.818,.827]){
+  const q=frame(t),off=widthAt(t)/2+1.1,x=q.p.x+q.normal.x*side*off,z=q.p.z+q.normal.z*side*off;
+  if(fenceClear(x,z,.38))laneBins.push({x,z,yaw:Math.atan2(q.normal.x*side,q.normal.z*side)});
+ }
+ // Replace a few random tree/hedge groups with the more deliberate avenue.
+ const nearLane=(o,r)=>laneTrees.some(q=>Math.hypot(q.x-o.x,q.z-o.z)<r+5.5)||laneFences.some(q=>Math.hypot(q.m.x-o.x,q.m.z-o.z)<r+.75);
+ for(let i=trees.length-1;i>=0;i--)if(!hksPlotClear(trees[i].x,trees[i].z,trees[i].size*1.5)||nearLane(trees[i],trees[i].size*1.9))trees.splice(i,1);
+ for(let i=hedges.length-1;i>=0;i--)if(!hksPlotClear(hedges[i].x,hedges[i].z,hedges[i].radius)||nearLane(hedges[i],Math.max(0,hedges[i].radius-.36)))hedges.splice(i,1);
+ for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&!hksPlotClear(furniture[i].x,furniture[i].z,.7))furniture.splice(i,1);
  const propDistance=(x,z,r)=>landmarks.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+r+.15);
  for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&propDistance(furniture[i].x,furniture[i].z,.75))furniture.splice(i,1);
- return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks};
+ return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins};
 
 }
 export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,alleyWeight){
@@ -665,8 +751,9 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   foliage:mat('mixed leafy foliage',0xffffff,leafTexture(THREE)),bark:mat('bark and utility wood',0xffffff,heathfieldWoodTexture(THREE)),
   sash:mat('painted sash windows',0xffffff,sashTexture(THREE)),door:mat('painted residential doors',0xffffff,doorTexture(THREE)),metal:mat('painted street furniture',0xffffff),green:mat('signal green lamp',0x51a641),signal:mat('signal housing',0x222528),hks:mat('HKS showroom sign',0xffffff,showroomSign(THREE)),townSign:mat('Heathfield welcome sign',0xffffff,townSignTexture(THREE))
  };
+ materials.cladding=mat('white horizontal gable cladding',0xffffff,whiteCladdingTexture(THREE));
  materials.shelterGlass=new THREE.MeshStandardMaterial({color:0x9fcbba,transparent:true,opacity:.34,depthWrite:false,roughness:.24,side:THREE.DoubleSide});
- for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview','firwood','marshlands'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
+ for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview','firwood','marshlands','stonegate','windmill','ridgeway'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
  // Low triangles, few spatially partitioned instanced batches, color tint
  // per instance rather than extra materials or a scene object per window.
  const geos={box:new THREE.BoxGeometry(1,1,1),townSign:townSignGeo(THREE),roof:pitchedRoof(THREE),hipped:hippedRoof(THREE),gable:gables(THREE),trunk:new THREE.CylinderGeometry(.32,.5,1,6),leaf:new THREE.DodecahedronGeometry(1,0),softleaf:new THREE.IcosahedronGeometry(1,1),sphere:new THREE.IcosahedronGeometry(1,0)};
@@ -683,11 +770,104 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   const {x,z,width:w,depth:d,yaw:a}=h,by=elevation(x,z),height=h.floors===2?5.5:3.2,c=Math.cos(a),s=Math.sin(a),body=h.style==='brick'?'brick':'wall';
   const tint=h.style==='brick'?(h.shade<.35?0xa88b84:h.shade>.7?0xdac3aa:0xffffff):(h.shade<.35?0xc7bca9:h.shade>.7?0xf0e6ce:0xe5e2d7);
   function local(g,m,lx,y,lz,wx,hy,dz,t=0xffffff,rot=0){row(g,m,x+lx*c+lz*s,by+y,z-lx*s+lz*c,wx,hy,dz,a+rot,t);}
+  if(h.laneBungalow){
+   const H=3.03,front=-d/2-.055,cream=0xebe8df;
+   local('box','pave',0,-.40,0,w+.22,.86,d+.20,0xa9a18f);
+   local('box','brick',0,H/2,0,w,H,d,0xb49a85);
+   local('roof','roof',0,H,0,d+.43,1.82,w+.45,0x9d8982,Math.PI/2);
+   local('gable','cladding',0,H,0,d,1.80,w,cream,Math.PI/2);
+   local('box','wall',0,H-.03,front-.13,w+.32,.15,.24,cream);
+   local('box','wall',-w*.17,1.65,front-.045,w*.49,1.38,.15,cream);
+   local('box','glass',-w*.17,1.65,front-.135,w*.45,1.20,.05,0xa0b2b0);
+   for(let j=-1;j<=1;j++)local('box','wall',-w*.17+j*w*.115,1.65,front-.17,.055,1.20,.045,cream);
+   local('box','door',w*.27,1.12,front,1.11,2.06,.14,0xffffff);
+   local('box','pave',w*.27,.09,front-.36,1.38,.20,.75,0xc0b9aa);
+   local('box','sash',w/2+.035,1.63,d*.12,.13,1.05,1.2);
+   local('box','sash',-w/2-.035,1.63,-d*.12,.13,1.05,1.2);
+   return;
+  }
+  if(h.windmillEnd){
+   const H=5.05,front=-d/2-.04;
+   local('box','pave',0,-.38,0,w+.18,.80,d+.18,0xb5ada0);
+   local('box','brick',0,H/2,0,w,H,d,0xc1a18c);
+   local('roof','roof',0,H,0,w+.5,1.95,d+.50,0xb09a84);
+   local('gable','brick',0,H,0,w,1.95,d,0xc1a18c);
+   for(const side of [-1,1]){
+    const base=side*w*.25;
+    local('box','brick',side*1.6,H+1.44,0,.64,1.3,.58,0xad8c7b);
+    local('box','door',base+side*1.65,1.03,front,1.04,2.03,.13,0xf0eee1);
+    local('box','sash',base-side*.62,1.45,front,1.84,1.15,.13);
+    local('box','sash',base-side*.70,3.78,front,1.72,1.12,.13);
+    local('box','sash',base+side*1.58,3.78,front,.94,1.05,.13);
+    local('roof','roof',base+side*1.65,2.24,front-.26,1.25,.43,.95,0xaa907d);
+   }
+   return;
+  }
+  if(h.hksNeighbour){
+   const H=5.55,front=-d/2-.03,brick=0xab948a,cream=0xe7e5da;
+   local('box','pave',0,-.48,0,w+.26,1.0,d+.26,0x9a9585);
+   local('box','brick',0,H/2,0,w,H,d,brick);
+   local('roof','roof',0,H,0,w+.45,2.02,d+.40,0x93817b);
+   local('gable','brick',0,H,0,w,2.02,d,brick);
+   // Prominent front-facing pale weatherboarded cross gable, with a
+   // separate projecting tiled pitch and wide white fascia on both sides.
+   local('box','brick',0,H-.84,front+.28,w*.63,1.69,.68,brick);
+   local('roof','roof',0,H-.02,front+.49,2.85,1.70,w*.68,0x9d8980,Math.PI/2);
+   local('gable','cladding',0,H-.015,front+.49,2.84,1.64,w*.62,cream,Math.PI/2);
+   for(const side of [-1,1]){
+    local('box','wall',side*w*.33,H-.06,front-.63,.26,.14,.16,cream);
+    local('box','dark',side*w*.5,H-.055,.0,.10,.11,d+.5,0x66625d);
+    local('box','metal',side*w*.5-.02,2.7,front-.14,.07,5.3,.08,0x726b66);
+   }
+   local('box','metal',0,H-.075,front-.20,w+.36,.11,.10,0x6a6861);
+   local('box','brick',-w*.29,H+1.55,.15,.66,1.52,.62,0xa68e7e);
+   local('box','dark',-w*.29,H+2.32,.15,.77,.13,.73,0x6e6258);
+   // Tall, separate white casements instead of generic sash textures.
+   function casement(lx,y,ww,hh,panes=2){
+    local('box','wall',lx,y,front-.06,ww+.13,hh+.15,.12,cream);
+    local('box','glass',lx,y,front-.135,ww-.035,hh-.045,.045,0x9baeb0);
+    for(let i=1;i<panes;i++)local('box','wall',lx-ww/2+i*ww/panes,y,front-.17,.06,hh,.035,cream);
+    local('box','wall',lx,y-hh/2-.045,front-.16,ww+.24,.085,.19,cream);
+   }
+   casement(-2.55,4.20,1.56,1.25,3);casement(-.77,4.20,.54,1.24,1);casement(1.86,4.20,1.80,1.29,2);
+   casement(-2.55,1.50,1.50,1.08,2);casement(1.86,1.50,1.65,1.13,2);
+   local('box','wall',-.48,1.10,front-.025,1.18,2.11,.14,0x978b7d);
+   local('box','metal',-.48,1.08,front-.15,.91,2.02,.12,0x36404a);
+   local('box','glass',-.48,1.66,front-.22,.45,.62,.035,0x88999b);
+   local('box','dark',-.48,2.34,front-.46,2.12,.15,.92,0x5d5852);
+   local('box','wood',-.48-.92,1.17,front-.81,.11,2.20,.11,0x736762);
+   local('box','metal',.0,3.96,front-.19,.23,.25,.06,0xe7bc74);
+   // The side elevation has small high horizontal windows and a low
+   // pale glazed extension, visible when driving past the junction.
+   for(const z0 of [-1.8,2.3]){
+    local('box','wall',-w/2-.03,4.28,z0,.10,.43,1.04,cream);
+    local('box','glass',-w/2-.091,4.28,z0,.035,.29,.88,0x89a3a6);
+   }
+   local('box','wall',-w/2-.32,1.12,1.05,.60,2.23,3.44,0xe5dfce);
+   local('box','glass',-w/2-.65,1.59,1.02,.05,.92,2.94,0x91a8aa);
+   for(let z0=-.1;z0<2.6;z0+=.68)local('box','wall',-w/2-.69,1.59,z0,.05,.94,.07,cream);
+   local('box','roof',-w/2-.35,2.25,1.05,.85,.15,3.64,0xa7a29b);
+   local('box','sash',w*.22,4.0,d/2+.04,1.38,1.15,.12,cream);
+   return;
+  }
+  if(h.hksAnnex){
+   const H=2.95;
+   local('box','pave',0,-.44,0,w+.2,.95,d+.2,0x95938a);
+   local('box','wall',0,H/2,0,w,H,d,0xe4e2d8);
+   local('hipped','roof',0,H,0,w+.45,1.65,d+.45,0xaf9381);
+   for(const lx of [-w*.24,w*.24]){
+    local('box','wall',lx,1.40,-d/2-.03,w*.43,2.29,.12,0xe6e4d9);
+    local('box','glass',lx,1.40,-d/2-.125,w*.39,2.13,.05,0x7e999a);
+    for(const a of [-.125,0,.125])local('box','wall',lx+a*w,1.40,-d/2-.17,.046,2.12,.042,0xe7e6df);
+    for(const y of [.70,1.43,2.11])local('box','wall',lx,y,-d/2-.17,w*.39,.056,.045,0xe7e6df);
+   }
+   return;
+  }
   const corners=[[-w/2,-d/2],[-w/2,d/2],[w/2,-d/2],[w/2,d/2]].map(([lx,lz])=>elevation(x+lx*c+lz*s,z-lx*s+lz*c));
   const foundationDepth=Math.max(.8,by-Math.min(...corners)+.5);
   local('box','pave',0,-foundationDepth/2+.02,0,w+.26,foundationDepth,d+.26,0x99938c);
   local('box',body,0,height/2-.08,0,w,height+.16,d,tint);
-  const roofHeight=1.3+h.roof*.7;
+  const roofHeight=h.closeStyle?2.20:1.3+h.roof*.7;
   local(h.roof>.48?'hipped':'roof','roof',0,height-.05,0,w+.55,roofHeight,d+.6,h.roof<.5?0xbca38f:0x9d8985);
   if(h.roof<=.48)local('gable',body,0,height-.035,0,w,roofHeight,d,tint);
   local('box','dark',0,height-.04,-d*.5-.22,w+.40,.09,.12,0xaaa7a0);
@@ -715,6 +895,11 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    local('box','sash',0,height+.69,-d*.31-.40,.84,.81,.055,0xffffff);
    local('roof','roof',0,height+1.17,-d*.31,1.45,.56,1.02,0x8b817c);
    local('box','brick',w*.30,height+1.45,-.1,.66,1.55,.65,0xb98977);
+  }
+  if(h.closeStyle){
+   local('box','wall',w*.22,1.18,front-.075,w*.34,2.24,.13,0xe0ddd3);
+   for(let y=.26;y<2.16;y+=.22)local('box','metal',w*.22,y,front-.146,w*.33,.024,.045,0xc6c3b9);
+   local('roof','roof',0,2.35,front-.40,w*.95,.45,1.05,0x99857a);
   }
   // Side window creates readable side elevations while cornering.
   for(const side of [-1,1])if(r()<.86){
@@ -847,14 +1032,98 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   for(const lz of [-2.8,0,2.8]){local('box','wall',-w/2-.035,4.72,lz,.08,1.53,1.20,0xf1ede2);local('box','glass',-w/2-.085,4.72,lz,.045,1.34,1.02);local('box','wall',-w/2-.12,4.72,lz,.03,.06,1.02,0xf1ede2);}
  }
 
+ let hksTimberBoundary=null;
+ // Bespoke local frontage: continuous worn service-lane asphalt and
+ // textured pale gravel, short front fences with a clear entrance, long
+ // boundary fence down the lane, and original low-poly greenery.
+ {
+  const drive={p:[],u:[],i:[]},gravel={p:[],u:[],i:[]};
+  function vertex(b,x,z){const k=b.p.length/3;b.p.push(x,elevation(x,z)-.028,z);b.u.push(x/3,z/3);return k;}
+  function surface(b,points,width){
+   let prev=null;
+   for(let k=1;k<points.length;k++){
+    const a=points[k-1],c=points[k],dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz),n=Math.ceil(l/1.1);
+    for(let j=0;j<=n;j++){
+     if(j===0&&prev)continue;
+     const t=j/n,x=a[0]+dx*t,z=a[1]+dz*t,nx=-dz/l,nz=dx/l,left=vertex(b,x+nx*width/2,z+nz*width/2),right=vertex(b,x-nx*width/2,z-nz*width/2);
+     if(prev)b.i.push(prev[0],prev[1],left,prev[1],right,left);prev=[left,right];
+    }
+   }
+  }
+  surface(drive,plan.hksDrive,4.65);
+  // Use the house-facing gravel forecourt with enough depth to park cars;
+  // the taper meets the public pavement without paving the adjacent road.
+  surface(gravel,[[255.1,20.0],[259.5,19.5],[264.9,19.5]],8.4);
+  for(const [b,name,m] of [[drive,'long service driveway',mat('worn courtyard asphalt',0xc3beb0,heathfieldAsphaltTexture(THREE))],[gravel,'gravel forecourt',mat('pale compacted gravel',0xffffff,gravelTexture(THREE))]]){
+   m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),m,0,0,0);o.name='Heathfield HKS neighbour '+name;
+  }
+  // Surface-scale slats follow the slope. Keep the two car entrances
+  // visually distinct: the long service road and the gravel forecourt.
+  const fence={p:[],u:[],i:[]},fenceMat=mat('weathered vertical garden fence',0x9b9485,heathfieldWoodTexture(THREE));fenceMat.side=THREE.DoubleSide;
+  function fenceRun(a,b,height){
+   const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=Math.ceil(L/1.65);let prev=-1;
+   for(let k=0;k<=n;k++){
+    const t=k/n,x=a[0]+dx*t,z=a[1]+dz*t,y=elevation(x,z)-.26,i=fence.p.length/3;fence.p.push(x,y,z,x,y+height,z);fence.u.push(L*t/1.65,0,L*t/1.65,1);
+    if(prev>=0)fence.i.push(prev,prev+1,i,prev+1,i+1,i);prev=i;
+    if(k%2===0||k===n)row('box','wood',x,y+height*.50,z,.12,height+.10,.12,0,0x999384);
+   }
+  }
+  fenceRun([233.0,22.2],[257.7,10.9],1.68);
+  fenceRun([257.7,10.9],[263.0,8.5],1.68);
+  fenceRun([263.0,8.5],[262.5,12.8],1.64);
+  fenceRun([262.5,12.8],[262.7,16.2],1.62);
+  fenceRun([262.9,24.1],[262.9,28.5],1.60);
+  fenceRun([262.9,28.5],[245,30.0],1.62);
+  hksTimberBoundary=fence;
+  for(let x=245.8;x<261;x+=2.25){
+   const z=30.4-(x-245.8)*.080;row('sphere','foliage',x,elevation(x,z)+.63,z,2.35,2.3,1.8,.4,0x68874c);
+  }
+
+  // Two existing game meshes parked on the property, not on the race lane.
+  if(parkedCarSlots.length>10)parkedCarSlots.splice(8,parkedCarSlots.length-10);
+  for(const [x,z,car,colour] of [[259.1,18.2,'fiesta','#deded6'],[258.3,22.3,'focus','#495152']]){
+   if(parkedCarSlots.length>=12)break;
+   if(samples.every(v=>Math.hypot(v.x-x,v.z-z)>v.w/2+2.4)&&plan.branches.every(b=>{const d=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length);return Math.hypot(x-b.x-d*b.tx,z-b.z-d*b.tz)>b.w/2+2.6;})&&parkedCarSlots.every(o=>Math.hypot(o.x-x,o.z-z)>3.5))parkedCarSlots.push({x,z,car,color:colour,yaw:-1.3});
+  }
+ }
+ // Long, terrain-following panels and brick garden walls on Mutton Hall
+ // Lane. Rendered in two batches, with only occasional posts and trim.
+ {
+  const parts={wood:{p:[],u:[],i:[],m:mat('Mutton Hall Lane weathered timber',0x9b9586,heathfieldWoodTexture(THREE))},brick:{p:[],u:[],i:[],m:mat('Mutton Hall Lane garden masonry',0xb29a87,brickTexture(THREE))}};
+  function panel(part,a,b,low,high){
+   const begin=part.p.length/3,l=Math.hypot(b.x-a.x,b.z-a.z);
+   for(const [p,d] of [[a,0],[b,l]]){const y=elevation(p.x,p.z)-.28;part.p.push(p.x,y+low,p.z,p.x,y+high,p.z);part.u.push(d/2,0,d/2,(high-low)/1.5);}
+   part.i.push(begin,begin+1,begin+2,begin+1,begin+3,begin+2);
+  }
+  for(const f of plan.laneFences){
+   const {a,b,m,height,brick,slat}=f;
+   if(brick){panel(parts.brick,a,b,0,height);const yaw=Math.atan2(-(b.z-a.z),b.x-a.x);row('box','roof',m.x,elevation(m.x,m.z)-.28+height,m.z,Math.hypot(b.x-a.x,b.z-a.z)+.06,.11,.27,yaw,0xbda38f);}
+   else{panel(parts.brick,a,b,0,.19);panel(parts.wood,a,b,.19,height);if(slat){const yaw=Math.atan2(-(b.z-a.z),b.x-a.x);for(let h=height-.23;h<height+.10;h+=.135)row('box','wood',m.x,elevation(m.x,m.z)-.28+h,m.z,Math.hypot(b.x-a.x,b.z-a.z),.085,.10,yaw,0xa9a396);}}
+   if(Math.floor(f.t*plan.length/3.4)%3===0)row('box',brick?'brick':'wood',a.x,elevation(a.x,a.z)-.28+height*.5,a.z,.14,height+.14,.14,0,0x8d887c);
+  }
+  if(hksTimberBoundary){const b=parts.wood,k=b.p.length/3;b.p.push(...hksTimberBoundary.p);b.u.push(...hksTimberBoundary.u);b.i.push(...hksTimberBoundary.i.map(i=>i+k));}
+  for(const [name,b] of Object.entries(parts))if(b.i.length){b.m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),b.m,0,0,0);o.name='Heathfield Mutton Hall Lane '+name+' boundaries';}
+ }
+ for(const t of plan.laneTrees){
+  const y=elevation(t.x,t.z)-.30,s=t.size,c=0x66884a,h=5.0+s*1.8;
+  row('trunk','bark',t.x,y+h*.43,t.z,.52*s,h*.86,.50*s,0,0x827159);
+  // Layered irregular mature canopies, using existing low-cost leaf meshes.
+  row('leaf','foliage',t.x,y+h,t.z,s*3.2,s*2.25,s*3.0,.5,c);
+  row('sphere','foliage',t.x-1.15*s,y+h-.55,t.z+.65*s,s*2.5,s*1.9,s*2.8,1.05,0x799c57);
+  row('sphere','foliage',t.x+1.15*s,y+h-.38,t.z-.55*s,s*2.45,s*2.05,s*2.65,2.8,0x52753d);
+ }
+ for(const b of plan.laneBins){
+  const y=elevation(b.x,b.z)-.25;
+  row('box','metal',b.x,y+.52,b.z,.48,1.02,.56,b.yaw,0x435e39);row('box','metal',b.x,y+1.04,b.z,.53,.085,.60,b.yaw,0x293d2a);
+ }
  for(const tree of plan.trees){
   const base=elevation(tree.x,tree.z)-.38,s=tree.size,tint=tree.shade<.34?0x648650:tree.shade>.67?0x9ab469:0x486c3d,ht=tree.inside?4.1+s*3.0:3.8+s*2.0;
   row('trunk','bark',tree.x,base+ht*.43,tree.z,s*.64,ht*.85,s*.65,tree.yaw,0x82765f);
   const crown=tree.inside?'softleaf':'leaf';
   row(crown,'foliage',tree.x,base+ht*.92,tree.z,2.45*s,2.25*s,2.25*s,tree.yaw,tint);
   row(crown,'foliage',tree.x+.8*s,base+ht*.8,tree.z-.3*s,1.62*s,1.7*s,1.56*s,tree.yaw+.4,tint);
-  row(crown,'foliage',tree.x-.8*s,base+ht*.77,tree.z+.6*s,1.7*s,1.61*s,1.58*s,tree.yaw-.5,tint);
-  if(tree.inside||tree.shade<.36)row(crown,'foliage',tree.x+.30*s,base+ht*1.15,tree.z+.20*s,1.35*s,1.55*s,1.40*s,tree.yaw+.8,0x91b46a);
+  if(tree.inside)row(crown,'foliage',tree.x-.8*s,base+ht*.77,tree.z+.6*s,1.7*s,1.61*s,1.58*s,tree.yaw-.5,tint);
+  if(tree.inside)row(crown,'foliage',tree.x+.30*s,base+ht*1.15,tree.z+.20*s,1.35*s,1.55*s,1.40*s,tree.yaw+.8,0x91b46a);
  }
  for(const h of plan.hedges){
   const base=elevation(h.x,h.z)-.4,tint=h.shade<.5?0x759a53:0x6b8f4c;
@@ -947,6 +1216,10 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    local('box','metal',0,1.66,-.03,.36,.53,.075,0xe0ded4);
    // Printed timetable ruled lines.
    for(let i=0;i<6;i++)local('box','dark',0,1.49+i*.063,-.071,.29,.015,.008,0x7b8278);
+  }else if(f.kind==='stonegatePier'){
+   local('trunk','wall',0,.94,0,.28,1.88,.28,0xe7e5df);
+  }else if(f.kind==='closeHedge'){
+   local('sphere','foliage',0,.88,0,1.95,2.05,1.85,0x6d8e46);
   }else if(f.kind==='streetName'){
    for(const side of [-1,1])local('trunk','metal',side*.48,.43,0,.08,.85,.08,0x343d3a);
    local('box',f.label,0,.82,0,1.15,.36,.06);
@@ -1128,7 +1401,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    const policy=heathfieldRoadMarkingPolicy(arm.name);
    // Never paint through any connecting side-road mouth or the preserved
    // Firwood crossing zigzags; minor streets have no full-length centreline.
-   const otherMouths=HEATHFIELD_SCENIC_SIDE_ROADS.filter(a=>a.name!==arm.name&&['Downsview','Beeches Close'].includes(a.name)).map(a=>a.points[0]);
+   const otherMouths=HEATHFIELD_SCENIC_SIDE_ROADS.filter(a=>a.name!==arm.name&&['Downsview','Beeches Close','Stonegate Way','Windmill Close','Ridgeway Close'].includes(a.name)).map(a=>a.points[0]);
    const clearCentre=(from,to)=>portion(from,to).every(q=>otherMouths.every(b=>Math.hypot(q[0]-b[0],q[1]-b[1])>7));
    if(policy.centre){const stop=policy.signal?15:13;for(let d=stop;d<len-1;){
     const hazard=d<39||otherMouths.some(b=>Math.hypot(at(d)[0]-b[0],at(d)[1]-b[1])<28);
@@ -1153,6 +1426,11 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
     let run=[];for(const q of dense.slice(6)){if(safeWalk(q,side))run.push(q);else{if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);run=[];}}if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);
    }
 
+  }
+  // Windmill Close's compact turning head shares the existing
+  // scenic asphalt batch; no separate draw or alternate race path.
+  {const b=strips.road,cx=144.2,cz=-110.8,k=b.p.length/3;b.p.push(cx,elevation(cx,cz)-.133,cz);b.u.push(cx/14,cz/14);
+   for(let i=0;i<=24;i++){const a=i/24*TAU,x=cx+Math.cos(a)*7.0,z=cz+Math.sin(a)*3.6;b.p.push(x,elevation(x,z)-.133,z);b.u.push(x/14,z/14);if(i)b.i.push(k,k+i,k+i+1);}
   }
   for(const [kind,s] of Object.entries(strips)){if(s.i.length){if(kind==='markings'||kind==='yellow')s.m.side=THREE.DoubleSide;const m=mesh(lineGeometry(THREE,s.p,s.u,s.i),s.m,0,0,0);m.name=kind==='markings'?'Heathfield side street junction and centre markings':'Heathfield scenery road extension';if(kind==='road')m.userData.heathfieldRoadSurface=true;else if(kind==='markings'||kind==='yellow')m.userData.heathfieldRoadPaint=true;}}
  }
