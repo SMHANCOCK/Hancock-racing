@@ -72,3 +72,18 @@ test('football and circuit use the exact same driver-eye bonnet projection at di
   assert.equal(g.scale.x,scale);
  }
 });
+
+test('ball-focus yaw keeps bonnet exactly in its standard camera coordinates, preserving world transform',()=>{
+ const model=createVehicleVisual(THREE,'fiesta','#bb2020',{}),g=new THREE.Group();g.add(model);g.position.set(12,2,8);g.rotation.set(.12,.8,-.12,'YXZ');
+ const pos=g.position.clone(),rot=g.quaternion.clone(),view=createCockpitBonnetView(THREE,{domElement:{width:844,height:390}}),camera=new THREE.PerspectiveCamera(76,844/390,.1,100);
+ const {bounds,pose}=view.get(g,'fiesta');let reference;
+ for(const yaw of [0,.1,.4,-.4,-.1,0]){
+  view.attachCamera(g,'fiesta',null,camera,yaw);camera.updateMatrixWorld(true);
+  view.draw(g,'fiesta',null,()=>{
+   const p=g.localToWorld(new THREE.Vector3(bounds.min.x*.75,pose.hoodY,bounds.max.z-.12)).project(camera);
+   if(!reference)reference=p.clone();
+   assert.ok(p.distanceTo(reference)<1e-8);
+  },camera,yaw);
+  assert.ok(g.position.distanceTo(pos)<1e-9);assert.ok(g.quaternion.angleTo(rot)<1e-7);
+ }
+});

@@ -47,7 +47,7 @@ export function measureCockpitCar(THREE,group,id,excluded=null){
  return {bounds,pose,materials,previousPlanes:new Array(materials.length)};
 }
 export function createCockpitBonnetView(THREE,renderer){
- const cache=new WeakMap(),plane=new THREE.Plane(),rightWindow=new THREE.Plane(),rayA=new THREE.Vector3(),rayB=new THREE.Vector3(),viewMiddle=new THREE.Vector3(),normal=new THREE.Vector3(),cutPoint=new THREE.Vector3(),localEye=new THREE.Vector3(),localLook=new THREE.Vector3(),savedPosition=new THREE.Vector3(),savedScale=new THREE.Vector3(),lateral=new THREE.Vector3(),planes=[plane],windowPlanes=[plane,rightWindow];
+ const cache=new WeakMap(),plane=new THREE.Plane(),rightWindow=new THREE.Plane(),rayA=new THREE.Vector3(),rayB=new THREE.Vector3(),viewMiddle=new THREE.Vector3(),normal=new THREE.Vector3(),cutPoint=new THREE.Vector3(),localEye=new THREE.Vector3(),localLook=new THREE.Vector3(),savedPosition=new THREE.Vector3(),savedScale=new THREE.Vector3(),lateral=new THREE.Vector3(),savedQuaternion=new THREE.Quaternion(),headTurn=new THREE.Quaternion(),planes=[plane],windowPlanes=[plane,rightWindow];
  // Enable plane clipping once; all other materials still have zero planes.
  renderer.localClippingEnabled=true;
  function get(group,id,excluded){
@@ -62,14 +62,15 @@ export function createCockpitBonnetView(THREE,renderer){
   look.copy(localLook.set(p.eyeX,p.lookY,p.lookZ).applyMatrix4(group.matrixWorld));
   return true;
  }
- function attachCamera(group,id,excluded,view){
+ function attachCamera(group,id,excluded,view,yawOffset=0){
   if(!camera(group,id,excluded,view.position,localLook))return false;
   // The view and bonnet share the same body transform, including pitch and roll.
   view.up.set(0,1,0).transformDirection(group.matrixWorld);
+  if(yawOffset)localLook.sub(view.position).applyAxisAngle(view.up,yawOffset).add(view.position);
   view.lookAt(localLook);
   return true;
  }
- function draw(group,id,excluded,render,camera=null){
+ function draw(group,id,excluded,render,camera=null,yawOffset=0){
   const data=get(group,id,excluded);if(!data){render();return}
   group.updateWorldMatrix(true,false);
   // The photo windshield is much wider than the mobile chase projection.
@@ -77,9 +78,18 @@ export function createCockpitBonnetView(THREE,renderer){
   // Its scale, pose and surfaces are restored before any physics/network tick.
   const canvas=renderer.domElement,aspect=canvas?.height?canvas.width/canvas.height:2.16;
   const widen=clamp(1.23*aspect/2.16,1.00,1.58);
-  savedPosition.copy(group.position);savedScale.copy(group.scale);
+  savedPosition.copy(group.position);savedScale.copy(group.scale);savedQuaternion.copy(group.quaternion);
   lateral.set(data.pose.eyeX*savedScale.x*.52,0,0).applyQuaternion(group.quaternion);
-  group.position.add(lateral);group.scale.x*=widen;group.updateWorldMatrix(true,true);
+  group.position.add(lateral);group.scale.x*=widen;
+  // Ball-look cockpit uses the same framing as circuit. Move only the visible
+  // render-time bonnet with the optical yaw around the driver eye, so the
+  // dashboard/wheel stay solid and the physical car heading is untouched.
+  if(camera&&yawOffset){
+   headTurn.setFromAxisAngle(camera.up,yawOffset);
+   group.position.sub(camera.position).applyQuaternion(headTurn).add(camera.position);
+   group.quaternion.premultiply(headTurn);
+  }
+  group.updateWorldMatrix(true,true);
   normal.set(0,0,1).transformDirection(group.matrixWorld);
   cutPoint.set(0,0,data.pose.cutZ).applyMatrix4(group.matrixWorld);
   plane.setFromNormalAndCoplanarPoint(normal,cutPoint);
@@ -96,7 +106,7 @@ export function createCockpitBonnetView(THREE,renderer){
   try{for(const m of data.materials)m.clippingPlanes=camera?windowPlanes:planes;render()}
   finally{
    for(let i=0;i<data.materials.length;i++)data.materials[i].clippingPlanes=old[i];
-   group.position.copy(savedPosition);group.scale.copy(savedScale);group.updateWorldMatrix(true,true);
+   group.position.copy(savedPosition);group.scale.copy(savedScale);group.quaternion.copy(savedQuaternion);group.updateWorldMatrix(true,true);
   }
  }
  return {camera,attachCamera,draw,get};
