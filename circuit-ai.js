@@ -16,6 +16,7 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  const t=wrap(finite(bot.t,0)),offset=finite(bot.offset,0),speed=clamp(finite(bot.speed,0),0,70);
  const len=Math.max(30,finite(geometry.length(t),1000)),dynamic=typeof geometry.width==='function',halfAt=q=>dynamic?Math.max(.25,Math.min(geometry.centerLimit?.(q)??30,finite(geometry.width(q),28)*.5-1.25)):clamp(finite(geometry.width,28)*.5-2.2,2,30),half=halfAt(t);
  const single=geometry.singleFile?.(t)||geometry.singleFile?.(wrap(t+27/len));
+ const two=geometry.twoLane?.(t)||geometry.twoLane?.(wrap(t+21/len));
  const state=bot.aiState&&now>=bot.aiState.lastTime?{...bot.aiState}:{
   nextPlan:0,targetLane:offset,targetSpeed:58,lateral:0,commitUntil:0,defendUntil:0,defendCooldown:0,defendUsed:false,passSide:sign(offset||1),lastTime:now
  };
@@ -107,6 +108,40 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
    if(r.gap<safeGap+10){
     desiredSpeed=Math.min(desiredSpeed,Math.max(5,r.speed+clamp((r.gap-safeGap)*2.8,-18,16)));
    }
+  }
+  if(two&&!single){
+   // Reserve one of two reachable lateral lines before the wooded pinch.
+   // The old single-file centring made overtakes impossible even when the
+   // road was wider. Retain a conservative speed cap; brake for a leader
+   // only if they are on the selected passing line.
+   const narrowHalf=Math.min(half,halfAt(wrap(t+21/len)),1.52);
+   const lanes=[-narrowHalf,narrowHalf];
+   let best=Infinity,chosen=clamp(offset,-narrowHalf,narrowHalf);
+   for(const lane of lanes){
+    let cost=Math.abs(lane-offset)*1.15+Math.abs(lane-state.targetLane)*.40;
+    for(const r of obstacles){
+     if(r.gap< -8||r.gap>35)continue;
+     const separation=Math.abs(r.offset-lane);
+     if(separation<2.45){
+      const proximity=Math.min(Math.abs(r.gap),Math.abs(r.gap+(r.speed-speed)*.75));
+      if(proximity<7)cost+=55*(1-separation/2.5);
+      else if(r.gap>0&&r.speed<29)cost+=16*(1-r.gap/39)*(1-separation/2.5);
+     }
+     // Don't sweep into an already overlapping rival while switching sides.
+     if(Math.abs(r.gap)<5.5&&Math.abs(r.offset-offset)>1.15&&r.offset>Math.min(lane,offset)-1.0&&r.offset<Math.max(lane,offset)+1.0)cost+=35;
+    }
+    if(cost<best){best=cost;chosen=lane;}
+   }
+   desired=chosen;
+   desiredSpeed=Math.min(curveCap,28+(skill-1)*4);
+   for(const r of obstacles){
+    if(r.gap<=0||r.gap>35)continue;
+    const sameFuture=Math.abs(r.offset-desired)<2.45,sameNow=Math.abs(r.offset-offset)<2.2;
+    if(!sameFuture&&(!sameNow||r.gap>10))continue;
+    const safe=5.5+Math.max(0,speed-r.speed)*.38;
+    if(r.gap<safe+10)desiredSpeed=Math.min(desiredSpeed,Math.max(0,r.speed+(r.gap-safe)*2.7));
+   }
+   state.commitUntil=0;state.defendUntil=0;
   }
   if(single){
    // Queue early rather than choosing an impossible passing line at the pinch.

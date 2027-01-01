@@ -73,6 +73,9 @@ export const HEATHFIELD_SCENIC_SIDE_ROADS=Object.freeze([
  branch('Firwood mouth connector',8.6,[[-479,125.4],[-484.6,111.6],[-490.2,97.8]])
 ]);
 export const HEATHFIELD_WIDTH=17;
+// Two normal racing lines through the wooded lane; still much narrower
+// than the 10.5m residential road, with no new route or lap length.
+export const HEATHFIELD_WOOD_WIDTH=5.9;
 export function heathfieldAlleyWeight(t){
  t=norm(t);const a=HEATHFIELD_ALLEY;
  if(t<a.approach||t>a.clear)return 0;
@@ -90,19 +93,19 @@ export function heathfieldFirwoodWeight(t){
 export function heathfieldWidth(t){
  t=norm(t);const mainOut=smooth(clamp((t-firstJ+9/total)/(25/total),0,1)),mainIn=smooth(clamp((t-secondJ+7/total)/(25/total),0,1));
  const base=lerp(HEATHFIELD_WIDTH,10.5,mainOut*(1-mainIn));
- return lerp(base-1.75*heathfieldFirwoodWeight(t),3.65,heathfieldAlleyWeight(t));
+ return lerp(base-1.75*heathfieldFirwoodWeight(t),HEATHFIELD_WOOD_WIDTH,heathfieldAlleyWeight(t));
 }
 // A small, tapered verge allowance at the broad public junctions and
-// estate bends. No extra width along the wooded single-file corridor.
+// estate bends. No extra width along the narrow two-car wooded corridor.
 export function heathfieldCornerRunoff(t){
  t=norm(t);if(heathfieldAlleyWeight(t)>.001)return 0;
  const distance=a=>Math.abs(norm(t-a+.5)-.5)*total;
  return Math.max(...[firstJ,tAt('estate-junction'),secondJ].map(a=>1.35*smooth(clamp(1-distance(a)/20,0,1))));
 }
 export function heathfieldCenterLimit(t,halfVehicle=1.23){
- return Math.max(.24,Math.min(heathfieldWidth(t)*.5-halfVehicle+heathfieldCornerRunoff(t),lerp(100,.37,heathfieldAlleyWeight(t))));
+ return Math.max(.24,heathfieldWidth(t)*.5-halfVehicle+heathfieldCornerRunoff(t));
 }
-export function heathfieldSingleFile(t){return heathfieldAlleyWeight(t)>.65}
+export function heathfieldTwoLane(t){return heathfieldAlleyWeight(t)>.65}
 export const HEATHFIELD_SECTORS=Object.freeze([.14,.28,.41,.54,.68,.81,.93]);
 export const HEATHFIELD_GUIDE_TURNS=Object.freeze([
  {name:'Firwood Rise',t:firstJ,direction:-1},

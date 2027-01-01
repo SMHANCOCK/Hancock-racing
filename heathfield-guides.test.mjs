@@ -34,7 +34,7 @@ test('all gold arrow vertices follow real road height inside the locally narrowe
    assert.ok(y>heathfieldElevation(x,p)-.105,z.name+' clears asphalt');
   }
  }
- assert.ok(minWidth<4,'wooded alley arrows actually tested at narrow width');
+ assert.ok(minWidth<6.1,'wooded alley arrows actually tested at widened narrow width');
  assert.ok(Math.max(...gradeRange)-Math.min(...gradeRange)>10,'positions follow uphill/downhill grades');
 });
 test('gold-arrow triangle centres remain above the tessellated sloping road ribbon',()=>{
