@@ -1,4 +1,4 @@
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=22';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=23';
 import {createCupHud} from './cup-hud.js?v=16';
 import {createCupEventIntro} from './cup-event-intro.js?v=15';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
@@ -10,7 +10,7 @@ import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose,multiplayerCadence} from './online-motion.js?v=5';
 export function installLAN(game){
  const $=id=>document.getElementById(id);
- const state={localCup:null,session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,resultsViewed:false,resultsOpenedAt:0,cupEventSeen:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
+ const state={coneAck:0,conePending:new Map(),localCup:null,session:null,room:null,round:0,clockOffset:0,clockBestRtt:Infinity,latency:0,lastPollAt:0,connected:false,active:false,finished:false,resultsViewed:false,resultsOpenedAt:0,cupEventSeen:false,pending:false,timer:0,failures:0,epoch:0,editing:false,switching:false,finalPose:null,readyIntent:null,mode:null,view:null};
  const cupIntro=createCupEventIntro(),cupHud=createCupHud(()=>$('hud'));
  const remote=new Map(),cupResultsView=createCupResultsView(),cupEventsViewer=createCupEventsViewer();
  const tracks={sunset:{name:'SUNSET RACEWAY',art:'hancock-track-art/sunset-circuit.jpg'},london:{name:'METRO GRAND PRIX',art:'hancock-track-art/metro-grand-prix.jpg'},cliff:{name:'CLIFFHANGER',art:'hancock-track-art/cliffhanger.jpg'},topgear:{name:'TOP GEAR TEST TRACK',art:'hancock-track-art/topgear-test-track.jpg'},motorway:{name:'MOTORWAY MAYHEM',art:'hancock-track-art/motorway-sunset.webp'},football:{name:'CAR FOOTBALL',art:'hancock-track-art/car-football.webp'}};
@@ -179,7 +179,7 @@ export function installLAN(game){
   const epoch=++state.epoch;state.pending=true;const submit=$('onlineJoinSubmit')||$('lanCreate');if(submit)submit.disabled=true;
   say(action==='host'?'Creating match…':'Connecting to the host…');
   try{
-   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,circuitFinishView:1,topgearCircuit:1,rosterVersion:13,footballHandoff:shared?1:0,footballTeamColourVersion:3,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
+   const token=accountToken();const r=await request(action,{...data,...(token?{accountToken:token}:{}),motorwayProtocol:2,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:2,motorwayCatchupVersion:1,circuitContactVersion:1,circuitFinishView:1,topgearCircuit:1,dunsfoldConeVersion:1,rosterVersion:13,footballHandoff:shared?1:0,footballTeamColourVersion:3,tournamentProtocol:shared?1:0});if(epoch!==state.epoch)return;
    // A late join to the same private room code may land directly in the
    // football team lobby. Keep the already-open shell connection intact.
    if(r.integrated===true&&r.footballProtocol===1){
@@ -413,20 +413,20 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','120');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','121');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend('LOADING '+trackName(r.track));say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps,code:r.code,you:r.you});return}
    if(r.phase==='race'&&r.track==='motorway'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING MOTORWAY MAYHEM');
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19176');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19177');target.searchParams.set('online','1');location.assign(target.href);return;
    }
-   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
+   if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
    else if(r.phase==='lobby')updateLobby(r);
    cupHud.update(r,state.active&&!state.finished);
    if(r.phase==='race'){
-    game.raceLapTimes?.(r);syncRemote(r);
+    game.raceLapTimes?.(r);syncRemote(r);consumeConeEvents(r);
     if(r.circuitContacts&&!state.finished&&state.active){
      state.circuitContactAck=consumeCircuitContacts(r.circuitContactEvents,{round:state.round,you:r.you,ack:state.circuitContactAck||0,serverNow:Date.now()+state.clockOffset,onEffect:(effect,hit)=>game.applyCircuitContact?.(effect,hit)});
     }
@@ -449,9 +449,28 @@ export function installLAN(game){
   }
   return pose
  }
+ // Only Dunsfold supporting rooms send cone data. A tiny ordered event
+ // log is acknowledged on the next normal pose poll, never a new stream.
+ function reportConeHit(event){
+  if(!state.room?.coneSync||!state.active||state.finished)return;
+  state.conePending.set(event[0],{event:[...event,Math.max(0,Math.round(Date.now()+state.clockOffset-state.room.startAt))],attempts:0})
+ }
+ function coneWire(){
+  if(!state.room?.coneSync||!state.active)return {};
+  const hits=[];for(const [id,pending] of state.conePending){if(pending.attempts>=3){state.conePending.delete(id);continue}if(hits.length>=8)break;hits.push(pending.event);pending.attempts++}
+  return {...(state.coneAck?{coneAck:state.coneAck}:{}),...(hits.length?{coneHits:hits}:{})}
+ }
+ function consumeConeEvents(r){
+  if(!r.coneSync||!Array.isArray(r.coneEvents)||!Number.isInteger(r.coneFrom)||r.coneFrom>state.coneAck)return;
+  for(let i=state.coneAck-r.coneFrom;i<r.coneEvents.length;i++){
+   const event=r.coneEvents[i];state.conePending.delete(event[0]);
+   game.applyConeHit?.(event,Math.max(0,(Date.now()+state.clockOffset-event[3])/1000));
+   state.coneAck++;
+  }
+ }
  const raceStream=createRaceStream({
   pacing:()=>multiplayerCadence('circuit',state.room?.players.filter(p=>!p.disconnected).length||2,state.latency),
-  send:()=>request('poll',{round:state.round,compactCup:1,compactRace:1,state:{...launchRacePose(),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}},true),
+  send:()=>request('poll',{round:state.round,compactCup:1,compactRace:1,...coneWire(),state:{...launchRacePose(),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}},true),
   onSnapshot:r=>{state.failures=0;consume(r);if(!state.active||state.finished||state.switching)schedule()},
   onError:e=>{if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
  });
@@ -462,7 +481,7 @@ export function installLAN(game){
    if(!state.connected||state.switching)return;const epoch=state.epoch;
    if(state.pending){schedule();return}
    state.pending=true;state.lastPollAt=performance.now();
-   try{const r=await request('poll',{round:state.round,resultsViewed:state.resultsViewed&&(!state.room?.tournament||circuitCupStage(state.room)==='cup'),state:state.active?{...(state.finalPose||launchRacePose()),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}:null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
+   try{const r=await request('poll',{round:state.round,...coneWire(),resultsViewed:state.resultsViewed&&(!state.room?.tournament||circuitCupStage(state.room)==='cup'),state:state.active?{...(state.finalPose||launchRacePose()),circuitContactAck:state.circuitContactAck||0,circuitElapsed:Math.max(0,Date.now()+state.clockOffset-(state.room?.startAt||Date.now()))}:null});if(epoch!==state.epoch)return;state.failures=0;consume(r)}
    catch(e){if(epoch!==state.epoch)return;if(++state.failures>=3){transport.close();endLocal('Connection lost: '+e.message);return}say('Reconnecting…')}
    finally{if(epoch===state.epoch){state.pending=false;schedule()}}
  }
@@ -542,7 +561,7 @@ export function installLAN(game){
    if(expected.fromMotorway||expected.fromFootball)state.mode='online';
    for(let attempt=0;attempt<3;attempt++){
     try{
-     room=await request('poll');
+     room=await request('poll',{coneReplay:1});
      if((expected.code&&room.code!==expected.code)||(expected.you&&room.you!==expected.you))throw Error('The original room is no longer available.');
      error=null;break;
     }catch(e){room=null;error=e;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,400))}
@@ -563,7 +582,7 @@ export function installLAN(game){
   else showOnlineJoin();
   if($('lanName'))$('lanName').value=data.name||profile().name;if($('onlineRoomCode'))$('onlineRoomCode').value=data.code||'';return enter(pending.action,data);
  }
- return {open,path,resume,finish,leave,openOfflineCup,showOfflineCupResults,get active(){return state.active},get finishConfirmed(){return state.room?.players.find(p=>p.id===state.room.you)?.finish!=null},get connected(){return state.connected},get latency(){return state.latency},get playerCount(){return state.room?.players.filter(p=>!p.disconnected).length||0},get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},motionDiagnostics(){
+ return {open,path,resume,finish,leave,openOfflineCup,showOfflineCupResults,get active(){return state.active},get finishConfirmed(){return state.room?.players.find(p=>p.id===state.room.you)?.finish!=null},get connected(){return state.connected},get latency(){return state.latency},get playerCount(){return state.room?.players.filter(p=>!p.disconnected).length||0},get coneSync(){return !!(state.active&&state.room?.coneSync)},reportConeHit,get circuitContacts(){return !!(state.active&&state.room?.circuitContacts&&!state.finished)},motionDiagnostics(){
  const now=Date.now()+state.clockOffset;let arrivalGap=0,sourceGap=0;
  for(const v of remote.values()){const m=v.onlineMotion;if(!m||v.finisher)continue;arrivalGap=Math.max(arrivalGap,m.worstArrivalGap,m.lastArrival===null?0:now-m.lastArrival);sourceGap=Math.max(sourceGap,m.worstSourceGap);m.worstArrivalGap=m.worstSourceGap=0}
  return {arrivalGap,sourceGap}

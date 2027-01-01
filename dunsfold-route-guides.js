@@ -49,6 +49,35 @@ export function guideVisibility(zones,table,t,speed=0,active=true){
  const fade=clamp((look+30-best)/18,0,1);
  return {zone:nearest,fade,remaining:best,position:m};
 }
+// The corner callout is deliberately closer than the long-range neon
+// guidance. Read the same arc-distance table so names cannot jump onto the
+// other leg of the figure-eight, and keep the name through the exit.
+export function cornerNameAtProgress(zones,table,t,speed=0,active=true){
+ if(!active)return null;
+ const m=table.distance(t),L=table.length,lead=clamp(28+Math.max(0,speed)*.35,28,54);
+ let nearest=null,best=Infinity;
+ for(const z of zones){
+  let meters=forward(m,z.distance,L);
+  if(meters>L/2)meters-=L;
+  const distance=Math.abs(meters);
+  if(meters>=-30&&meters<=lead&&distance<best){nearest=z.name;best=distance}
+ }
+ return nearest;
+}
+export function createDunsfoldCornerHud(guides,container){
+ const label=document.createElement('div');label.id='dunsfoldCornerName';label.hidden=true;
+ label.setAttribute('role','status');label.setAttribute('aria-live','off');
+ container.append(label);
+ let current=null;
+ function update(t,speed,active){
+  const next=cornerNameAtProgress(guides.zones,guides.table,t,speed,active);
+  // No per-frame DOM updates, animation, or layout measurement.
+  if(next===current)return;current=next;
+  if(next)label.textContent=next;
+  label.hidden=!next;
+ }
+ return {update};
+}
 function arrowTexture(T,dir){
  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
  g.clearRect(0,0,256,256);g.translate(128,128);g.scale(dir,1);

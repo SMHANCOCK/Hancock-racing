@@ -30,3 +30,31 @@ test('cone flies, tumbles, slows driver modestly once and rests as nonblocking d
  field.reset();assert.equal(c.hit,false);assert.equal(c.x,x);assert.equal(c.z,z);assert.equal(c.y,0);
  assert.ok(field.strike(x-c.nx*2,z-c.nz*2,x+c.nx*2,z+c.nz*2,20)>0);
 });
+
+test('canonical events give delayed observers identical debris without a local speed penalty',async()=>{
+ const {dunsfoldConeReferenceFrame}=await import('./topgear-track.js');
+ const a=createDunsfoldConeField(T,new T.Scene(),dunsfoldConeReferenceFrame);
+ const b=createDunsfoldConeField(T,new T.Scene(),dunsfoldConeReferenceFrame);
+ const c=a.cones[0],x=c.x,z=c.z,events=[];
+ const loss=a.strike(x-c.nx*2,z-c.nz*2,x+c.nx*2,z+c.nz*2,42,e=>events.push(e));
+ assert.ok(loss>.06);assert.equal(events.length,1);
+ a.tick(.3);assert.equal(b.applyHit(events[0],.3),true);
+ for(const key of ['x','z','y','angle','vx','vy','vz','age'])assert.ok(Math.abs(a.cones[0][key]-b.cones[0][key])<1e-9,key);
+ assert.equal(b.applyHit(events[0],.5),false);
+ a.tick(.4);for(let i=0;i<48;i++)b.tick(1/120);
+ for(const key of ['x','z','y','angle','vx','vy','vz','age'])assert.ok(Math.abs(a.cones[0][key]-b.cones[0][key])<1e-8,key);
+ assert.equal(b.strike(x-2,z,x+2,z,55),0);
+ const late=createDunsfoldConeField(T,new T.Scene(),dunsfoldConeReferenceFrame);late.applyHit(events[0],20);a.tick(1.2);
+ assert.equal(late.cones[0].age,1.7);assert.equal(a.cones[0].age,1.7);
+ assert.equal(late.cones[0].x,a.cones[0].x);assert.equal(late.cones[0].z,a.cones[0].z);
+ b.reset();assert.equal(b.cones[0].hit,false)
+});
+test('relay reference and actual browser spline generate the same cone indices',async()=>{
+ const {dunsfoldConeReferenceFrame}=await import('./topgear-track.js');
+ const n=DUNSFOLD_POINTS.length;
+ function spline(t){const f=((t%1+1)%1)*n,i=Math.floor(f),u=f-i,a=DUNSFOLD_POINTS[(i-1+n)%n],b=DUNSFOLD_POINTS[i],c=DUNSFOLD_POINTS[(i+1)%n],d=DUNSFOLD_POINTS[(i+2)%n];const q=[0,1].map(k=>.5*(2*b[k]+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u*u+(-a[k]+3*b[k]-3*c[k]+d[k])*u*u*u));return new T.Vector3(q[0],0,q[1])}
+ function actual(t){const p=spline(t),tan=spline(t+.0002).sub(spline(t-.0002)).normalize();return {p,tan,normal:new T.Vector3(-tan.z,0,tan.x)}}
+ const a=planDunsfoldCones(actual),b=planDunsfoldCones(dunsfoldConeReferenceFrame);
+ assert.equal(a.length,b.length);
+ a.forEach((p,i)=>{assert.equal(p.t,b[i].t);assert.ok(Math.hypot(p.x-b[i].x,p.z-b[i].z)<1e-9)});
+});

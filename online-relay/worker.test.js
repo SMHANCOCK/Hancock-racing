@@ -142,3 +142,32 @@ test('two circuit relay sockets receive identical car-to-car contact and do not 
   assert.equal(after.circuitContactEvents.length,1);
  }finally{h.cleanup()}
 });
+
+test('four Dunsfold sockets see the same validated cone event only until each acknowledges it, with race reset',async()=>{
+ const {DUNSFOLD_RELAY_CONES}=await import('./dunsfold-room-cones.js');
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make()),features={track:'topgear',laps:1,topgearCircuit:1,dunsfoldConeVersion:1,circuitContactVersion:1,circuitFinishView:1,rosterVersion:13};
+  const host=await clients[0].request('host',racer('Cone A',features));
+  for(let i=1;i<4;i++)await clients[i].request('join',racer('Cone '+i,{...features,code:host.code}));
+  for(const client of clients)await client.request('ready',{ready:true,track:'topgear',laps:1});
+  const start=await clients[0].request('start');assert.equal(start.coneSync,true);assert.equal(start.coneEvents,undefined);
+  const room=h.rooms.get(host.code).room;let now=start.startAt+1000;room.clock=()=>now;
+  const cone=DUNSFOLD_RELAY_CONES[0],pose={x:cone.x,y:0,z:cone.z,yaw:0,roll:0,progress:cone.t,vx:40,vz:0};
+  const event=[0,17,42,1000];const poll=(i,extra={})=>clients[i].request('poll',{round:start.round,state:pose,compactRace:1,...extra});
+  const bad=await poll(0,{coneHits:[[-1,0,30,1000],[0,999,30,1000],[0,0,56,1000],[0,0,30,999999],[0,0,30,-1],[0,0,30,1000]] ,state:{...pose,x:cone.x+100}});
+  assert.equal(bad.coneEvents,undefined);assert.equal((await poll(0,{round:start.round-1,coneHits:[event]})).coneEvents,undefined);
+  const first=await poll(0,{coneHits:[event]});assert.equal(first.coneFrom,0);assert.deepEqual(first.coneEvents,[[0,17,42,now]]);
+  for(let i=1;i<4;i++){const observed=await poll(i,{coneHits:i===1?[[0,127,55,1000]]:[]});assert.deepEqual(observed.coneEvents,first.coneEvents)}
+  now+=90;
+  for(let i=0;i<4;i++){const ack=await poll(i,{coneAck:1});assert.equal(ack.coneEvents,undefined);assert.equal(ack.coneFrom,undefined)}
+  assert.equal(room.dunsfoldCones.events.length,1);
+  const restored=await poll(3,{coneReplay:1});assert.deepEqual(restored.coneEvents,first.coneEvents);assert.equal((await poll(3)).coneEvents,undefined);
+  // Delayed/out-of-order acknowledgments cannot replay event or erase it.
+  assert.equal((await poll(0,{coneAck:0})).coneEvents,undefined);
+  for(let i=0;i<4;i++)await poll(i,{state:{...pose,progress:1,finished:true},coneAck:1});
+  for(const client of clients)await client.request('continue');
+  for(const client of clients)await client.request('ready',{ready:true,track:'topgear',laps:1});
+  const next=await clients[0].request('start');assert.equal(next.round,start.round+1);assert.equal(next.coneEvents,undefined);assert.equal(room.dunsfoldCones.events.length,0);
+  now=next.startAt+1000;const newHit=await clients[2].request('poll',{round:next.round,state:pose,coneHits:[event]});assert.deepEqual(newHit.coneEvents,[[0,17,42,now]])
+ }finally{h.cleanup()}
+});

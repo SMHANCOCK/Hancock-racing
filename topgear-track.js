@@ -203,6 +203,16 @@ export function planDunsfoldCones(frame,width=TOP_GEAR_WIDTH){
  }
  return cones;
 }
+// Relay and client share the same Catmull-Rom reference and cone ordering.
+export function dunsfoldConeReferenceFrame(t){
+ const n=DUNSFOLD_POINTS.length;
+ function sample(t){const f=((t%1+1)%1)*n,i=Math.floor(f),u=f-i,a=DUNSFOLD_POINTS[(i-1+n)%n],b=DUNSFOLD_POINTS[i],c=DUNSFOLD_POINTS[(i+1)%n],d=DUNSFOLD_POINTS[(i+2)%n];
+  const v=[0,1].map(k=>.5*(2*b[k]+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u*u+(-a[k]+3*b[k]-3*c[k]+d[k])*u*u*u));return {x:v[0],z:v[1]}}
+ const p=sample(t),a=sample(t-.0002),b=sample(t+.0002),l=Math.hypot(b.x-a.x,b.z-a.z)||1,tan={x:(b.x-a.x)/l,z:(b.z-a.z)/l};
+ return {p,tan,normal:{x:-tan.z,z:tan.x}}
+}
+export const DUNSFOLD_CONE_ANGLE_STEPS=256;
+export const DUNSFOLD_CONE_STEP=1/60;
 // Sweep the car centre against the cone's visible base plus the car's
 // modest contact radius. A single long substep cannot tunnel through it.
 export function sweptDunsfoldCone(x0,z0,x1,z1,cone,radius=1.5){
@@ -213,7 +223,7 @@ export function sweptDunsfoldCone(x0,z0,x1,z1,cone,radius=1.5){
 // Lightweight local visual/physics field: two draws for all cones and their
 // bases. Knocked cones are cosmetic debris, never additional road blockers.
 export function createDunsfoldConeField(THREE,scene,frame,width=TOP_GEAR_WIDTH){
- const positions=planDunsfoldCones(frame,width),cones=positions.map(c=>({...c,hit:false,age:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0}));
+ const positions=planDunsfoldCones(frame,width),cones=positions.map(c=>({...c,hit:false,age:0,accumulator:0,impactAngle:-1,impactPace:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0}));
  const body=new THREE.InstancedMesh(new THREE.ConeGeometry(.55,1.35,7),new THREE.MeshStandardMaterial({color:0xdb7435,roughness:1,flatShading:true}),cones.length);
  const base=new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,.16,1.2),new THREE.MeshStandardMaterial({color:0x25282a,roughness:1}),cones.length);
  body.name='Dunsfold moving cone bodies';base.name='Dunsfold moving cone bases';
@@ -225,35 +235,53 @@ export function createDunsfoldConeField(THREE,scene,frame,width=TOP_GEAR_WIDTH){
  }
  function upload(){body.instanceMatrix.needsUpdate=true;base.instanceMatrix.needsUpdate=true}
  function reset(){
-  moving.clear();for(let i=0;i<cones.length;i++){Object.assign(cones[i],positions[i],{hit:false,age:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0});draw(i)}upload()
+  moving.clear();for(let i=0;i<cones.length;i++){Object.assign(cones[i],positions[i],{hit:false,age:0,accumulator:0,impactAngle:-1,impactPace:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0});draw(i)}upload()
  }
- function strike(x0,z0,x1,z1,speed){
+ function step(c,dt){
+  c.age+=dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.y+=c.vy*dt;c.vy-=17*dt;c.angle+=c.spin*dt;
+  const drag=Math.exp(-dt*(c.y>.12?1.5:5));c.vx*=drag;c.vz*=drag;
+  if(c.y<.12&&c.vy<0){c.y=.12;if(c.vy<-.75)c.vy=-c.vy*.25;else{c.vy=0;c.spin*=Math.exp(-dt*7)}}
+  if(c.age>=1.7-1e-8){c.age=1.7;c.y=.18;c.angle=Math.PI/2;c.vx=c.vy=c.vz=c.spin=0}
+ }
+ function launch(i,angle,pace,age=0,canonical=false){
+  if(!Number.isInteger(i)||!cones[i]||!Number.isInteger(angle)||angle<0||angle>=DUNSFOLD_CONE_ANGLE_STEPS||!Number.isInteger(pace)||pace<1||pace>55)return false;
+  const c=cones[i],strength=pace/55,a=angle*2*Math.PI/DUNSFOLD_CONE_ANGLE_STEPS;
+  if(c.hit&&(!canonical||c.impactAngle===angle&&c.impactPace===pace))return false;
+  Object.assign(c,positions[i],{hit:true,age:0,accumulator:0,impactAngle:angle,impactPace:pace,y:0,angle:0});
+  const forward=3+5*strength,side=3.7+3.8*strength;
+  c.vx=Math.cos(a)*forward+c.nx*side;c.vz=Math.sin(a)*forward+c.nz*side;c.vy=2.8+3.4*strength;
+  const l=Math.hypot(c.vx,c.vz)||1;c.axisX=c.vz/l;c.axisZ=-c.vx/l;c.spin=5+5*strength;moving.add(i);
+  if(age>0){const count=Math.min(102,Math.floor(age/DUNSFOLD_CONE_STEP+1e-8));for(let j=0;j<count;j++)step(c,DUNSFOLD_CONE_STEP);if(c.age>=1.7)moving.delete(i);draw(i);upload()}
+  return true
+ }
+ function strike(x0,z0,x1,z1,speed,onHit){
   const dx=x1-x0,dz=z1-z0,d=Math.hypot(dx,dz),pace=Math.abs(speed);
   if(!Number.isFinite(pace)||pace<1||d<.001||d>18)return 0;
+  const angle=(Math.round(Math.atan2(dz,dx)/(2*Math.PI)*DUNSFOLD_CONE_ANGLE_STEPS)+DUNSFOLD_CONE_ANGLE_STEPS)%DUNSFOLD_CONE_ANGLE_STEPS,qPace=Math.min(55,Math.max(1,Math.round(pace)));
   let loss=0;
   for(let i=0;i<cones.length;i++){
    const c=cones[i];if(c.hit||!sweptDunsfoldCone(x0,z0,x1,z1,c))continue;
-   const strength=Math.min(1,pace/55),forward=3+5*strength,side=3.7+3.8*strength;
-   c.hit=true;c.age=0;c.vx=dx/d*forward+c.nx*side;c.vz=dz/d*forward+c.nz*side;c.vy=2.8+3.4*strength;
-   const l=Math.hypot(c.vx,c.vz)||1;c.axisX=c.vz/l;c.axisZ=-c.vx/l;c.spin=5+5*strength;moving.add(i);
+   launch(i,angle,qPace);onHit?.([i,angle,qPace]);
    // No rigid barrier separation, heading change or drift/boost wipe.
-   loss=Math.max(loss,.06+.07*strength);
+   loss=Math.max(loss,.06+.07*Math.min(1,pace/55));
   }
   return loss;
  }
+ function applyHit(event,age){if(!Array.isArray(event))return false;return launch(event[0],event[1],event[2],Math.max(0,Math.min(1.7,Number(age)||0)),true)}
  function tick(dt){
   if(!moving.size)return;
+  let changed=false;
   for(const i of moving){
-   const c=cones[i];c.age+=dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.y+=c.vy*dt;c.vy-=17*dt;c.angle+=c.spin*dt;
-   const drag=Math.exp(-dt*(c.y>.12?1.5:5));c.vx*=drag;c.vz*=drag;
-   if(c.y<.12&&c.vy<0){c.y=.12;if(c.vy<-.75)c.vy=-c.vy*.25;else{c.vy=0;c.spin*=Math.exp(-dt*7)}}
-   if(c.age>=1.7){c.y=.18;c.angle=Math.PI/2;c.vx=c.vy=c.vz=c.spin=0;moving.delete(i)}
-   draw(i);
+   const c=cones[i];c.accumulator+=dt;
+   const count=Math.min(102,Math.floor(c.accumulator/DUNSFOLD_CONE_STEP+1e-8));c.accumulator-=count*DUNSFOLD_CONE_STEP;
+   if(!count)continue;
+   for(let j=0;j<count&&c.age<1.7;j++)step(c,DUNSFOLD_CONE_STEP);
+   if(c.age>=1.7)moving.delete(i);draw(i);changed=true;
   }
-  upload();
+  if(changed)upload();
  }
  reset();
- return {reset,strike,tick,cones};
+ return {reset,strike,applyHit,tick,cones};
 }
 export function addDunsfoldScenery(THREE,scene,mesh,frame,width=TOP_GEAR_WIDTH){
  const M=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness,flatShading:true});
