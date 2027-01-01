@@ -18,8 +18,8 @@ test('all gameplay clients share badge; end-of-race and lobby hide it',()=>{
  assert.match(f('garage-client.js'),/cupHud.update\(r,state.active&&!state.finished\)/);
  assert.match(f('garage-client.js'),/cupIntro.hide\(\);cupHud.hide\(\);state.finished=true/);
  assert.match(f('car-football.js'),/cupHud.update\(s,screen==='match'\)/);
- assert.match(f('car-football.js'),/if\(next!=='match'\)\{cupIntro.hide\(\);cupHud.hide\(\)/);
+ assert.match(f('car-football.js'),/if\(next!=='match'\)\{(?:footballCockpit.update\(false,0,0\);)?cupIntro.hide\(\);cupHud.hide\(\)/);
  assert.match(f('motorway-mayhem.html'),/cupHud.update\(r,\['run','countdown','spectate'\].includes\(state\)\)/);
- assert.match(f('motorway-mayhem.html'),/if\(name\)\{cupIntro.hide\(\);cupHud.hide\(\)/);
+ assert.match(f('motorway-mayhem.html'),/if\(name\)\{(?:motorwayCockpit\?\.suspend\(\);)?cupIntro.hide\(\);cupHud.hide\(\)/);
  assert.match(f('cup-hud.js'),/pointer-events:none/);
 });

@@ -1,3 +1,4 @@
+import {roadSurfacePixels} from './circuit-road-texture.js?v=1';
 // Heathfield street scenery: an original, game-scaled interpretation of the
 // public road character. No photographs, addresses, house numbers, identifying
 // private buildings or third-party map tiles are embedded in this track.
@@ -158,21 +159,9 @@ function tile(THREE,name,size,draw){
 // Worn grey British asphalt, small aggregate and old tar repairs. Root sets
 // UVs in world units, so the original tile repeats naturally over inclines.
 export function heathfieldAsphaltTexture(THREE){return tile(THREE,'asphalt',512,(c,n)=>{
- const r=rng(416),coarse=pattern(n,5,r),fine=pattern(n,74,r),mid=pattern(n,24,r),im=c.createImageData(n,n);
- for(let i=0;i<n*n;i++){const v=123+(coarse[i]-.5)*21+(mid[i]-.5)*10+(fine[i]-.5)*20+(r()-.5)*30,k=i*4;
-  im.data[k]=v+2;im.data[k+1]=v+1;im.data[k+2]=v-1;im.data[k+3]=255}
- c.putImageData(im,0,0);
- for(let i=0;i<10;i++){
-  const x=r()*n,y=r()*n,w=12+r()*75,h=25+r()*55;for(const dx of [-n,0,n])for(const dy of [-n,0,n]){
-   c.fillStyle='rgba(69,70,67,.11)';c.fillRect(x+dx,y+dy,w,h);
-  }
- }
- for(let i=0;i<11;i++){let x=r()*n,y=r()*n;const pts=[[x,y]];
-  for(let j=0;j<4;j++){x+=6+r()*16;y+=(r()-.5)*17;pts.push([x,y]);}
-  for(const dx of [-n,0,n])for(const dy of [-n,0,n]){
-   c.beginPath();c.moveTo(pts[0][0]+dx,pts[0][1]+dy);for(const p of pts.slice(1))c.lineTo(p[0]+dx,p[1]+dy);c.lineWidth=.7+r()*.6;c.strokeStyle='rgba(31,32,31,.19)';c.stroke();
-  }
- }
+ // Shared grade-specific aggregate, tar repairs and worn seams, retaining
+ // world UVs for side streets, junctions, driveways and the twitten mud.
+ const im=c.createImageData(n,n);im.data.set(roadSurfacePixels('heathfield',n));c.putImageData(im,0,0);
 });}
 export function heathfieldPavementTexture(THREE){return tile(THREE,'pavement',256,(c,n)=>{
  const r=rng(829),im=c.createImageData(n,n),m=pattern(n,11,r);
@@ -2210,5 +2199,11 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  const closures=addHeathfieldClosures(THREE,scene,samples,elevation);
  projectHeathfieldPaint(scene.children);
  const objects=scene.children.slice(childrenBefore),staticTriangles=objects.reduce((n,o)=>{const g=o.geometry;if(!g)return n;return n+(g.index?.count||g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);},0);
- return {tick,westHomes:plan.westHomes.length,westLength:plan.westLength,closures:closures.length,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
+ // Ground-darkening stamps are supplied separately so the race can submit
+ // a single baked visual batch without duplicating the scenery or collision plan.
+ const contactRows=[...plan.houses,...plan.westHomes,...plan.eastHomes].map(h=>[h.x,h.z,h.width+3,h.depth+3,h.yaw||0]);
+ for(const t of [...plan.trees,...plan.hillTrees,...plan.westTrees,...plan.eastTrees,...plan.laneTrees,...plan.woodlandApproachTrees]){
+  if(Number.isFinite(t.size)&&Number.isFinite(t.x)&&Number.isFinite(t.z))contactRows.push([t.x,t.z,t.size*2.6,t.size*2.5,0]);
+ }
+ return {contactRows,tick,westHomes:plan.westHomes.length,westLength:plan.westLength,closures:closures.length,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
 }

@@ -1,0 +1,25 @@
+/* Photo cockpit layers are a single composited overlay. The portrait layout
+   crops around the driver's side at the photo's native 1440:666 ratio. */
+#motorwayCockpit{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#motorwayCockpit img{position:absolute;pointer-events:none;user-select:none;max-width:none;object-fit:contain}
+#motorwayCockpit .motorway-cabin{height:100%;width:auto;min-width:100%;left:54.8%;top:50%;transform:translate(-54.8%,-50%);object-fit:cover}
+#motorwayCockpit .motorway-wheel{width:clamp(160px,63vh,460px);height:auto;left:54.8%;top:85%;transform:translate(-50%,-50%);transform-origin:50% 50%;will-change:transform}
+@media(orientation:portrait){
+ #motorwayCockpit .motorway-cabin{min-width:0;width:auto;height:82%;bottom:0;top:auto;left:57%;transform:translateX(-54.8%);clip-path:inset(35% 0 0 0)}
+ #motorwayCockpit .motorway-wheel{width:clamp(180px,88vw,405px);left:57%;top:83%}
+}
+/* The camera is a separate compact icon below the header/standings/warning,
+   so no scoreboard width is taken away on narrow phones. */
+html[data-hrc-page="motorway"] body #hud #motorwayCameraToggle{
+ display:grid;place-items:center;align-self:flex-end;flex:0 0 auto;
+ width:44px;height:44px;min-width:44px;min-height:44px;
+ padding:0!important;margin:5px calc(var(--hm-safe-r,env(safe-area-inset-right,0px)) + 9px) 0 0;
+ background:#192129e8!important;color:#fff8e9!important;
+ border:1px solid #bdb7aa!important;border-radius:8px!important;touch-action:manipulation;
+}
+html[data-hrc-page="motorway"] body #hud #motorwayCameraToggle[hidden]{display:none!important}
+html[data-hrc-page="motorway"] body #hud #motorwayCameraToggle svg{width:24px;height:24px}
+html[data-hrc-page="motorway"] body #hud #motorwayCameraToggle[aria-pressed="true"]{color:#a8f0ff!important;border-color:#7de6fa!important;background:#14323ee8!important}
+body.motorway-cockpit-active #toast{left:10px;top:auto;bottom:23%;transform:none;padding:5px 8px;border-radius:6px;background:#192129de;border-left:3px solid #ffd22b;font-size:clamp(12px,2.2vh,17px);text-shadow:none}
+body.motorway-cockpit-active #remoteTags{z-index:0}
+@media(orientation:landscape){body.motorway-cockpit-active #toast{bottom:22%;left:3%}}

@@ -2,12 +2,12 @@
 #circuitCockpit[hidden]{display:none!important}
 #circuitCockpit .cockpit-shell{width:100%;height:100%;position:absolute;inset:0;object-fit:fill;pointer-events:none;user-select:none}
 #circuitCockpit .cockpit-wheel{position:absolute;width:clamp(190px,63vh,460px);height:auto;left:54.8%;top:85%;transform:translate(-50%,-50%);transform-origin:50% 50%;will-change:transform;pointer-events:none;user-select:none}
-#circuitCameraToggle{display:none;position:fixed;left:50%;top:max(5px,env(safe-area-inset-top));transform:translateX(-50%);z-index:31;border:1.5px solid #b9cad4;border-radius:9px;background:linear-gradient(#25313cdd,#111820ed);color:#f7f4ea;box-shadow:0 2px 8px #0009;min-width:52px;min-height:33px;padding:5px 9px;font:800 10px system-ui,sans-serif;letter-spacing:.035em;align-items:center;justify-content:center;gap:5px;touch-action:manipulation}
-#circuitCameraToggle svg{width:17px;height:14px;display:block}
+#circuitCameraToggle{display:none;position:fixed;left:50%;top:max(5px,env(safe-area-inset-top));transform:translateX(-50%);z-index:31;border:1.5px solid #b9cad4;border-radius:9px;background:linear-gradient(#25313cdd,#111820ed);color:#f7f4ea;box-shadow:0 2px 8px #0009;width:42px;min-width:42px;min-height:36px;padding:5px 9px;font:800 10px system-ui,sans-serif;letter-spacing:.035em;align-items:center;justify-content:center;gap:5px;touch-action:manipulation}
+#circuitCameraToggle svg{width:23px;height:18px;display:block}
 body.race-driving #circuitCameraToggle{display:flex}
 #circuitCameraToggle[aria-pressed="true"]{color:#c2f1ff;border-color:#75d7f3;background:#183b47e8}
 #circuitCameraToggle:focus-visible{outline:3px solid #d9edf3;outline-offset:2px}
-@media(max-height:350px){#circuitCameraToggle{min-height:29px;top:4px;padding:4px 7px}#circuitCameraToggle svg{width:14px;height:12px}}
+@media(max-height:350px){#circuitCameraToggle{min-height:29px;top:4px;padding:4px 7px}#circuitCameraToggle svg{width:21px;height:17px}}
 
 body.hrc-cockpit-active #boostArea{left:50%!important;width:min(38vw,590px)!important}
 

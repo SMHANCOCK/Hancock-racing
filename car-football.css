@@ -562,3 +562,27 @@ html[data-hrc-page="football"] #hud .matchInfo #connection{
 /* Wide genuine marque marks retain their proportions on the dark preview panel. */
 #vehiclePicker #garageBrandLogo:is([data-brand=mclaren],[data-brand=aston]){width:clamp(48px,18vh,106px);height:clamp(24px,8vh,54px);padding:0;object-fit:contain}
 #vehiclePicker #garageBrandLogo[data-brand=bugatti]{width:clamp(38px,13vh,90px);height:clamp(22px,8vh,52px);padding:0;object-fit:contain}
+
+/* Compact icon-only camera cycles ball/chase/driver view; the button
+   stays in its existing safe area and its title exposes the current mode. */
+html[data-hrc-page="football"] #hud #camera{
+ width:clamp(42px,9vh,60px);min-width:42px;padding:5px;
+}
+#camera svg{display:block;width:clamp(20px,5vh,28px);height:auto;stroke-linecap:round}
+#camera[data-view=cockpit]{color:#c2f1ff;border-color:#75d7f3;background:#183b47e8;box-shadow:0 3px 8px #001423a0}
+#camera:focus-visible{outline:3px solid #d9edf3;outline-offset:2px}
+/* The same photographic right-hand-drive cockpit uses the existing
+   transparent windshield and single steering wheel layer. */
+html[data-hrc-page="football"] #hud{z-index:0}
+body.hrc-cockpit-active #announcement{
+ top:auto;left:clamp(8px,4vw,50px);bottom:max(clamp(65px,22vh,140px),calc(env(safe-area-inset-bottom) + 59px));
+ transform:none;min-width:0;width:max-content;max-width:32vw;gap:2px;align-items:flex-start;
+ background:#161a22eb;border-left:3px solid #ffdc52;border-radius:5px;padding:5px 10px;
+}
+body.hrc-cockpit-active #announcement #announceMain{
+ font-size:clamp(12px,4vh,24px);line-height:1.12;text-shadow:1px 1px 2px #000;overflow-wrap:anywhere;
+}
+body.hrc-cockpit-active #announcement #announceSub{
+ font-size:clamp(9px,2.4vh,13px);padding:0;background:none;border:0;box-shadow:none;
+}
+@media (orientation:portrait) and (pointer:coarse){body.football-playing #circuitCockpit{visibility:hidden}}

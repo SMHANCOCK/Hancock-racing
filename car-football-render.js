@@ -1,10 +1,11 @@
 import {vehicleWorldScale,ROAD_WORLD_SCALE,roadCollisionDims} from './vehicle-scale.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
-import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=42';
+import {createVehicleVisual,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {FIELD,TEAM_COLOURS,teamColour} from './online-relay/football-engine.js?v=25';
 import {FOOTBALL_WHITE,FOOTBALL_INK,validTeamPaint,footballNumber} from './football-team-livery.js?v=3';
-import {FootballCameraHeading,FrameQuality} from './football-view.js?v=3';
+import {FootballCameraHeading,FrameQuality} from './football-view.js?v=4';
+import {createCockpitBonnetView} from './circuit-bonnet.js?v=2';
 import {createFootballHitCloud} from './football-hit-instanced.js?v=1';
 import {snowHitParticles,createSnowHitTexture} from './football-snow-hit.js?v=1';
 const {halfWidth:W,halfLength:L,goalHalf:G,goalDepth:D,ballRadius:R}=FIELD;
@@ -115,7 +116,7 @@ export function createArena(container){
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0xa5cee7);renderer.domElement.setAttribute('aria-label','3D car football pitch');container.append(renderer.domElement)}
  catch(e){return createCanvasArena(container)}
  const scene=new THREE.Scene();scene.background=new THREE.Color(0xa7cbe0);scene.fog=new THREE.Fog(0xafcddd,82,220);
- const camera=new THREE.PerspectiveCamera(53,1,.1,280);
+ const camera=new THREE.PerspectiveCamera(53,1,.1,280),cockpitBonnet=createCockpitBonnetView(THREE,renderer);
  const sun=new THREE.DirectionalLight(0xffefd4,2.1);sun.position.set(-48,65,-22);scene.add(sun,new THREE.HemisphereLight(0xe5f5ff,0x6d91ad,2.3));
  const snow=material(0xe3edf5),fieldMat=new THREE.MeshStandardMaterial({map:snowTexture(),color:0xffffff,roughness:.98});plane(scene,snow,0,0,450,450,-.11);plane(scene,fieldMat,0,0,2*W+3,2*L+2*D+.8,0);
  const lines=new THREE.MeshBasicMaterial({color:0x789eb5,transparent:true,opacity:.83});
@@ -271,6 +272,7 @@ export function createArena(container){
   const ratio=quality.update(frameDt,!!state&&state.phase==='play'&&!document.hidden);if(ratio!==null||cap!==null)renderer.setPixelRatio(ratio??cap);
   syncGoalColours(state?.teamColours);
   if(!state){
+   if(camera.fov!==53){camera.fov=53;camera.updateProjectionMatrix()}camera.up.set(0,1,0);initialized=false;previousMode='';
    for(const v of cars.values())v.nameTag.visible=false;
    updateNets(null);boostFX.count=snowFX.count=0;drawBallHits(null,mode);
    const a=now*.000065;camera.position.set(54*Math.sin(a+.7),30,54*Math.cos(a+.7));camera.lookAt(0,0,0);
@@ -294,9 +296,22 @@ export function createArena(container){
    }
    if(changed){tracks.count=trackCount;tracks.instanceMatrix.needsUpdate=true}
   }
-  const me=state.cars.find(c=>c.id===you)||state.cars[0];
+  const local=state.cars.find(c=>c.id===you),me=local||state.cars[0];
+  const own=mode==='cockpit'&&local?cars.get(local.id):null;
+  // One normal world draw, using the real car's forward body. Driver-eye
+  // and rendered bonnet share exactly the same transform on each frame.
+  if(own){
+   if(camera.fov!==76){camera.fov=76;camera.updateProjectionMatrix()}
+   if(cockpitBonnet.attachCamera(own.group,local.car,null,camera)){
+    own.marker.visible=false;previousMode='cockpit';initialized=false;
+    drawBallHits(state,mode);cockpitBonnet.draw(own.group,local.car,null,()=>renderer.render(scene,camera),camera);
+    return true;
+   }
+  }
+  if(mode==='cockpit')mode='chase';
+  if(camera.fov!==53){camera.fov=53;camera.updateProjectionMatrix()}camera.up.set(0,1,0);
   if(me){
-   const reset=!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay');
+   const reset=!initialized||previousId!==you||(previousMode==='replay')!==(mode==='replay')||previousMode==='cockpit';
    const yaw=mode==='replay'?me.yaw:heading.update(mode,me,state.ball,dt,reset);
    const narrow=camera.aspect<1.05,d=narrow?10.9:9.5;
    if(mode==='replay'){

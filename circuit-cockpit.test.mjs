@@ -47,3 +47,8 @@ test('cockpit race notices use a compact left dashboard location and do not alte
  assert.match(rule,/font-size:clamp\(11px,3.5vh,21px\)/);assert.match(rule,/max-width:min\(32vw,300px\)/);
  assert.match(rule,/white-space:normal/);
 });
+
+test('camera control is icon-only and exposes accessible view names',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');const button=html.match(/<button id="circuitCameraToggle"[^>]*>(.*?)<\/button>/s);
+ assert.ok(button);assert.match(button[0],/aria-label=/);assert.match(button[1],/<svg/);assert.doesNotMatch(button[1],/<span>/);assert.match(html,/Cockpit camera. Switch to chase view/);
+});

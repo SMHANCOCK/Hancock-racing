@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en" data-hrc-page="football"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
-<link rel="stylesheet" href="car-football.css?v=18">
+<link rel="stylesheet" href="car-football.css?v=19">
+<link rel="stylesheet" href="circuit-cockpit.css?v=4">
 <link rel="stylesheet" href="world-cup.css?v=4">
 <link rel="stylesheet" href="heritage-football-menus.css?v=3">
 <link rel="stylesheet" href="world-cup-flow.css?v=3">
@@ -19,7 +20,7 @@
  <header class="matchHud">
   <button id="exit" class="small dark" aria-label="Exit match">‹ EXIT</button>
   <div class="scoreboard"><div class="score red"><span>RED</span><strong id="redScore">0</strong></div><div class="clock"><strong id="time">3:00</strong><span id="period">MATCH TIME</span></div><div class="score blue"><strong id="blueScore">0</strong><span>BLUE</span></div></div>
-  <button id="camera" class="small dark" aria-label="Ball Cam active. Switch to Free View" aria-pressed="true">▣ BALL CAM ↔</button>
+  <button id="camera" class="small dark" aria-label="Ball Cam active. Switch to Free View" title="Ball Cam · Switch to Free View" aria-pressed="false" data-view="ball"><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 4h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="10" r="3.5"/></svg></button>
  </header>
  <aside class="matchInfo" aria-label="Your car and radar">
   <div id="youCard" hidden><canvas id="youCar" width="240" height="128" aria-hidden="true"></canvas><div class="youCardDetails"><strong id="youNumber">#1</strong><span id="youLabel"></span></div></div>
@@ -123,5 +124,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=141"></script>
+<script type="module" src="car-football.js?v=142"></script>
 </body></html>

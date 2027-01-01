@@ -24,8 +24,8 @@ test('all game modes gate only visual draw; simulation, input and online clocks 
  assert.match(circuit,/for\(let i=0;i<plan.steps&&running&&!player.finished;i\+\+\)update\(plan.step\)/);
  assert.match(football,/renderDue=matchVisual\?footballRenderLimiter.allow\(now\)/);
  assert.match(football,/sendTrialInput\(now,input\)/);
- assert.match(football,/&&renderDue&&screen!==\x27offlineModes\x27&&!?\(screen===\x27lobby\x27&&room\?\.worldCup\)\)\{lastArenaDraw=now;arena.draw/);
+ assert.match(football,/&&renderDue&&screen!==\x27offlineModes\x27&&!?\(screen===\x27lobby\x27&&room\?\.worldCup\)\)\{lastArenaDraw=now;\s*(?:const effective=footballRenderCamera\([^;]+;\s*const cockpitRendered=)?arena.draw/);
  assert.match(motorway,/renderDue=roadVisual&&roadRenderLimiter.allow\(now\)/);
  assert.match(motorway,/for\(let i=0;i<plan.steps&&state==='run';i\+\+\)update\(plan.step/);
- assert.match(motorway,/if\(renderDue\)\{if\(online\|\|botRace\)updateWake\(\);renderer.render/);
+ assert.match(motorway,/if\(renderDue\)\{if\(online\|\|botRace\)updateWake\(\);(?:if\(motorwayCockpit\)motorwayCockpit.draw\(\(\)=>renderer.render\(scene,camera\)\);else )?renderer.render/);
 });

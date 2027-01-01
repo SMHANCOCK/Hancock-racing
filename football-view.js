@@ -4,8 +4,15 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const DEFAULT_CAMERA='ball';
-export function nextCamera(mode){return mode==='ball'?'chase':'ball'}
-export function cameraLabel(mode){return mode==='ball'?'BALL CAM':'FREE VIEW'}
+export function nextCamera(mode,supportsCockpit=true){return mode==='ball'?'chase':mode==='chase'&&supportsCockpit?'cockpit':'ball'}
+export function cameraLabel(mode){return mode==='ball'?'BALL CAM':mode==='cockpit'?'COCKPIT':'FREE VIEW'}
+// Goal presentation, replays, pauses, results and the overhead fallback must
+// retain their existing views instead of showing dashboard artwork.
+export function footballRenderCamera(mode,{matching,paused,exitOpen,rotationBlocked,replay,phase,hasLocal,supportsCockpit=true}){
+ if(replay)return 'replay';
+ if(mode==='cockpit'&&(!matching||paused||exitOpen||rotationBlocked||!hasLocal||!supportsCockpit||!['countdown','play'].includes(phase)))return 'chase';
+ return mode;
+}
 export class FootballCameraHeading{
  constructor(){this.clear()}
  clear(){this.yaw=null;this.ballYaw=null;this.tracking=false}
