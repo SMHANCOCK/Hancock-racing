@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js?v=8';
-const bots=createMotorwayBots();assert.ok(bots.every(b=>b.pace>52.6),'every rival can outrun unboosted full throttle on clear road');
+const bots=createMotorwayBots();assert.ok(bots.every(b=>b.pace>52.6),'every rival can outrun initial unboosted full throttle on clear road');
 assert.ok(bots[1].pace>bots[0].pace&&bots[0].pace>bots[2].pace,'distinct rival pace');
 let distance=0,passes=0,survivors=0,leaderSum=0,peak=0;
 for(let seed=1;seed<=10;seed++){
@@ -9,5 +9,5 @@ for(let seed=1;seed<=10;seed++){
 }
 assert.ok(distance/30>950,'competitive mean distance through shared traffic');
 assert.ok(passes>260&&survivors>=17,'aggressive but not disposable opponents');
-assert.ok(leaderSum/10>1180&&peak>67&&peak<=81,'fast leaders and bounded draft speed');
+assert.ok(leaderSum/10>1180&&peak>67&&peak<=200*1609.344/3600,'fast leaders and bounded draft speed');
 console.log('PASS faster competitive AI through ten 25s seeded races',{meanDistance:Math.round(distance/30),passes,survivors,meanLeader:Math.round(leaderSum/10),peak:Math.round(peak)});

@@ -134,3 +134,23 @@
 @media (orientation:portrait) {
  #overlay #result:has(#motorwayTournamentStandings:not([hidden])) .resultLogoBar{display:none}
 }
+
+/* A mileage is wider than an overtake count. Reserve a dedicated result
+   column and use a compact tabular distance rather than letting it overflow. */
+#overlay #onlineScores.motorwayCarResults[data-points="miles"] .carResultPoints{
+ min-width:0; font-size:clamp(15px,4.1vw,25px);font-variant-numeric:tabular-nums;
+}
+#overlay #onlineScores.motorwayCarResults[data-points="miles"] .carResultStatus{min-width:0}
+@media(orientation:portrait){
+ #overlay #onlineScores.motorwayCarResults[data-points="miles"] .carResultRow{
+  grid-template-columns:clamp(24px,8vw,37px) clamp(55px,19vw,95px) minmax(0,1fr) clamp(64px,22vw,105px);
+ }
+ #overlay #onlineScores.motorwayCarResults[data-points="miles"] .carResultHead{
+  grid-template-columns:clamp(24px,8vw,37px) minmax(0,1fr) clamp(64px,22vw,105px);
+ }
+}
+@media(orientation:landscape){
+ #overlay #onlineScores.motorwayCarResults[data-points="miles"] .onlineRow{
+  grid-template-columns:clamp(30px,5vw,60px) minmax(0,1.15fr) minmax(60px,1fr) minmax(85px,.85fr) minmax(48px,.65fr);
+ }
+}

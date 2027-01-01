@@ -1,4 +1,4 @@
-import {isMotorwayTrack,raceMiles,raceTarget} from '../motorway-distance-race.js';
+import {isMotorwayTrack,raceMiles,raceTarget,MOTORWAY_MAX_SPEED} from '../motorway-distance-race.js';
 import {freeVehicleSkinAllowed,isFreeVehicleSkin} from '../vehicle-exclusive-livery.js';
 // Shared game room logic mirrored from Hancock Racing v19.027 (garage-transport.js).
 import {MotorwayRoomContacts} from './motorway-room-contact.js';
@@ -130,7 +130,7 @@ export class Room {
      const elapsed=Math.max(p.state?.elapsed??0,Math.round(s.elapsed)),bonus=this.motorwayBonus();
      const old=p.state,passedCars=Math.max(old?.passedCars??old?.score??0,s.score);
      const pose={};
-     for(const [k,lo,hi] of [['distance',0,600000],['offset',-300,300],['speed',0,85],['steer',-12,12]]){
+     for(const [k,lo,hi] of [['distance',0,600000],['offset',-300,300],['speed',0,MOTORWAY_MAX_SPEED],['steer',-12,12]]){
       if(!Number.isFinite(s[k])||s[k]<lo||s[k]>hi)throw Error('Invalid motorway position.');
       pose[k]=s[k];
      }
@@ -153,7 +153,7 @@ export class Room {
       const prior=old?.distance??0,priorElapsed=old?.elapsed??0,dt=Math.max(0,elapsed-priorElapsed);
       // Ignore regenerative/out-of-order state and impossible distance jumps.
       // State poses remain client-simulated, but a finish flag alone cannot win.
-      p.state.distance=Math.max(prior,Math.min(pose.distance,prior+85*dt/1000+0.25,85*elapsed/1000+1,raceTarget(this.laps)));
+      p.state.distance=Math.max(prior,Math.min(pose.distance,prior+MOTORWAY_MAX_SPEED*dt/1000+0.25,MOTORWAY_MAX_SPEED*elapsed/1000+1,raceTarget(this.laps)));
       if(p.state.distance>=raceTarget(this.laps)){
        const fraction=Math.max(0,Math.min(1,(raceTarget(this.laps)-prior)/Math.max(.001,pose.distance-prior)));
        p.finish=Math.round(priorElapsed+dt*fraction);p.contactPose=null;p.bestLap=null;this.advance(t);

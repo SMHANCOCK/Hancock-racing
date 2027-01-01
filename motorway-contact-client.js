@@ -1,3 +1,4 @@
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
 // Online contacts are awarded once by the room authority. The browser only
 // applies its own bounded effect and keeps local steering responsive.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -29,7 +30,7 @@ export function applyMotorwayContactEffect(pose,e){
  // delayed packet the temporary lateral kick has already partly decayed.
  const age=clamp(e.age??0,0,2.5);
  return {distance:clamp(pose.distance+e.ds,0,600000),offset:clamp(pose.offset+e.dx,-300,300),
-  speed:clamp(pose.speed+e.dv,15,85),bump:clamp((pose.bump||0)+e.dbump*Math.exp(-age*2.35),-6,6),
+  speed:clamp(pose.speed+e.dv,15,MOTORWAY_MAX_SPEED),bump:clamp((pose.bump||0)+e.dbump*Math.exp(-age*2.35),-6,6),
   stun:Math.max(pose.stun||0,e.stun-age,0)};
 }
 

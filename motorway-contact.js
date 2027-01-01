@@ -1,3 +1,4 @@
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
 // Solid racer-to-racer contact in track coordinates. The same pure resolver
 // can later be run on a room authority; a contact never eliminates a racer.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -78,7 +79,7 @@ export function resolveMotorwayContacts(racers,now,contacts=new Map(),forced=nul
    // car loses additional speed. Off-centre hits gently deflect the leader.
    const impulse=clamp(closing*1.15,0,75);
    const before=attacker.speed;
-   a.speed=clamp(a.speed-n*impulse*shareA,15,85);b.speed=clamp(b.speed+n*impulse*shareB,15,85);
+   a.speed=clamp(a.speed-n*impulse*shareA,15,MOTORWAY_MAX_SPEED);b.speed=clamp(b.speed+n*impulse*shareB,15,MOTORWAY_MAX_SPEED);
    attacker.speed=Math.max(15,attacker.speed-clamp(2.0+closing*.16,2.0,6.0));speedLoss=before-attacker.speed;
    victim.s+=clamp(closing*.018,.06,.48);
    attacker.stun=Math.max(attacker.stun||0,.32);

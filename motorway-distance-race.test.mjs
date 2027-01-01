@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Room} from './online-relay/room-state.js';
-import {raceTarget,laneSpeedScrub,laneTargetScrub,trafficImpactSpeed,rankDistanceRace} from './motorway-distance-race.js';
+import {raceTarget,laneSpeedScrub,laneTargetScrub,trafficImpactSpeed,rankDistanceRace,capMotorwaySpeed,motorwayThrottleTarget,MOTORWAY_MAX_SPEED} from './motorway-distance-race.js';
 import {createMotorwayBots,stepMotorwayBots} from './motorway-bots.js';
 import {completedOnlineEntries,completedRaceParticipations} from './online-relay/account-membership.js';
 
@@ -25,8 +25,20 @@ test('old client cannot start distance race and unsupported mileage defaults to 
 test('bot race impacts are severe but non-eliminating, target marks finish and direction scrub is mild',()=>{
  const bots=createMotorwayBots(),car=bots[0],absent={id:'you',s:-100,x:0,speed:0,out:true};bots[1].out=bots[2].out=true;car.s=0;car.x=0;car.lane=1;car.speed=60;
  stepMotorwayBots(bots,absent,1,.016,.016,{distanceRace:true,targetDistance:100,sample:()=>[{id:1,s:1,x:0,speed:0,type:'car'}]});
- assert.equal(car.out,false);assert.ok(car.speed<=9);
+ assert.equal(car.out,false);assert.ok(car.speed>20&&car.speed<=30);
  car.s=99.9;car.speed=50;stepMotorwayBots(bots,absent,1,2,.016,{distanceRace:true,targetDistance:100,sample:()=>[]});assert.equal(car.out,true);assert.equal(car.s,100);assert.ok(Number.isFinite(car.finish));
- assert.equal(laneSpeedScrub(50,.5,1),50);assert.equal(laneTargetScrub(.5),0);assert.ok(laneTargetScrub(6)>1&&laneTargetScrub(6)<=1.25);assert.ok(laneSpeedScrub(50,6,1)<50&&laneSpeedScrub(50,6,1)>48);assert.ok(trafficImpactSpeed(60)<=9);
+ assert.equal(laneSpeedScrub(50,.5,1),50);assert.equal(laneTargetScrub(.5),0);assert.ok(laneTargetScrub(6)>1&&laneTargetScrub(6)<=1.25);assert.ok(laneSpeedScrub(50,6,1)<50&&laneSpeedScrub(50,6,1)>48);assert.ok(trafficImpactSpeed(60)>20&&trafficImpactSpeed(60)<30);
  assert.deepEqual(rankDistanceRace([{id:'a',s:30,finish:null},{id:'b',s:20,finish:3}]).map(v=>v.id),['b','a']);
+});
+
+test('200 mph cap is reachable under full throttle, bounded for boost, and accepted by relay',()=>{
+ assert.equal(MOTORWAY_MAX_SPEED,89.408);assert.equal(motorwayThrottleTarget(56.6,1),MOTORWAY_MAX_SPEED);assert.equal(capMotorwaySpeed(120),MOTORWAY_MAX_SPEED);
+ for(const speed of [0,5,20,60,MOTORWAY_MAX_SPEED]){assert.ok(trafficImpactSpeed(speed)<=speed);assert.ok(trafficImpactSpeed(speed)<=30)}
+ let now=0;const room=new Room('ABCD2345',()=>now,{mode:'online',track:'motorway-race',laps:1});
+ room.register('p',{name:'p',car:'mini',motorwayProtocol:2,motorwayRaceVersion:1},true);room.act('p','ready',{ready:true,track:'motorway-race',laps:1});
+ room.register('q',{name:'q',car:'mini',motorwayProtocol:2,motorwayRaceVersion:1});room.act('q','ready',{ready:true,track:'motorway-race',laps:1});
+ const start=room.act('p','start');now=start.startAt+1000;
+ const payload=speed=>({round:start.round,state:{score:0,elapsed:1000,finished:false,distance:89.408,offset:0,speed,steer:0}});
+ room.act('p','poll',payload(MOTORWAY_MAX_SPEED));assert.equal(room.players.get('p').state.speed,MOTORWAY_MAX_SPEED);assert.equal(room.players.get('p').state.distance,89.408);
+ assert.throws(()=>room.act('q','poll',payload(MOTORWAY_MAX_SPEED+.1)),/Invalid motorway position/);
 });

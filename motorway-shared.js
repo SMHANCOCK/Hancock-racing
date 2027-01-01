@@ -1,3 +1,4 @@
+import {MOTORWAY_MAX_SPEED} from './motorway-distance-race.js?v=2';
 // Online-only shared motorway world. Every car is a pure function of room seed,
 // absolute race time and a stable traffic ID. Querying a different camera window
 // or running a different frame rate cannot influence another vehicle's path.
@@ -96,7 +97,7 @@ export function sharedGrid(slot,players){
  if(rank<0||slots.length<=1)return 0;
  return clamp(mix(-LANE,LANE,rank/(slots.length-1)),-LANE,LANE);
 }
-export function validMotorwayPose(p){return !!p&&Number.isFinite(p.distance)&&p.distance>=0&&p.distance<=600000&&Number.isFinite(p.offset)&&Math.abs(p.offset)<=300&&Number.isFinite(p.speed)&&p.speed>=0&&p.speed<=85&&Number.isFinite(p.steer)&&Math.abs(p.steer)<=12}
+export function validMotorwayPose(p){return !!p&&Number.isFinite(p.distance)&&p.distance>=0&&p.distance<=600000&&Number.isFinite(p.offset)&&Math.abs(p.offset)<=300&&Number.isFinite(p.speed)&&p.speed>=0&&p.speed<=MOTORWAY_MAX_SPEED&&Number.isFinite(p.steer)&&Math.abs(p.steer)<=12}
 export function predictMotorwayPose(p,elapsed,maxLead=.48){
  const lead=clamp((elapsed-p.elapsed)/1000,0,maxLead),bump=Number.isFinite(p.bump)?clamp(p.bump,-6,6):0;
  const shove=bump*(1-Math.exp(-2.35*lead))/2.35;
