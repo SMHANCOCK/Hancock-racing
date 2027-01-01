@@ -14,7 +14,8 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  const step=clamp(finite(dt,0),0,.1),now=finite(time,0);
  const skill=clamp(finite(bot.skill,1),.86,1.12);
  const t=wrap(finite(bot.t,0)),offset=finite(bot.offset,0),speed=clamp(finite(bot.speed,0),0,70);
- const len=Math.max(30,finite(geometry.length(t),1000)),half=clamp(finite(geometry.width,28)*.5-2.2,2,30);
+ const len=Math.max(30,finite(geometry.length(t),1000)),dynamic=typeof geometry.width==='function',halfAt=q=>dynamic?Math.max(.25,Math.min(geometry.centerLimit?.(q)??30,finite(geometry.width(q),28)*.5-1.25)):clamp(finite(geometry.width,28)*.5-2.2,2,30),half=halfAt(t);
+ const single=geometry.singleFile?.(t)||geometry.singleFile?.(wrap(t+27/len));
  const state=bot.aiState&&now>=bot.aiState.lastTime?{...bot.aiState}:{
   nextPlan:0,targetLane:offset,targetSpeed:58,lateral:0,commitUntil:0,defendUntil:0,defendCooldown:0,defendUsed:false,passSide:sign(offset||1),lastTime:now
  };
@@ -107,6 +108,12 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
     desiredSpeed=Math.min(desiredSpeed,Math.max(5,r.speed+clamp((r.gap-safeGap)*2.8,-18,16)));
    }
   }
+  if(single){
+   // Queue early rather than choosing an impossible passing line at the pinch.
+   desired=0;desiredSpeed=Math.min(desiredSpeed,28);
+   for(const r of obstacles)if(r.gap>0&&r.gap<40){const safe=6.2+Math.max(0,speed-r.speed)*.48;desiredSpeed=Math.min(desiredSpeed,Math.max(0,r.speed+(r.gap-safe)*2.5));}
+   state.commitUntil=0;state.defendUntil=0;
+  }
   state.targetLane=clamp(desired,-half,half);
   state.targetSpeed=clamp(desiredSpeed,0,cap);
   state.nextPlan=now+.20+(1.08-skill)*.10;
@@ -115,7 +122,7 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  // A real player still accelerates harder (36) and can boost to 69.
  const lateralTarget=clamp((state.targetLane-offset)*1.40,-5.8,5.8)*clamp(speed/14,0,1);
  state.lateral=clamp(state.lateral+clamp(lateralTarget-state.lateral,-13*step,13*step),-5.8,5.8);
- const nextOffset=clamp(offset+state.lateral*step,-half,half);
+ let nextOffset=clamp(offset+state.lateral*step,-half,half);
  if(nextOffset!==offset+state.lateral*step)state.lateral=0;
  const acceleration=32+(skill-1)*18,braking=47;
  const nextSpeed=speed+clamp(state.targetSpeed-speed,-braking*step,acceleration*step);
@@ -124,6 +131,7 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  const curvature=finite(geometry.bend(t),0)/(len*.008);
  const pathScale=clamp(1-curvature*nextOffset,.84,1.16);
  const nextT=wrap(t+nextSpeed*step/(len*pathScale));
+ if(dynamic)nextOffset=clamp(nextOffset,-halfAt(nextT),halfAt(nextT));
  const lap=finite(bot.lap,1)+(nextT<t&&nextSpeed>0&&step>0?1:0);
  const targetAngle=-Math.atan2(state.lateral,Math.max(8,nextSpeed));
  const angle=finite(bot.angle,0)+(targetAngle-finite(bot.angle,0))*(1-Math.exp(-step*7));

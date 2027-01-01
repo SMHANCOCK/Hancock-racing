@@ -329,3 +329,13 @@
 @media(orientation:portrait){
  #lanDialog.lanHostScreen #lanTrackPicker .lanTrackChoice[data-track=topgear]::before{height:clamp(95px,18vh,175px)}
 }
+
+/* Five individually selectable circuits. */
+@media (orientation:landscape){#menu:not(.finished) #mapMenu .mapGrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}#menu:not(.finished) #mapMenu .mapName{font-size:clamp(13px,min(2.1vw,4.7vh),30px)!important}}
+#menu:not(.finished) #mapMenu #chooseHeathfield .mapArt::after{content:"05"}
+@media (orientation:landscape) and (max-height:320px){
+ #menu:not(.finished) #mapMenu .mapArt{height:clamp(58px,25vh,89px)!important}
+ #menu:not(.finished) #mapMenu .mapCard{gap:3px!important}
+ #menu:not(.finished) #mapMenu .mapName{margin-top:2px!important}
+ #menu:not(.finished) #mapMenu .mapHeritageFooter{padding:4px 8px}
+}

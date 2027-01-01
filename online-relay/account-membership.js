@@ -19,13 +19,13 @@ export const MODEL_Y_UNLOCK='circuit-launch-boosts-20';
 export const permittedCar=(requested,account)=>((requested==='aygo'&&!account?.unlocks?.includes(AYGO_UNLOCK))||(requested==='impreza'&&!account?.unlocks?.includes(IMPREZA_UNLOCK))||(requested==='f40'&&!account?.unlocks?.includes(F40_UNLOCK))||(requested==='skyline'&&!account?.unlocks?.includes(SKYLINE_UNLOCK))||(requested==='modely'&&!account?.unlocks?.includes(MODEL_Y_UNLOCK)))?'mx5':requested;
 export function permittedPaintFinish(requested,account){return requested===GOLD_PAINT_FINISH&&account?.unlocks?.includes(WORLD_CUP_GOLD_UNLOCK)?GOLD_PAINT_FINISH:requested==='metallic'&&account?.unlocks?.includes('metallic-paint')?'metallic':'standard'}
 export function completedRaceAccounts(room){
- if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','topgear','motorway'].includes(room.track))return [];
+ if(!room||room.mode==='lan'||room.kind==='football'||room.phase!=='race'||!['sunset','london','cliff','topgear','heathfield','motorway'].includes(room.track))return [];
  return [...room.players.values()].filter(p=>p.accountId&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>p.accountId);
 }
 // Circuit positions come from the relay, never a browser reward flag.
 export function completedRaceParticipations(room){
  const completed=new Set(completedRaceAccounts(room));if(!completed.size)return [];
- const racers=[...room.players.values()],circuit=['sunset','london','cliff','topgear'].includes(room.track);
+ const racers=[...room.players.values()],circuit=['sunset','london','cliff','topgear','heathfield'].includes(room.track);
  const allFinished=racers.length>=2&&racers.every(p=>!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish));
  return racers.filter(p=>completed.has(p.accountId)&&!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish)).map(p=>({accountId:p.accountId,wonCircuit:circuit&&p.finishPlace===1,lastCircuit:circuit&&allFinished&&p.finishPlace===racers.length,...(room.track==='motorway'&&Number.isSafeInteger(p.state?.passedCars)&&p.state.passedCars>=0&&p.state.passedCars<=100000?{motorwayOvertakes:p.state.passedCars}:{})}));
 }

@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const raw=await readFile(new URL('./secret-vehicle.js',import.meta.url),'utf8');
 // The only dependency is account identity; isolate account state in unit tests.
-const source=raw.replace("import {currentAccount} from './account-client.js?v=7';","const currentAccount=()=>null;");
+const source=raw.replace("import {currentAccount} from './account-client.js?v=8';","const currentAccount=()=>null;");
 const {canSelectVehicle,selectableVehicleId,revealVehicleTile,SECRET_VEHICLES,mysteryCondition,createFootballWinProgress}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const roster=['fiesta','aygo','impreza'],owner={unlocks:['circuit-wins-10']},aygoOwner={unlocks:['football-wins-5']};
 test('Impreza is independently gated and existing Aygo award preserved',()=>{

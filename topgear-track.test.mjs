@@ -37,5 +37,5 @@ test('online relay allows Dunsfold standalone race and gates legacy peers; Sunse
  for(const k of ['a','b'])c.r.act(k,'poll',{round:c.r.round,state:{x:0,y:0,z:0,yaw:0,roll:0,progress:1,finished:true,vx:0,vz:0,circuitElapsed:20000,bestLap:20}});
  const lobby=c.r.act('a','continue');const final=c.r.act('b','continue');assert.equal(final.phase,'lobby');
  assert.ok(validCircuitTrack('topgear'));assert.deepEqual(OFFLINE_CUPS[0].events,['sunset','london','cliff','motorway','football']);
- const server=readFileSync('online-relay/leaderboards.js','utf8');assert.match(server,/TRACKS=new Set\(\['sunset','london','cliff','topgear'\]\)/);
+ const server=readFileSync('online-relay/leaderboards.js','utf8');assert.match(server,/TRACKS=new Set\(\['sunset','london','cliff','topgear','heathfield'\]\)/);
 });

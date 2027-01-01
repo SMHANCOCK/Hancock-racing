@@ -1,12 +1,13 @@
 import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {hasCosmeticUnlock} from './world-cup-local.js?v=6';
-import {accountToken,currentAccount} from './account-client.js?v=7';
+import {hasCosmeticUnlock} from './world-cup-local.js?v=7';
+import {accountToken,currentAccount} from './account-client.js?v=8';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
  {key:'sunset',name:'Sunset Raceway'},
  {key:'london',name:'Metro Grand Prix'},
  {key:'cliff',name:'Cliffhanger'},
- {key:'topgear',name:'Top Gear Test Track'}
+ {key:'topgear',name:'Top Gear Test Track'},
+ {key:'heathfield',name:'Heathfield Street Circuit'}
 ]);
 export const CAREER_COUNTERS=Object.freeze([
  {key:'football_online_goals',name:'Online football goals',format:'count'},

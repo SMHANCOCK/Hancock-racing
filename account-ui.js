@@ -1,11 +1,11 @@
 import {freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
-import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=6';
-import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=7';
+import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=7';
+import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=8';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=42';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=15';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=16';
 import {skinUnlockFor} from './champion-livery.js?v=6';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=11';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=12';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);
@@ -192,7 +192,7 @@ function profileDriverView(p){
  if(livery.skin){const match=CAREER_ACHIEVEMENTS.find(a=>a.id===skinUnlockFor(livery.skin));if(match)panel.append(make('small','accountDriverSkin',match.name+' livery'))}
  panel.append(edit);return panel;
 }
-const PROFILE_TRACK_ART={sunset:'sunset-circuit.jpg',london:'metro-grand-prix.jpg',cliff:'cliffhanger.jpg',topgear:'topgear-test-track.jpg'};
+const PROFILE_TRACK_ART={sunset:'sunset-circuit.jpg',london:'metro-grand-prix.jpg',cliff:'cliffhanger.jpg',topgear:'topgear-test-track.jpg',heathfield:'heathfield-street.jpg'};
 function careerHeading(title){return make('h3','accountSectionHeading',title)}
 function careerStatsView(p){
  const card=make('section','accountCareerPanel accountProfileCareer');card.id='accountCareerStats';card.dataset.accountId=p.id;

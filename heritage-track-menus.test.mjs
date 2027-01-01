@@ -25,7 +25,7 @@ ctx.showMapMenu('trial');assert.equal(el('modeHeading').textContent,'TIME TRIAL'
 ctx.openBoard();assert.equal(el('heritageBoardLogo').src,ctx.pauseLogoSrc);assert.equal(el('boardTrack').value,'cliff');
 ctx.finish();assert.deepEqual(gpScores,[[ctx.lapSession.run,'circuit_gp_win',167380,'cliff','fiesta']]);assert.equal(typeof reveal,"function");assert.equal(el("panel").innerHTML,undefined);reveal();assert.match(el('panel').innerHTML,/CLIFFHANGER/);assert.match(el('panel').innerHTML,/167.38/);assert.match(el('panel').innerHTML,/54.26/);assert.match(el('panel').innerHTML,/1 \/ 4/);el('again').onclick();el('goHome').onclick();assert.deepEqual(started,['race']);assert.equal(returned,1);
 assert.match(css,/\.heritageTotal/);
-for(const [id,name,art] of [['sunset','SUNSET CIRCUIT','sunset-circuit.jpg'],['london','METRO GRAND PRIX','metro-grand-prix.jpg'],['cliff','CLIFFHANGER','cliffhanger.jpg'],['topgear','TOP GEAR TEST TRACK','topgear-test-track.jpg']]){
+for(const [id,name,art] of [['sunset','SUNSET CIRCUIT','sunset-circuit.jpg'],['london','METRO GRAND PRIX','metro-grand-prix.jpg'],['cliff','CLIFFHANGER','cliffhanger.jpg'],['topgear','TOP GEAR TEST TRACK','topgear-test-track.jpg'],['heathfield','HEATHFIELD STREET CIRCUIT','heathfield-street.jpg']]){
  assert.ok(existsSync('hancock-track-art/'+art));
  ctx.showSoloFinish(false,id,80.58,4);
  assert.ok(el('panel').innerHTML.includes(name),id+' result label');

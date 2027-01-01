@@ -39,7 +39,7 @@ const validRecovery=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{32}$/.test(t);
 const validAccountId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
 const validMotorwayOvertakes=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000;
 const validLaunchMode=mode=>mode==='online'||mode==='offline-gp';
-const validLaunchTrack=track=>['sunset','london','cliff','topgear'].includes(track);
+const validLaunchTrack=track=>['sunset','london','cliff','topgear','heathfield'].includes(track);
 const validResultId=id=>typeof id==='string'&&id.length>=8&&id.length<=180&&/^[A-Za-z0-9:_-]+$/.test(id);
 const color=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c);
 class AccountError extends Error{constructor(message,status=400){super(message);this.status=status}}
