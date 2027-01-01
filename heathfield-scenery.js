@@ -254,6 +254,11 @@ function hippedRoof(THREE){
  const p=[-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5,-.28,1,0,.28,1,0],uv=[0,0,1,0,1,1,0,1,.22,.5,.78,.5];
  return lineGeometry(THREE,p,uv,[0,4,1,1,4,5,1,5,2,2,5,3,3,5,4,3,4,0]);
 }
+function mansardLowerRoof(THREE){
+ // A steep, truncated four-sided roof, not a shallow hip running to a ridge.
+ const p=[-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5,-.41,1,-.35,.41,1,-.35,.41,1,.35,-.41,1,.35],uv=[0,0,1,0,1,1,0,1,.09,.15,.91,.15,.91,.85,.09,.85];
+ return lineGeometry(THREE,p,uv,[0,4,1,1,4,5,1,5,2,2,5,6,2,6,3,3,6,7,3,7,0,0,7,4]);
+}
 function showroomSign(THREE){return tile(THREE,'hks-sign',256,(c,n)=>{
  c.fillStyle='#e6e5dd';c.fillRect(0,0,n,n);
  c.fillStyle='#15293f';c.beginPath();c.arc(128,110,83,0,TAU);c.fill();
@@ -492,9 +497,22 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  // alignment but not reproducing private access data or property markers.
  const hksDrive=[[264.7,4.9],[262,5.1],[247,12],[232,18.9],[219,24.9]];
  const hksPlotClear=(x,z,r=0)=>!(x>232-r&&x<264+r&&z>7-r&&z<30+r);
- const exitGarage={x:-161.2,z:-55.9,width:6.7,depth:5.6,yaw:.03};
- const garagePlotClear=(x,z,r=0)=>!(x>-165.7-r&&x<-156.4+r&&z>-65.4-r&&z<-51.6+r);
+ const exitGarage={x:-144.5,z:-54.2,width:6.7,depth:5.6,yaw:.03};
+ const garagePlotClear=(x,z,r=0)=>!(x>exitGarage.x-4.6-r&&x<exitGarage.x+4.8+r&&z>-65.4-r&&z<-49.9+r)&&!(x>-165.7-r&&x<-156.4+r&&z>-65.4-r&&z<-51.6+r);
 
+ // The public Mutton Hall Hill apartment frontage has a proper raised
+ // lawn and a shared parking area. Preserve the relative mapped alignment
+ // while allowing the enlarged racing carriageway enough green setback.
+ const apartments=houses.filter(h=>h.hillStyle==='mansard');
+ for(const h of apartments){
+  const x=h.x,z=h.z,shift=h.x>25?3.2:h.x>0?1.2:4.0;
+  for(let d=shift;d>=0;d-=.4){
+   h.x=x+Math.sin(h.yaw)*d;h.z=z+Math.cos(h.yaw)*d;
+   const corners=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([u,v])=>({x:h.x+u*h.width/2*Math.cos(h.yaw)+v*h.depth/2*Math.sin(h.yaw),z:h.z-u*h.width/2*Math.sin(h.yaw)+v*h.depth/2*Math.cos(h.yaw)}));
+   if(buildingClear(h)&&houses.every(o=>o===h||corners.every(q=>boxDistance(q.x,q.z,o)>.4)&&boxDistance(o.x,o.z,h)>.75)){h.hillSetback=d;break;}
+   h.x=x;h.z=z;
+  }
+ }
  // Connect visible homes to the nearest plausible public street edge. The
  // building centres and dimensions remain map-derived; entrance surfacing
  // is illustrative, not a claim about individual private properties.
@@ -904,20 +922,27 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&(!hksPlotClear(furniture[i].x,furniture[i].z,.7)||!garagePlotClear(furniture[i].x,furniture[i].z,.55)))furniture.splice(i,1);
  // Original street-view inspired forecourts and verge details. Only the
  // street-facing generalized silhouettes are differentiated.
- const hillAprons=[],hillParking=[],hillTrees=[],hillFences=[],hillBins=[];
+ const hillAprons=[],hillParking=[],hillTrees=[],hillFences=[],hillBins=[],hillVerge=[];
  const worldHill=(h,u,w)=>({x:h.x+u*Math.cos(h.yaw)+w*Math.sin(h.yaw),z:h.z-u*Math.sin(h.yaw)+w*Math.cos(h.yaw)});
  const hillClear=(q,r,h)=>clear(q.x,q.z,r,.12)&&houses.every(o=>o===h||boxDistance(q.x,q.z,o)>r+.22);
  for(const h of houses.filter(h=>h.hillStyle)){
   if(h.hillStyle==='mansard'||h.hillStyle==='redDormer'){
-   const left=-h.width*.44,right=h.width*.44,front=-h.depth/2-.35,depth=h.hillStyle==='mansard'?4.2:3.6;
+   const left=-h.width*.44,right=h.width*.44,front=-h.depth/2-.35,depth=h.hillStyle==='mansard'?5.5:3.6;
    for(let u=left;u<right-.05;u+=1.6)for(let z=front-depth;z<front-.05;z+=1.4){
     const corners=[[u,z],[Math.min(u+1.6,right),z],[u,Math.min(z+1.4,front)],[Math.min(u+1.6,right),Math.min(z+1.4,front)]].map(([x,y])=>worldHill(h,x,y));
     if(corners.every(q=>hillClear(q,.35,h)))hillAprons.push(corners);
    }
    if(h.hillStyle==='mansard'){
-    for(const u of [-h.width*.25,h.width*.27]){
-     const q=worldHill(h,u,front-2.2);
-     if(hillParking.length<4&&hillClear(q,2,h)&&samples.every(v=>Math.hypot(v.x-q.x,v.z-q.z)>v.w/2+2.6)&&branches.every(b=>{const k=clamp((q.x-b.x)*b.tx+(q.z-b.z)*b.tz,0,b.length);return Math.hypot(q.x-b.x-k*b.tx,q.z-b.z-k*b.tz)>b.w/2+2.7;})&&hillParking.every(o=>Math.hypot(o.x-q.x,o.z-q.z)>4.8))hillParking.push({...q,yaw:h.yaw,car:['focus','a1','fiesta','mini'][hillParking.length],color:['#ad4039','#b1b2b3','#40484f','#e8e4d9'][hillParking.length]});
+    const slots=h.x>25?[[-5.0,'focus','#414951'],[0,'mini','#b9bfc0'],[5.0,'focus','#a83e39']]:h.x>0?[[1.5,'a1','#e5e4df']]:[];
+    for(const [u,car,color] of slots){
+     const q=worldHill(h,u,front-2.75);
+     if(hillClear(q,2,h)&&samples.every(v=>Math.hypot(v.x-q.x,v.z-q.z)>v.w/2+2.6)&&branches.every(b=>{const k=clamp((q.x-b.x)*b.tx+(q.z-b.z)*b.tz,0,b.length);return Math.hypot(q.x-b.x-k*b.tx,q.z-b.z-k*b.tz)>b.w/2+2.7;})&&hillParking.every(o=>Math.hypot(o.x-q.x,o.z-q.z)>3.9))hillParking.push({...q,yaw:h.yaw+Math.PI,car,color,hillApartment:true});
+    }
+    // A finely tessellated lawn rolls down from the asphalt to the road,
+    // leaving the door paths and carriageway unaltered.
+    for(let u=left;u<right-.05;u+=2.3)for(let v=front-depth-5;v<front-depth-.05;v+=1.25){
+     const corners=[[u,v],[Math.min(u+2.3,right),v],[u,Math.min(v+1.25,front-depth)],[Math.min(u+2.3,right),Math.min(v+1.25,front-depth)]].map(([x,y])=>worldHill(h,x,y));
+     if(corners.every(q=>hillClear(q,.78,h)&&accessClear(q.x,q.z,.14)))hillVerge.push(corners);
     }
    }else{
     for(let i=0;i<4;i++){const q=worldHill(h,h.width*.39,-h.depth/2-1.1-i*.67);if(hillClear(q,.38,h))hillBins.push({...q,yaw:h.yaw});}
@@ -931,9 +956,10 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  for(const [x,z,cone] of [[55,0,true],[49,4,false],[-24,16,false],[89,-7,true]]){
   const q={x,z};if(hillClear(q,1.15,null)&&accessClear(x,z,.8))hillTrees.push({...q,cone});
  }
- const hillPaved=o=>hillAprons.some(a=>{const q=a.reduce((q,v)=>({x:q.x+v.x/4,z:q.z+v.z/4}),{x:0,z:0});return Math.hypot(q.x-o.x,q.z-o.z)<1.5;});
- for(let i=trees.length-1;i>=0;i--)if(hillPaved(trees[i])||hillTrees.some(q=>Math.hypot(q.x-trees[i].x,q.z-trees[i].z)<4))trees.splice(i,1);
- for(let i=hedges.length-1;i>=0;i--)if(hillPaved(hedges[i])||hillFences.some(q=>Math.hypot(q.x-hedges[i].x,q.z-hedges[i].z)<1.2))hedges.splice(i,1);
+ const hillPaved=o=>[...hillAprons,...hillVerge].some(a=>{const q=a.reduce((q,v)=>({x:q.x+v.x/4,z:q.z+v.z/4}),{x:0,z:0});return Math.hypot(q.x-o.x,q.z-o.z)<1.5;});
+ const apartmentOpen=o=>apartments.some(h=>{const dx=o.x-h.x,dz=o.z-h.z,c=Math.cos(h.yaw),s=Math.sin(h.yaw),u=dx*c-dz*s,v=dx*s+dz*c;return Math.abs(u)<h.width/2+4&&v<-h.depth/2+.25&&v>-h.depth/2-15});
+ for(let i=trees.length-1;i>=0;i--)if(apartmentOpen(trees[i])||hillPaved(trees[i])||hillTrees.some(q=>Math.hypot(q.x-trees[i].x,q.z-trees[i].z)<4))trees.splice(i,1);
+ for(let i=hedges.length-1;i>=0;i--)if(apartmentOpen(hedges[i])||hillPaved(hedges[i])||hillFences.some(q=>Math.hypot(q.x-hedges[i].x,q.z-hedges[i].z)<1.2))hedges.splice(i,1);
  // Continue the actual A265 beyond the visible diversion. The nearest
  // frontages are layered behind tall hedges as in the street references;
  // distant public footprints form a leafy town silhouette in the fog.
@@ -1035,7 +1061,7 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&propDistance(furniture[i].x,furniture[i].z,.75))furniture.splice(i,1);
- return {woodlandApproachTrees,villa,villaGate,villaWalls,eastHomes,eastTrees,eastHedges,eastLamps,eastDrives,eastLength,westCrossing,westHomes,westTrees,westHedges,westLamps,westGates,westDrives,westLength,hillAprons,hillParking,hillTrees,hillFences,hillBins,samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins,alleyHedgeRuns,bungalowGardens,bungalowWalls,mouthProps,exitGarage,firwoodHedges,firwoodGroves,muttonHedges};
+ return {woodlandApproachTrees,villa,villaGate,villaWalls,eastHomes,eastTrees,eastHedges,eastLamps,eastDrives,eastLength,westCrossing,westHomes,westTrees,westHedges,westLamps,westGates,westDrives,westLength,hillAprons,hillParking,hillTrees,hillFences,hillBins,hillVerge,samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins,alleyHedgeRuns,bungalowGardens,bungalowWalls,mouthProps,exitGarage,firwoodHedges,firwoodGroves,muttonHedges};
 
 }
 export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,alleyWeight){
@@ -1053,7 +1079,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  for(const kind of ['directionsEast','directionsSouth','deadEnd','busFlag','marklye','tower','burwash','mutton','downsview','firwood','marshlands','stonegate','windmill','ridgeway'])materials[kind]=mat('junction sign '+kind,0xffffff,junctionSignTexture(THREE,kind));
  // Low triangles, few spatially partitioned instanced batches, color tint
  // per instance rather than extra materials or a scene object per window.
- const geos={box:new THREE.BoxGeometry(1,1,1),townSign:townSignGeo(THREE),roof:pitchedRoof(THREE),hipped:hippedRoof(THREE),gable:gables(THREE),trunk:new THREE.CylinderGeometry(.32,.5,1,6),leaf:new THREE.DodecahedronGeometry(1,0),softleaf:new THREE.IcosahedronGeometry(1,1),sphere:new THREE.IcosahedronGeometry(1,0)};
+ const geos={box:new THREE.BoxGeometry(1,1,1),townSign:townSignGeo(THREE),roof:pitchedRoof(THREE),hipped:hippedRoof(THREE),mansard:mansardLowerRoof(THREE),gable:gables(THREE),trunk:new THREE.CylinderGeometry(.32,.5,1,6),leaf:new THREE.DodecahedronGeometry(1,0),softleaf:new THREE.IcosahedronGeometry(1,1),sphere:new THREE.IcosahedronGeometry(1,0)};
  materials.townSign.side=THREE.DoubleSide;
  // Sash/door textures are shallow facade panels. Keep both broad faces
  // at their original depth; the four paper-thin edges add no detail.
@@ -1065,17 +1091,17 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  const row=(g,m,x,y,z,sx,sy,sz,yaw=0,tint=0xffffff,tilt=0)=>{
   // Keep the woodland-end forecourt genuinely open, including the
   // independent woodland foliage batches (not just planned street trees).
-  if((m==='foliage'||g==='trunk')&&x+sx*.55>-165.65&&x-sx*.55<-156.55&&z+sz*.55>-65.45&&z-sz*.55<-58.55)return;
+  if((m==='foliage'||g==='trunk')&&x+sx*.55>plan.exitGarage.x-4.45&&x-sx*.55<plan.exitGarage.x+4.65&&z+sz*.55>-65.45&&z-sz*.55<-56.85)return;
 
   // The tightly grouped alley-mouth houses/hedges straddle an arbitrary
   // tile edge. Keep the whole 16m frontage seam in the adjacent batch
   // rather than submit duplicate material draws for the same corner.
-  const tileX=x>-161&&x<-145&&z>-95&&z<-46?-1:Math.floor(x/145);
+  const tileX=g==='mansard'?0:x>-161&&x<-145&&z>-95&&z<-46?-1:Math.floor(x/145);
   if(g==='box'&&(m==='sash'||m==='door')){
    if(sx<sz){[sx,sz]=[sz,sx];yaw+=Math.PI/2;}
    g='facade';
   }
-  const key=[g,m,tileX,Math.floor(z/145)].join('/');
+  const key=[g,m,tileX,g==='mansard'?-1:Math.floor(z/145)].join('/');
   if(!batches.has(key))batches.set(key,{g,m,rows:[]});
   batches.get(key).rows.push([x,y,z,sx,sy,sz,yaw,tint,tilt]);
  };
@@ -1122,7 +1148,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    return;
   }
   if(h.hillStyle){
-   const style=h.hillStyle,H=5.65,F=-d/2-.045,white=0xe9e7df,brick=0xa8998d;
+   const style=h.hillStyle,H=5.65,F=-d/2-.045,white=0xe9e7df,brick=style==='mansard'?0x9d8e76:0xa8998d;
    local('box','pave',0,-.35,0,w+.12,.75,d+.12,0x9d9a91);
    local('box','brick',0,H/2,0,w,H,d,brick);
    const win=(lx,y,lz,wx,hy)=>local('box','sash',lx,y,lz,wx,hy,.10,white);
@@ -1131,15 +1157,15 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    const bay=(lx,wide=2.6)=>{local('box','wall',lx,H*.49,F-.21,wide,H*.86,.42,white);for(const y of [1.54,4.24]){win(lx,y,F-.45,wide-.40,1.65);fascia(lx,y-1.0,F-.46,wide-.25,.32);}};
    if(style==='mansard'){
     // A two-stage mansard profile, shallow upper ridge and steep lower hips.
-    local('hipped','roof',0,H,0,w+.32,2.38,d+.34,0x8f7970);
-    local('hipped','roof',0,H+1.32,0,w*.91,1.18,d*.76,0x8f7970);
+    local('mansard','roof',0,H,0,w+.32,2.38,d+.34,0x625f58);
+    local('hipped','roof',0,H+2.36,0,(w+.32)*.82,.82,(d+.34)*.70,0x625f58);
     local('box','wall',0,H-.03,F,w+.12,.17,.20,white);
     const count=Math.max(3,Math.round(w/4.5));
     for(let i=0;i<count;i++){
-     const u=(i-(count-1)/2)*w/(count+.25),dw=Math.min(2.0,w/count*.63),zz=F+d*.13;
+     const u=(i-(count-1)/2)*w/(count+.25),dw=Math.min(2.0,w/count*.63),zz=F+d*.095;
      local('box','wall',u,H+.91,zz,dw,1.72,1.67,white);
      win(u,H+.99,zz-.88,dw-.31,1.19);
-     local('roof','roof',u,H+1.70,zz,dw+.20,.18,1.86,0x81726d);
+     local('roof','roof',u,H+1.70,zz,dw+.20,.18,1.86,0x69645d);
     }
     bay(-w*.32,Math.min(2.85,w*.16));bay(w*.32,Math.min(2.85,w*.16));
     for(const u of [-w*.16,w*.16])for(const y of [1.62,4.24])win(u,y,F-.04,1.33,1.47);
@@ -1384,7 +1410,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  // forecourt and dark timber double garage. This entrance is scenery
  // only, with a rounded pavement lip outside the driveable road strip.
  {
-  const b=frontageParts.drive,rows=[[-65.45,3.5],[-64.4,4.35],[-62.0,4.35],[-59.4,4.05],[-58.5,3.9]];
+  const b=frontageParts.drive,rows=[[-63.65,3.5],[-62.9,4.35],[-60.5,4.35],[-58.0,4.05],[-56.9,3.9]];
   let prev=-1;for(const [z,w] of rows){const j=b.p.length/3;for(const x of [plan.exitGarage.x-w,plan.exitGarage.x+w]){b.p.push(x,elevation(x,z)-.044,z);b.u.push(x/4,z/4);}if(prev>=0)b.i.push(prev,prev+1,j,prev+1,j+1,j);prev=j;}
  }
  // West A265 connected forecourts and access drives share the existing
@@ -1398,9 +1424,9 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   if(i%3===1){row('box','wall',q.x,y+.25,q.z,1.22,.065,.06,q.yaw,t);row('box','wall',q.x,y+.72,q.z,1.22,.065,.06,q.yaw,t);}
  }
  for(const q of plan.hillBins){const y=elevation(q.x,q.z);row('box','metal',q.x,y+.44,q.z,.53,.88,.55,q.yaw,0x3e5340);row('box','metal',q.x,y+.91,q.z,.59,.09,.60,q.yaw,0x313c31);}
- for(const q of plan.hillTrees){const y=elevation(q.x,q.z);row('trunk','bark',q.x,y+3.1,q.z,.46,6.2,.46,0,0x97816c);
-  if(q.cone){for(const [h,w] of [[3.9,2.3],[5.4,1.86],[6.8,1.38],[7.7,.76]])row('leaf','foliage',q.x,y+h,q.z,w,2.4,w,.23,0x4c6945);}
-  else for(const [dx,dz,h,w] of [[0,0,5.9,3.2],[-1.3,.9,5.6,2.5],[1.5,-.5,6.3,2.8],[.2,1.6,6.5,2.6]])row('leaf','foliage',q.x+dx,y+h,q.z+dz,w,2.4,w,.7,0x779555);
+ for(const q of plan.hillTrees){const y=elevation(q.x,q.z);row('trunk','bark',q.x,y+5.1,q.z,.52,10.2,.52,0,0x97816c);
+  if(q.cone){for(const [h,w] of [[7.9,2.75],[9.7,2.18],[11.4,1.7],[12.8,.88]])row('leaf','foliage',q.x,y+h,q.z,w,2.4,w,.23,0x4c6945);}
+  else for(const [dx,dz,h,w] of [[0,0,9.9,3.5],[-1.3,.9,9.6,2.9],[1.5,-.5,10.3,3.1],[.2,1.6,11.5,3]])row('leaf','foliage',q.x+dx,y+h,q.z+dz,w,2.4,w,.7,0x779555);
  }
  for(const [name,b] of Object.entries(frontageParts))if(b.i.length){
   b.material.side=THREE.DoubleSide;const m=mesh(lineGeometry(THREE,b.p,b.u,b.i),b.material,0,0,0);m.name='Heathfield connected '+name+' frontages';
@@ -1463,10 +1489,14 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    local('box','metal',lx-side*.36,1.16,-d/2-.2,.13,.08,.05,0x3f433c);
   }
   local('box','wood',0,1.34,-d/2-.19,.11,2.67,.12,0x897e67);
-  for(let zz=-63.8;zz<-57;zz+=1.8){const x2=x-4.4,by=elevation(x2,zz);row('box','wood',x2,by+.75,zz,1.82,1.68,.08,Math.PI/2,0xa2957f);}
+  for(let zz=-62.9;zz<-55.5;zz+=1.8){const x2=x-4.4,by=elevation(x2,zz);row('box','wood',x2,by+.75,zz,1.82,1.68,.08,Math.PI/2,0xa2957f);}
+  // A tall clipped hedge frames the curved driveway mouth, opposite the
+  // deeper gardens on the other side of Mutton Hall Lane.
+  for(let zz=-62.4;zz<-56.1;zz+=1.8){const x2=x+5.25,by=elevation(x2,zz);row('box','foliage',x2,by+1.15,zz,.95,2.3,1.9,0,0x6d8c4b);}
+
   // Reserve one of the existing 12 static car slots for a generic dark SUV
   // rather than generating a new identifiable vehicle or registration.
-  const px=x+.12,pz=-62.1;
+  const px=x+.12,pz=-60.7;
   if(parkedCarSlots.length>=10)parkedCarSlots.splice(8,1);
   if(samples.every(v=>Math.hypot(v.x-px,v.z-pz)>v.w/2+2.4)&&plan.branches.every(b=>{const d=clamp((px-b.x)*b.tx+(pz-b.z)*b.tz,0,b.length);return Math.hypot(px-b.x-b.tx*d,pz-b.z-b.tz*d)>b.w/2+2.6;}))parkedCarSlots.push({x:px,z:pz,yaw:Math.PI,car:'tiguan',color:'#394146',exitGarage:true});
  }
@@ -1850,6 +1880,12 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  for(let j=0;j<=NZ;j++)for(let i=0;i<=eastN;i++){const x=maxX+(eastMax-maxX)*i/eastN,z=minZ+(maxZ-minZ)*j/NZ;tp.push(x,elevation(x,z)-.58,z);tu.push(x/13,z/13);}
  for(let j=0;j<NZ;j++)for(let i=0;i<eastN;i++){const k=eastBase+j*(eastN+1)+i;ti.push(k,k+eastN+1,k+1,k+1,k+eastN+1,k+2);}
  const terrain=mesh(lineGeometry(THREE,tp,tu,ti),mat('textured grassy terrain',0xa3bd7e,grassTexture(THREE)),0,0,0);terrain.name='Heathfield undulating terrain';
+ if(plan.hillVerge.length){
+  const p=[],u=[],i=[];
+  for(const q of plan.hillVerge){const o=p.length/3;for(const v of q){p.push(v.x,elevation(v.x,v.z)-.15,v.z);u.push(v.x/13,v.z/13)}i.push(o,o+2,o+1,o+1,o+2,o+3)}
+  const verge=mesh(lineGeometry(THREE,p,u,i),terrain.material,0,0,0);verge.name='Heathfield apartment grass bank';
+ }
+
  // A continuous scenic, solid-looking plank fence on both sides of the
  // wooded alley. Match every road section width and grade; no intersection
  // with the drivable surface. The collision rules use the same widthAt.
@@ -2107,6 +2143,18 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   function dash(from,to,off,w){const base=pos.length/3;for(const [d,o] of [[from,off],[from,off+w],[to,off],[to,off+w]]){const x=ax+d*tx+o*nx,z=az+d*tz+o*nz;pos.push(x,elevation(x,z)-.115,z);uv.push(x/5,z/5)}idx.push(base,base+1,base+2,base+1,base+3,base+2);}
   for(const side of [-1,1])for(const offset of [.25,.50])for(let d=16;d<65;d+=3)dash(d,d+2.96,side*(8.5-offset)-.045,.09);
   for(let d=37;d<70;d+=4.5)dash(d,d+2.6,-6.3,.11);
+  // Double yellow lines follow the actual apartment-side kerb on Mutton Hall
+  // Hill, as shown in the public view, using the same existing paint batch.
+  for(const inset of [.27,.51])for(let i=1;i<samples.length;i++){
+   const a=samples[i-1],b=samples[i];
+   if([a,b].some(q=>q.t>.10||q.x<-45||q.x>61||q.w<14))continue;
+   const base=pos.length/3;
+   for(const q of [a,b])for(const w of [-.055,.055]){
+    const side=q.nz<0?1:-1,off=side*(q.w*.5-inset+w),x=q.x+q.nx*off,z=q.z+q.nz*off;
+    pos.push(x,elevation(x,z)-.115,z);uv.push(x/5,z/5)
+   }
+   idx.push(base,base+1,base+2,base+1,base+3,base+2);
+  }
   const m=mat('faded UK yellow curb markings',0xb8a058);m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,pos,uv,idx),m,0,0,0);o.name='Heathfield Burwash yellow kerb and bus markings';o.userData.heathfieldRoadPaint=true;
  }
  // Extra backdrop cottages and trees hide bare horizon around the crest.

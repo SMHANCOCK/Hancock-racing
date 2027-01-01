@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en" data-hrc-page="football"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#161d28"><title>Car Football | Hancock Racing Co.</title>
 <link rel="stylesheet" href="car-football.css?v=18">
-<link rel="stylesheet" href="world-cup.css?v=3">
+<link rel="stylesheet" href="world-cup.css?v=4">
 <link rel="stylesheet" href="heritage-football-menus.css?v=3">
-<link rel="stylesheet" href="world-cup-flow.css?v=2">
+<link rel="stylesheet" href="world-cup-flow.css?v=3">
 <link rel="stylesheet" href="football-lobby.css?v=1">
 <!-- Before painting, integrated room handoff must not show the standalone menu. -->
 <style>html.football-handoff #menu{display:none!important}html.football-offline #menu{display:none!important}</style>
-<script>{const params=new URLSearchParams(location.search);if(params.get('integrated')==='1')document.documentElement.classList.add('football-handoff');else if(params.get('offline')==='1')document.documentElement.classList.add('football-offline');}</script>
+<script>{const params=new URLSearchParams(location.search);if(params.get('integrated')==='1')document.documentElement.classList.add('football-handoff');else if(params.get('offline')==='1'){document.documentElement.classList.add('football-offline');if(!params.get('offlineCup')){for(const asset of ['hancock-track-art/football-exhibition-menu.webp?v=1','hancock-track-art/world-cup-menu.webp?v=1']){const link=document.createElement('link');link.rel='preload';link.as='image';link.href=asset;document.head.append(link)}}}}</script>
 <link rel="stylesheet" href="heritage-garage-pause.css?v=5">
 <link rel="stylesheet" href="football-presentation.css?v=1">
 <script defer src="mobile-layout.js?v=4"></script>
@@ -71,6 +71,19 @@
   </div>
  </div>
 </section>
+<script>{
+ const params=new URLSearchParams(location.search);
+ if(params.get('offline')==='1'&&params.get('integrated')!=='1'&&!params.get('offlineCup')){
+  const modes=document.getElementById('offlineModes');modes.querySelector('[data-football-logo]').src=document.getElementById('footballLogo').src;modes.hidden=false;
+  let queued=null;
+  const queue=e=>{const b=e.target.closest('#offlineExhibition,#offlineWorldCup,#offlineModeBack');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+   if(b.id==='offlineModeBack'){location.replace(new URL('play.html',location.href));return}
+   if(queued)queued.removeAttribute('aria-busy');queued=b;b.setAttribute('aria-busy','true');
+  };
+  modes.addEventListener('click',queue,true);
+  window.addEventListener('hancock-football-menu-ready',()=>{modes.removeEventListener('click',queue,true);if(queued){queued.removeAttribute('aria-busy');const b=queued;queued=null;queueMicrotask(()=>{if(!modes.hidden)b.click()})}},{once:true});
+ }
+}</script>
 <section id="lobby" class="overlay iceScreen" hidden>
  <div class="iceCrest crest"><img data-football-logo alt="Hancock Racing Co."></div>
  <div class="panel lobbyPanel">
@@ -110,5 +123,5 @@
   <div class="garagePaintRow"><span class="garageTeamSwatches" aria-hidden="true"><i></i><i></i></span><strong>BODY COLOUR</strong><span>Your captain chooses the team paint. Captain #1, teammate #2.</span></div>
  </div>
 </section>
-<script type="module" src="car-football.js?v=136"></script>
+<script type="module" src="car-football.js?v=137"></script>
 </body></html>

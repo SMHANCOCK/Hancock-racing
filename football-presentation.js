@@ -1,6 +1,6 @@
 // Open team lineups for the shared results and champion screens. The roster
 // canvases are rendered only on a result/lobby change, never in gameplay RAF.
-import {worldCupFlag} from './world-cup-ui.js?v=5';
+import {worldCupFlag} from './world-cup-ui.js?v=6';
 import {WORLD_CUP_COLOURS,nationName} from './online-relay/world-cup.js';
 const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 export function teamInk(hex){

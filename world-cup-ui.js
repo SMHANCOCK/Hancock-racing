@@ -45,16 +45,19 @@ export function renderWorldCupBracket(root,s,options={}){
  footer.append(options.onNext?button(options.nextLabel||'Match preview →',options.onNext,'wcPrimary',options.nextDisabled):el('span',''));stage.append(footer)}root.append(stage);
 }
 const cache=new Map();
-function carCanvas(p,n,team,index,drawCar){
+function carCanvas(p,n,team,index,drawCar,deferCars=false){
  const canvas=el('canvas','wcLineupCar');canvas.width=500;canvas.height=255;canvas.setAttribute('aria-label',(p.name||'Driver')+' car');
  const car=p.car||'fiesta',paint=WORLD_CUP_COLOURS[n],number=p.number||index+1,key=[car,n,team,number].join(':');
  if(drawCar&&paint){
   const saved=cache.get(key);
   if(saved)canvas.getContext('2d').drawImage(saved,0,0);
-  else{drawCar(canvas,car,team,paint,team==='red'?-.99:.99,1,{teamLivery:true,teamKitId:n,number,color:paint,relativeScale:true});const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);cache.set(key,copy);if(cache.size>48)cache.delete(cache.keys().next().value)}
+  else{const paintPreview=()=>{if(deferCars&&!canvas.isConnected)return;const cached=cache.get(key);if(cached){canvas.getContext('2d').drawImage(cached,0,0);return}drawCar(canvas,car,team,paint,team==='red'?-.99:.99,1,{teamLivery:true,teamKitId:n,number,color:paint,relativeScale:true});const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);cache.set(key,copy);if(cache.size>48)cache.delete(cache.keys().next().value)};
+   // The bracket covers the lineup. Give it a painted frame before pre-rendering
+   // the unseen cars; cached previews are still immediate on readiness changes.
+   if(deferCars){requestAnimationFrame(()=>requestAnimationFrame(()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(paintPreview,{timeout:800});else setTimeout(paintPreview,0)}))}else paintPreview()}
  }return canvas;
 }
-export function renderWorldCupLineup(root,s,{players=[],teamColours={},you,drawCar,vehicleName=id=>id,onReady,onBack,onKickoff,canKickoff=false,online=false,duration=180}={}){
+export function renderWorldCupLineup(root,s,{players=[],teamColours={},you,drawCar,vehicleName=id=>id,onReady,onBack,onKickoff,canKickoff=false,online=false,duration=180,deferCars=false}={}){
  if(!root)return;root.replaceChildren();if(!s)return;
  const left=teamColours.red||s.nation,right=teamColours.blue||s.opponent;
  const stage=el('div','wcStage wcLineupStage');stage.append(header(s.round||'Quarter-final','CAR FOOTBALL WORLD CUP · MATCH '+(s.index+1)+' OF 3','ICE ARENA · '+Math.round(duration/60)+' MIN',online?'ONLINE CO-OP · PRIVATE ROOM':'OFFLINE · SINGLE PLAYER'));
@@ -69,7 +72,7 @@ export function renderWorldCupLineup(root,s,{players=[],teamColours={},you,drawC
   while(roster.length<2)roster.push({id:'bot-'+team+'-'+roster.length,name:'AI DRIVER '+(roster.length+1),car:roster.length?'clio':'fiesta',bot:true,ready:true,number:roster.length+1});
   for(const [i,p] of roster.entries()){
    const item=el('div','wcDriver'),local=p.id===you&&!p.bot,ready=p.bot||p.ready;
-   item.append(carCanvas(p,team==='red'?left:right,team,i,drawCar),el('b','wcDriverNumber','#'+(p.number||i+1)),el('strong','wcDriverName',p.name||'Driver'),el('small','wcVehicleName',vehicleName(p.car)||p.car));
+   item.append(carCanvas(p,team==='red'?left:right,team,i,drawCar,deferCars),el('b','wcDriverNumber','#'+(p.number||i+1)),el('strong','wcDriverName',p.name||'Driver'),el('small','wcVehicleName',vehicleName(p.car)||p.car));
    const readyControl=button(ready?'✓ Ready':local?'Ready up':'Waiting',local&&onReady?()=>onReady(!ready):null,ready?'wcReady':'wcWait',!local||!onReady);item.append(readyControl);row.append(item)
   }
  }

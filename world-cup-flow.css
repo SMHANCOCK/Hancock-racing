@@ -12,8 +12,8 @@
 .offlineModeCard{border:1px solid #b7ad9e;background:#fffaf0;padding:0;overflow:hidden;border-radius:8px;text-align:left;display:block;box-shadow:0 4px 12px #362b1c24;color:#272728;min-width:0;white-space:normal}
 .offlineModeCard:focus-visible{outline:3px solid #b50d20;outline-offset:2px}
 .offlineModeArt{height:clamp(110px,43vh,440px);background-size:cover;background-position:center;position:relative}
-.exhibitionArt{background-image:url('hancock-track-art/football-exhibition.webp')}
-.cupArt{background-image:linear-gradient(90deg,#10182215,#10182222),url('hancock-track-art/world-cup.webp');display:grid;place-items:center}
+.exhibitionArt{background-image:url('hancock-track-art/football-exhibition-menu.webp?v=1')}
+.cupArt{background-image:linear-gradient(90deg,#10182215,#10182222),url('hancock-track-art/world-cup-menu.webp?v=1');display:grid;place-items:center}
 .cupArt img{height:78%;width:48%;object-fit:contain;filter:drop-shadow(0 4px 10px #000a)}
 .offlineModeDetails{position:relative;padding:clamp(8px,1.5vw,22px);padding-right:clamp(60px,11vw,135px);border-top:4px solid #b50d20;display:grid;gap:4px}
 .offlineWorldCupCard .offlineModeDetails{border-color:#c29c42}
@@ -56,7 +56,7 @@ body.offline-football #worldCupControls:has(#worldCupNationLabel:not([hidden])){
 #worldCupBracketModal .worldCupBracketGrid{height:clamp(145px,55dvh,460px);min-height:0;aspect-ratio:auto}
 #worldCupBracketModal .wcStageFooter{grid-template-columns:minmax(0,.6fr) minmax(0,2fr) minmax(0,1.35fr)}
 #worldCupLineup .wcLineupPitch{background:linear-gradient(180deg,#132d46d4 0%,#284962c9 35%,#c2dbe5 69%,#8dacc5 100%)}
-#worldCupLineup .wcLineupPitch::before{content:"";position:absolute;inset:0 0 40%;z-index:-1;background:linear-gradient(#122d47b3,#274967cd),url('hancock-track-art/world-cup.webp') center top/cover;filter:blur(3px);opacity:.65;mask-image:linear-gradient(#000 55%,transparent)}
+#worldCupLineup .wcLineupPitch::before{content:"";position:absolute;inset:0 0 40%;z-index:-1;background:linear-gradient(#122d47b3,#274967cd),url('hancock-track-art/world-cup-menu.webp?v=1') center top/cover;filter:blur(3px);opacity:.65;mask-image:linear-gradient(#000 55%,transparent)}
 #worldCupLineup .wcLineupCar{max-height:clamp(85px,25vh,240px)}
 #worldCupLineup .wcDriver .wcButton{min-height:clamp(30px,5.7vh,48px)}
 body.offline-football #lobby:has(#worldCupLineup:not([hidden])) .brand{display:none}
@@ -106,7 +106,7 @@ body.offline-football #lobby:has(#worldCupLineup:not([hidden])) .brand{display:n
 #worldCupNationPicker[hidden]{display:none!important}
 #worldCupNationPicker{position:fixed;inset:0;z-index:121;display:grid;place-items:center;background:#101824e6;overflow:auto;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 #worldCupNationPickerContent{width:min(96vw,1450px);max-height:96dvh;overflow:auto;border:2px solid #c7a451;border-radius:12px;background:#101f30;padding:5px;box-sizing:border-box}
-.wcNationPickerStage{padding:clamp(10px,2vw,30px);background:linear-gradient(110deg,#07172df0,#193751d7 54%,#07182cef),url('hancock-track-art/world-cup.webp') center/cover no-repeat}
+.wcNationPickerStage{padding:clamp(10px,2vw,30px);background:linear-gradient(110deg,#07172df0,#193751d7 54%,#07182cef),url('hancock-track-art/world-cup-menu.webp?v=1') center/cover no-repeat}
 .wcNationCarousel{display:grid;grid-template-columns:1fr minmax(0,2.2fr) 1fr;gap:clamp(7px,2vw,34px);align-items:center;justify-items:center;padding:clamp(8px,3vh,28px) 0}
 .wcNationSelected{display:grid;justify-items:center;gap:clamp(3px,1vh,11px);width:100%;text-align:center;border:1px solid #bf9e51;border-radius:10px;background:radial-gradient(ellipse at 50% 55%,#36536caa,#0b2035d9);padding:clamp(7px,2vh,18px) 8px;box-shadow:inset 0 0 33px #0005}
 .wcNationSelected>small{font:800 clamp(8px,1.1vw,15px) system-ui;letter-spacing:.12em}

@@ -48,7 +48,7 @@
 /* The selected tournament keeps its cinematic identity in the team lobby. */
 #worldCupSummary:not([hidden]){
  min-height:clamp(46px,10vh,78px);padding:6px 9px;border-radius:6px;
- background:linear-gradient(90deg,#09182ce8,#09182caa 48%,#09182c22 86%),url('hancock-track-art/world-cup.webp') center 57%/cover no-repeat;
+ background:linear-gradient(90deg,#09182ce8,#09182caa 48%,#09182c22 86%),url('hancock-track-art/world-cup-menu.webp?v=1') center 57%/cover no-repeat;
  color:#fffaf0;border:1px solid #c8a862;
 }
 #worldCupSummary:not([hidden]) img{height:clamp(36px,9vh,63px);width:clamp(36px,9vh,63px);filter:drop-shadow(0 2px 5px #0009)}
@@ -61,7 +61,7 @@
 
 /* Approved World Cup screens: midnight blue ice, warm ivory and gold trim.
    The bracket is drawn from the real seven fixtures, not a mock score grid. */
-.wcStage{box-sizing:border-box;width:100%;min-width:0;padding:clamp(6px,1vw,17px);color:#faf0d9;background:linear-gradient(110deg,#071a2ced,#132c43de 58%,#07182be8),url('hancock-track-art/world-cup.webp') center/cover no-repeat;border:1px solid #ab8a4e;border-radius:12px;font-family:system-ui,sans-serif;container-type:inline-size}
+.wcStage{box-sizing:border-box;width:100%;min-width:0;padding:clamp(6px,1vw,17px);color:#faf0d9;background:linear-gradient(110deg,#071a2ced,#132c43de 58%,#07182be8),url('hancock-track-art/world-cup-menu.webp?v=1') center/cover no-repeat;border:1px solid #ab8a4e;border-radius:12px;font-family:system-ui,sans-serif;container-type:inline-size}
 .wcStage *{box-sizing:border-box}.wcStageHeader{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(5px,1vw,15px);border-bottom:1px solid #b6a06b60;padding-bottom:clamp(5px,1vw,10px)}
 .wcBadge{width:clamp(30px,6cqw,86px);height:auto;object-fit:contain;filter:drop-shadow(0 2px 4px #0009)}
 .wcStageTitle small,.wcStageEnd small,.wcNextMatch small,.wcNation small,.wcReadyBars{display:block;font:850 clamp(7px,1cqw,13px) system-ui;letter-spacing:.13em;text-transform:uppercase}

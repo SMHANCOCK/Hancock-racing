@@ -181,7 +181,9 @@ test('wooded Mutton Hall Lane mouth has a continuous tall privet and planted bun
  const p=plan(),runs=p.alleyHedgeRuns;
  assert.ok(runs.length>=2);
  const lengths=runs.map(run=>run.slice(1).reduce((d,q,i)=>d+Math.hypot(q.x-run[i].x,q.z-run[i].z),0));
- assert.ok(Math.max(...lengths)>25&&lengths.reduce((a,b)=>a+b,0)>45,'long hedge with turning end and drive openings');
+ // The moved double garage now interrupts the formerly 28m continuous hedge.
+ assert.ok(Math.max(...lengths)>12&&lengths.reduce((a,b)=>a+b,0)>35,'long hedge segments with turning end and new driveway opening');
+ assert.ok(runs.flat().every(q=>Math.abs(q.x-p.exitGarage.x)>4.6),'no tall roadside hedge across the corrected garage entrance');
  assert.ok(runs.flat().every(q=>q.height>2&&q.height<3.4&&q.half>.7));
  for(const q of runs.flat())for(const side of [-1,1]){
   const x=q.x+q.nx*q.half*side,z=q.z+q.nz*q.half*side;
@@ -258,4 +260,27 @@ test('Burwash Road east continues towards Old Heathfield beyond the closure with
  assert.ok(p.eastDrives.length>=2);assert.ok(p.eastLamps.length>=4);
  for(const h of p.eastHomes)for(const b of road){const u=Math.max(0,Math.min(b.length,(h.x-b.x)*b.tx+(h.z-b.z)*b.tz));const dx=h.x-b.x-b.tx*u,dz=h.z-b.z-b.tz*u;
  const c=Math.cos(h.yaw),s=Math.sin(h.yaw),gap=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-h.width/2),Math.max(0,Math.abs(dx*s+dz*c)-h.depth/2));assert.ok(gap>b.w/2+.65)}
+});
+
+test('Mutton Hall Hill apartments have a deep landscaped setback and nose-out parked game cars',()=>{
+ const p=plan(),blocks=p.houses.filter(h=>h.hillStyle==='mansard');
+ assert.equal(blocks.length,3);assert.ok(blocks.every(h=>h.hillSetback>=1));
+ assert.ok(p.hillVerge.length>=45);
+ assert.equal(p.hillParking.filter(c=>c.hillApartment).length,4);
+ const h=blocks.find(h=>h.x>25),park=p.hillParking.filter(c=>c.hillApartment&&Math.hypot(c.x-h.x,c.z-h.z)<14);
+ assert.equal(park.length,3);
+ assert.deepEqual(park.map(c=>c.color),['#414951','#b9bfc0','#a83e39']);
+ for(const c of park){
+  assert.ok(Math.cos(c.yaw-h.yaw)<-.99,'cars face the road, away from the apartment');
+  assert.ok(p.hillAprons.some(a=>{const x=a.reduce((v,q)=>v+q.x,0)/4,z=a.reduce((v,q)=>v+q.z,0)/4;return Math.hypot(x-c.x,z-c.z)<1.1}),'each car parks on actual asphalt');
+  assert.ok(p.samples.every(s=>Math.hypot(c.x-s.x,c.z-s.z)>s.w/2+2.6));
+ }
+ for(const q of p.hillVerge.flat())assert.ok(p.samples.every(s=>Math.hypot(s.x-q.x,s.z-q.z)>s.w/2+.75));
+});
+
+test('woodland garage is beyond the path exit, on the right opposite the homes',async()=>{
+ const {HEATHFIELD_SECTIONS}=await import('./heathfield-route.js'),p=plan(),exit=heathfieldFrame(HEATHFIELD_SECTIONS.alleyExit);
+ assert.ok(p.exitGarage.x>exit.p.x+5&&p.exitGarage.x<exit.p.x+20);
+ assert.ok(p.exitGarage.z>exit.p.z+10);
+ assert.ok(p.houses.some(h=>h.z<exit.p.z-8&&Math.abs(h.x-p.exitGarage.x)<6),'houses opposite the frontage');
 });
