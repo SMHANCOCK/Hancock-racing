@@ -226,6 +226,13 @@ function grassTexture(THREE){return tile(THREE,'grass',256,(c,n)=>{
  for(let i=0;i<n*n;i++){const v=165+(m[i]-.5)*30+(r()-.5)*42,k=i*4;im.data[k]=v-18;im.data[k+1]=v+5;im.data[k+2]=v-45;im.data[k+3]=255}
  c.putImageData(im,0,0);
 });}
+function privetTexture(THREE){return tile(THREE,'clipped-privet',512,(c,n)=>{
+ const r=rng(18321),shade=pattern(n,22,r),im=c.createImageData(n,n);
+ for(let i=0;i<n*n;i++){const v=47+(shade[i]-.5)*23+(r()-.5)*15,k=i*4;im.data[k]=v*.69;im.data[k+1]=v*1.14;im.data[k+2]=v*.51;im.data[k+3]=255;}c.putImageData(im,0,0);
+ for(let i=0;i<24500;i++){const x=r()*n,y=r()*n,a=1+r()*4.2,b=.7+r()*2.0,l=45+r()*87;const k=Math.floor(y)*n+Math.floor(x),v=l*(.75+shade[k]*.40);
+  c.fillStyle='rgb('+Math.round(v*.75)+','+Math.round(v*1.16)+','+Math.round(v*.37)+')';c.beginPath();c.ellipse(x,y,a,b,r()*TAU,0,TAU);c.fill();
+ }
+});}
 function leafTexture(THREE){return tile(THREE,'leaf',128,(c,n)=>{
  const r=rng(701);c.fillStyle='#91a562';c.fillRect(0,0,n,n);
  for(let i=0;i<900;i++){
@@ -450,7 +457,11 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  // Give the publicly visible cul-de-sac edge a variety of traditional
  // semi-detached roof silhouettes instead of plain generic boxes.
  for(const h of houses)if(h.x>115&&h.x<175&&h.z<-78&&h.z>-106&&!h.windmillEnd){h.floors=2;h.roof=.28;h.style='brick';h.closeStyle=true;}
- for(const h of houses)if(h.x<-95&&h.x>-179&&h.z<-75&&h.z>-96&&Math.abs(Math.cos(h.yaw))>.8){h.floors=1;h.roof=.24;h.style='brick';h.laneBungalow=true;h.garage=true;}
+ for(const h of houses)if(h.x<-95&&h.x>-179&&h.z<-75&&h.z>-96&&Math.abs(Math.cos(h.yaw))>.8){
+  const original=h.z;h.z-=2.15;
+  if(!buildingClear(h)||houses.some(v=>v!==h&&boxDistance(h.x,h.z,v)<h.radius*.78))h.z=original;
+  h.floors=1;h.roof=.24;h.style='brick';h.laneBungalow=true;h.garage=true;
+ }
  // The detached brick house directly south of the showroom is a recognisable
  // public-facing silhouette. Reuse its anonymous footprint and restore the
  // mapped angle, with a modest extra setback for the wider game carriageway.
@@ -506,6 +517,10 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   // access through the wooded race corridor or neighbouring footprints.
   if(!h.walkway&&!h.driveway)h.walkway=build(0,.8,false);
  }
+ // Two illustrative paths originally pierced the continuous privet.
+ // Public reference shows an unbroken garden boundary here; omit only
+ // these generic paths, never a real mapped street or driveway.
+ for(let i=frontages.length-1;i>=0;i--){const a=frontages[i];if(!a.drive&&a.ex>-150&&a.ex<-123&&a.ez>-67&&a.ez<-61&&a.h.z>-65){if(a.h.walkway===a)a.h.walkway=null;frontages.splice(i,1);}}
  for(let side of [-1,1]){
   for(let d=3;d<length;d+=sSpacing(d)){
    const s=sampleAtDistance(d),inside=s.wood>.17;
@@ -693,7 +708,8 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  landmark('streetName',199.4,-65.9,.62,.17,{label:'stonegate'});
  landmark('streetName',-86.5,-79.4,.62,.12,{label:'ridgeway'});
  // Soft green entrance banks and a large mature canopy on the alley side.
- for(const t of [.502,.507,.512,.518])for(const side of [-1,1]){const q=frame(t),off=widthAt(t)/2+1.6,x=q.p.x+q.normal.x*side*off,z=q.p.z+q.normal.z*side*off;if(side>0||t<.507)landmark('closeHedge',x,z,.98,0,{side:'mutton'});}
+ // The alley mouth's south verge is a single tall clipped hedge, not
+ // widely spaced individual shrubs. Planned below against the driveways.
  for(const [name,pier] of [['Stonegate Way',true],['Windmill Close',false]]){
   const a=HEATHFIELD_SCENIC_SIDE_ROADS.find(a=>a.name===name),[x,z]=a.points[0],dx=a.points[1][0]-x,dz=a.points[1][1]-z,l=Math.hypot(dx,dz),tx=dx/l,tz=dz/l;
   for(const side of [-1,1]){
@@ -703,7 +719,46 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   }
  }
 
- const laneStart=.515*length,laneEnd=(junction-.013)*length;
+ const alleyHedgeRuns=[],bungalowGardens=[],bungalowWalls=[],mouthProps=[];
+ // A tall, thick hedge follows the actual roadside for roughly the first
+ // 60m of Mutton Hall Lane. Keep the mouth round and leave clear existing
+ // driveway openings; all clearance measured against the true game road.
+ const hgClear=(x,z,radius)=>clear(x,z,radius,.14)&&cornerClear(x,z,radius)&&accessClear(x,z,radius+.04)&&houses.every(h=>boxDistance(x,z,h)>radius+.12)&&landmarks.every(h=>Math.hypot(x-h.x,z-h.z)>radius+h.radius+.04);
+ let hedgeRun=[];
+ function pushHedge(q){if(hgClear(q.x,q.z,q.half+.08)){hedgeRun.push(q);}else{if(hedgeRun.length>=2)alleyHedgeRuns.push(hedgeRun);hedgeRun=[];}}
+ for(let d=.497*length;d<=.548*length;d+=1.65){
+  const t=d/length,q=frame(t),half=.88+.10*Math.sin(d*.52),off=widthAt(t)/2+1.25*(1-alleyWeight(t))+half+.14,x=q.p.x+q.normal.x*off,z=q.p.z+q.normal.z*off;
+  pushHedge({x,z,half,height:2.68+.32*Math.sin(d*.19)+.17*Math.cos(d*.42),t,nx:q.normal.x,nz:q.normal.z});
+ }
+ if(hedgeRun.length>=2)alleyHedgeRuns.push(hedgeRun);
+ // Add a return running away from the racing surface, echoing the deep
+ // rounded privet at the junction. This is landscape, not a new road.
+ const f=frame(.4976),bX=f.p.x+f.normal.x*(widthAt(.4976)/2+2.4),bZ=f.p.z+f.normal.z*(widthAt(.4976)/2+2.4);
+ let ret=[];for(let k=0;k<=5;k++){const x=bX-1.4*Math.sin(k/5*Math.PI*.75)+.18*k,z=bZ+k*1.15;
+  if(hgClear(x,z,.91)){ret.push({x,z,half:.84,height:2.6+.12*Math.sin(k),nx:1,nz:0,t:.4976});}else{if(ret.length>1)alleyHedgeRuns.push(ret);ret=[];}
+ }if(ret.length>1)alleyHedgeRuns.push(ret);
+ // Bungalow gardens use low retaining walls, compact manicured shrubs
+ // and mixed flowers along the grass above the roadside, not the tarmac.
+ for(const h of houses.filter(v=>v.laneBungalow)){
+  const c=Math.cos(h.yaw),s=Math.sin(h.yaw),front=-h.depth/2;
+  let count=0;
+  for(const dist of [1.0,1.85,2.60])for(let lx=-h.width*.42;lx<=h.width*.42;lx+=1.0){
+   if(count>=8)break;
+   const lz=front-dist,size=.38+.14*(.5+.5*Math.sin(lx*2+dist*4)),x=h.x+lx*c+lz*s,z=h.z-lx*s+lz*c;
+   if(hgClear(x,z,size*.48)&&bungalowGardens.every(o=>Math.hypot(o.x-x,o.z-z)>.75)){bungalowGardens.push({x,z,size,tint:lx<0?0x819c44:0x638c39});count++;}
+  }
+  const lz=front-2.64;
+  for(let lx=-h.width*.4;lx<h.width*.42;lx+=1.45){
+   const coords=[lx,lx+.70,lx+1.4].map(a=>({x:h.x+a*c+lz*s,z:h.z-a*s+lz*c}));
+   if(coords.every(q=>hgClear(q.x,q.z,.12))){bungalowWalls.push({a:coords[0],m:coords[1],b:coords[2],height:.38,brick:true,lowWall:true,t:h.t});}
+  }
+ }
+ // Distinctive tall deciduous tree at the hedge line near the mouth,
+ // and the small timber utility screen alongside the public footway.
+ for(const [x,z,kind,r] of [[-151.6,-57.7,'mouthTree',1.25],[-157.6,-62.0,'mouthScreen',.5]]){
+  if(hgClear(x,z,r))mouthProps.push({x,z,kind});
+ }
+ const laneStart=.4995*length,laneEnd=(junction-.013)*length;
  const stonegate=HEATHFIELD_SCENIC_SIDE_ROADS.find(a=>a.name==='Stonegate Way').points[0];
  const fenceClear=(x,z,r)=>clear(x,z,r,.05)&&cornerClear(x,z,r)&&shopClear(x,z,r)&&accessClear(x,z,r+.08)&&cottageDist(x,z)>r+.15&&houses.every(h=>boxDistance(x,z,h)>r+.18)&&landmarks.every(h=>Math.hypot(x-h.x,z-h.z)>r+h.radius+.12);
  for(const side of [-1,1]){
@@ -711,7 +766,7 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
    // Fence starts just behind the narrow footway. Sample both ends and
    // centres so neither panels nor masonry can cross a path or side road.
    const coords=[d,d+1.7,d+3.4].map(m=>{const q=frame(wrap(m/length)),off=widthAt(wrap(m/length))/2+1.55;return {x:q.p.x+q.normal.x*side*off,z:q.p.z+q.normal.z*side*off};});
-   if(coords.some(q=>!fenceClear(q.x,q.z,.18)))continue;
+   if(coords.some(q=>!fenceClear(q.x,q.z,.18)||alleyHedgeRuns.some(run=>run.some(h=>Math.hypot(q.x-h.x,q.z-h.z)<h.half+.25))))continue;
    const lowWall=(side<0&&d/length<.558)||(d/length>.686&&d/length<.751&&Math.floor(d/13)%3===0);const brick=lowWall||side<0&&d/length>.756&&d/length<.809;
    const slat=side<0&&d/length>=.809;
    const [a,m,b]=coords;
@@ -730,15 +785,16 @@ export function planHeathfieldScenery(frame,widthAt,alleyWeight){
   if(fenceClear(x,z,.38))laneBins.push({x,z,yaw:Math.atan2(q.normal.x*side,q.normal.z*side)});
  }
  // Replace a few random tree/hedge groups with the more deliberate avenue.
+ const nearAlley=(o,r)=>alleyHedgeRuns.some(run=>run.some(q=>Math.hypot(q.x-o.x,q.z-o.z)<r+q.half+.4));
  const nearLane=(o,r)=>laneTrees.some(q=>Math.hypot(q.x-o.x,q.z-o.z)<r+5.5)||laneFences.some(q=>Math.hypot(q.m.x-o.x,q.m.z-o.z)<r+.75);
- for(let i=trees.length-1;i>=0;i--)if(!hksPlotClear(trees[i].x,trees[i].z,trees[i].size*1.5)||nearLane(trees[i],trees[i].size*1.9))trees.splice(i,1);
- for(let i=hedges.length-1;i>=0;i--)if(!hksPlotClear(hedges[i].x,hedges[i].z,hedges[i].radius)||nearLane(hedges[i],Math.max(0,hedges[i].radius-.36)))hedges.splice(i,1);
+ for(let i=trees.length-1;i>=0;i--)if(!hksPlotClear(trees[i].x,trees[i].z,trees[i].size*1.5)||nearLane(trees[i],trees[i].size*1.9)||nearAlley(trees[i],trees[i].size*.65))trees.splice(i,1);
+ for(let i=hedges.length-1;i>=0;i--)if(!hksPlotClear(hedges[i].x,hedges[i].z,hedges[i].radius)||nearLane(hedges[i],Math.max(0,hedges[i].radius-.46))||nearAlley(hedges[i],hedges[i].radius))hedges.splice(i,1);
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&!hksPlotClear(furniture[i].x,furniture[i].z,.7))furniture.splice(i,1);
  const propDistance=(x,z,r)=>landmarks.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+r+.15);
  for(let i=trees.length-1;i>=0;i--)if(propDistance(trees[i].x,trees[i].z,trees[i].size*2))trees.splice(i,1);
  for(let i=hedges.length-1;i>=0;i--)if(propDistance(hedges[i].x,hedges[i].z,hedges[i].radius+.4))hedges.splice(i,1);
  for(let i=furniture.length-1;i>=0;i--)if(furniture[i].kind!=='signal'&&propDistance(furniture[i].x,furniture[i].z,.75))furniture.splice(i,1);
- return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins};
+ return {samples,houses,trees,hedges,furniture,length,showroom,townSign,branches,frontages,cottage,landmarks,hksNeighbour,hksAnnex,hksDrive,laneFences,laneTrees,laneBins,alleyHedgeRuns,bungalowGardens,bungalowWalls,mouthProps};
 
 }
 export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,alleyWeight){
@@ -760,7 +816,11 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
  materials.townSign.side=THREE.DoubleSide;
  const batches=new Map(),color=new THREE.Color(),dummy=new THREE.Object3D();
  const row=(g,m,x,y,z,sx,sy,sz,yaw=0,tint=0xffffff,tilt=0)=>{
-  const key=[g,m,Math.floor(x/145),Math.floor(z/145)].join('/');
+  // The tightly grouped alley-mouth houses/hedges straddle an arbitrary
+  // tile edge. Keep the whole 16m frontage seam in the adjacent batch
+  // rather than submit duplicate material draws for the same corner.
+  const tileX=x>-161&&x<-145&&z>-95&&z<-46?-1:Math.floor(x/145);
+  const key=[g,m,tileX,Math.floor(z/145)].join('/');
   if(!batches.has(key))batches.set(key,{g,m,rows:[]});
   batches.get(key).rows.push([x,y,z,sx,sy,sz,yaw,tint,tilt]);
  };
@@ -771,17 +831,27 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   const tint=h.style==='brick'?(h.shade<.35?0xa88b84:h.shade>.7?0xdac3aa:0xffffff):(h.shade<.35?0xc7bca9:h.shade>.7?0xf0e6ce:0xe5e2d7);
   function local(g,m,lx,y,lz,wx,hy,dz,t=0xffffff,rot=0){row(g,m,x+lx*c+lz*s,by+y,z-lx*s+lz*c,wx,hy,dz,a+rot,t);}
   if(h.laneBungalow){
-   const H=3.03,front=-d/2-.055,cream=0xebe8df;
-   local('box','pave',0,-.40,0,w+.22,.86,d+.20,0xa9a18f);
+   const H=3.03,front=-d/2-.055,cream=0xf1efe6;
+   local('box','pave',0,-.40,0,w+.22,.86,d+.20,0xbbb5a8);
    local('box','brick',0,H/2,0,w,H,d,0xb49a85);
-   local('roof','roof',0,H,0,d+.43,1.82,w+.45,0x9d8982,Math.PI/2);
-   local('gable','cladding',0,H,0,d,1.80,w,cream,Math.PI/2);
-   local('box','wall',0,H-.03,front-.13,w+.32,.15,.24,cream);
-   local('box','wall',-w*.17,1.65,front-.045,w*.49,1.38,.15,cream);
-   local('box','glass',-w*.17,1.65,front-.135,w*.45,1.20,.05,0xa0b2b0);
-   for(let j=-1;j<=1;j++)local('box','wall',-w*.17+j*w*.115,1.65,front-.17,.055,1.20,.045,cream);
-   local('box','door',w*.27,1.12,front,1.11,2.06,.14,0xffffff);
-   local('box','pave',w*.27,.09,front-.36,1.38,.20,.75,0xc0b9aa);
+   local('roof','roof',0,H,0,d+.48,1.84,w+.52,0x9d8982,Math.PI/2);
+   local('gable','cladding',0,H,0,d,1.81,w,cream,Math.PI/2);
+   local('box','wall',0,H-.03,front-.13,w+.39,.17,.28,cream);
+   // Pair of white framed, projecting multi-pane windows across the
+   // traditional brick frontage, separated by the central door.
+   for(const sign of [-1,1]){
+    const lx=sign*w*.265,ww=w*.39;
+    local('box','wall',lx,1.68,front-.075,ww+.16,1.39,.20,cream);
+    local('box','glass',lx,1.68,front-.19,ww,1.19,.05,0xaabcbf);
+    for(const i of [-.25,0,.25])local('box','wall',lx+i*ww,1.68,front-.225,.063,1.19,.045,cream);
+    local('box','wall',lx,1.95,front-.225,ww,.046,.04,cream);
+    local('box','wall',lx,1.02,front-.21,ww+.24,.10,.25,cream);
+   }
+   local('box','wall',0,1.16,front-.055,1.33,2.19,.13,cream);
+   local('box','door',0,1.12,front-.15,1.07,2.07,.14,0xffffff);
+   local('box','pave',0,.08,front-.34,1.50,.19,.72,0xc0b9aa);
+   local('box','brick',w*.32,H+1.29,.33,.66,1.45,.64,0x9d8574);
+   local('box','dark',w*.32,H+2.06,.33,.76,.10,.74,0x60564d);
    local('box','sash',w/2+.035,1.63,d*.12,.13,1.05,1.2);
    local('box','sash',-w/2-.035,1.63,-d*.12,.13,1.05,1.2);
    return;
@@ -898,7 +968,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   }
   if(h.closeStyle){
    local('box','wall',w*.22,1.18,front-.075,w*.34,2.24,.13,0xe0ddd3);
-   for(let y=.26;y<2.16;y+=.22)local('box','metal',w*.22,y,front-.146,w*.33,.024,.045,0xc6c3b9);
+   for(let y=.40;y<2.16;y+=.48)local('box','metal',w*.22,y,front-.146,w*.33,.024,.045,0xc6c3b9);
    local('roof','roof',0,2.35,front-.40,w*.95,.45,1.05,0x99857a);
   }
   // Side window creates readable side elevations while cornering.
@@ -1095,7 +1165,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    for(const [p,d] of [[a,0],[b,l]]){const y=elevation(p.x,p.z)-.28;part.p.push(p.x,y+low,p.z,p.x,y+high,p.z);part.u.push(d/2,0,d/2,(high-low)/1.5);}
    part.i.push(begin,begin+1,begin+2,begin+1,begin+3,begin+2);
   }
-  for(const f of plan.laneFences){
+  for(const f of [...plan.laneFences,...plan.bungalowWalls]){
    const {a,b,m,height,brick,slat}=f;
    if(brick){panel(parts.brick,a,b,0,height);const yaw=Math.atan2(-(b.z-a.z),b.x-a.x);row('box','roof',m.x,elevation(m.x,m.z)-.28+height,m.z,Math.hypot(b.x-a.x,b.z-a.z)+.06,.11,.27,yaw,0xbda38f);}
    else{panel(parts.brick,a,b,0,.19);panel(parts.wood,a,b,.19,height);if(slat){const yaw=Math.atan2(-(b.z-a.z),b.x-a.x);for(let h=height-.23;h<height+.10;h+=.135)row('box','wood',m.x,elevation(m.x,m.z)-.28+h,m.z,Math.hypot(b.x-a.x,b.z-a.z),.085,.10,yaw,0xa9a396);}}
@@ -1104,13 +1174,51 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   if(hksTimberBoundary){const b=parts.wood,k=b.p.length/3;b.p.push(...hksTimberBoundary.p);b.u.push(...hksTimberBoundary.u);b.i.push(...hksTimberBoundary.i.map(i=>i+k));}
   for(const [name,b] of Object.entries(parts))if(b.i.length){b.m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),b.m,0,0,0);o.name='Heathfield Mutton Hall Lane '+name+' boundaries';}
  }
+ // The long privet boundary has a textured, continuous closed profile,
+ // locally varying height and bevels, without the gaps between individual
+ // low-poly bushes. One batch for all runs and the rounded corner return.
+ {
+  const p=[],u=[],i=[],profile=[[-.78,0],[-1,.24],[-.98,.84],[-.54,1],[.54,1],[.98,.84],[1,.24],[.78,0]];
+  for(const run of plan.alleyHedgeRuns){
+   let prev=-1,dist=0;
+   for(let k=0;k<run.length;k++){
+    const q=run[k],base=p.length/3;if(k)dist+=Math.hypot(q.x-run[k-1].x,q.z-run[k-1].z);
+    for(const [x,y] of profile){const endScale=k===0||k===run.length-1?.84:1,xx=q.x+q.nx*x*q.half*endScale,zz=q.z+q.nz*x*q.half*endScale;p.push(xx,elevation(xx,zz)-.36+q.height*y,zz);u.push(dist/1.7,y*q.height/1.6+x*.25);}
+    if(prev>=0)for(let j=0;j<profile.length;j++){const n=(j+1)%profile.length;i.push(prev+j,prev+n,base+j,prev+n,base+n,base+j);}
+    if(k===0||k===run.length-1){
+     const cap=p.length/3;
+     for(let j=0;j<profile.length;j++){const [x,y]=profile[j],v=(base+j)*3;p.push(p[v],p[v+1],p[v+2]);u.push((x+1)*q.half/1.7,y*q.height/1.6);}
+     for(let j=1;j<profile.length-1;j++)i.push(cap,cap+j,cap+j+1);
+    }
+    prev=base;
+   }
+  }
+  if(i.length){const m=mat('dense textured clipped privet',0xffffff,privetTexture(THREE));m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,p,u,i),m,0,0,0);o.name='Heathfield Mutton Hall Lane continuous tall hedge';}
+ }
+ for(const g of plan.bungalowGardens){
+  const s=g.size,y=elevation(g.x,g.z)-.25;
+  row('sphere','foliage',g.x,y+s*.49,g.z,s*1.45,s*1.25,s*1.4,.4,g.tint);
+  // Restrained flower colour along the low wall, not an object per petal.
+  if(g.size<.60&&Math.floor(Math.abs(g.x)*2)%3===0){row('sphere','foliage',g.x-.13,y+s*.58,g.z+.22,.21,.16,.21,.1,0xd68d8f);}
+ }
+ for(const q of plan.mouthProps){
+  const y=elevation(q.x,q.z)-.27;
+  if(q.kind==='mouthTree'){
+   row('trunk','bark',q.x,y+3.3,q.z,.59,6.6,.58,0,0x756b50);
+   row('leaf','foliage',q.x,y+6.8,q.z,4.3,3.9,3.8,.4,0x5d803f);
+   row('sphere','foliage',q.x+.50,y+5.35,q.z-.65,3.3,3.15,3.4,.5,0x6e9148);
+  }else{
+   row('box','wood',q.x,y+.77,q.z,1.15,1.55,.67,0,0xbab7a8);
+   row('box','metal',q.x+.16,y+.42,q.z-.62,.30,.84,.24,0,0x577245);
+  }
+ }
  for(const t of plan.laneTrees){
   const y=elevation(t.x,t.z)-.30,s=t.size,c=0x66884a,h=5.0+s*1.8;
   row('trunk','bark',t.x,y+h*.43,t.z,.52*s,h*.86,.50*s,0,0x827159);
   // Layered irregular mature canopies, using existing low-cost leaf meshes.
   row('leaf','foliage',t.x,y+h,t.z,s*3.2,s*2.25,s*3.0,.5,c);
   row('sphere','foliage',t.x-1.15*s,y+h-.55,t.z+.65*s,s*2.5,s*1.9,s*2.8,1.05,0x799c57);
-  row('sphere','foliage',t.x+1.15*s,y+h-.38,t.z-.55*s,s*2.45,s*2.05,s*2.65,2.8,0x52753d);
+  if(t.t<.57||Math.floor(t.t*1000)%3===0)row('sphere','foliage',t.x+1.15*s,y+h-.38,t.z-.55*s,s*2.45,s*2.05,s*2.65,2.8,0x52753d);
  }
  for(const b of plan.laneBins){
   const y=elevation(b.x,b.z)-.25;
@@ -1129,8 +1237,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   const base=elevation(h.x,h.z)-.4,tint=h.shade<.5?0x759a53:0x6b8f4c;
   // Hedge front faces softly varied, rectangular trimming holds the
   // Sussex residential silhouette rather than uniform conifer rows.
-  row('leaf','foliage',h.x,base+h.height*.50,h.z,h.length*.60,h.height*.66,.77,h.yaw,tint);
-  if(h.length>2.85)row('leaf','foliage',h.x+Math.cos(h.yaw)*h.length*.24,base+h.height*.55,h.z-Math.sin(h.yaw)*h.length*.24,h.length*.40,h.height*.61,.73,h.yaw+.05,tint);
+  row('leaf','foliage',h.x,base+h.height*.52,h.z,h.length*.97,h.height*.73,.86,h.yaw,tint);
  }
  for(const f of plan.landmarks){
   const y=elevation(f.x,f.z)-.33,c=Math.cos(f.yaw),s=Math.sin(f.yaw);

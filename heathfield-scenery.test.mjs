@@ -176,3 +176,23 @@ test('HKS frontage and three Mutton Hall Lane side openings use original geometr
  for(const n of ['Heathfield HKS neighbour long service driveway','Heathfield HKS neighbour gravel forecourt','Heathfield Mutton Hall Lane wood boundaries','Heathfield Mutton Hall Lane brick boundaries'])assert.ok(scene.getObjectByName(n),n);
  assert.ok(stats.triangles<132000&&stats.draws<270);
 });
+
+test('wooded Mutton Hall Lane mouth has a continuous tall privet and planted bungalow front gardens',()=>{
+ const p=plan(),runs=p.alleyHedgeRuns;
+ assert.ok(runs.length>=2);
+ const lengths=runs.map(run=>run.slice(1).reduce((d,q,i)=>d+Math.hypot(q.x-run[i].x,q.z-run[i].z),0));
+ assert.ok(Math.max(...lengths)>25&&lengths.reduce((a,b)=>a+b,0)>45,'long hedge with turning end and drive openings');
+ assert.ok(runs.flat().every(q=>q.height>2&&q.height<3.4&&q.half>.7));
+ for(const q of runs.flat())for(const side of [-1,1]){
+  const x=q.x+q.nx*q.half*side,z=q.z+q.nz*q.half*side;
+  assert.ok(p.samples.every(v=>Math.hypot(x-v.x,z-v.z)>v.w/2+.10),'hedge never invades paved driving surface');
+ }
+ assert.ok(p.houses.filter(h=>h.laneBungalow).length===3);
+ assert.ok(p.bungalowGardens.length>=12&&p.bungalowWalls.length>=5);
+ assert.ok(p.mouthProps.some(q=>q.kind==='mouthTree')&&p.mouthProps.some(q=>q.kind==='mouthScreen'));
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ const hedge=scene.getObjectByName('Heathfield Mutton Hall Lane continuous tall hedge');
+ assert.ok(hedge.geometry.index.count>500&&hedge.geometry.attributes.uv.count===hedge.geometry.attributes.position.count);
+ assert.ok(stats.triangles<132000&&stats.draws<270);
+});
