@@ -1,7 +1,7 @@
 // Deterministic table shuffleboard physics shared by offline play, browser
 // animation and the authoritative relay. A shot is resolved once per turn;
 // there are no per-frame gameplay messages or client-submitted scores.
-export const SHUFFLEBOARD_VERSION=6;
+export const SHUFFLEBOARD_VERSION=7;
 export const BOARD=Object.freeze({width:6,start:-3.5,length:40,radius:.43,launch:-2.4,one:18.25,two:31,three:36,runup:8.4,launchMin:-18,accel:5.1,target:14,alignSpeed:1.9,shots:4,aimMax:.105,friction:2.2});
 export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=4200;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

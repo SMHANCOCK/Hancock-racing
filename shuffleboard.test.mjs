@@ -30,7 +30,7 @@ test('power and spin are easy to place; collision can push rival from board and 
 test('relay gates capabilities, rejects out-of-turn/stale/direct shot, verifies actual driving contact and avoids account results',()=>{
  let time=0;const room=new Room('ABCD2345',()=>time,{track:'shuffleboard',mode:'online',laps:3,maxPlayers:4});
  assert.throws(()=>room.register('legacy',{name:'Old',shuffleboardVersion:1}),/latest/);
- for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:6},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
+ for(const p of players(4)){room.register(p.id,{...p,car:'mini',shuffleboardVersion:7},p.slot===0);room.act(p.id,'ready',{track:'shuffleboard',laps:1,ready:true})}
  const start=room.act('p0','start');time=start.startAt+500;
  const s={round:start.round,shuffleDrive:{shot:1,from:0,runs:[[4,30]]}};
  assert.throws(()=>room.act('p1','poll',s),/turn/);assert.throws(()=>room.act('p0','poll',{...s,round:0}),/Invalid/);
@@ -100,4 +100,24 @@ test('touch buttons suppress mobile copy selection without disabling native setu
  assert.match(html,/\['selectstart','contextmenu','dragstart'\]/);
  assert.match(html,/selectionchange/);assert.match(html,/\.controls,#view/);
  assert.match(css,/-webkit-touch-callout:none!important/);assert.match(css,/touch-action:none!important/);
+});
+
+test('a moving driver can correct an otherwise missed puck from either side, preserving opposite spin',()=>{
+ const run=(p,runs)=>{for(const [mask,n] of runs)for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,mask);return p};
+ for(const side of [1,2]){
+  const opposite=side===1?2:1,sign=side===2?1:-1;
+  const miss=run(newLaunchCar(),[[side,50],[4,150]]);assert.equal(miss.hit,null);
+  const p=run(newLaunchCar(),[[side,50],[4,25]]),startX=p.x;
+  assert.ok(!canAlignCar(p)&&p.speed>0);
+  run(p,[[4|opposite,36]]);assert.ok(p.x*sign<startX*sign);assert.ok(p.yaw*sign<0);assert.ok(p.steer*sign<0);
+  run(p,[[4,130]]);assert.ok(p.hit);assert.ok(launchIntent(p).spin*sign<-.2);
+  const remote=newLaunchCar();applyLaunchBatch(remote,{from:0,runs:[[side,50],[4,25],[4|opposite,36],[4,69]]},180);
+  assert.deepEqual(remote,p);
+ }
+});
+test('steering controls remain enabled throughout the run-up on touch and keyboard',()=>{
+ const client=readFileSync('car-shuffleboard.js','utf8');
+ assert.match(client,/for\(const el of controls\)el.disabled=!ready;/);
+ assert.match(client,/align\?'LINE UP':'STEER'/);
+ assert.doesNotMatch(client,/if\(!align\)\{pointerMask/);
 });

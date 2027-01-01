@@ -51,7 +51,7 @@ test('both sides keep 3 and 2 points; first to fourteen wins at end, higher tota
 });
 test('left/right slide at the starting line without yaw, straight approach hits respective sides and creates mirrored spin',()=>{
  const run=(mask)=>{const p=newLaunchCar('fiesta'),z=p.z;for(let i=0;i<15;i++)stepLaunchCar(p,mask);assert.equal(p.z,z);assert.equal(p.yaw,0);assert.equal(p.speed,0);
- const x=p.x;for(const [m,n] of [[4|mask,65],[0,12],[4,180]])for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,m);
+ const x=p.x;for(const [m,n] of [[4,65],[0,12],[4,180]])for(let i=0;i<n&&!p.hit;i++)stepLaunchCar(p,m);
  assert.equal(p.x,x);assert.equal(p.yaw,0);assert.ok(p.hit);const impact=launchIntent(p);return {impact,position:resolveShot([],{id:'s',team:'red',...impact}).board[0]}};
  const left=run(2),right=run(1);assert.ok(left.impact.spin<-.4&&right.impact.spin>.4);
  assert.ok(left.position.x< -1&&right.position.x>1);assert.ok(Math.abs(left.position.x+right.position.x)<1e-8);assert.equal(puckPoints(left.position),2);assert.equal(puckPoints(right.position),2);

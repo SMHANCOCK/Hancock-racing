@@ -1,11 +1,11 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=1';
-import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=3';
+import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=4';
 import {collectPuckFalls,puckFallPose,puckFloorPose,PUCK_FALL_TAIL_MS} from './shuffleboard-fall.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=6';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=7';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=6';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=7';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -97,10 +97,10 @@ function updateUI(force=false){
  const actor=settling?player(match.lastShot?.player):player(current?.id);
  document.querySelector('.arenaHeader').hidden=round?.phase==='winner';drawTurnCar(actor);$('turnTeam').textContent=match.finished?'MATCH COMPLETE':round?.phase==='sweep'?'RESETTING BOARD':settling?'SHOT IN PLAY':'ROUND '+match.end;
  $('turnName').textContent=actor?(actor.id===you?(settling?'YOUR SHOT':'YOUR TURN')+(actor.name==='YOU'?'':' · '+actor.name):actor.name)+(settling?'':actor.id===you?'':"'S TURN"):'WAITING';
- $('turnHint').textContent=match.finished?'FIRST TO 14':round?.phase==='winner'?'ROUND COMPLETE':round?.phase==='sweep'?'CLEARING THE TABLE':settling?(replaying?'REPLAY · GREAT SHOT':feedback?'PUCK SETTLED':'PUCK IN MOTION'):ready?(align?aimText:'DRIVE STRAIGHT · EASE OFF'):current?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WATCH THE SHOT';
- if(!align){pointerMask&=~3;keyMask&=~3;controls[0].classList.remove('active');controls[1].classList.remove('active')}
- for(const el of controls)el.disabled=!ready||((el.id==='left'||el.id==='right')&&!align);
- $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Slide left/right to line up · both sides bank their points · first to 14.';
+ $('turnHint').textContent=match.finished?'FIRST TO 14':round?.phase==='winner'?'ROUND COMPLETE':round?.phase==='sweep'?'CLEARING THE TABLE':settling?(replaying?'REPLAY · GREAT SHOT':feedback?'PUCK SETTLED':'PUCK IN MOTION'):ready?(align?aimText:'STEER TO AIM · EASE OFF'):current?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):'WATCH THE SHOT';
+ for(const el of controls)el.disabled=!ready;
+ for(const el of controls.slice(0,2)){el.querySelector('small').textContent=align?'LINE UP':'STEER';el.setAttribute('aria-label',(align?'Line up ':'Steer ')+el.id)}
+ $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Line up before driving · steer during the run-up · first to 14.';
  const banner=$('endBanner'),result=match.endResult;
  if(round?.phase==='winner'){
   seenEnd=result.end;feedback='';banner.classList.remove('shotBanner');$('endLabel').textContent='ROUND '+result.end+' COMPLETE';
@@ -172,7 +172,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19213');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19214');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
