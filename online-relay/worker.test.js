@@ -171,3 +171,31 @@ test('four Dunsfold sockets see the same validated cone event only until each ac
   now=next.startAt+1000;const newHit=await clients[2].request('poll',{round:next.round,state:pose,coneHits:[event]});assert.deepEqual(newHit.coneEvents,[[0,17,42,now]])
  }finally{h.cleanup()}
 });
+
+test('four Heathfield sockets share altitude-validated closure hits, acknowledge, reject cross-track IDs and reset',async()=>{
+ const {HEATHFIELD_RELAY_CONES,DUNSFOLD_RELAY_CONES}=await import('./dunsfold-room-cones.js');
+ const {heathfieldElevation}=await import('../heathfield-route.js');
+ const h=harness();try{
+  const clients=Array.from({length:4},()=>h.make()),features={track:'heathfield',laps:1,heathfieldCircuit:3,heathfieldConeVersion:1,dunsfoldConeVersion:1,circuitContactVersion:1,circuitFinishView:1,rosterVersion:13};
+  const host=await clients[0].request('host',racer('Street cone A',features));
+  for(let i=1;i<4;i++)await clients[i].request('join',racer('Street cone '+i,{...features,code:host.code}));
+  for(const client of clients)await client.request('ready',{ready:true,track:'heathfield',laps:1});
+  const start=await clients[0].request('start');assert.equal(start.coneSync,true);assert.equal(start.coneEvents,undefined);
+  const room=h.rooms.get(host.code).room;let now=start.startAt+1000;room.clock=()=>now;
+  const id=HEATHFIELD_RELAY_CONES.findIndex(c=>Math.abs(heathfieldElevation(c.x,c.z))>2);
+  assert.ok(id>=0);const cone=HEATHFIELD_RELAY_CONES[id],pose={x:cone.x,y:heathfieldElevation(cone.x,cone.z),z:cone.z,yaw:0,roll:0,progress:.3,vx:40,vz:0};
+  assert.ok(Math.abs(pose.y)>2);
+  const event=[id,17,42,1000],poll=(i,extra={})=>clients[i].request('poll',{round:start.round,state:pose,compactRace:1,...extra});
+  assert.equal((await poll(0,{coneHits:[event],state:{...pose,y:0}})).coneEvents,undefined);
+  const foreign=DUNSFOLD_RELAY_CONES[0],bad=await poll(0,{coneHits:[[HEATHFIELD_RELAY_CONES.length,17,42,1000],event],state:{...pose,x:foreign.x,z:foreign.z,y:heathfieldElevation(foreign.x,foreign.z)}});
+  assert.equal(bad.coneEvents,undefined);
+  const first=await poll(0,{coneHits:[event]});assert.deepEqual(first.coneEvents,[[id,17,42,now]]);
+  for(let i=1;i<4;i++)assert.deepEqual((await poll(i)).coneEvents,first.coneEvents);
+  now+=90;
+  for(let i=0;i<4;i++)assert.equal((await poll(i,{coneAck:1})).coneEvents,undefined);
+  for(let i=0;i<4;i++)await poll(i,{state:{...pose,progress:1,finished:true},coneAck:1});
+  for(const client of clients)await client.request('continue');
+  for(const client of clients)await client.request('ready',{ready:true,track:'heathfield',laps:1});
+  const next=await clients[0].request('start');assert.equal(next.round,start.round+1);assert.equal(next.coneEvents,undefined);assert.equal(room.dunsfoldCones.events.length,0);
+ }finally{h.cleanup()}
+});

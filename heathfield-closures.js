@@ -1,6 +1,6 @@
 // Lightweight temporary UK-style road-closure pairs. Local scenery only:
 // no physics, progression, collision or synchronisation state.
-import {HEATHFIELD_JUNCTIONS,HEATHFIELD_SCENIC_SIDE_ROADS} from './heathfield-route.js?v=10';
+import {HEATHFIELD_JUNCTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldFrame,heathfieldWidth,heathfieldCornerRunoff} from './heathfield-route.js?v=11';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CONNECTORS=new Set(['A265 west connector','A265 Firwood east connector','Firwood mouth connector']);
 const ROAD_NAMES=Object.freeze([...HEATHFIELD_JUNCTIONS.flatMap(j=>j.arms),...HEATHFIELD_SCENIC_SIDE_ROADS].filter(a=>!CONNECTORS.has(a.name)));
@@ -43,7 +43,7 @@ export function planHeathfieldClosures(samples){
   // road towards the race, rather than inventing an alternative lap.
   const approach=direct?tangent(samples,near.index,-12):{x:arm.points[0][0],z:arm.points[0][1]};
   const target=direct?tangent(samples,near.index,21):tangent(samples,near.index,7);
-  for(let setback=9;setback<55;setback+=1){
+  for(let setback=12;setback<55;setback+=1){
    const p=pathAt(arm.points,setback);if(!p)break;
    const fx=approach.x-p.x,fz=approach.z-p.z,len=Math.hypot(fx,fz)||1;
    const frontX=fx/len,frontZ=fz/len,rightX=frontZ,rightZ=-frontX,yaw=Math.atan2(frontX,frontZ);
@@ -57,6 +57,35 @@ export function planHeathfieldClosures(samples){
   }
  }
  return plans;
+}
+// Generate exactly the same cone IDs from the route on relay and browser,
+// independently of scenery batches, terrain textures and GPU characteristics.
+export function planHeathfieldClosureCones(){
+ const samples=Array.from({length:1100},(_,i)=>{
+  const t=i/1100,f=heathfieldFrame(t);return {t,x:f.p.x,z:f.p.z,w:heathfieldWidth(t),runoff:heathfieldCornerRunoff(t),tx:f.tan.x,tz:f.tan.z};
+ });
+ const closures=planHeathfieldClosures(samples),positions=[];
+ const edge=(x,z)=>Math.min(...samples.map(s=>Math.hypot(x-s.x,z-s.z)-s.w/2-s.runoff));
+ for(const board of closures){
+  const arm=ROAD_NAMES.find(p=>p.name===board.name),row=[];
+  // Behind the edge of the legal racing line but close enough to clip the
+  // first cones if turning too wide. Other cones complete the closure row.
+  for(const lateral of [-.28,0,.28]){
+   let best=null,score=Infinity;
+   for(let depth=.5;depth<=board.setback-2.2;depth+=.5){
+    const p=pathAt(arm.points,depth);if(!p)break;
+    const x=p.x-p.tz*arm.width*lateral,z=p.z+p.tx*arm.width*lateral;
+    const clearance=edge(x,z),desired=board.setback-4.5;
+    if(clearance<-.18||pathDistance(x,z,arm.points)>arm.width/2-.50||row.some(c=>Math.hypot(c.x-x,c.z-z)<1.10)||positions.some(c=>Math.hypot(c.x-x,c.z-z)<1.10))continue;
+    // A cone near the lip of the closed road can be reached from the
+    // race's outer lane. Others naturally sit closer to the signs.
+    const reachable=clearance<=.25,rank=(reachable?0:7)+Math.abs(depth-desired)*.16+Math.max(0,clearance-.3)*.07;
+    if(rank<score){best={x,z,nx:p.tx,nz:p.tz,depth,clearance,name:board.name};score=rank;}
+   }
+   if(best){row.push(best);positions.push(best)}
+  }
+ }
+ return positions;
 }
 const ATLAS_KINDS=['closed','left','right','ahead'],TILE_W=768,TILE_H=416,ATLAS_H=4*TILE_H+32;
 function closureAtlas(T){

@@ -103,8 +103,28 @@ export function heathfieldCornerRunoff(t){
  const distance=a=>Math.abs(norm(t-a+.5)-.5)*total;
  return Math.max(...[firstJ,tAt('estate-junction'),secondJ].map(a=>1.35*smooth(clamp(1-distance(a)/20,0,1))));
 }
+// Drive over the near half of the modelled 1.25m pavement. Keep the
+// outer part clear of bins, lamp posts and building frontage. The woodland
+// fence begins at weight .22, so taper the extra room to zero BEFORE it.
+export function heathfieldCurbAllowance(t){
+ const wood=heathfieldAlleyWeight(t),firwood=heathfieldFirwoodWeight(t);
+ return .62*(1-smooth(clamp(wood/.20,0,1)))*(1-firwood);
+}
 export function heathfieldCenterLimit(t,halfVehicle=1.23){
- return Math.max(.24,heathfieldWidth(t)*.5-halfVehicle+heathfieldCornerRunoff(t));
+ // Existing public-junction corner relief remains, but never stack it
+ // with pavement room; that would extend the envelope into scenery.
+ return Math.max(.24,heathfieldWidth(t)*.5-halfVehicle+Math.max(heathfieldCurbAllowance(t),heathfieldCornerRunoff(t)));
+}
+export function heathfieldCurbWeight(t,offset,halfVehicle=1.23){
+ if(Math.max(heathfieldCurbAllowance(t),heathfieldCornerRunoff(t))<=.001)return 0;
+ const over=Math.abs(offset)+halfVehicle-heathfieldWidth(t)*.5;
+ return smooth(clamp((over-.08)/.54,0,1));
+}
+export function heathfieldCurbSpeedTarget(target,t,offset,halfVehicle=1.23){
+ const weight=heathfieldCurbWeight(t,offset,halfVehicle);
+ // Kerbs are driveable at speed, with gently increased rolling resistance.
+ // No grass penalty, forced reset or rubber-band; reverse remains unchanged.
+ return weight>0&&target>0?Math.min(target,59-12*weight):target;
 }
 export function heathfieldTwoLane(t){return heathfieldAlleyWeight(t)>.65}
 export const HEATHFIELD_SECTORS=Object.freeze([.14,.28,.41,.54,.68,.81,.93]);

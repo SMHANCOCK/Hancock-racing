@@ -223,17 +223,36 @@ export function sweptDunsfoldCone(x0,z0,x1,z1,cone,radius=1.5){
 // Lightweight local visual/physics field: two draws for all cones and their
 // bases. Knocked cones are cosmetic debris, never additional road blockers.
 export function createDunsfoldConeField(THREE,scene,frame,width=TOP_GEAR_WIDTH){
- const positions=planDunsfoldCones(frame,width),cones=positions.map(c=>({...c,hit:false,age:0,accumulator:0,impactAngle:-1,impactPace:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0}));
- const body=new THREE.InstancedMesh(new THREE.ConeGeometry(.55,1.35,7),new THREE.MeshStandardMaterial({color:0xdb7435,roughness:1,flatShading:true}),cones.length);
- const base=new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,.16,1.2),new THREE.MeshStandardMaterial({color:0x25282a,roughness:1}),cones.length);
- body.name='Dunsfold moving cone bodies';base.name='Dunsfold moving cone bases';
- for(const mesh of [body,base]){mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh)}
+ return createCircuitConeField(THREE,scene,planDunsfoldCones(frame,width));
+}
+// Shared deterministic strike/flight/replay engine. The sloping street
+// circuit simply provides a terrain sampler and an orange/white cone mesh.
+function stripedRoadConeGeometry(THREE){
+ const positions=[],colors=[],color=new THREE.Color();
+ function triangle(a,b,c,tint){color.set(tint);for(const p of [a,b,c]){positions.push(...p);colors.push(color.r,color.g,color.b)}}
+ const n=5,rings=[[.31,.04],[.20,.34],[.12,.56],[.026,.87]],tints=[0xf47728,0xfaf7e9,0xf47728];
+ function point(ring,i){const a=i/n*Math.PI*2;return [Math.cos(a)*ring[0],ring[1],Math.sin(a)*ring[0]]}
+ for(let i=0;i<n;i++)for(let band=0;band<3;band++){
+  const a=point(rings[band],i),b=point(rings[band],i+1),c=point(rings[band+1],i+1),d=point(rings[band+1],i);
+  triangle(a,c,b,tints[band]);triangle(a,d,c,tints[band]);
+ }
+ // Flat dark rubber foot: only two triangles, no hidden undersides needed.
+ triangle([-.36,.04,-.36],[-.36,.04,.36],[.36,.04,.36],0x303435);
+ triangle([-.36,.04,-.36],[.36,.04,.36],[.36,.04,-.36],0x303435);
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();return geometry;
+}
+export function createCircuitConeField(THREE,scene,positions,{ground=()=>0,street=false}={}){
+ const cones=positions.map(c=>({...c,hit:false,age:0,accumulator:0,impactAngle:-1,impactPace:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0}));
+ const body=new THREE.InstancedMesh(street?stripedRoadConeGeometry(THREE):new THREE.ConeGeometry(.55,1.35,7),new THREE.MeshStandardMaterial({color:street?0xffffff:0xdb7435,vertexColors:street,roughness:1,flatShading:true,side:street?THREE.DoubleSide:THREE.FrontSide}),cones.length);
+ const base=street?null:new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,.16,1.2),new THREE.MeshStandardMaterial({color:0x25282a,roughness:1}),cones.length);
+ body.name=street?'Heathfield moving striped cones':'Dunsfold moving cone bodies';if(base)base.name='Dunsfold moving cone bases';
+ for(const mesh of [body,base])if(mesh){mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh)}
  const moving=new Set(),matrix=new THREE.Matrix4(),translated=new THREE.Matrix4(),result=new THREE.Matrix4(),q=new THREE.Quaternion(),axis=new THREE.Vector3(),p=new THREE.Vector3(),unit=new THREE.Vector3(1,1,1);
  function draw(i){
-  const c=cones[i];axis.set(c.axisX,0,c.axisZ);q.setFromAxisAngle(axis,c.angle);p.set(c.x,c.y,c.z);
-  matrix.compose(p,q,unit);translated.makeTranslation(0,.35,0);body.setMatrixAt(i,result.copy(matrix).multiply(translated));translated.makeTranslation(0,-.08,0);base.setMatrixAt(i,matrix.multiply(translated));
+  const c=cones[i];axis.set(c.axisX,0,c.axisZ);q.setFromAxisAngle(axis,c.angle);p.set(c.x,ground(c.x,c.z)+c.y,c.z);
+  matrix.compose(p,q,unit);if(street){body.setMatrixAt(i,matrix);return}translated.makeTranslation(0,.35,0);body.setMatrixAt(i,result.copy(matrix).multiply(translated));translated.makeTranslation(0,-.08,0);base.setMatrixAt(i,matrix.multiply(translated));
  }
- function upload(){body.instanceMatrix.needsUpdate=true;base.instanceMatrix.needsUpdate=true}
+ function upload(){body.instanceMatrix.needsUpdate=true;if(base)base.instanceMatrix.needsUpdate=true}
  function reset(){
   moving.clear();for(let i=0;i<cones.length;i++){Object.assign(cones[i],positions[i],{hit:false,age:0,accumulator:0,impactAngle:-1,impactPace:0,y:0,vx:0,vy:0,vz:0,angle:0,spin:0,axisX:1,axisZ:0});draw(i)}upload()
  }
@@ -250,6 +269,9 @@ export function createDunsfoldConeField(THREE,scene,frame,width=TOP_GEAR_WIDTH){
   Object.assign(c,positions[i],{hit:true,age:0,accumulator:0,impactAngle:angle,impactPace:pace,y:0,angle:0});
   const forward=3+5*strength,side=3.7+3.8*strength;
   c.vx=Math.cos(a)*forward+c.nx*side;c.vz=Math.sin(a)*forward+c.nz*side;c.vy=2.8+3.4*strength;
+  // An unlucky approach opposing the closure arm must still visibly flick
+  // the lighter street cone away, rather than cancelling lateral motion.
+  if(street){const drift=Math.hypot(c.vx,c.vz);if(drift<3.3){if(drift>.05){c.vx*=3.3/drift;c.vz*=3.3/drift}else{c.vx=c.nx*3.3;c.vz=c.nz*3.3}}}
   const l=Math.hypot(c.vx,c.vz)||1;c.axisX=c.vz/l;c.axisZ=-c.vx/l;c.spin=5+5*strength;moving.add(i);
   if(age>0){const count=Math.min(102,Math.floor(age/DUNSFOLD_CONE_STEP+1e-8));for(let j=0;j<count;j++)step(c,DUNSFOLD_CONE_STEP);if(c.age>=1.7)moving.delete(i);draw(i);upload()}
   return true

@@ -10,10 +10,10 @@ const finite=(v,f)=>Number.isFinite(v)?v:f;
 // bend(t) = signed tangent turn in radians over t±.004 (positive is
 // toward positive lateral offset); width = full driveable road width.
 // State in aiState is per vehicle and reset at start of every race.
-export function planCircuitBot(bot,rivals,geometry,dt,time){
+export function planCircuitBot(bot,rivals,geometry,dt,time,assistance=null){
  const step=clamp(finite(dt,0),0,.1),now=finite(time,0);
  const skill=clamp(finite(bot.skill,1),.86,1.12);
- const t=wrap(finite(bot.t,0)),offset=finite(bot.offset,0),speed=clamp(finite(bot.speed,0),0,70);
+ const t=wrap(finite(bot.t,0)),offset=finite(bot.offset,0),speed=clamp(finite(bot.speed,0),0,assistance?73:70);
  const len=Math.max(30,finite(geometry.length(t),1000)),dynamic=typeof geometry.width==='function',halfAt=q=>dynamic?Math.max(.25,Math.min(geometry.centerLimit?.(q)??30,finite(geometry.width(q),28)*.5-1.25)):clamp(finite(geometry.width,28)*.5-2.2,2,30),half=halfAt(t);
  const single=geometry.singleFile?.(t)||geometry.singleFile?.(wrap(t+27/len));
  const two=geometry.twoLane?.(t)||geometry.twoLane?.(wrap(t+21/len));
@@ -160,7 +160,8 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  let nextOffset=clamp(offset+state.lateral*step,-half,half);
  if(nextOffset!==offset+state.lateral*step)state.lateral=0;
  const acceleration=32+(skill-1)*18,braking=47;
- const nextSpeed=speed+clamp(state.targetSpeed-speed,-braking*step,acceleration*step);
+ const assist=assistance?.(bot,state.targetSpeed,cap,{two,single,step})||null;
+ const nextSpeed=speed+clamp(state.targetSpeed+(assist?.boost||0)-speed,-braking*step,(acceleration+(assist?.acceleration||0))*step);
  // At the edge of bends, use actual traveled path so cutting an inside
  // corner is an earned advantage but doesn't generate artificial speed.
  const curvature=finite(geometry.bend(t),0)/(len*.008);
@@ -171,5 +172,5 @@ export function planCircuitBot(bot,rivals,geometry,dt,time){
  const targetAngle=-Math.atan2(state.lateral,Math.max(8,nextSpeed));
  const angle=finite(bot.angle,0)+(targetAngle-finite(bot.angle,0))*(1-Math.exp(-step*7));
  state.lastTime=now;
- return {t:nextT,offset:nextOffset,speed:nextSpeed,lap,angle,aiState:state};
+ return {t:nextT,offset:nextOffset,speed:nextSpeed,lap,angle,aiState:state,...(assistance?{circuitAssist:assist}:{})};
 }
