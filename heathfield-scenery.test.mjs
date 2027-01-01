@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight,HEATHFIELD_JUNCTIONS} from './heathfield-route.js';
-import {planHeathfieldScenery,addHeathfieldScenery} from './heathfield-scenery.js';
+import {planHeathfieldScenery,addHeathfieldScenery,heathfieldRoadMarkingPolicy,heathfieldRoadSurfaceSampler} from './heathfield-scenery.js';
 const plan=()=>planHeathfieldScenery(heathfieldFrame,heathfieldWidth,heathfieldAlleyWeight);
 test('Heathfield props stay outside every paved route and wooded trees follow the alley',()=>{
  const p=plan(),check=(o,radius)=>Math.min(...p.samples.map(s=>Math.hypot(o.x-s.x,o.z-s.z)-s.w*.5-radius));
@@ -128,4 +128,30 @@ test('Firwood entrance retains the real crossroads and clear leafy lane',async()
  const result=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
  for(const name of ['Heathfield Firwood continuous retaining boards','Heathfield Firwood junction paint','Heathfield Firwood junction drains'])assert.ok(scene.getObjectByName(name),name);
  assert.ok(result.firwoodLandmarks>=75&&result.triangles<132000);
+});
+
+test('classified UK road markings stay on paved roads, preserve narrow branches and include four signal stops',()=>{
+ const p=plan(),policy=heathfieldRoadMarkingPolicy;
+ for(const n of ['A265 west','Burwash Road','Tower Street'])assert.ok(policy(n).centre,n);
+ for(const n of ['Firwood mouth connector','Marshlands Lane','Firwood estate','Downsview','Beeches Close']){assert.ok(policy(n).giveWay,n);assert.ok(!policy(n).centre,n);}
+ assert.ok(!policy('Firwood Rise north').centre&&!policy('Firwood Rise north').giveWay,'the real footpath is not a public junction marking');
+ assert.equal(['A265 west connector','Burwash Road','Tower Street','Marklye Lane'].filter(n=>policy(n).signal).length,4);
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ const main=scene.getObjectByName('Heathfield A265 measured centre markings'),branches=scene.getObjectByName('Heathfield side street junction and centre markings');
+ assert.ok(main.geometry.index.count>1000);assert.ok(branches.geometry.index.count>250);
+ const centreDistance=(x,z)=>Math.min(...p.samples.map(s=>Math.hypot(x-s.x,z-s.z)-s.w/2),...p.branches.map(b=>{const d=Math.max(0,Math.min(b.length,(x-b.x)*b.tx+(z-b.z)*b.tz));return Math.hypot(x-b.x-b.tx*d,z-b.z-b.tz*d)-b.w/2;}));
+ const surface=heathfieldRoadSurfaceSampler(scene.children);let projected=0;
+ for(const o of [main,branches]){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){
+  const x=a.getX(i),z=a.getZ(i);assert.ok(centreDistance(x,z)<.13,'paint must remain on tarmac');const y=surface(x,z);if(Number.isFinite(y)){assert.ok(Math.abs(a.getY(i)-y-.035)<.003,'paint follows actual tessellated road surface');projected++;}else assert.ok(Math.abs(a.getY(i)-heathfieldElevation(x,z)+.066)<.004,'paint follows terrain when playable surface not in isolated scene');
+  if(o===main){let q=p.samples.reduce((a,b)=>Math.hypot(x-a.x,z-a.z)<Math.hypot(x-b.x,z-b.z)?a:b);assert.ok(q.w>14&&q.wood===0,'centreline only on main road');}
+ }}
+ assert.ok(projected>500);
+ const positions=branches.geometry.attributes.position;
+ const hks=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks');
+ for(const arm of hks.arms){const [x,z]=arm.points[0],dx=arm.points[1][0]-x,dz=arm.points[1][1]-z,l=Math.hypot(dx,dz),tx=dx/l,tz=dz/l;
+  let stop=0;for(let i=0;i<positions.count;i++){const a=positions.getX(i)-x,b=positions.getZ(i)-z,d=a*tx+b*tz,side=-a*tz+b*tx;if(Math.abs(d-12.2)<1.5&&side>0&&side<arm.width/2)stop++;}
+  assert.ok(stop>=4,arm.name+' signal stop line');
+ }
+ assert.ok(stats.triangles<132000);
 });

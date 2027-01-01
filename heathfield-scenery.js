@@ -1,7 +1,7 @@
 // Heathfield street scenery: an original, game-scaled interpretation of the
 // public road character. No photographs, addresses, house numbers, identifying
 // private buildings or third-party map tiles are embedded in this track.
-import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff} from './heathfield-route.js?v=5';
+import {HEATHFIELD_GUIDE_TURNS,HEATHFIELD_JUNCTIONS,HEATHFIELD_SECTIONS,HEATHFIELD_SCENIC_SIDE_ROADS,heathfieldCornerRunoff,heathfieldMainRoad,HEATHFIELD_LENGTH} from './heathfield-route.js?v=5';
 // Anonymous, generalized footprints sampled from the public OpenStreetMap
 // building layer. © OpenStreetMap contributors, ODbL 1.0.
 // https://www.openstreetmap.org/copyright . Geometry and materials are original;
@@ -326,6 +326,38 @@ const cyclicGap=(a,b)=>Math.abs(wrap(a-b+.5)-.5);
 // We conservatively reserve a circle containing each visible house, tree,
 // or street furniture object and test against the whole road, not just
 // adjacent samples. This keeps scenery out of two nearby branches.
+// Visual classification follows UK road-marking guidance and the mapped
+// public road hierarchy. A minor-road give-way mouth does not imply a
+// continuous centreline. The short connectors share playable asphalt.
+export function heathfieldRoadSurfaceSampler(objects){
+ const cell=8,bins=new Map(),key=(x,z)=>x+','+z;
+ for(const o of objects)if(o.userData.heathfieldRoadSurface){
+  const g=o.geometry,p=g.attributes.position,ii=g.index.array;
+  for(let i=0;i<ii.length;i+=3){
+   const a=ii[i],b=ii[i+1],c=ii[i+2],x=p.getX(a),y=p.getY(a),z=p.getZ(a),dx=p.getX(b)-x,dz=p.getZ(b)-z,ex=p.getX(c)-x,ez=p.getZ(c)-z,det=dx*ez-dz*ex;
+   if(Math.abs(det)<1e-7)continue;
+   const t={x,y,z,dx,dz,ex,ez,det,dy:p.getY(b)-y,ey:p.getY(c)-y};
+   for(let u=Math.floor(Math.min(x,x+dx,x+ex)/cell);u<=Math.floor(Math.max(x,x+dx,x+ex)/cell);u++)for(let v=Math.floor(Math.min(z,z+dz,z+ez)/cell);v<=Math.floor(Math.max(z,z+dz,z+ez)/cell);v++){const k=key(u,v);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(t);}
+  }
+ }
+ return (x,z)=>{let y=-Infinity;for(const t of bins.get(key(Math.floor(x/cell),Math.floor(z/cell)))||[]){
+  const a=((x-t.x)*t.ez-(z-t.z)*t.ex)/t.det,b=(t.dx*(z-t.z)-t.dz*(x-t.x))/t.det;
+  if(a>=-.0001&&b>=-.0001&&a+b<=1.0001)y=Math.max(y,t.y+a*t.dy+b*t.ey);
+ }return y;};
+}
+function projectHeathfieldPaint(objects){
+ const sample=heathfieldRoadSurfaceSampler(objects);
+ for(const o of objects)if(o.userData.heathfieldRoadPaint){
+  const g=o.geometry,p=g.attributes.position;for(let i=0;i<p.count;i++){const y=sample(p.getX(i),p.getZ(i));if(Number.isFinite(y))p.setY(i,y+.035);}
+  p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();
+ }
+}
+export function heathfieldRoadMarkingPolicy(name){
+ const main=['A265 west','Burwash Road','Tower Street'].includes(name);
+ const signal=['Burwash Road','A265 west connector','Tower Street','Marklye Lane'].includes(name);
+ const mouth=({'Marshlands Lane':10.5,'Firwood mouth connector':10.5,'Firwood estate':7.5,'Downsview':6.6,'Beeches Close':6.6})[name];
+ return {centre:main,signal,giveWay:mouth!==undefined,mouth};
+}
 export function planHeathfieldScenery(frame,widthAt,alleyWeight){
  const samples=routeSamples(frame,widthAt,alleyWeight),branches=junctionBranches(frame,widthAt),r=rng(73713),houses=[],trees=[],furniture=[],hedges=[];
  const p=(s,side,dist)=>({x:s.x+s.nx*side*dist,z:s.z+s.nz*side*dist,y:s.y,t:s.t,side,yaw:Math.atan2(s.nx*side,s.nz*side)});
@@ -1087,14 +1119,65 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
     return samples.every(v=>Math.hypot(x-v.x,z-v.z)>v.w/2+.68)&&plan.branches.every(b=>{if(b.name===arm.name)return true;const u=clamp((x-b.x)*b.tx+(z-b.z)*b.tz,0,b.length);return Math.hypot(x-b.x-b.tx*u,z-b.z-b.tz*u)>b.w/2+.55});
    }
    for(const side of [-1,1]){let run=[];for(const q of walks){if(safeWalk(q,side))run.push(q);else{if(run.length>1)strip(side>0?w/2:-w/2-1.1,side>0?w/2+1.1:-w/2,'pavement',-.045,run);run=[];}}if(run.length>1)strip(side>0?w/2:-w/2-1.1,side>0?w/2+1.1:-w/2,'pavement',-.045,run);}
-   if((w>11||arm.name==='Tower Street')&&arm.name!=='A265 Firwood east connector')for(let i=4;i<dense.length-1;i+=4)strip(-.085,.085,'markings',-.086,[dense[i],dense[i+1]]);
+   // Markings follow the same rounded sampling as the actual road surface.
+   // Keep their distances in metres: each dash has a constant real size even
+   // when the source map vertices are unevenly spaced.
+   const metre=[0];for(let k=1;k<dense.length;k++)metre.push(metre[k-1]+Math.hypot(dense[k][0]-dense[k-1][0],dense[k][1]-dense[k-1][1]));
+   const len=metre.at(-1),at=d=>{d=Math.max(0,Math.min(len,d));let i=1;while(i<metre.length-1&&metre[i]<d)i++;const a=dense[i-1],b=dense[i],u=(d-metre[i-1])/Math.max(.00001,metre[i]-metre[i-1]);return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];};
+   const portion=(from,to)=>{const out=[at(from)];for(let k=1;k<metre.length-1;k++)if(metre[k]>from+.001&&metre[k]<to-.001)out.push(dense[k]);out.push(at(to));return out;};
+   const policy=heathfieldRoadMarkingPolicy(arm.name);
+   // Never paint through any connecting side-road mouth or the preserved
+   // Firwood crossing zigzags; minor streets have no full-length centreline.
+   const otherMouths=HEATHFIELD_SCENIC_SIDE_ROADS.filter(a=>a.name!==arm.name&&['Downsview','Beeches Close'].includes(a.name)).map(a=>a.points[0]);
+   const clearCentre=(from,to)=>portion(from,to).every(q=>otherMouths.every(b=>Math.hypot(q[0]-b[0],q[1]-b[1])>7));
+   if(policy.centre){const stop=policy.signal?15:13;for(let d=stop;d<len-1;){
+    const hazard=d<39||otherMouths.some(b=>Math.hypot(at(d)[0]-b[0],at(d)[1]-b[1])<28);
+    const dash=hazard?5.4:3.2,gap=hazard?2.7:6.4,end=Math.min(len-.65,d+dash);
+    if(end>d+.4&&clearCentre(d,end))strip(-.105,.105,'markings',-.066,portion(d,end));
+    d+=dash+gap;
+   }}
+   if(policy.signal||policy.giveWay){
+    // Outbound tangent: positive normal is the LEFT lane for inbound
+    // traffic. UK signal stops are solid; minor roads have paired dashes.
+    const d=policy.signal?12.2:policy.mouth;
+    const cross=(offsetA,offsetB,depth,thick)=>strip(offsetA,offsetB,'markings',-.065,[at(depth-thick/2),at(depth+thick/2)]);
+    const near=w/2-.33;
+    if(policy.signal)cross(.15,near,d,.38);
+    else for(const row of [d,d+.48])for(let off=.14;off<near-.15;off+=1.12)cross(off,Math.min(off+.72,near),row,.22);
+    // A few hazard dashes separate opposing cars only on marked
+    // signal approaches, rather than painting a narrow residential lane.
+    if(policy.signal&&!policy.centre)for(let a=d+.8;a<Math.min(len-1,d+21);a+=7.2)strip(-.10,.10,'markings',-.066,portion(a,Math.min(a+4.7,len-.65)));
+   }
    if(arm.name==='Tower Street')for(const side of [-1,1])for(const inset of [.20,.43]){
     const a=side*(w/2-inset),b=a+.067;
     let run=[];for(const q of dense.slice(6)){if(safeWalk(q,side))run.push(q);else{if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);run=[];}}if(run.length>1)strip(Math.min(a,b),Math.max(a,b),'yellow',-.116,run);
    }
 
   }
-  for(const s of Object.values(strips)){if(s.i.length){const m=mesh(lineGeometry(THREE,s.p,s.u,s.i),s.m,0,0,0);m.name='Heathfield scenery road extension';}}
+  for(const [kind,s] of Object.entries(strips)){if(s.i.length){if(kind==='markings'||kind==='yellow')s.m.side=THREE.DoubleSide;const m=mesh(lineGeometry(THREE,s.p,s.u,s.i),s.m,0,0,0);m.name=kind==='markings'?'Heathfield side street junction and centre markings':'Heathfield scenery road extension';if(kind==='road')m.userData.heathfieldRoadSurface=true;else if(kind==='markings'||kind==='yellow')m.userData.heathfieldRoadPaint=true;}}
+ }
+ // Mark the actual A265 race road in measured dashes. Keep the
+ // straight-through crossing clear of the rounded racing path, including
+ // the reference zig-zags; don't paint through residential or wooded lanes.
+ {
+  const parts={p:[],u:[],i:[]};
+  const length=HEATHFIELD_LENGTH,js=HEATHFIELD_JUNCTIONS;
+  const nearest=t=>Math.min(...js.map(j=>cyclicGap(t,j.t)*length));
+  const clear=t=>heathfieldMainRoad(t)&&nearest(t)>16&&!((js[0].t-t)*length>8&&(js[0].t-t)*length<35);
+  for(let d=0;d<length;){
+   const hazard=nearest(d/length)<46,dash=hazard?5.4:3.2,gap=hazard?2.7:6.4,end=Math.min(length,d+dash);
+   const n=Math.ceil((end-d)/.65),ts=Array.from({length:n+1},(_,i)=>(d+(end-d)*i/Math.max(n,1))/length);
+   if(n>0&&ts.every(clear)){
+    const begin=parts.p.length/3;
+    for(let i=0;i<ts.length;i++){
+     const q=frame(ts[i]);for(const off of [-.105,.105]){const x=q.p.x+q.normal.x*off,z=q.p.z+q.normal.z*off;parts.p.push(x,elevation(x,z)-.066,z);parts.u.push(x/10,z/10);}
+     if(i){const k=begin+i*2;parts.i.push(k-2,k-1,k,k-1,k+1,k);}
+    }
+   }
+   d+=dash+gap;
+  }
+  const m=mat('weathered A265 white centre and hazard lines',0xe5e1d5);m.side=THREE.DoubleSide;
+  const o=mesh(lineGeometry(THREE,parts.p,parts.u,parts.i),m,0,0,0);o.name='Heathfield A265 measured centre markings';o.userData.heathfieldRoadPaint=true;
  }
  // Rounded asphalt and footway returns at the public intersections. The
  // actual lap spline, checkpoints and side-road exclusion stay separate.
@@ -1136,7 +1219,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
     }
    }
   }
-  for(const [name,m] of Object.entries(parts))if(m.i.length){m.material.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,m.p,m.u,m.i),m.material,0,0,0);o.name='Heathfield rounded junction '+name;}
+  for(const [name,m] of Object.entries(parts))if(m.i.length){m.material.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,m.p,m.u,m.i),m.material,0,0,0);o.name='Heathfield rounded junction '+name;if(name==='road')o.userData.heathfieldRoadSurface=true;}
  }
  // Low timber retaining boards under the dense hedge, following the
  // curving paved edge instead of independent fence panels on the lawn.
@@ -1164,10 +1247,9 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
    const a=9+i*3.1,b=a+3.1;
    quad(paint,a,i%2?.49:-.49,b,i%2?-.49:.49,.13,-.075);for(const side of [-1,1])quad(paint,a,side*(6.85+(i%2?.49:-.49)),b,side*(6.85+(i%2?-.49:.49)),.13,-.075);
   }
-  // Broken mouth on the actual side-road approach, no physics.
-  for(let i=-3;i<=3;i+=2)quad(paint,i-.58,7.7,i+.58,7.7,.15,-.074);
+  // Paired give-way markings now use the actual minor-road tangent above.
   quad(metal,9.1,4.9,9.95,4.9,.56,-.070);quad(metal,3.9,-4.9,4.65,-4.9,.56,-.070);
-  for(const [name,b,m] of [['paint',paint,mat('faded A265 white approach markings',0xbcbcb1)],['drains',metal,mat('weathered drain covers',0x65665f)]]){m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),m,0,0,0);o.name='Heathfield Firwood junction '+name;}
+  for(const [name,b,m] of [['paint',paint,mat('faded A265 white approach markings',0xbcbcb1)],['drains',metal,mat('weathered drain covers',0x65665f)]]){m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,b.p,b.u,b.i),m,0,0,0);o.name='Heathfield Firwood junction '+name;o.userData.heathfieldRoadPaint=true;}
  }
  // Authentic little markings on the Burwash approach: double yellow
  // kerb lines and the bus stop dashed yellow edge. Conform to the
@@ -1178,7 +1260,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   function dash(from,to,off,w){const base=pos.length/3;for(const [d,o] of [[from,off],[from,off+w],[to,off],[to,off+w]]){const x=ax+d*tx+o*nx,z=az+d*tz+o*nz;pos.push(x,elevation(x,z)-.115,z);uv.push(x/5,z/5)}idx.push(base,base+1,base+2,base+1,base+3,base+2);}
   for(const side of [-1,1])for(const offset of [.25,.50])for(let d=16;d<65;d+=3)dash(d,d+2.96,side*(8.5-offset)-.045,.09);
   for(let d=37;d<70;d+=4.5)dash(d,d+2.6,-6.3,.11);
-  const m=mat('faded UK yellow curb markings',0xb8a058);m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,pos,uv,idx),m,0,0,0);o.name='Heathfield Burwash yellow kerb and bus markings';
+  const m=mat('faded UK yellow curb markings',0xb8a058);m.side=THREE.DoubleSide;const o=mesh(lineGeometry(THREE,pos,uv,idx),m,0,0,0);o.name='Heathfield Burwash yellow kerb and bus markings';o.userData.heathfieldRoadPaint=true;
  }
  // Extra backdrop cottages and trees hide bare horizon around the crest.
  // These low-detail silhouettes are deliberately beyond the street frontages.
@@ -1222,6 +1304,7 @@ export function addHeathfieldScenery(THREE,scene,mesh,frame,widthAt,elevation,al
   for(const o of signalLenses){const bits=lightState[o.group]||1;for(let k=0;k<3;k++)o.lamps[k].material=bits&(1<<k)?onLamps[k]:offLamps[k];}
  }
  tick(0);
+ projectHeathfieldPaint(scene.children);
  const objects=scene.children.slice(childrenBefore),staticTriangles=objects.reduce((n,o)=>{const g=o.geometry;if(!g)return n;return n+(g.index?.count||g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);},0);
  return {tick,houses:plan.houses.length,trees:plan.trees.length,hedges:plan.hedges.length,furniture:plan.furniture.length,fencePanels,draws:objects.length,instances,triangles:staticTriangles,signalHeads:signalLenses.length,parkedCarSlots,junctionLandmarks:plan.landmarks.length,towerBuildings:plan.houses.filter(h=>h.tower).length,firwoodLandmarks:plan.landmarks.filter(h=>['firwood','marshlands'].includes(h.side)).length,driveways:plan.frontages.filter(a=>a.drive).length,footpaths:plan.frontages.filter(a=>!a.drive).length};
 }
