@@ -55,3 +55,20 @@ test('driver eye is rigidly attached through acceleration, turning, roll and hil
   },camera);
  }
 });
+
+test('football and circuit use the exact same driver-eye bonnet projection at different world scales',()=>{
+ const model=createVehicleVisual(THREE,'fiesta','#bb2020',{}),g=new THREE.Group();g.add(model);
+ const renderer={domElement:{width:844,height:390}},view=createCockpitBonnetView(THREE,renderer),camera=new THREE.PerspectiveCamera(76,844/390,.1,100);
+ const {bounds,pose}=view.get(g,'fiesta');let expected;
+ for(const scale of [1,1.155,.9,1.5]){
+  g.scale.setScalar(scale);g.position.set(12,2,8);g.rotation.y=.8;
+  assert.ok(view.attachCamera(g,'fiesta',null,camera));camera.updateMatrixWorld(true);
+  view.draw(g,'fiesta',null,()=>{
+   const projected=g.localToWorld(new THREE.Vector3(bounds.min.x*.75,pose.hoodY,bounds.max.z-.12)).project(camera);
+   if(!expected)expected=projected.clone();
+   assert.ok(Math.hypot(projected.x-expected.x,projected.y-expected.y)<1e-8);
+   assert.ok(g.scale.x/g.scale.z>1.22&&g.scale.x/g.scale.z<1.24);
+  },camera);
+  assert.equal(g.scale.x,scale);
+ }
+});

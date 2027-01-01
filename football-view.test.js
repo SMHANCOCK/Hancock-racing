@@ -33,3 +33,9 @@ test('driver-eye is local-only, suppressed for all non-driving states and compat
  assert.match(render,/cockpitBonnet\.draw\(own\.group,local\.car,null,\(\)=>renderer\.render\(scene,camera\),camera\);\s*return true/);
  assert.match(client,/footballCockpit\.update\(cockpitRendered,cockpitRendered\?control\(true\)\.steer:0,dt\)/);
 });
+
+test('football uses the circuit cockpit profile and motorway stays chase-only',()=>{
+ const render=readFileSync('car-football-render.js','utf8'),road=readFileSync('motorway-mayhem.html','utf8');
+ assert.match(render,/createCockpitBonnetView\(THREE,renderer\)/);
+ assert.doesNotMatch(road,/motorwayCameraToggle|motorwayCockpit|motorway-cockpit\./);
+});

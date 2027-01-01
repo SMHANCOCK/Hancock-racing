@@ -4,7 +4,10 @@
 const CUT=Object.freeze({original:.65,mx5:.60,mini:.74,clio:.74,zx:.74,sport:.72,mr2:.74,estate:.74,fiesta:.76,focus:.74,p406:.73,synergy:.81,galaxy:.80,tiguan:.75,midget:.57,a1:.74,f40:.69,modely:.80,skyline:.73,mclarenf1:.76,etype:.57,countach:.73,porsche911:.68,veyron:.79,db9:.66,shelbygt500:.66,gt40:.70,enzo:.70,chiron:.77,aygo:.78,impreza:.71});
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function bonnetCutFraction(id){return CUT[id]??.73}
-export function cockpitBonnetPose(bounds,hoodY,id,scale=1){
+// Standard cockpit optics are calibrated to the circuit car visual scale.
+// Local eye coordinates are unchanged by a mode's physical world scale.
+export const COCKPIT_REFERENCE_SCALE=1.155;
+export function cockpitBonnetPose(bounds,hoodY,id,scale=COCKPIT_REFERENCE_SCALE){
  const {min,max}=bounds,length=max.z-min.z,width=max.x-min.x;
  const nominal=bonnetCutFraction(id),lowSports=['mclarenf1','enzo','gt40','countach','f40','veyron','chiron'].includes(id),eyeZ=min.z+length*Math.min(nominal-(lowSports?.10:.12),nominal<.64?.45:lowSports?.68:.60);
  const cutZ=min.z+length*nominal;
@@ -39,7 +42,7 @@ export function measureCockpitCar(THREE,group,id,excluded=null){
   }
  }
  if(!Number.isFinite(hoodY))hoodY=bounds.max.y*.62;
- const scale=Math.abs(group.scale.z)||1,pose=cockpitBonnetPose(bounds,hoodY,id,scale);
+ const pose=cockpitBonnetPose(bounds,hoodY,id,COCKPIT_REFERENCE_SCALE);
  const materials=[...new Set(parts.flatMap(({m})=>Array.isArray(m.material)?m.material:[m.material]).filter(Boolean))];
  return {bounds,pose,materials,previousPlanes:new Array(materials.length)};
 }
