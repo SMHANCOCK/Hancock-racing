@@ -865,3 +865,7 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
    aligned with Football while preserving equal-height image cards. */
 #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=motorway-race]) .lanLobbyMapCard:is([data-track=topgear],[data-track=heathfield],[data-track=motorway]){grid-column:span 2}
 #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid .lanLobbyMapCard[data-track=motorway-race]{grid-column:span 3}
+
+/* Nine individual events now fit three even rows. Shuffleboard should not
+   add a fourth row or shrink the two existing tournament cards. */
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=shuffleboard]) .lanLobbyMapCard{grid-column:span 2}

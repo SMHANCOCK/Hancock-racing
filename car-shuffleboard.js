@@ -1,0 +1,218 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=1';
+import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
+import {canSelectVehicle} from './secret-vehicle.js?v=17';
+import {accountGarage} from './cup-livery-ui.js?v=29';
+import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+let pending=null;try{if(new URLSearchParams(location.search).get('online')==='1'&&parent!==window&&parent.hancockLANTransport)pending=JSON.parse(sessionStorage.getItem('hancockShuffleboardRoom')||'null')}catch{}
+const online=pending?.room?.track==='shuffleboard',transport=online?parent.hancockLANTransport:null;
+let room=online?pending.room:null,match=online?room.shuffleboard:null,players=online?room.players:[],you=online?room.you:'you',clockOffset=online?Number(pending.clockOffset)||0:0,timer=0,busy=false,leaving=false,shotPending=false,viewTop=false,onlineStatus='',lastSerial=0,animation=null,seenEnd=0,flowTimer=0,feedbackUntil=0,feedback='',guideDirty=true,carKey='',carMesh=null,aimGuide=null,targetMarker=null,renderer=null,scene=null,camera=null,arenaWidth=0,arenaHeight=0,lastFrame=performance.now(),botAt=0;
+const now=()=>Date.now()+clockOffset,teamColor=t=>t==='red'?0xcc2337:0x277cd6,player=id=>players.find(p=>p.id===id),turn=()=>shuffleTurn(match);
+const controls=[$('aim'),$('power'),$('spin')],readShot=()=>({aim:+$('aim').value/100,power:+$('power').value/100,spin:+$('spin').value/100,shot:turn()?.shot});
+const canShoot=()=>!!match&&!match.finished&&!shotPending&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&match.shot<BOARD.shots*2;
+const rootCss=document.documentElement.style;
+function preferred(){let p={};try{p=accountGarage()||JSON.parse(localStorage.getItem('hancock-vehicle-test-selection-v1')||'{}')}catch{}return motorwaySelection(canSelectVehicle(p.id)?p.id:'fiesta',p.color,p)}
+const preferredCar=preferred();
+for(const v of VEHICLE_ROSTER){if(v.id==='original'||!canSelectVehicle(v.id))continue;const o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('car').append(o)}$('car').value=preferredCar.id;
+function localStart(){
+ const id=$('car').value||preferredCar.id,selection=motorwaySelection(id,id===preferredCar.id?preferredCar.color:vehicleInfo(id).color,id===preferredCar.id?preferredCar:{});
+ players=[{...selection,id:you,name:'YOU',slot:0,car:selection.id,color:selection.color},{id:'ai',name:'CLUB AI',slot:1,car:'mini',color:'#226bc4'}];
+ match=createShuffleMatch(players,now()+500);lastSerial=0;lastFeedbackSerial=0;animation=null;seenEnd=0;botAt=0;feedback='';feedbackUntil=0;shotPending=false;guideDirty=true;
+ if($('setup').open)$('setup').close();if($('results').open)$('results').close();updateUI(true);
+}
+$('play').onclick=localStart;
+function scoreDots(id,used){const node=$(id);if(node.children.length!==4){node.replaceChildren(...Array.from({length:4},()=>document.createElement('i')))}for(let i=0;i<4;i++)node.children[i].classList.toggle('used',i<used)}
+function countShots(team){if(!match)return 0;return Math.min(4,team===match.first?Math.ceil(match.shot/2):Math.floor(match.shot/2))}
+let uiSignature='',lastPreviewKey='',displayedTurn='',ownSetup={aim:0,power:88,spin:0};
+function updateUI(force=false){
+ if(!match)return;
+ const current=turn(),ready=canShoot(),settling=now()<match.readyAt&&match.lastShot?.end===match.end,replaying=settling&&match.lastShot?.replay&&now()-match.lastShot.at>=SHOT_MS;
+ const sig=[match.serial,match.end,match.scores.red,match.scores.blue,match.finished,ready,settling,current?.id,feedback,onlineStatus,match.endResult?.end,replaying,match.preview?.at].join('|');
+ if(!force&&sig===uiSignature)return;uiSignature=sig;
+ $('redScore').textContent=match.scores.red;$('blueScore').textContent=match.scores.blue;$('endNumber').textContent='END '+match.end;
+ scoreDots('redShots',countShots('red'));scoreDots('blueShots',countShots('blue'));
+ const actor=settling?player(match.lastShot?.player):player(current?.id),team=settling?match.lastShot.team:current?.team||match.winner||'red';
+ $('turnTeam').textContent=team.toUpperCase();$('turnTeam').classList.toggle('blue',team==='blue');
+ const teamName=actor?.id===you?'YOUR TURN':actor?'WAITING FOR '+actor.name:'WAITING';
+ $('turnName').textContent=match.finished?'MATCH COMPLETE':settling?(actor?.id===you?'YOUR SHOT':(actor?.name||'PLAYER')+' SHOOTS'):teamName;
+ $('turnHint').textContent=match.finished?'FIRST TO 15':settling?(replaying?'REPLAY · GREAT SHOT':'PUCK IN MOTION'):ready?'AIM · POWER · SPIN':current?.id===you?'GET READY':'WAIT FOR YOUR TURN';
+ $('strike').disabled=!ready;for(const el of controls)el.disabled=!ready;for(const el of document.querySelectorAll('[data-step]'))el.disabled=!ready;
+ $('status').textContent=onlineStatus||'Only the furthest team scores · 4 shots per side · knock rival pucks off the edge.';
+ const turnKey=current?.id+'|'+current?.shot;
+ if(turnKey!==displayedTurn){displayedTurn=turnKey;lastPreviewKey='';if(current?.id===you){for(const e of controls)e.value=ownSetup[e.id];updateInputs(false)}}
+ if(current?.id!==you&&!settling&&match.preview?.shot===current?.shot){for(const e of controls)e.value=Math.round(match.preview[e.id]*100);updateInputs(false)}
+ const banner=$('endBanner'),result=match.endResult;
+ if(result&&result.end!==seenEnd){
+  seenEnd=result.end;feedback='';$('endLabel').textContent='END '+result.end+' COMPLETE';$('endScore').textContent=result.winner?result.winner.toUpperCase()+' +'+result[result.winner]:'NO SCORE';$('endDetail').textContent='RED '+match.scores.red+'  ·  BLUE '+match.scores.blue;banner.hidden=false;
+ }else if(feedback&&now()<feedbackUntil&&!result){$('endLabel').textContent='SHOT RESULT';$('endScore').textContent=feedback;$('endDetail').textContent='';banner.hidden=false}
+ else if(!result||now()>=match.readyAt)banner.hidden=true;
+ if(match.finished&&!$('results').open){clearTimeout(flowTimer);flowTimer=setTimeout(showResults,1200)}
+}
+function showResults(){
+ if(!match?.finished||leaving||$('results').open)return;const mine=match.teams.red.includes(you)?'red':'blue';
+ $('resultTitle').textContent=match.winner===mine?'YOU WIN!':match.winner.toUpperCase()+' TEAM WINS!';
+ $('resultScore').textContent=match.scores.red+' — '+match.scores.blue;
+ $('resultTeams').textContent=['red','blue'].map(t=>t.toUpperCase()+': '+match.teams[t].map(id=>player(id)?.name||'Player').join(' & ')).join('\n');
+ $('continue').textContent=online?'RETURN TO LOBBY →':'PLAY AGAIN →';$('continue').disabled=false;$('results').showModal();
+}
+function updateInputs(save=true){
+ const {aim,power,spin}=readShot();$('aimText').textContent=aim===0?'CENTRE':Math.abs(Math.round(aim*100))+'% '+(aim<0?'L':'R');
+ if(save&&turn()?.id===you)for(const e of controls)ownSetup[e.id]=+e.value;$('powerText').textContent=Math.round(power*100)+'%';$('spinText').textContent=spin===0?'NONE':Math.abs(Math.round(spin*100))+'% '+(spin<0?'L':'R');guideDirty=true;
+}
+for(const e of controls)e.addEventListener('input',updateInputs);
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{const input=$(b.dataset.step),step=b.dataset.step==='power'?2:5;input.value=clamp(+input.value+step*+b.dataset.dir,+input.min,+input.max);updateInputs()};
+$('camera').onclick=()=>{viewTop=!viewTop;$('camera').textContent=viewTop?'◉ CHASE':'◉ VIEW'};
+async function strike(){
+ if(!canShoot())return;const intent=readShot();
+ if(online){shotPending=true;updateUI(true);try{const response=await transport.request('poll',{round:room.round,shuffleShot:intent});consume(response);onlineStatus=''}catch(e){onlineStatus=e.message||'Shot not sent. Try again.'}finally{shotPending=false;updateUI(true)}}else{takeShuffleShot(match,you,intent,now());consumeMatch(match);updateUI(true)}
+}
+$('strike').onclick=strike;
+function keydown(e){if(e.repeat&&['Space','Enter'].includes(e.code))return;if(e.code==='Space'||e.code==='Enter'){if(canShoot()){e.preventDefault();strike()}return}if(!canShoot()||e.target instanceof HTMLInputElement)return;const map={ArrowLeft:['aim',-5],KeyA:['aim',-5],ArrowRight:['aim',5],KeyD:['aim',5],ArrowUp:['power',2],KeyW:['power',2],ArrowDown:['power',-2],KeyS:['power',-2],KeyQ:['spin',-5],KeyE:['spin',5]};if(map[e.code]){e.preventDefault();const [id,d]=map[e.code],el=$(id);el.value=clamp(+el.value+d,+el.min,+el.max);updateInputs()}}
+addEventListener('keydown',keydown);if(online)addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.hancockControl&&e.data.down)keydown({code:e.data.code,repeat:e.data.repeat,target:null,preventDefault(){}})});
+function consumeMatch(m){
+ match=m;
+ if(match.lastShot&&match.lastShot.serial>lastSerial){
+  lastSerial=match.lastShot.serial;const shot=match.lastShot,{frames,board}=resolveShot(shot.before,shot,true);
+  animation={shot,frames,board,start:shot.at};feedback='';feedbackUntil=0;guideDirty=true;
+ }
+}
+function consume(r){
+ if(leaving)return;if(r.phase==='lobby'){returnLobby(r);return}if(r.track!=='shuffleboard'||!r.shuffleboard)throw Error('Shuffleboard room changed.');
+ room=r;players=r.players;you=r.you;consumeMatch(r.shuffleboard);updateUI();
+}
+async function poll(){
+ if(!online||leaving||busy)return;busy=true;
+ try{const t=Date.now(),payload={round:room.round};
+ if(canShoot()){const preview=readShot(),key=JSON.stringify(preview);if(key!==lastPreviewKey){payload.shufflePreview=preview;lastPreviewKey=key}}
+ const r=await transport.request('poll',payload);if(Number.isFinite(r.serverTime)&&Date.now()-t<1000)clockOffset=lerp(clockOffset,r.serverTime-(t+Date.now())/2,.18);onlineStatus='';consume(r)}catch(e){onlineStatus=e.message||'Connection lost. Reconnecting…';updateUI(true)}finally{busy=false;if(!leaving)timer=setTimeout(poll,300)}
+}
+function returnLobby(r){
+ if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
+ sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
+ sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19207');url.searchParams.set('track',track);location.assign(url.href);
+}
+$('continue').onclick=async()=>{if(!online){localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
+async function leave(){
+ if(!online){location.assign('play.html');return}
+ if(!match?.finished&&!confirm('Leave this shuffleboard match?'))return;
+ leaving=true;clearTimeout(timer);try{await transport.request('leave')}catch{}transport.close();sessionStorage.removeItem('hancockShuffleboardRoom');parent.location.assign(new URL('play.html',location.href).href);
+}
+$('exit').onclick=leave;$('home').onclick=e=>{if(online){e.preventDefault();leave()}};
+for(const dialog of [$('results'),$('setup')])dialog.addEventListener('cancel',e=>e.preventDefault());
+function setup3D(){
+ renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.setClearColor(0x332b25);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;scene=new THREE.Scene();scene.background=new THREE.Color(0x332b25);scene.fog=new THREE.Fog(0x332b25,65,115);
+ camera=new THREE.PerspectiveCamera(52,1,.1,160);
+ scene.add(new THREE.HemisphereLight(0xffe4b9,0x4c3527,2.0));const light=new THREE.DirectionalLight(0xfff1d6,2.3);light.position.set(-11,20,-3);scene.add(light);
+ const materials=new Map(),mat=(col,metal=0,rough=.75)=>{const key=col+':'+metal+':'+rough;if(!materials.has(key))materials.set(key,new THREE.MeshStandardMaterial({color:col,metalness:metal,roughness:rough}));return materials.get(key)};
+ const box=(w,h,l,x,y,z,col)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mat(col));o.position.set(x,y,z);scene.add(o);return o};
+ box(70,.3,85,0,-.4,16,0x4d4840);
+ // Warm indoor racing-club venue: enclosed timber walls, cream dado,
+ // dark steel ribs, warm ceiling strips and red/cream track banners.
+ box(28,8,.35,0,3.5,49,0x63442e);box(28,1.6,.39,0,.7,48.7,0xd0b591);
+ for(const side of [-1,1]){
+  box(.28,.35,67,side*10.7,8.15,17,0x313435);box(.32,8,67,side*13,3.5,17,0x63442e);box(.38,1.55,67,side*12.76,.7,17,0xd0b591);
+  for(const z of [-10,2,14,26,38,48]){box(.34,8.7,.24,side*12.55,4,z,0x2b3335);box(.2,1.2,.2,side*11.7,6.6,z,0x292a26);const lamp=box(.7,.12,1.8,side*11.1,6.0,z,0xf0ca79);lamp.material=new THREE.MeshBasicMaterial({color:0xffe4a4});box(.95,.12,2,side*11.1,6.18,z,0x2c2b28)}
+  for(const z of [5,23,40]){box(.10,2.3,4.5,side*12.5,4.35,z,0x9d2530);box(.12,.12,4.5,side*12.42,4.35,z,0xe7d5b3)}
+ }
+ const grain=document.createElement('canvas');grain.width=256;grain.height=256;const gc=grain.getContext('2d');gc.fillStyle='#735033';gc.fillRect(0,0,256,256);for(let i=0;i<8;i++){gc.fillStyle=i%2?'#5d3d26':'#6c482d';gc.fillRect(i*32,0,31,256);gc.fillStyle='#332419';gc.fillRect(i*32,0,1,256);for(let j=0;j<7;j++){gc.strokeStyle='#a4774432';gc.beginPath();gc.moveTo(i*32+4+j*3,0);gc.lineTo(i*32+3+j*3,256);gc.stroke()}}
+ const timber=new THREE.CanvasTexture(grain);timber.colorSpace=THREE.SRGBColorSpace;timber.wrapS=timber.wrapT=THREE.RepeatWrapping;timber.repeat.set(5,1);for(const o of scene.children)if(o.material?.color?.getHex()===0x63442e){o.material=new THREE.MeshStandardMaterial({map:timber,roughness:.9})}
+ const logoCanvas=document.createElement('canvas');logoCanvas.width=logoCanvas.height=256;const logoCtx=logoCanvas.getContext('2d'),wallLogo=new THREE.CanvasTexture(logoCanvas);wallLogo.colorSpace=THREE.SRGBColorSpace;const branded=new Image();branded.onload=()=>{logoCtx.save();logoCtx.beginPath();logoCtx.arc(128,128,126,0,Math.PI*2);logoCtx.clip();logoCtx.drawImage(branded,0,0,256,256);logoCtx.restore();wallLogo.needsUpdate=true};branded.src='menu-assets/hancock-logo.webp';
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.2,5.2),new THREE.MeshBasicMaterial({map:wallLogo,transparent:true}));sign.position.set(0,4.3,48.42);sign.rotation.y=Math.PI;scene.add(sign);
+ const banner=document.createElement('canvas');banner.width=512;banner.height=128;const bc=banner.getContext('2d');bc.fillStyle='#982631';bc.fillRect(0,0,512,128);bc.fillStyle='#efe2c3';bc.fillRect(0,0,512,8);bc.fillRect(0,120,512,8);bc.font='italic 800 42px Arial';bc.textAlign='center';bc.fillText('HANCOCK RACING CO.',256,78);
+ const bannerMap=new THREE.CanvasTexture(banner);bannerMap.colorSpace=THREE.SRGBColorSpace;
+ for(const side of [-1,1]){const b=new THREE.Mesh(new THREE.PlaneGeometry(7,1.75),new THREE.MeshBasicMaterial({map:bannerMap}));b.rotation.y=-side*Math.PI/2;b.position.set(side*12.31,4.3,15);scene.add(b)}
+ // Parked garage silhouettes rendered from the existing real roster, not boxes.
+ for(const [id,x,z,yaw,color] of [['sport',-9.6,41,-.18,'#344a59'],['mini',9.6,39,.16,'#b52432']]){const o=createVehicleVisual(THREE,id,color,{});if(o){o.position.set(x,-.22,z);o.rotation.y=yaw;scene.add(o)}}
+
+ box(7.4,.6,47,0,-.05,16.8,0xb68b55);box(6,.12,40,0,.27,20,0xe4c68e);box(6,.12,7,0,.27,-3.5,0xd9b980);
+ // One baked maple surface: fine grain, subtle plank seams, bold scoring lines,
+ // and Hancock's central printed mark. No extra frame-by-frame geometry.
+ const wood=document.createElement('canvas');wood.width=384;wood.height=2048;const ctx=wood.getContext('2d');ctx.fillStyle='#e7ca92';ctx.fillRect(0,0,384,2048);
+ let rng=325;const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
+ for(let n=0;n<12;n++){ctx.fillStyle=n%2?'#f1d6a22c':'#ad81431b';ctx.fillRect(n*32,0,32,2048);ctx.fillStyle='#b18a573c';ctx.fillRect(n*32,0,1,2048)}
+ for(let i=0;i<620;i++){const x=random()*384,y=random()*2048,len=12+random()*190;ctx.strokeStyle=random()>.4?'#a97d3320':'#fff8d22d';ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+random()*2-1,y+len*.3,x+random()*2-1,y+len*.7,x,y+len);ctx.stroke()}
+ // Baked reflected overhead strips: broad soft bright cores taper into
+ // the maple grain, mimicking polished varnish without reflection renders.
+ for(let n=0;n<6;n++){
+  const y=120+n*310;
+  for(const x of [84,300]){ctx.save();ctx.translate(x,y);ctx.scale(1,3.7);const shine=ctx.createRadialGradient(0,0,1,0,0,40);shine.addColorStop(0,'rgba(255,250,224,.68)');shine.addColorStop(.18,'rgba(255,248,215,.53)');shine.addColorStop(.52,'rgba(255,238,187,.22)');shine.addColorStop(1,'rgba(255,245,214,0)');ctx.fillStyle=shine;ctx.fillRect(-40,-40,80,80);ctx.restore()}
+ }
+ const satin=ctx.createLinearGradient(0,0,384,0);satin.addColorStop(0,'#fff5d400');satin.addColorStop(.18,'#fff9e43b');satin.addColorStop(.33,'#fff5d400');satin.addColorStop(.75,'#fff8dc30');satin.addColorStop(1,'#fff5d400');ctx.fillStyle=satin;ctx.fillRect(0,0,384,2048);
+ const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const boardSurface=new THREE.Mesh(new THREE.PlaneGeometry(6,40),new THREE.MeshStandardMaterial({map:mark,roughness:.29,metalness:.04}));boardSurface.rotation.x=-Math.PI/2;boardSurface.position.set(0,.337,20);scene.add(boardSurface);
+ const logo=new Image();logo.onload=()=>{ctx.save();ctx.globalAlpha=.85;ctx.beginPath();ctx.ellipse(192,1024,72.5,58,0,0,Math.PI*2);ctx.clip();ctx.drawImage(logo,119.5,966,145,116);ctx.restore();mark.needsUpdate=true};logo.src='menu-assets/hancock-logo.webp';
+ // Outer gullies catch invalid shots. The board itself has no colliding rails.
+ for(const x of [-3.32,3.32]){box(.56,.055,40,x,.19,20,0x151817);box(.15,.18,47,x*1.12,.25,16.7,0xe3c38c)}
+ box(7.3,.10,.8,0,.19,40.4,0x171a19);box(7.4,.18,.14,0,.25,40.86,0xe3c38c);
+ for(const z of [BOARD.one,BOARD.two,BOARD.three])box(6,.007,.075,0,.345,z,0x343028);
+ // Gold scoring overlays and painted edge identifiers.
+ for(const [z,n] of [[(BOARD.one+BOARD.two)/2,1],[(BOARD.two+BOARD.three)/2,2],[(BOARD.three+BOARD.length)/2,3]]){
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#442b25';x.textAlign='center';x.textBaseline='middle';x.font='italic bold 94px Arial';x.fillText(String(n),64,64);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;for(const side of [-1,1]){const n=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));n.rotation.x=-Math.PI/2;n.position.set(side*2.35,.365,z);scene.add(n)}
+ }
+ const tableLegs=[0,10,20,30,40];for(const z of tableLegs)for(const x of [-3,3])box(.32,.6,.4,x,-.3,z,0x3c2920);
+ // Arena barriers, lamps and flags are static and inexpensive.
+ for(const side of [-1,1]){
+  box(.16,.75,50,side*8,.15,18,0x342f25);
+  for(let i=0;i<7;i++){const z=-4+i*7;box(.22,2.5,.22,side*8,1.15,z,0x4c5046);box(.95,.14,.55,side*8,2.42,z,0xe6cc82);box(.4,.18,.4,side*8,2.6,z,0x9c875e)}
+  for(const z of [3,24,41]){box(.12,1.9,.12,side*5.4,.75,z,0x43473e);box(.06,.8,1.8,side*5.4,1.5,z,side<0?0x9e2431:0x205ea1)}
+ }
+ aimGuide=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:0xfff2bd,dashSize:.42,gapSize:.2,transparent:true,opacity:.9}));scene.add(aimGuide);
+ targetMarker=new THREE.Mesh(new THREE.RingGeometry(.44,.60,32),new THREE.MeshBasicMaterial({color:0xe8d474,transparent:true,opacity:.75,side:THREE.DoubleSide}));targetMarker.rotation.x=-Math.PI/2;scene.add(targetMarker);
+ const resize=()=>{const r=$('arena').getBoundingClientRect();if(!r.width||!r.height)return;arenaWidth=r.width;arenaHeight=r.height;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe($('arena'));resize();
+}
+const meshes=new Map();
+function puckMesh(p){
+ if(meshes.has(p.id))return meshes.get(p.id);const root=new THREE.Group(),base=new THREE.Mesh(new THREE.CylinderGeometry(BOARD.radius,BOARD.radius,.19,32),new THREE.MeshStandardMaterial({color:0xc3c5c5,roughness:.28,metalness:.7}));base.position.y=.11;root.add(base);
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.035,32),new THREE.MeshStandardMaterial({color:teamColor(p.team),roughness:.36,metalness:.12}));top.position.y=.22;root.add(top);
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(.20,.018,.5),new THREE.MeshStandardMaterial({color:0xf0eae0}));stripe.position.y=.246;root.add(stripe);scene.add(root);meshes.set(p.id,root);return root;
+}
+function ensureCar(id){
+ const p=player(id)||players[0];if(!p)return;const key=[p.car,p.color,p.roofColor,p.stripeColor,p.skin,p.paintFinish].join('|');if(key===carKey&&carMesh)return;
+ if(carMesh){scene.remove(carMesh);carMesh.geometry?.dispose();carMesh.material?.dispose()}carKey=key;carMesh=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#c9ad16',p,{animateWheels:true});if(carMesh){scene.add(carMesh);resetVehicleWheels(carMesh)}
+}
+function updateGuide(){
+ if(!guideDirty)return;guideDirty=false;
+ const intent=readShot(),prediction=resolveShot([],{id:'guide',team:'red',...intent},true),frames=prediction.frames,points=[];
+ // Preview the unobstructed arc and landing marker, not the knock-out result.
+ for(let i=0;i<frames.length;i+=5){const p=frames[i][0];if(p.out)break;points.push(new THREE.Vector3(p.x,.39,p.z))}
+ aimGuide.geometry.dispose();aimGuide.geometry=new THREE.BufferGeometry().setFromPoints(points);aimGuide.computeLineDistances();
+ const end=prediction.board[0];targetMarker.position.set(end.x,.372,Math.min(BOARD.length,end.z));targetMarker.material.color.set(end.out?0xf54c43:0xf4da6d);targetMarker.userData.valid=!end.out;
+}
+let lastTactical=0,lastRenderAt=0;
+function tacticalBoard(board){
+ const c=$('miniBoard'),ctx=c.getContext('2d'),w=c.width,h=c.height,left=14,right=w-14,top=8,bottom=h-10;const X=x=>left+(x+BOARD.width/2)/BOARD.width*(right-left),Z=z=>bottom-z/BOARD.length*(bottom-top);
+ ctx.fillStyle='#211f1b';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e6c68a';ctx.fillRect(left,top,right-left,bottom-top);
+ for(const [z,n] of [[BOARD.one,1],[BOARD.two,2],[BOARD.three,3]]){ctx.fillStyle='#3c3024';ctx.fillRect(left,Z(z),right-left,2);ctx.font='900 16px Arial';ctx.textAlign='left';ctx.fillText(n,left+5,Z(z)-6)}
+ ctx.strokeStyle='#957344';ctx.lineWidth=2;ctx.strokeRect(left,top,right-left,bottom-top);
+ for(const puck of board){if(puck.out)continue;ctx.beginPath();ctx.arc(X(puck.x),Z(puck.z),7,0,Math.PI*2);ctx.fillStyle=puck.team==='red'?'#c22136':'#2869c1';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}
+ if(targetMarker?.visible&&targetMarker.userData.valid){ctx.beginPath();ctx.arc(X(targetMarker.position.x),Z(targetMarker.position.z),8,0,Math.PI*2);ctx.strokeStyle='#8c551d';ctx.setLineDash([3,2]);ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}
+}
+let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0;
+function render(nowMs,dt){
+ if(!renderer||!match||$('setup').open||$('results').open)return;
+ const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?600+(wallElapsed-SHOT_MS)*(SHOT_MS-600)/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=600;
+ const fraction=playing?clamp((elapsed-approach)/(SHOT_MS-approach),0,1):1;
+ const frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
+ const current=turn();let board=playing?frameA:match.endResult&&t<match.readyAt?match.endResult.pucks:match.pucks;
+ if(!playing&&current&&match.shot<8&&t>=match.readyAt)board=[...board,{id:'staged-'+current.team,team:current.team,x:0,z:BOARD.launch,out:false}];
+ const seen=new Set();let focusZ=0;
+ for(const p of board){const mesh=puckMesh(p);seen.add(p.id);const q=frameB?.find(v=>v.id===p.id)||p;const x=lerp(p.x,q.x,f),z=lerp(p.z,q.z,f);mesh.position.set(x,.36,z);mesh.visible=!p.out;if(p.id===shot?.id&&playing){focusZ=z;mesh.rotation.y=elapsed*.004*(shot.spin||.13)}}
+ for(const [id,mesh] of meshes)if(!seen.has(id)){mesh.visible=false;if(!id.startsWith('staged-')&&Number(id.slice(1))<match.serial-8){scene.remove(mesh);for(const c of mesh.children){c.geometry?.dispose();c.material?.dispose()}meshes.delete(id)}}
+ const actor=playing?shot.player:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;const intent=playing?shot:readShot();const ease=clamp(elapsed/approach,0,1);carMesh.rotation.y=intent.aim*BOARD.aimMax;carMesh.position.set(0,.35,playing?lerp(-5.3,-1.1,ease*ease):-5.3);updateVehicleWheels(carMesh,dt,{speed:playing&&elapsed<approach?8:0,steer:0})}}
+ else if(carMesh)carMesh.visible=false;
+ if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=SHOT_MS){lastFeedbackSerial=shot.serial;feedback=shotReaction(shot,animation.board);feedbackUntil=t+(shot.replay?REPLAY_MS:1400);updateUI(true)}
+ const showGuide=!playing&&!match.finished&&now()>=match.readyAt&&(canShoot()||online&&match.preview?.shot===current?.shot);aimGuide.visible=showGuide;targetMarker.visible=showGuide;if(showGuide)updateGuide();if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(board)}
+ const portrait=arenaWidth<arenaHeight,desiredPos=viewTop?new THREE.Vector3(0,52,19.5):playing?new THREE.Vector3(replaying?5.4:0,portrait?9:7.2,Math.max(-9,focusZ-7.8)):new THREE.Vector3(0,portrait?9.5:5.8,-12.7);
+ const desiredLook=viewTop?new THREE.Vector3(0,0,20):playing?new THREE.Vector3(0,.3,Math.min(40,focusZ+2.7)):new THREE.Vector3(0,.35,1.2);
+ if(portrait&&viewTop)desiredPos.y=59;
+ const fov=viewTop?48:playing?44:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
+}
+function tick(ms){
+ requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;
+ if(match&&!online){advanceShuffle(match,now());const current=turn();if(!match.finished&&current?.id==='ai'&&now()>=match.readyAt&&match.shot<8){if(!botAt)botAt=now()+700;if(now()>=botAt){const choice=chooseShuffleAI(match);if(choice){takeShuffleShot(match,'ai',choice,now());consumeMatch(match)}botAt=0}}else botAt=0}
+ if(feedback&&now()>=feedbackUntil){feedback='';updateUI(true)}updateUI();render(ms,dt);
+}
+try{setup3D();if(online){consumeMatch(room.shuffleboard);const token=transport.handoffToken?.();transport.attach();transport.completeHandoff?.(token);poll()}else $('setup').showModal();updateInputs();updateUI(true);requestAnimationFrame(tick)}catch(e){console.error(e);$('status').textContent='Unable to initialize 3D. Please refresh on a WebGL-enabled device.'}

@@ -1,0 +1,125 @@
+// Deterministic table shuffleboard physics shared by offline play, browser
+// animation and the authoritative relay. A shot is resolved once per turn;
+// there are no per-frame gameplay messages or client-submitted scores.
+export const SHUFFLEBOARD_VERSION=1;
+export const BOARD=Object.freeze({width:6,length:40,radius:.43,launch:1.1,one:25,two:31,three:36,target:15,shots:4,aimMax:.105,friction:2.2});
+export const SHOT_MS=4300, REPLAY_MS=2400, END_MS=2200;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const copy=p=>p.map(v=>({...v}));
+const teamOther=t=>t==='red'?'blue':'red';
+export function shuffleTeams(players){
+ const sorted=[...players].sort((a,b)=>(a.slot??0)-(b.slot??0));
+ return {red:sorted.filter((_,i)=>i%2===0),blue:sorted.filter((_,i)=>i%2===1)};
+}
+export function puckPoints(p){
+ if(p.out||Math.abs(p.x)>BOARD.width/2||p.z>BOARD.length||p.z-BOARD.radius<BOARD.one)return 0;
+ if(p.z+BOARD.radius>BOARD.length)return 4; // hanger
+ if(p.z-BOARD.radius>=BOARD.three)return 3;
+ if(p.z-BOARD.radius>=BOARD.two)return 2;
+ return 1;
+}
+export function scoreEnd(pucks){
+ const valid=pucks.filter(p=>puckPoints(p)>0);
+ const ranked=[...valid].sort((a,b)=>b.z-a.z);
+ if(!ranked.length||ranked[1]&&Math.abs(ranked[0].z-ranked[1].z)<1e-6&&ranked[0].team!==ranked[1].team)return {red:0,blue:0,winner:null,scoring:[]};
+ const winner=ranked[0].team,rival=ranked.find(p=>p.team!==winner),scoring=ranked.filter(p=>p.team===winner&&(!rival||p.z>rival.z+1e-6));
+ return {red:winner==='red'?scoring.reduce((n,p)=>n+puckPoints(p),0):0,blue:winner==='blue'?scoring.reduce((n,p)=>n+puckPoints(p),0):0,winner,scoring:scoring.map(p=>p.id)};
+}
+export function validShot(aim,power,spin=0){return Number.isFinite(spin)&&Math.abs(spin)<=1&& Number.isFinite(aim)&&Math.abs(aim)<=1&&Number.isFinite(power)&&power>=.05&&power<=1}
+export function resolveShot(previous,{id,team,aim,power,spin=0},record=false){
+ if(!validShot(aim,power,spin))throw Error('Set aim and power within the guide.');
+ const pucks=copy(previous).map(p=>({...p,vx:0,vz:0,spin:0})), angle=aim*BOARD.aimMax,velocity=4+9.55*power;
+ pucks.push({id,team,x:0,z:BOARD.launch,vx:Math.sin(angle)*velocity,vz:Math.cos(angle)*velocity,spin,out:false});
+ const frames=[],dt=1/120,R=BOARD.radius,frame=()=>pucks.map(({vx,vz,spin,...p})=>({...p}));
+ if(record)frames.push(frame());
+ for(let i=0;i<1800;i++){
+  let moving=false;
+  for(const p of pucks){
+   if(p.out)continue;
+   const speed=Math.hypot(p.vx,p.vz),next=Math.max(0,speed-BOARD.friction*dt);
+   if(next>0){moving=true;const f=next/speed;p.vx*=f;p.vz*=f;p.vx+=(p.spin||0)*.43*dt*(next/13);p.spin=(p.spin||0)*Math.exp(-dt*.65);p.x+=p.vx*dt;p.z+=p.vz*dt}else{p.vx=p.vz=0}
+   if(Math.abs(p.x)>BOARD.width/2||p.z>BOARD.length||p.z<0){p.out=true;p.vx=p.vz=0}
+  }
+  for(let a=0;a<pucks.length;a++)for(let b=a+1;b<pucks.length;b++){
+   const p=pucks[a],q=pucks[b];if(p.out||q.out)continue;
+   const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
+   if(d>=2*R||d<1e-9)continue;
+   const nx=dx/d,nz=dz/d,separation=(2*R-d)*.5+.0001;
+   p.x-=nx*separation;p.z-=nz*separation;q.x+=nx*separation;q.z+=nz*separation;
+   const v=(p.vx-q.vx)*nx+(p.vz-q.vz)*nz;
+   if(v>0){const impulse=.96*v;p.vx-=impulse*nx;p.vz-=impulse*nz;q.vx+=impulse*nx;q.vz+=impulse*nz;moving=true}
+  }
+  if(record&&i%4===0)frames.push(frame());
+  if(!moving)break;
+ }
+ const board=frame();if(record)frames.push(board);
+ return {board,frames}; 
+}
+export function createShuffleMatch(players,now=0){
+ const teams=shuffleTeams(players);
+ if(!teams.red.length||!teams.blue.length||players.length>4)throw Error('Shuffleboard requires two to four players.');
+ return {teams: {red:teams.red.map(p=>p.id),blue:teams.blue.map(p=>p.id)},scores:{red:0,blue:0},end:1,shot:0,serial:0,first:'red',pucks:[],readyAt:now,lastShot:null,preview:null,endResult:null,winner:null,finished:false};
+}
+export function shuffleTurn(m){
+ if(!m||m.finished)return null;const team=m.shot%2===0?m.first:teamOther(m.first),idx=Math.floor(m.shot/2),players=m.teams[team];
+ return {team,id:players[idx%players.length],remaining:BOARD.shots-idx,shot:m.serial+1};
+}
+export function advanceShuffle(m,now){
+ if(!m||m.finished)return;
+ if(m.shot===BOARD.shots*2&&now>=m.readyAt){
+  const result=scoreEnd(m.pucks);
+  m.scores.red+=result.red;m.scores.blue+=result.blue;
+  m.endResult={...result,end:m.end,pucks:copy(m.pucks)};
+  if(m.scores.red>=BOARD.target||m.scores.blue>=BOARD.target){m.winner=m.scores.red>=BOARD.target?'red':'blue';m.finished=true;return}
+  m.readyAt=now+END_MS;m.first=result.winner?teamOther(result.winner):teamOther(m.first);m.end++;m.shot=0;m.pucks=[];
+ }
+}
+export function takeShuffleShot(m,player,{aim,power,spin=0,shot},now){
+ advanceShuffle(m,now);
+ if(m.finished)throw Error('Match complete.');
+ const turn=shuffleTurn(m);if(!turn||turn.id!==player)throw Error('Wait for your turn.');
+ if(now<m.readyAt||m.shot>=BOARD.shots*2)throw Error('Wait for the pucks to settle.');
+ if(shot!==turn.shot)throw Error('That shot has already been played.');
+ if(!validShot(aim,power,spin))throw Error('Invalid aim or power.');
+ const intent={id:'p'+shot,team:turn.team,aim,power,spin},before=copy(m.pucks);
+ const {board}=resolveShot(before,intent);
+ m.pucks=board;m.lastShot={...intent,player,serial:shot,at:now,before,end:m.end};
+ const reaction=shotReaction(m.lastShot,board);m.lastShot.replay=reaction!==''&&reaction!=='OH PUCK!';
+ m.shot++;m.serial++;m.readyAt=now+SHOT_MS+(m.lastShot.replay?REPLAY_MS:0);m.endResult=null;m.preview=null;
+ return m;
+}
+export function previewShuffleShot(m,player,{aim,power,spin=0,shot},now){
+ const turn=shuffleTurn(m);
+ if(!turn||turn.id!==player||turn.shot!==shot||now<m.readyAt||m.shot>=BOARD.shots*2||!validShot(aim,power,spin))return false;
+ if(m.preview&&now-m.preview.at<160)return false;
+ m.preview={player,shot,aim,power,spin,at:now};return true;
+}
+export function dropShufflePlayer(m,id,now){
+ if(!m||m.finished)return;
+ for(const team of ['red','blue'])m.teams[team]=m.teams[team].filter(v=>v!==id);
+ if(!m.teams.red.length||!m.teams.blue.length){m.winner=m.teams.red.length?'red':'blue';m.finished=true;m.readyAt=now;}
+}
+// Bot examines a few placements and tactical knock-outs. It uses precisely
+// the same controls and collisions, with small deterministic aiming variation.
+export function chooseShuffleAI(m){
+ const turn=shuffleTurn(m);if(!turn)return null;
+ let best=null,bestValue=-Infinity;
+ for(const aim of [-.6,-.3,0,.3,.6])for(const power of [.76,.81,.86,.91,.95,.98,1]){
+  const {board}=resolveShot(m.pucks,{id:'ai-test',team:turn.team,aim,power});
+  const score=scoreEnd(board),mine=board.find(p=>p.id==='ai-test'),other=teamOther(turn.team);
+  const rating=(score[turn.team]-score[other])*5+puckPoints(mine)*1.2+(mine.out?-6:mine.z/BOARD.length)+Math.sin((m.serial+1)*23+aim*31+power*15)*.45;
+  if(rating>bestValue){bestValue=rating;best={aim,power,shot:turn.shot}}
+ }
+ return best;
+}
+export function shotReaction(shot,board){
+ if(!shot)return '';const puck=board.find(p=>p.id===shot.id);
+ const knockouts=(shot.before||[]).filter(p=>!p.out&&p.team!==shot.team&&board.find(q=>q.id===p.id)?.out).length;
+ if(knockouts>1)return 'WHAT THE PUCK?!';
+ if(knockouts)return shot.serial%3===0?'PUCK OFF!':'HOLY PUCK!';
+ if(puck?.out)return 'OH PUCK!';
+ const points=puck&&puckPoints(puck);
+ if(points===4)return 'PUCK ME, GREAT SHOT!';
+ if(points===3)return shot.serial%2?'PUCK YEAH!':'PUCK-TASTIC!';
+ return '';
+}
