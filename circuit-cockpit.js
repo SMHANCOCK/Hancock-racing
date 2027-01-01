@@ -16,7 +16,7 @@ export function createCockpitOverlay(doc=document){
  cabin.className='cockpit-shell';cabin.alt='';cabin.decoding='async';cabin.draggable=false;
  wheel.className='cockpit-wheel';wheel.id='cockpitWheelSpin';wheel.alt='';wheel.decoding='async';wheel.draggable=false;
  let prepared=false;
- function prepare(){if(prepared)return;prepared=true;cabin.src='menu-assets/cockpit/cabin.webp?v=1';wheel.src='menu-assets/cockpit/wheel.webp?v=1';}
+ function prepare(){if(prepared)return;prepared=true;cabin.src='menu-assets/cockpit/driver-cabin.webp?v=1';wheel.src='menu-assets/cockpit/wheel.webp?v=1';}
  layer.append(cabin,wheel);
  // Insert behind the unchanged race HUD. No second scene or render pass.
  doc.body.insertBefore(layer,doc.getElementById('hud'));

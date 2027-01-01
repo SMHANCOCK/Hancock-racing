@@ -1,0 +1,39 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from './three.module.js';import {VEHICLE_ROSTER,createVehicleVisual} from './vehicle-roster.js';import {measureCockpitCar,createCockpitBonnetView,bonnetCutFraction} from './circuit-bonnet.js';
+test('all road cars use their actual scaled bonnet coordinates, a right seat and a bounded driver-eye pitch',()=>{
+ for(const {id,color} of VEHICLE_ROSTER.filter(v=>v.id!=='original')){
+  const model=createVehicleVisual(THREE,id,color,{stripeColor:'#ffffff'}),g=new THREE.Group();g.add(model);g.scale.setScalar(1.155);
+  const {bounds,pose}=measureCockpitCar(THREE,g,id);
+  assert.ok(pose.eyeX<(bounds.min.x+bounds.max.x)*.5,id+' right-hand seat');
+  assert.ok(pose.eyeZ<pose.cutZ&&pose.cutZ<bounds.max.z,id+' clear crop ahead of eye');
+  assert.ok(pose.eyeY>pose.hoodY&&pose.eyeY<bounds.max.y+.8,id+' realistic eye above bonnet');
+  assert.ok(pose.lookY<pose.eyeY&&pose.lookY>pose.eyeY-7,id+' bounded pitch');
+  assert.ok(bonnetCutFraction(id)>=.57&&bonnetCutFraction(id)<=.81);
+ }
+});
+test('bonnet uses one real-player material clip in world coordinates, restores materials, no second render',()=>{
+ const g=new THREE.Group(),m=createVehicleVisual(THREE,'mini','#aa1717',{stripeColor:'#fff'});g.add(m);g.position.set(7,2,-3);g.rotation.y=.8;g.scale.setScalar(1.155);
+ const originalScale=g.scale.clone(),originalPos=g.position.clone(),renderer={},v=createCockpitBonnetView(THREE,renderer),target=new THREE.Vector3(),look=new THREE.Vector3(),old=m.material.clippingPlanes;
+ assert.ok(v.camera(g,'mini',null,target,look));
+ assert.equal(renderer.localClippingEnabled,true);
+ let n=0;
+ v.draw(g,'mini',null,()=>{n++;assert.ok(g.scale.x>originalScale.x);assert.equal(m.material.clippingPlanes.length,1);let plane=m.material.clippingPlanes[0];
+ const {bounds,pose}=v.get(g,'mini');
+ const behind=g.localToWorld(new THREE.Vector3(0,0,pose.cutZ-.2)),ahead=g.localToWorld(new THREE.Vector3(0,0,bounds.max.z));
+ assert.ok(plane.distanceToPoint(behind)<0&&plane.distanceToPoint(ahead)>0);
+ });
+ assert.equal(n,1);assert.equal(m.material.clippingPlanes,old);assert.ok(g.scale.equals(originalScale)&&g.position.equals(originalPos),'render-only widening restored');
+ assert.throws(()=>v.draw(g,'mini',null,()=>{throw Error('mock render')}));assert.equal(m.material.clippingPlanes,old);
+});
+
+test('right pillar plane keeps front bonnet but removes any spill into right side glass',()=>{
+ const g=new THREE.Group(),m=createVehicleVisual(THREE,'focus','#174e9d',{});g.add(m);g.scale.setScalar(1.155);
+ const camera=new THREE.PerspectiveCamera(76,844/390,.1,100),v=createCockpitBonnetView(THREE,{}),eye=new THREE.Vector3(),look=new THREE.Vector3();
+ v.camera(g,'focus',null,eye,look);camera.position.copy(eye);camera.lookAt(look);camera.updateMatrixWorld(true);
+ v.draw(g,'focus',null,()=>{
+  assert.equal(m.material.clippingPlanes.length,2);
+  const plane=m.material.clippingPlanes[1];
+  assert.ok(plane.distanceToPoint(new THREE.Vector3(.60,-.35,0).unproject(camera))>0);
+  assert.ok(plane.distanceToPoint(new THREE.Vector3(.96,-.35,0).unproject(camera))<0);
+ },camera);
+ assert.equal(m.material.clippingPlanes,null);
+});

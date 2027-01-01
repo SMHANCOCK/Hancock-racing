@@ -21,14 +21,14 @@ test('Y/Triangle is available without changing steering, throttle or braking',()
 test('circuit integration leaves default chase, uses same input and single render, includes shell-key forwarding',()=>{
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8'),shell=readFileSync(new URL('./play.html',import.meta.url),'utf8'),input=readFileSync(new URL('./game-input.js',import.meta.url),'utf8');
  assert.ok(html.includes("let circuitCameraMode='chase'"));assert.ok(html.includes("cockpitOverlay.update(cabin,-(p.wheelSteer||0),dt)"));
- assert.ok(html.includes("if(cabin)p.group.visible=false;try{renderer.render(scene,camera)}finally{if(cabin)p.group.visible=ownVisible}"));
+ assert.ok(html.includes("if(cabin)cockpitBonnet.draw(p.group,testSelection.id,p.exhaust,()=>renderer.render(scene,camera),camera);else renderer.render(scene,camera)"));
  assert.ok(html.includes("onCamera:toggleCircuitCamera"));assert.ok(input.includes("code==='KeyC'&&onCamera"));assert.ok(shell.includes("'KeyC'].includes(e.code)"));
 });
 
 test('photographic overlay uses two lightweight alpha assets and transforms only the wheel',()=>{
  const src=readFileSync(new URL('./circuit-cockpit.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('./circuit-cockpit.css',import.meta.url),'utf8');
- for(const name of ['cabin','wheel']){
+ for(const name of ['driver-cabin','wheel']){
   const buf=readFileSync(new URL('./menu-assets/cockpit/'+name+'.webp',import.meta.url));
   assert.equal(buf.toString('ascii',8,12),'WEBP');assert.equal(buf.toString('ascii',12,16),'VP8X');
   assert.ok(buf[20]&0x10,'real alpha channel');
