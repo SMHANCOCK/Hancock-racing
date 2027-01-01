@@ -1,8 +1,8 @@
 // Offline tournament state is deliberately local to this tab; it never uses
 // the multiplayer transport or grants the online-only Sunset Cup livery.
 import {tournamentEvents} from './online-relay/tournament.js';
-export const OFFLINE_CUPS=Object.freeze([{id:'sunset',name:'Sunset Cup',art:'hancock-track-art/sunset-cup.webp',badge:'menu-assets/sunset-cup-logo.svg?v=2',events:['sunset','london','cliff','motorway','football']}]);
-export const OFFLINE_CUP_BUILD='19191';
+export const OFFLINE_CUPS=Object.freeze([{id:'sunset',name:'Sunset Cup',art:'hancock-track-art/sunset-cup.webp',badge:'menu-assets/sunset-cup-logo.svg?v=2',pickerArt:'hancock-track-art/sunset-cup-menu.webp?v=1',pickerBadge:'menu-assets/sunset-cup-menu-badge.webp?v=1',events:['sunset','london','cliff','motorway','football']}]);
+export const OFFLINE_CUP_BUILD='19192';
 export const OFFLINE_CUP_KEY='hancock-offline-cup-v1';
 export const OFFLINE_CUP_BOTS=Object.freeze([
  {id:'bot-0',name:'Riley · AI',car:'clio',color:'#1e3e63',slot:1,bot:true},
