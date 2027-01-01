@@ -38,3 +38,8 @@ assert.ok(existsSync('hancock-track-art/topgear-logo.webp'));assert.match(css,/t
 assert.match(css,/heritageResultActions\{display:grid!important;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
 
 console.log('PASS actual client map navigation, active-race values and return/replay, lap times open + ranking fetch, multiplayer result logic untouched, IDs, CSS scopes/responsive touch controls, parent shell entry.');
+assert.match(garage,/function mapChoiceArt\(track,id\)/);
+assert.equal((garage.match(/const art=mapChoiceArt\(track,id\)/g)||[]).length,2);
+assert.match(css,/\.onlineMapArt\{display:block;position:relative;overflow:hidden/);
+assert.match(css,/\.onlineMapArt>\.topgearCardBadge\{position:absolute;inset:12% 20%/);
+assert.doesNotMatch(css,/\.lanTrackChoice\[data-track=topgear\]::before|\.lanLobbyMapCard\[data-track=topgear\]::before/);

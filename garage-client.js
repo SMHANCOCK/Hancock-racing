@@ -1,4 +1,4 @@
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=61';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=62';
 import {createCupHud} from './cup-hud.js?v=19';
 import {createCupEventIntro} from './cup-event-intro.js?v=18';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
@@ -21,9 +21,19 @@ export function installLAN(game){
  const specialTrack=id=>roadTrack(id)||id==='football'||id==='shuffleboard'||id==='bowling';
  const outlineFor=id=>id==='bowling'?'M65 5H135V95H65Z M80 25L100 10L120 25Z':id==='shuffleboard'?'M65 5H135V95H65Z M65 25H135M65 40H135M65 55H135':roadTrack(id)?motorwayOutline:id==='football'?footballOutline:game.trackOutline?.(id)||'';
  const availableTracks=()=>Object.keys(tracks).filter(id=>!specialTrack(id)||state.mode==='online'&&shared);
- const raceLength=(track,laps)=>track==='bowling'?'10 FRAMES':track==='shuffleboard'?'FIRST TO 15':track==='motorway-race'?laps+' '+(laps===1?'MILE':'MILES'):track==='motorway'?'SURVIVAL':track==='football'?'TEAM MATCH':lapName(laps);
+ const raceLength=(track,laps)=>track==='bowling'?'10 FRAMES':track==='shuffleboard'?'FIRST TO 14':track==='motorway-race'?laps+' '+(laps===1?'MILE':'MILES'):track==='motorway'?'SURVIVAL':track==='football'?'TEAM MATCH':lapName(laps);
  const circuitReady=r=>specialTrack(r.track)&&r.mode==='online'&&shared||game.track()===r.track&&game.sceneryReady();
  const trackName=id=>tracks[id]?.name||'SUNSET RACEWAY';
+ // Keep the Top Gear badge inside its own artwork box, never a
+ // viewport-relative pseudo-element on the entire event selector.
+ function mapChoiceArt(track,id){
+  const art=document.createElement('img');art.src=track.art;art.alt='';
+  if(id!=='topgear')return art;
+  const frame=document.createElement('span');frame.className='onlineMapArt';
+  const badge=document.createElement('span');badge.className='topgearCardBadge';badge.setAttribute('aria-hidden','true');
+  frame.append(art,badge);return frame;
+ }
+
  const lapName=n=>n+' '+(n===1?'LAP':'LAPS');
  let hostSettings={track:tracks[game.track()]?game.track():'sunset',laps:3};
  const isTournament=()=>Array.isArray(hostSettings.tournamentEvents)&&hostSettings.tournamentEvents.length>=2;
@@ -126,7 +136,7 @@ export function installLAN(game){
    $('lanHostTrackName').textContent=isTournament()?'SUNSET CUP · '+hostSettings.tournamentEvents.length+' EVENTS':isWorldCup()?'CAR FOOTBALL WORLD CUP':trackName(hostSettings.track);$('lanHostPickTrack').classList.toggle('sunsetCupHost',isTournament());$('lanHostPickTrack').classList.toggle('worldCupHost',isWorldCup());$('lanHostPickTrack').classList.toggle('topgearSelected',!isTournament()&&!isWorldCup()&&hostSettings.track==='topgear');$('lanHostTrackArt').src=isTournament()?'menu-assets/sunset-cup-logo.svg?v=2':isWorldCup()?WORLD_CUP_BADGE:tracks[hostSettings.track].art;$('lanHostTrackArt').alt=isTournament()?'Sunset Cup tournament logo':isWorldCup()?'World Cup tournament logo':trackName(hostSettings.track);
    const motorway=roadTrack(hostSettings.track),distanceRace=hostSettings.track==='motorway-race',football=hostSettings.track==='football',shuffleboard=hostSettings.track==='shuffleboard',bowling=hostSettings.track==='bowling',special=specialTrack(hostSettings.track),laps=$('lanHostLaps');
    if(special&&!isTournament()&&!distanceRace)hostSettings.laps=1;if(distanceRace&&![1,3,5].includes(hostSettings.laps))hostSettings.laps=3;if((special||isTournament()&&hostSettings.tournamentEvents.some(e=>specialTrack(e.track)))&&profile().car==='original'){game.setCar('fiesta','#c9ad16');refreshCarRow()}
-   for(const option of laps.options){const n=Number(option.value);option.hidden=distanceRace&&![1,3,5].includes(n);option.disabled=option.hidden;option.textContent=distanceRace?n+' '+(n===1?'MILE':'MILES'):lapName(n)}laps.value=String(hostSettings.laps);laps.options[0].textContent=bowling?'10 FRAMES':shuffleboard?'FIRST TO 15':distanceRace?'1 MILE':!isTournament()&&motorway?'ENDLESS SURVIVAL':!isTournament()&&football?'TEAM MATCH':'1 LAP';laps.disabled=special&&!isTournament()&&!distanceRace;laps.setAttribute('aria-label',distanceRace?'Race distance':'Number of laps');
+   for(const option of laps.options){const n=Number(option.value);option.hidden=distanceRace&&![1,3,5].includes(n);option.disabled=option.hidden;option.textContent=distanceRace?n+' '+(n===1?'MILE':'MILES'):lapName(n)}laps.value=String(hostSettings.laps);laps.options[0].textContent=bowling?'10 FRAMES':shuffleboard?'FIRST TO 14':distanceRace?'1 MILE':!isTournament()&&motorway?'ENDLESS SURVIVAL':!isTournament()&&football?'TEAM MATCH':'1 LAP';laps.disabled=special&&!isTournament()&&!distanceRace;laps.setAttribute('aria-label',distanceRace?'Race distance':'Number of laps');
    const players=body.querySelector('.lanHostStats>span:nth-of-type(1)');if(players?.lastChild?.nodeType===3)players.lastChild.textContent=isWorldCup()?'UP TO 2 TEAMMATES':'UP TO 4 RACERS';
    const ai=body.querySelector('.lanHostStats>span:last-child');if(ai?.lastChild?.nodeType===3)ai.lastChild.textContent=motorway?'LIVE TRAFFIC':football?'TEAM PLAY + AI':'NO AI';
    if(isTournament()){body.querySelector('.lanHostHint').textContent='Sunset Cup: '+hostSettings.tournamentEvents.map(e=>tournamentMapName(e.track)).join(' → ')+' · '+hostSettings.laps+' laps per circuit.';body.querySelector('#lanHostPickTrack span').textContent='EDIT CUP EVENTS →';body.querySelector('.heritageHostCircuitLabel').textContent='SUNSET CUP TOURNAMENT';$('lanCreate').querySelector('span').textContent='CREATE SUNSET CUP →';return}
@@ -146,7 +156,7 @@ export function installLAN(game){
   const raceTitle=document.createElement('h3');raceTitle.className='hrc-map-group-title';raceTitle.textContent='INDIVIDUAL EVENTS';$('lanTrackChoices').append(raceTitle);
   for(const id of availableTracks()){
    const track=tracks[id];const btn=document.createElement('button');btn.type='button';btn.className='lanTrackChoice';btn.dataset.track=id;btn.setAttribute('aria-pressed',String(!isTournament()&&!isWorldCup()&&id===hostSettings.track));
-   const art=document.createElement('img');art.src=track.art;art.alt='';
+   const art=mapChoiceArt(track,id);
    const label=document.createElement('strong');label.textContent=track.name;btn.append(art,label);$('lanTrackChoices').append(btn);
    btn.onclick=()=>{clearWorldCupHost();delete hostSettings.tournamentEvents;if(id==='motorway-race'&&hostSettings.track!==id)hostSettings.laps=3;hostSettings.track=id;refreshHostSettings();close()};
   }
@@ -321,7 +331,7 @@ export function installLAN(game){
   const events=document.createElement('div');events.className='lanLobbyEventGrid';choices.append(events);
   for(const [i,id] of ids.entries()){
    const track=tracks[id],card=document.createElement('button');card.type='button';card.className='lanLobbyMapCard';card.dataset.track=id;card.disabled=!canTrack;
-   const art=document.createElement('img');art.src=track.art;art.alt='';const label=document.createElement('strong');label.textContent=track.name;card.append(art,label);events.append(card);
+   const art=mapChoiceArt(track,id);const label=document.createElement('strong');label.textContent=track.name;card.append(art,label);events.append(card);
    card.addEventListener('click',()=>{if(!canTrack)return;worldCupSelected=false;if(id==='motorway-race'&&ids[index]!==id)laps=3;index=i;render()});
   }
   if(shared){const cupTitle=document.createElement('h3');cupTitle.className='hrc-map-group-title';cupTitle.textContent='CUPS & TOURNAMENTS';choices.append(cupTitle);const cups=document.createElement('div');cups.className='lanLobbyCupGrid';choices.append(cups);const cup=document.createElement('button');cup.type='button';cup.id='lanCreateTournamentInLobby';cup.className='lanLobbyMapCard lanLobbyCupCard';cup.dataset.track='tournament';cup.disabled=!canTrack;cup.setAttribute('aria-label','Sunset Cup tournament');cup.innerHTML='<img src="menu-assets/sunset-cup-logo.svg?v=2" alt="Sunset Cup"><span><strong>SUNSET CUP</strong><small>Multiplayer tournament · choose your events</small></span>';cups.append(cup);
@@ -330,7 +340,7 @@ export function installLAN(game){
    wc.onclick=()=>{if(wc.disabled)return;worldCupSelected=true;index=ids.indexOf('football');maxPlayers=2;render()};
   }
   function render(){const id=ids[index];
-   const distanceRace=id==='motorway-race';if(distanceRace&&![1,3,5].includes(laps))laps=3;panel.querySelector('.lanSettingsOption strong').textContent=distanceRace?'RACE DISTANCE':'NUMBER OF LAPS';$('lanSettingsLaps').textContent=id==='bowling'?'10 FRAMES':id==='shuffleboard'?'FIRST TO 15':distanceRace?laps+' '+(laps===1?'MILE':'MILES'):worldCupSelected?'3 ROUNDS':id==='football'?'TEAM MATCH':id==='motorway'?'ENDLESS':lapName(laps);$('lanSettingsMax').textContent=maxPlayers;
+   const distanceRace=id==='motorway-race';if(distanceRace&&![1,3,5].includes(laps))laps=3;panel.querySelector('.lanSettingsOption strong').textContent=distanceRace?'RACE DISTANCE':'NUMBER OF LAPS';$('lanSettingsLaps').textContent=id==='bowling'?'10 FRAMES':id==='shuffleboard'?'FIRST TO 14':distanceRace?laps+' '+(laps===1?'MILE':'MILES'):worldCupSelected?'3 ROUNDS':id==='football'?'TEAM MATCH':id==='motorway'?'ENDLESS':lapName(laps);$('lanSettingsMax').textContent=maxPlayers;
    for(const card of choices.querySelectorAll('[data-track]:not(.lanLobbyCupCard)'))card.setAttribute('aria-pressed',String(!worldCupSelected&&card.dataset.track===id));
    choices.querySelector('[data-track="world-cup"]')?.setAttribute('aria-pressed',String(worldCupSelected));
    $('lanLapsDown').disabled=!room.host||specialTrack(id)&&!distanceRace||laps<=1;$('lanLapsUp').disabled=!room.host||specialTrack(id)&&!distanceRace||laps>=(distanceRace?5:10);$('lanMaxDown').disabled=!room.host||maxPlayers<=Math.max(2,state.room?.players.length||2);$('lanMaxUp').disabled=!room.host||worldCupSelected||maxPlayers>=4;
@@ -415,23 +425,23 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','159');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','160');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='lobby'&&!specialTrack(r.track)&&game.track()!==r.track&&shared&&!state.switching){state.switching=true;clearTimeout(state.timer);shared.suspend('LOADING '+trackName(r.track));say('Loading '+trackName(r.track)+'…');game.reloadForLAN('rematch',{track:r.track,laps:r.laps,code:r.code,you:r.you});return}
    if(r.phase==='race'&&r.track==='bowling'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR BOWLING');
     sessionStorage.setItem('hancockBowlingRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','7');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','8');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='shuffleboard'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR SHUFFLEBOARD');
     sessionStorage.setItem('hancockShuffleboardRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','9');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','10');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&roadTrack(r.track)&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING '+trackName(r.track));
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19215');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19216');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}

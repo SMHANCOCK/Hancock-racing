@@ -148,3 +148,20 @@ test('clean scoreboard shows only running totals and round score without calcula
  assert.match(client,/textContent=pts\[team\]/);assert.match(client,/textContent=result.red\+' — '\+result.blue/);
  assert.match(client,/points\+' '\+\(points===1\?'POINT':'POINTS'\)/);
 });
+test('clubhouse hardwood is a single baked surface without freestanding gold lamps or reflection passes',()=>{
+ const source=readFileSync('car-shuffleboard.js','utf8');
+ assert.match(source,/new THREE\.PlaneGeometry\(28,91\)/);assert.match(source,/map:floorMap,roughness:\.31/);
+ assert.doesNotMatch(source,/side\*8,2\.42|side\*8,2\.6/);
+});
+test('approved central HUD uses actual car previews and per-player puck icons, with controls at bottom',()=>{
+ const html=readFileSync('car-shuffleboard.html','utf8'),src=readFileSync('car-shuffleboard.js','utf8'),css=readFileSync('car-shuffleboard.css','utf8');
+ assert.match(html,/id="redRoster"/);assert.match(html,/id="blueRoster"/);assert.doesNotMatch(html,/class="identity"|<footer/);
+ assert.match(src,/paintHudCar\(canvas,p\)/);assert.match(src,/hudPuckAllocation\(ids.length,index,used\)/);
+ assert.match(css,/#game\{grid-template-rows:auto minmax\(0,1fr\) auto\}/);
+});
+test('final results show winning cars and names with the winning score first',()=>{
+ const client=readFileSync('car-shuffleboard.js','utf8'),html=readFileSync('car-shuffleboard.html','utf8');
+ assert.match(html,/class="resultWinners"/);
+ assert.match(client,/match\.teams\[winning\]/);assert.match(client,/paintHudCar\(canvas,p\)/);
+ assert.match(client,/match\.scores\[winning\]\+' — '\+match\.scores\[losing\]/);
+});
