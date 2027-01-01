@@ -10,3 +10,16 @@ body.race-driving #circuitCameraToggle{display:flex}
 @media(max-height:350px){#circuitCameraToggle{min-height:29px;top:4px;padding:4px 7px}#circuitCameraToggle svg{width:14px;height:12px}}
 
 body.hrc-cockpit-active #boostArea{left:50%!important;width:min(38vw,590px)!important}
+
+/* Keep momentary boost, contact and checkpoint notices off the windscreen.
+   A small dashboard-side message replaces the giant chase-view headline. */
+body.hrc-cockpit-active #flash{
+ left:clamp(8px,4vw,50px);right:auto;top:auto;
+ bottom:max(clamp(58px,21vh,132px),calc(env(safe-area-inset-bottom) + 55px));
+ width:max-content;max-width:min(32vw,300px);
+ padding:5px 10px;border-left:3px solid #ffdc52;border-radius:5px;
+ background:#161a22eb;color:#ffe16d;
+ font-size:clamp(11px,3.5vh,21px);line-height:1.22;
+ text-align:left;text-shadow:1px 1px 2px #000;
+ white-space:normal;overflow-wrap:anywhere;pointer-events:none;
+}

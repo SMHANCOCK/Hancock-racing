@@ -39,3 +39,11 @@ test('photographic overlay uses two lightweight alpha assets and transforms only
  assert.ok(css.includes('transform-origin:50% 50%'));
  assert.ok(!src.includes('<svg'));
 });
+
+test('cockpit race notices use a compact left dashboard location and do not alter chase notices',()=>{
+ const css=readFileSync(new URL('./circuit-cockpit.css',import.meta.url),'utf8');
+ const rule=css.match(/body\.hrc-cockpit-active #flash\s*\{([^}]+)\}/)?.[1];
+ assert.ok(rule);assert.match(rule,/top:auto/);assert.match(rule,/bottom:max/);assert.match(rule,/left:clamp/);
+ assert.match(rule,/font-size:clamp\(11px,3.5vh,21px\)/);assert.match(rule,/max-width:min\(32vw,300px\)/);
+ assert.match(rule,/white-space:normal/);
+});
