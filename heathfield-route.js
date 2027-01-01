@@ -49,7 +49,7 @@ export const HEATHFIELD_JUNCTIONS=Object.freeze([
   branch('Firwood Rise north',9.5,[[-501.1,-73.3],[-505.7,-96],[-518.4,-124.3],[-470.3,-147.6]])
  ])}),
  Object.freeze({id:'hks',t:secondJ,point:local([7.9,5.6]),arms:Object.freeze([
-  branch('Burwash Road',17,[[7.9,5.6],[27,4.2],[62.5,1.4],[140.2,-3.5]]),
+  branch('Burwash Road',17,[[7.9,5.6],[27,4.2],[62.5,1.4],[140.2,-3.5],[192.3,-6.7],[198,-7.1],[260.1,-12.1]]),
   // Keep A265 physically continuous through the four-way lights, under
   // the rounded playable turning line into the lane. This is a short
   // scenery connector, not a second racing progress path.

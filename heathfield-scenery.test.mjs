@@ -6,7 +6,7 @@ import {planHeathfieldScenery,addHeathfieldScenery,heathfieldRoadMarkingPolicy,h
 const plan=()=>planHeathfieldScenery(heathfieldFrame,heathfieldWidth,heathfieldAlleyWeight);
 test('Heathfield props stay outside every paved route and wooded trees follow the alley',()=>{
  const p=plan(),check=(o,radius)=>Math.min(...p.samples.map(s=>Math.hypot(o.x-s.x,o.z-s.z)-s.w*.5-radius));
- assert.ok(p.houses.length>=122);assert.ok(p.houses.every(h=>h.mapped));assert.ok(p.trees.filter(o=>o.inside).length>22);assert.ok(p.hedges.length+[...p.firwoodHedges,...p.muttonHedges].flat().length>100,'continuous tall hedge runs replace random shrubs');
+ assert.ok(p.houses.length>=122);assert.ok(p.houses.every(h=>h.mapped));assert.ok(p.trees.filter(o=>o.inside).length+p.woodlandApproachTrees.filter(g=>p.samples.some(s=>s.wood>.17&&Math.hypot(s.x-g.x,s.z-g.z)<15)).length>22,'generic trees plus new tall entry grove retain wooded coverage');assert.ok(p.hedges.length+[...p.firwoodHedges,...p.muttonHedges].flat().length>100,'continuous tall hedge runs replace random shrubs');
  const boxDistance=(o,x,z)=>{const dx=x-o.x,dz=z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw);return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-o.width*.5),Math.max(0,Math.abs(dx*s+dz*c)-o.depth*.5));};
  for(const o of p.houses){for(const s of p.samples)assert.ok(boxDistance(o,s.x,s.z)>s.w*.5+.9);if(heathfieldAlleyWeight(o.t)>.15){assert.ok(boxDistance(o,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].x,p.samples[Math.round(o.t*p.samples.length)%p.samples.length].z)>3);}}
  const hks=HEATHFIELD_JUNCTIONS.find(j=>j.id==='hks');
@@ -235,4 +235,27 @@ test('A265 continues far beyond its diversion, with mapped frontages and a leafy
  for(const b of west)for(let d=5;d<b.length-5;d+=7){const x=b.x+b.tx*d,z=b.z+b.tz*d;assert.ok(Number.isFinite(surface(x,z)),'continued road surface');assert.ok(Math.abs(surface(x,z)-heathfieldElevation(x,z))<.4,'continuous scenic grade');}
  assert.equal(stats.closures,13);
  assert.ok(stats.triangles<132000&&stats.draws<270);
+});
+
+test('Firwood woodland approach retains mapped white villa, gated drive and open scenic fork',()=>{
+ const p=plan();
+ assert.ok(p.villa?.villa&&p.villa.style==='render'&&p.villa.walkway.drive);
+ assert.ok(p.villa.x>-241&&p.villa.z<-98,'villa sits between northern road and right woodland path');
+ assert.ok(p.woodlandApproachTrees.length>=15&&p.woodlandApproachTrees.every(g=>g.size>1.4));
+ assert.ok(p.villaGate&&p.villaGate.width>=3.4&&p.villaWalls.length>=6);
+ const clearance=q=>Math.min(...p.samples.map(s=>Math.hypot(s.x-q.x,s.z-q.z)-s.w/2),...p.branches.map(b=>{const d=Math.max(0,Math.min(b.length,(q.x-b.x)*b.tx+(q.z-b.z)*b.tz));return Math.hypot(q.x-b.x-b.tx*d,q.z-b.z-b.tz*d)-b.w/2}));
+ for(const w of p.villaWalls)for(const q of [w.a,w.m,w.b])assert.ok(clearance(q)>.15);
+ for(const side of [-1,1])assert.ok(clearance({x:p.villaGate.x+side*p.villaGate.tx*1.98,z:p.villaGate.z+side*p.villaGate.tz*1.98})>.15);
+ const scene=new THREE.Scene(),mesh=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);scene.add(o);return o};
+ const stats=addHeathfieldScenery(THREE,scene,mesh,heathfieldFrame,heathfieldWidth,heathfieldElevation,heathfieldAlleyWeight);
+ for(const side of [-1,1]){const fence=scene.getObjectByName('Heathfield wooded alley timber fence '+side),v=fence.geometry.attributes.position;for(let i=0;i<v.count;i+=2){const x=v.getX(i),z=v.getZ(i);for(const b of p.branches.filter(a=>a.junction==='alley')){const d=Math.max(0,Math.min(b.length,(x-b.x)*b.tx+(z-b.z)*b.tz));assert.ok(Math.hypot(x-b.x-b.tx*d,z-b.z-b.tz*d)>b.w/2+.10,'no fence across scenic fork');}}}
+ assert.ok(stats.triangles<132000&&stats.draws<270);
+});
+
+test('Burwash Road east continues towards Old Heathfield beyond the closure without adding a lap route',()=>{
+ const p=plan(),road=p.branches.filter(b=>b.name==='Burwash Road');assert.ok(p.eastLength>249);
+ assert.ok(p.eastHomes.length>=5);assert.ok(p.eastTrees.length>=10);assert.ok(p.eastHedges.flat().length>=13);
+ assert.ok(p.eastDrives.length>=2);assert.ok(p.eastLamps.length>=4);
+ for(const h of p.eastHomes)for(const b of road){const u=Math.max(0,Math.min(b.length,(h.x-b.x)*b.tx+(h.z-b.z)*b.tz));const dx=h.x-b.x-b.tx*u,dz=h.z-b.z-b.tz*u;
+ const c=Math.cos(h.yaw),s=Math.sin(h.yaw),gap=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-h.width/2),Math.max(0,Math.abs(dx*s+dz*c)-h.depth/2));assert.ok(gap>b.w/2+.65)}
 });

@@ -1,6 +1,6 @@
 // Lightweight temporary UK-style road-closure pairs. Local scenery only:
 // no physics, progression, collision or synchronisation state.
-import {HEATHFIELD_JUNCTIONS,HEATHFIELD_SCENIC_SIDE_ROADS} from './heathfield-route.js?v=9';
+import {HEATHFIELD_JUNCTIONS,HEATHFIELD_SCENIC_SIDE_ROADS} from './heathfield-route.js?v=10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CONNECTORS=new Set(['A265 west connector','A265 Firwood east connector','Firwood mouth connector']);
 const ROAD_NAMES=Object.freeze([...HEATHFIELD_JUNCTIONS.flatMap(j=>j.arms),...HEATHFIELD_SCENIC_SIDE_ROADS].filter(a=>!CONNECTORS.has(a.name)));
