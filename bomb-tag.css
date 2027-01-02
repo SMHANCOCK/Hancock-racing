@@ -16,3 +16,22 @@ dialog{max-width:min(520px,92vw);max-height:92dvh;background:#111b24;border:1px 
 .racer>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.racer .skull{margin-left:auto;display:flex;flex:0 0 16px;color:#f4eadd}.skull svg{width:15px;height:15px}
 
 html:fullscreen,html:fullscreen body,html:fullscreen #game{width:100%;height:100%;background:#101722}#targetGuide{top:calc(var(--hud-top,58px) + clamp(70px,10vw,105px) + 9px)}
+
+/* Same warm cream winner presentation as the other party games. */
+#results{width:min(620px,94vw);background:#f1eadc;color:#282521;border:1px solid #8b775f;border-top:4px solid #ad2831;box-shadow:0 16px 52px #000b}
+#results .card{gap:7px;padding:12px 20px}#results .logo{width:44px;height:44px;border-radius:50%;justify-self:center}#results .kicker{color:#9d352f}#results h1{color:#262421;font:1000 clamp(27px,5vh,42px)/1 Arial;letter-spacing:.035em}#results .resultContent{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:15px}
+#resultHero{display:grid;justify-items:center;gap:2px;min-width:0}#resultHero[hidden]{display:none}#winnerCar{width:min(100%,250px);height:auto;max-height:29vh;object-fit:contain;filter:drop-shadow(0 4px 4px #0003)}#winnerName{font-size:clamp(16px,3vw,24px);color:#2f251e;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#winnerModel{font-size:11px;color:#776b5d;font-weight:700}#winnerTags{font-size:10px;color:#a42c33;font-weight:900;letter-spacing:.09em}
+#results .resultLine{background:#e7dfd0;color:#302c27;padding:8px 10px;margin:4px 0;font-size:12px;gap:5px}#results .resultLine b{color:#332b25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#results .resultLine span{flex:none;font-size:10px;color:#796954;font-weight:800}#results .resultLine:first-child{background:#dfc28b;border-left-color:#c99b43}#results button{background:#b42a36;color:#fff1dc;border:1px solid #8f2531}#results a{color:#554a3b}
+@media(orientation:landscape) and (max-height:500px){#results .card{padding:7px 14px;gap:5px}#results .logo{width:34px;height:34px}#results h1{font-size:27px}#winnerCar{max-height:24vh}#results .resultLine{padding:6px 8px;margin:3px 0}}
+@media(orientation:portrait){#results .resultContent{grid-template-columns:1fr;gap:8px}}
+
+/* Android and iOS long presses must never select HUD or pedal text. */
+#game,#game *,#partyRotate,#partyRotate *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game,#view,.driveControls,.driveControls button{touch-action:none}
+.card input,.card select,.card textarea,[contenteditable=true]{-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+
+/* Compact race-tower treatment, shared initials and real car art. */
+#roster{width:clamp(100px,14vw,136px)}
+.racer{display:grid;grid-template-columns:8px 27px minmax(32px,1fr) 15px;align-items:center;gap:3px;padding:2px 5px;min-height:28px}
+.racerMarker{color:#ff7778;font-size:9px;line-height:1}.racerName{font-weight:900;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.racerCar{width:100%;height:clamp(20px,5.8vh,30px);object-fit:contain;filter:drop-shadow(0 1px 1px #0008)}.racer .skull[hidden]{visibility:hidden;display:flex}.racer.out .racerCar{opacity:.68}

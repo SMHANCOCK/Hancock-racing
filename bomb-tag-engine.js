@@ -1,7 +1,7 @@
 import {circuitOverlap,circuitPairKey,circuitDims} from './circuit-contact.js?v=8';
 // A fictional arcade hot-potato token, not a weapon simulation.
 // Fixed-step authority shared by solo and relay; clients only supply control masks.
-export const BOMB_TAG_VERSION=5, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
+export const BOMB_TAG_VERSION=6, ELIMINATION_MS=2700, TAG_ESCAPE_MS=2200, TAG_BOOST_SEC=1.35, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // One shared layout for rendering, local prediction, offline AI and relay.
 export const BOMB_OBSTACLES=Object.freeze([
@@ -86,8 +86,11 @@ export function driveBombCar(c,mask,dt=STEP,onParkedHit=null){
  const turn=(mask&KEYS.RIGHT?1:0)-(mask&KEYS.LEFT?1:0);
  const gas=!!(mask&KEYS.GAS),brake=!!(mask&KEYS.BRAKE);
  c.steer+=(turn-c.steer)*Math.min(1,dt*14);
- c.bumpGrace=Math.max(0,(c.bumpGrace||0)-dt);
- if(brake)c.speed=Math.max(-8,c.speed-dt*(c.speed>0?24:10));else if(gas)c.speed=Math.min(22,c.speed+dt*13);else c.speed*=Math.exp(-dt*1.15);
+ c.bumpGrace=Math.max(0,(c.bumpGrace||0)-dt);c.escapeTime=Math.max(0,(c.escapeTime||0)-dt);
+ const boost=c.escapeTime>0,top=boost?26:22,throttle=boost?21:Math.abs(c.speed)<7?18:14;
+ if(brake)c.speed=Math.max(boost?-11:-8,c.speed-dt*(c.speed>0?24:10));
+ else if(gas)c.speed=c.speed>top?Math.max(top,c.speed-dt*12):Math.min(top,c.speed+dt*throttle);
+ else c.speed*=Math.exp(-dt*(boost?.82:1.15));
  const steerRate=1.15+Math.min(1,Math.abs(c.speed)/5)*1.25;
  // At walking speed keep enough steering authority to turn away instead
  // of being pinned nose-first with almost no speed and almost no steering.
@@ -142,16 +145,29 @@ function collide(m,a,b,now){
  const fresh=now-(m.touches[key]??-Infinity)>220;m.touches[key]=now;
  const {nx,nz,depth}=hit,o=depth*.5+.025;
  a.x-=nx*o;a.z-=nz*o;b.x+=nx*o;b.z+=nz*o;resolveStatic(a);resolveStatic(b);
- // Bump both cars apart, keeping the next chase lively.
- a.speed*=.74;b.speed*=.74;
- if(fresh&&now>=m.lockUntil&&(m.carrier===a.id||m.carrier===b.id)){
-  const from=m.carrier===a.id?a:b,to=from===a?b:a;from.passes++;m.carrier=to.id;m.lockUntil=now+1200;
+ // Contact is scored once per fresh bump rather than stripping speed on
+ // every overlapping physics frame. A successful passer gets a getaway.
+ const from=m.carrier===a.id?a:m.carrier===b.id?b:null,to=from===a?b:from===b?a:null;
+ const tag=!!(fresh&&from&&now>=m.lockUntil&&now>=(to.protectedUntil||0));
+ const scrub=fresh?.85:.985;
+ a.speed*=a.escapeTime>0?.995:scrub;b.speed*=b.escapeTime>0?.995:scrub;
+ if(tag){
+  from.passes++;m.carrier=to.id;m.lockUntil=now+450;
+  from.protectedUntil=now+TAG_ESCAPE_MS;from.escapeTime=TAG_BOOST_SEC;
+  const dir=Math.sign(from.speed)||1,h={nx:from===a?nx:-nx,nz:from===a?nz:-nz};
+  // A small outward nudge and limited yaw change keep the boost from
+  // driving straight back into the car it has just tagged.
+  const towards=(Math.sin(from.yaw)*h.nx+Math.cos(from.yaw)*h.nz)*dir;
+  if(towards>.28){const delta=slideHeading(from,h,0,dir);from.yaw=wrap(from.yaw+clamp(delta,-.62,.62))}
+  from.x-=h.nx*.42;from.z-=h.nz*.42;resolveStatic(from);
+  from.speed=dir*Math.min(dir>0?26:11,Math.max(dir>0?9:6,Math.abs(from.speed)*1.18+3.9));
   m.event={kind:'tag',id:to.id,from:from.id,at:now,serial:++m.serial};
  }
+
 }
 export function bombBotMask(m,c,now){
  const carrier=m.cars.find(p=>p.id===m.carrier),chase=carrier?.id===c.id;
- const other=m.cars.filter(p=>p.alive&&p.id!==c.id).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0];
+ const rivals=m.cars.filter(p=>p.alive&&p.id!==c.id),eligible=chase?rivals.filter(p=>now>=(p.protectedUntil||0)):rivals;const other=(eligible.length?eligible:rivals).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0];
  if(!carrier||!other)return 0;
  let tx,tz;
  if(chase){tx=other.x+Math.sin(other.yaw)*other.speed*.24;tz=other.z+Math.cos(other.yaw)*other.speed*.24}

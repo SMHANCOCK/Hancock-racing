@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,bombSolidContact,parkAlarmPulse,PARK_ALARM_MS} from './bomb-tag-engine.js';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,bombSolidContact,parkAlarmPulse,PARK_ALARM_MS,TAG_ESCAPE_MS,TAG_BOOST_SEC} from './bomb-tag-engine.js';
 import {Room} from './online-relay/room-state.js';
 const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
 test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:5});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:6});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -122,4 +122,25 @@ test('only a real parked-car collision triggers the brief shared flashing alarm,
  Object.assign(c,{x:o.x,z:o.z-o.l/2-3,yaw:0,speed:12,steer:0,bumpGrace:0,escapeDir:0});const start=m.at;
  for(let t=start;t<start+900;t+=1000/30){bombInput(m,c.id,KEYS.GAS,t);advanceBombTag(m,t)}
  assert.ok(m.alarms.find(a=>a.id===o.id)?.at>first);
+});
+
+test('the passer gets immediate getaway speed and temporary tag-back immunity without resetting the fuse',()=>{
+ const m=createBombTag(roster,0,0),a=m.cars[0],b=m.cars[1];Object.assign(a,{x:0,z:0,yaw:Math.PI/2,speed:10});Object.assign(b,{x:2.4,z:0,yaw:Math.PI/2,speed:0});m.at=1100;
+ advanceBombTag(m,1140);assert.equal(m.carrier,b.id);assert.equal(m.deadline,20000);assert.ok(a.speed>10);assert.equal(a.escapeTime,TAG_BOOST_SEC);
+ const at=m.event.at;assert.equal(a.protectedUntil,at+TAG_ESCAPE_MS);
+ // Pull the two cars apart, then make fresh contact during immunity.
+ Object.assign(a,{x:0,z:0,speed:0,yaw:Math.PI/2});Object.assign(b,{x:8,z:0,speed:0,yaw:Math.PI/2});m.at=at+600;advanceBombTag(m,m.at+40);
+ Object.assign(b,{x:2,z:0,speed:0});m.at=at+1500;advanceBombTag(m,m.at+40);assert.equal(m.carrier,b.id);
+ // After protection expires, a new contact is a legitimate tag-back.
+ Object.assign(b,{x:8,z:0,speed:0});m.at=at+2000;advanceBombTag(m,m.at+40);Object.assign(a,{x:0,z:0,speed:0,yaw:Math.PI/2});Object.assign(b,{x:2,z:0,speed:0,yaw:Math.PI/2});m.at=at+TAG_ESCAPE_MS+100;advanceBombTag(m,m.at+40);assert.equal(m.carrier,a.id);assert.equal(m.deadline,20000);
+});
+test('the new bomb holder can tag a third racer during the former holder immunity',()=>{
+ const m=createBombTag(roster,0,0),[a,b,c]=m.cars;for(const p of [a,b,c])p.yaw=Math.PI/2;Object.assign(a,{x:0,z:0});Object.assign(b,{x:2,z:0});m.at=1100;advanceBombTag(m,1140);const at=m.event.at;
+ Object.assign(a,{x:-15,z:0,speed:0});Object.assign(b,{x:0,z:0,speed:0});Object.assign(c,{x:2,z:0,speed:0});m.at=at+600;advanceBombTag(m,m.at+40);
+ assert.equal(m.carrier,c.id);assert.ok(at+TAG_ESCAPE_MS>m.at);assert.equal(m.deadline,20000);
+});
+test('held launch throttle starts immediately, with quicker low-speed acceleration and bounded boost',()=>{
+ const m=createBombTag(roster,1000,0),c=m.cars[0];bombInput(m,c.id,KEYS.GAS,900);advanceBombTag(m,950);assert.equal(c.speed,0);advanceBombTag(m,1040);assert.ok(c.speed>.55);
+ const a={car:'mini',x:0,z:-6,yaw:0,speed:0,steer:0,alive:true};for(let i=0;i<10;i++)driveBombCar(a,KEYS.GAS);assert.ok(a.speed>5.8);
+ const b={car:'mini',x:0,z:-6,yaw:0,speed:9,steer:0,alive:true,escapeTime:TAG_BOOST_SEC};for(let i=0;i<18;i++)driveBombCar(b,KEYS.GAS);assert.ok(b.speed>20);assert.ok(b.speed<=26);
 });
