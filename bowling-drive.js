@@ -2,8 +2,8 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=3';
-export const BOWLING_DRIVE_VERSION=3, DRIVE_STEP=1/60;
+import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=4';
+export const BOWLING_DRIVE_VERSION=4, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function newLaunchCar(car='fiesta'){
@@ -12,31 +12,32 @@ export function newLaunchCar(car='fiesta'){
 }
 export function launchIntent(pose){
  const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
- return {aim:clamp(pose.yaw/.23+offset*.12,-1,1),power:clamp(s/8.65,.05,1),spin:clamp(offset*.78+pose.steer*.42,-1,1)};
+ return {aim:clamp(offset*.55,-1,1),power:clamp(s/7.55,.05,1),spin:clamp(offset*.9,-1,1)};
+}
+export function canAlignCar(p){return !!p&&!p.hit&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
+export function bowlingAlignment(p){
+ if(!p)return {valid:false,offset:0};
+ return {valid:Math.abs(p.x)<=p.width*.5+BOARD.radius*.65,offset:clamp(-p.x/Math.max(.4,p.width*.5),-1,1)};
 }
 export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
  if(p.hit)return p;
  const steer=Number(!!(mask&DRIVE_KEYS.RIGHT))-Number(!!(mask&DRIVE_KEYS.LEFT)),gas=!!(mask&DRIVE_KEYS.GAS),brake=!!(mask&DRIVE_KEYS.BRAKE);
- p.steer+=(steer-p.steer)*(1-Math.exp(-dt*12));
- if(brake){p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt)}
- else if(gas){p.speed=Math.min(9.1,p.speed+6.8*dt)}
+ const halfL=p.length*.5,halfW=p.width*.5,bx=Math.max(.2,Math.min(BOARD.width/2-halfW-.06,halfW+BOARD.radius*.5));
+ // Shuffleboard-style alignment: slide the stopped car, then run straight.
+ // Only actual off-centre bumper contact produces the ball's spin and aim.
+ if(!gas&&!brake&&steer&&canAlignCar(p)){
+  p.speed=0;p.yaw=0;p.steer=0;p.x=clamp(p.x+steer*1.15*dt,-bx,bx);p.steps++;return p;
+ }
+ if(brake)p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt);
+ else if(gas)p.speed=Math.min(9.1,p.speed+6.8*dt);
  else p.speed*=Math.exp(-dt*2.6);
  if(Math.abs(p.speed)<.012)p.speed=0;
- // Neutral heading is along +Z. Forward and reverse use the same steering
- // direction relative to the vehicle. Low-speed corrections remain easy.
- p.yaw=clamp(p.yaw+p.steer*(p.speed<-.04?-1:1)*Math.min(1.05,Math.max(.5,Math.abs(p.speed)*.27))*dt,-1.05,1.05);
- p.x+=Math.sin(p.yaw)*p.speed*dt;p.z+=Math.cos(p.yaw)*p.speed*dt;
- const halfL=p.length*.5,halfW=p.width*.5,side=Math.abs(Math.sin(p.yaw))*halfL+Math.abs(Math.cos(p.yaw))*halfW,long=Math.abs(Math.cos(p.yaw))*halfL+Math.abs(Math.sin(p.yaw))*halfW;
- const bx=Math.max(.2,BOARD.width/2-side),zmin=-9+long,zmax=4.6-long;
- const x=clamp(p.x,-bx,bx),z=clamp(p.z,zmin,zmax);
+ p.yaw=0;p.steer=0;p.z+=p.speed*dt;
+ const zmin=-9+halfL,zmax=4.6-halfL,x=clamp(p.x,-bx,bx),z=clamp(p.z,zmin,zmax);
  if(x!==p.x||z!==p.z)p.speed*=.2;
  p.x=x;p.z=z;p.steps++;
- // Front bumper only. If the driver passes beside the puck, the turn is
- // retained and reverse lets them line up another attempt.
- const dx=-p.x,dz=BOARD.launch-p.z,along=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw),lateral=dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw);
- if(p.speed>.12&&along>=halfL-.36&&along<=halfL+BOARD.radius+.055&&Math.abs(lateral)<=halfW+BOARD.radius*.65){
-  const offset=clamp(lateral/Math.max(.4,halfW),-1,1);p.hit={offset};p.speed=Math.max(.12,p.speed);
- }
+ const along=BOARD.launch-p.z,contact=bowlingAlignment(p);
+ if(p.speed>.12&&along>=halfL-.36&&along<=halfL+BOARD.radius+.055&&contact.valid){p.hit={offset:contact.offset};p.speed=Math.max(.12,p.speed)}
  return p;
 }
 export function drivePose(p){return {x:p.x,z:p.z,yaw:p.yaw,speed:p.speed,steer:p.steer,steps:p.steps}}
