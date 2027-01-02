@@ -220,3 +220,26 @@ test('coast timing creates a broad useful range, predicted impact power is accur
  // Left and right are equally skilful.
  assert.equal(resolveBowlingRoll(newPins(),shot('fiesta',10,74,1)).knocked,10);
 });
+
+test('sweep blade cannot intersect any collected pin silhouette, including backward-facing fallen pins',async()=>{
+ const {pinSweepBounds,sweepBarBounds}=await import('./bowling-pinsetter.js');
+ let examined=0,backward=0;
+ for(let i=0;i<32;i++){
+  const m=createBowlingMatch(players(2)),l=m.lanes.p0,impact={shot:1,aim:(i%9-4)*.15,power:.5+(i%6)*.095,spin:(i%5-2)*.11,startX:(i%3-1)*.18};
+  takeBowlingRoll(m,'p0',impact,0);const anim={shot:l.lastRoll,frames:resolveBowlingRoll(l.lastRoll.before,l.lastRoll,true).frames};
+  // Both first-ball spare preservation and fresh rack collection paths.
+  if(i%2)l.next='frame';
+  if(i===0){const p=anim.frames.at(-1).pins[0];Object.assign(p,{down:true,fall:1,fallDir:Math.PI,z:BOWLING_LANE.head+.15});}
+  const start=BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0);
+  for(let k=0;k<100;k++){
+   const q=k/100,f=pinsetterFrame(l,anim,start+q*BOWLING_RESET_MS),bb=sweepBarBounds(f.bar);
+   for(const p of f.pins){
+    const b=pinSweepBounds(p),y=p.y??.36,overlapY=y+b.maxY>bb.minY&&y+b.minY<bb.maxY,overlapZ=p.z+b.maxZ>bb.minZ&&p.z+b.minZ<bb.maxZ;
+    if(p.down&&b.minZ<-1)backward++;
+    assert.ok(!overlapY||!overlapZ,JSON.stringify({i,q,p,bb,b}));
+    examined++;
+   }
+  }
+ }
+ assert.ok(examined>10000&&backward>0,JSON.stringify({examined,backward}));
+});

@@ -67,3 +67,23 @@ test('pinsetter uses a real collected-pin sound only for the visible reset cycle
  assert.match(client,/reset:v.reset\?\{progress:v.reset.progress,serial:v.shot.serial,knocked:v.shot.knocked\}/);
  assert.match(client,/reset:reset\?\{progress:reset.progress,serial:shot.serial,knocked:shot.knocked\}/);
 });
+
+test('three independent AI lanes never skip a visible contact at low render cadence; a late current contact is heard but stale impacts stay silent',async()=>{
+ const {bowlingContactElapsed,bowlingSideAudioMix}=await import('./bowling-audio.js');
+ const tracker=createBowlingCueTracker();
+ let expected=0,heard=0;
+ for(let turn=0;turn<12;turn++)for(let lane=0;lane<3;lane++){
+  const shot={serial:turn+1,before:newPins(),aim:(lane-1)*.23,power:.40+.05*turn,spin:0,startX:0};
+  const roll=resolveBowlingRoll(shot.before,shot,true);shot.knocked=roll.knocked;
+  const contactAt=bowlingContactElapsed(roll.frames,shot);
+  if(!Number.isFinite(contactAt))continue;expected++;
+  const index=Math.min(roll.frames.length-1,Math.ceil(contactAt*Math.max(.030,(roll.frames.length-1)/(BOWLING_ROLL_MS*.82))));
+  const cues=tracker.sample('ai'+lane,{shot,frame:roll.frames[Math.min(index+1,roll.frames.length-1)],elapsed:contactAt+50,time:turn*10000+contactAt+50,contactAt});
+  assert.ok(cues.some(c=>c.kind==='pins'));heard++;
+  const mix=bowlingSideAudioMix((lane===0?-1:lane)*9.8);assert.ok(mix.volume>=.40&&Math.abs(mix.panning)<=.56);
+ }
+ assert.ok(expected>=30);assert.equal(heard,expected);
+ const shot={serial:99,before:newPins(),knocked:7},frame={pins:shot.before.map((p,i)=>({...p,down:i===0})),ball:{out:false}};
+ assert.ok(tracker.sample('slow',{shot,frame,elapsed:3300,time:40000,contactAt:3200}).some(c=>c.kind==='pins'));
+ assert.deepEqual(tracker.sample('stale',{shot,frame,elapsed:4000,time:40000,contactAt:1900}),[]);
+});

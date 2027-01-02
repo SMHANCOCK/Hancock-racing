@@ -3,6 +3,19 @@
 import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,newPins} from './bowling-engine.js?v=13';
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t,smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 export const SWEEP_FRONT=BOARD.head-1.45,SWEEP_BACK=BOARD.length+.52;
+// Conservative silhouette of the actual rendered 1.74m pin (body radius
+// max .32, plus bands and a small margin). Include its lying neck/top.
+export function pinSweepBounds(p){
+ const fall=(p.fall||0)*1.52,dir=p.fallDir||0,rx=Math.cos(dir)*fall+(p.rockX||0),rz=-Math.sin(dir)*fall+(p.rockZ||0);
+ const dz=Math.sin(rx)*Math.cos(rz)*1.74,dy=Math.cos(rx)*Math.cos(rz)*1.74;
+ return {minZ:Math.min(0,dz)-.34,maxZ:Math.max(0,dz)+.34,minY:Math.min(0,dy)-.34,maxY:Math.max(0,dy)+.34};
+}
+export function sweepBarBounds(bar){
+ // Blade, bumper and end shoes occupy this conservative rotated envelope.
+ const c=Math.abs(Math.cos(bar.angle)),sn=Math.abs(Math.sin(bar.angle));
+ const zHalf=.215*sn+.125*c,yHalf=.215*c+.125*sn;
+ return {minZ:bar.z-zHalf,maxZ:bar.z+zHalf,minY:bar.y-yHalf,maxY:bar.y+yHalf};
+}
 export const PARKED_SWEEP=Object.freeze({z:SWEEP_FRONT,y:3.25,angle:-.88});
 // Two equal-length links between the stationary upper pivot and moving
 // sweep axle. Keep both rods connected throughout the full cycle.
@@ -31,8 +44,15 @@ export function pinsetterFrame(lane,animation,time){
  if(q<.66){
   for(const p of end){
    if(keep&&!p.down){const target=rack.find(v=>v.id===p.id)||p,h=smooth((q-.08)/.14);pins.push({...p,x:lerp(p.x,target.x,sweep),z:lerp(p.z,target.z,sweep),y:lerp(.36,raised,h),fall:0,down:false});continue}
-   // The descending sweep catches fallen pins and pulls them into the pit.
-   const swept=q<.28?p.z:Math.max(p.z,bar.z-.28),sink=smooth((swept-(BOARD.length-.25))/.6);
+   // Move the whole rotated pin, not only its pivot. The bar pushes
+   // towards increasing z; the nearest point must stay beyond its rear
+   // face, including pins whose tops point back towards the player.
+   const bounds=pinSweepBounds(p),blade=sweepBarBounds(bar),goal=Math.max(p.z,Math.max(blade.maxZ,bar.z+.25)-bounds.minZ+.035);
+   // The raised guard has clearance at q=0. Ease any overhanging pin
+   // into the sweep path while the bar is descending, before contact.
+   const swept=lerp(p.z,goal,smooth(q/.075));
+   // Enter the collection pit only after the entire pin clears the lip.
+   const sink=q<.28?0:smooth((swept+bounds.minZ-(BOARD.length-.25))/.6);
    if(q>.28&&sink>=.98)continue;
    pins.push({...p,z:swept,y:.36-sink*1.05});
   }
