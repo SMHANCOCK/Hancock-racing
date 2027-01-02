@@ -1,4 +1,4 @@
-import {cupBadge,cupName} from './event-cup.js?v=1';
+import {cupBadge,cupName} from './event-cup.js?v=2';
 
 // Share the relay's actual round number. No extra poll, clock, canvas render
 // or layout work is required as the round remains constant during gameplay.

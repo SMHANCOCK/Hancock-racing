@@ -1,8 +1,8 @@
 // Event Cup draws exactly three distinct party events. A host supplies only the
 // cup type, never the actual random draw; the authoritative room stores it.
 export const EVENT_CUP_TRACKS=Object.freeze(['football','shuffleboard','bowling','bombtag']);
-export const EVENT_CUP_BADGE='menu-assets/event-cup-logo.svg?v=1';
-export const EVENT_CUP_ART='hancock-track-art/event-cup.svg?v=1';
+export const EVENT_CUP_BADGE='menu-assets/event-cup-logo.webp?v=2';
+export const EVENT_CUP_ART='hancock-track-art/event-cup.webp?v=2';
 export const isEventCup=t=>t?.cupType==='event'||t?.definition==='event'||t?.tournamentType==='event';
 export function drawEventCupEvents(rng=Math.random){
  const tracks=[...EVENT_CUP_TRACKS];

@@ -1,5 +1,5 @@
-import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=32';
-import {cupName,cupBadge} from './event-cup.js?v=1';
+import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=33';
+import {cupName,cupBadge} from './event-cup.js?v=2';
 
 // The existing authoritative start clocks own visibility; never delay local
 // physics or start a client-side timer that could desynchronise a room.

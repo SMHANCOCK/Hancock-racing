@@ -1,5 +1,5 @@
 // Shared tournament standings view. The room owns all scores and ordering.
-import {cupName,cupBadge,isEventCup} from './event-cup.js?v=1';
+import {cupName,cupBadge,isEventCup} from './event-cup.js?v=2';
 export const TOURNAMENT_MAPS={
  sunset:{name:'Sunset Raceway',art:'hancock-track-art/sunset-circuit.jpg'},
  london:{name:'Metro Grand Prix',art:'hancock-track-art/metro-grand-prix.jpg'},
@@ -112,7 +112,7 @@ export function installTournamentStyles(){
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:1/3;width:100%!important;height:clamp(62px,15vh,92px)!important;max-height:92px!important;object-fit:contain!important;object-position:center;filter:drop-shadow(0 2px 6px #0009)}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong{color:#fffaf0!important;padding:0!important;align-self:end;text-shadow:0 2px 4px #0009!important}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option small{color:#fff3db!important;font:650 clamp(10px,2vh,14px) system-ui!important;align-self:start;text-align:left;text-shadow:0 1px 3px #0009}
- #lanDialog #lanHostPickTrack.eventCupHost,#lanDialog .eventCupOption{background:linear-gradient(135deg,#454950,#15191e)!important;color:#fff!important}
+ #lanDialog #lanHostPickTrack.eventCupHost,#lanDialog .eventCupOption{color:#fff!important}
  #lanDialog #lanHostPickTrack.eventCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;background:transparent!important}
  #lanDialog #lanHostPickTrack.sunsetCupHost{background:radial-gradient(ellipse at center,rgba(18,12,20,.24),transparent 68%),url('hancock-track-art/sunset-cup.webp') center/cover no-repeat!important}
  #lanDialog #lanHostPickTrack.sunsetCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:transparent!important;filter:drop-shadow(0 3px 9px #0008)}
@@ -324,7 +324,7 @@ function installPodiumButton(container,box,t,you,preview){
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
   if(session.opening||session.dispose||!eligible())return;session.opening=true;clearTimeout(session.timer);button.disabled=true;button.textContent='LOADING PODIUM…';
-  try{const {openCupPodium}=await import('./cup-podium.js?v=15');if(!eligible())return;
+  try{const {openCupPodium}=await import('./cup-podium.js?v=16');if(!eligible())return;
    let ended=false;
    const stop=await openCupPodium({awards,you,preview,anchor:container,tournament:t,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
    session.seen=true;container.dispatchEvent(new Event('podium-viewed',{bubbles:true}));

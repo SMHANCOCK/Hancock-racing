@@ -6,7 +6,7 @@ export function podiumPositions(awards){
  const order=[2,1,3],sorted=[...awards].sort((a,b)=>order.indexOf(a.rank)-order.indexOf(b.rank)||String(a.id).localeCompare(String(b.id)));
  return sorted.map((p,i)=>({...p,x:(i-(sorted.length-1)/2)*5.05,height:{1:2.0,2:1.20,3:.78}[p.rank]||.65}));
 }
-import {cupName,cupBadge,isEventCup} from './event-cup.js?v=1';
+import {cupName,cupBadge,isEventCup} from './event-cup.js?v=2';
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 function styles(){
  if(document.getElementById('cupPodiumStyle'))return;

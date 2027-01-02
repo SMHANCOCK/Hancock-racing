@@ -1,10 +1,10 @@
 // Shared Event Cup lifecycle for the three party games. The relay is the
 // authority online; offline uses exactly the saved cup's four-player roster.
-import {activeOfflineCup,staleOfflineCupEntry,offlineCupRoom,recordOfflineCup,saveOfflineCup,retryOfflineCup,cupHubURL} from './offline-cup.js?v=66';
+import {activeOfflineCup,staleOfflineCupEntry,offlineCupRoom,recordOfflineCup,saveOfflineCup,retryOfflineCup,cupHubURL} from './offline-cup.js?v=67';
 import {bowlingScore} from './bowling-engine.js?v=13';
-import {cupBadge,cupName,isEventCup} from './event-cup.js?v=1';
-import {createCupEventIntro} from './cup-event-intro.js?v=19';
-import {renderTournamentStandings,createCupResultsView,pendingCupPodium,openPendingCupPodium} from './tournament-ui.js?v=32';
+import {cupBadge,cupName,isEventCup} from './event-cup.js?v=2';
+import {createCupEventIntro} from './cup-event-intro.js?v=20';
+import {renderTournamentStandings,createCupResultsView,pendingCupPodium,openPendingCupPodium} from './tournament-ui.js?v=33';
 export function partyCupRows(track,match,players){
  if(!match?.finished)return null;
  const vehicle=id=>{const p=players.find(v=>v.id===id);return p?{car:p.car,color:p.color,skin:p.skin,roofColor:p.roofColor,stripeColor:p.stripeColor,paintFinish:p.paintFinish}:undefined};

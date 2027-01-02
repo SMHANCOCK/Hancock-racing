@@ -878,3 +878,15 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
 }
 
 @media(orientation:landscape){#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bombtag]) .lanLobbyMapCard{grid-column:span 3!important}}
+
+/* Event Cup gets its own artwork, including the narrow portrait picker.
+   Specific card selectors override the shared Sunset Cup background. */
+#lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option.eventCupOption[data-track="event-cup"],
+#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyCupCard.eventCupOption[data-track="event-cup"]{
+ background:linear-gradient(90deg,#0a0d15b8,#0a0d1540 62%,#10131a10),url('hancock-track-art/event-cup-bg.webp?v=2') center/cover no-repeat!important;
+ border-color:#858ca9!important;
+}
+#lanDialog #lanHostPickTrack.eventCupHost{
+ background:url('hancock-track-art/event-cup-bg.webp?v=2') center/cover no-repeat!important;
+}
+#lanDialog .eventCupOption[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #b3cafa!important}

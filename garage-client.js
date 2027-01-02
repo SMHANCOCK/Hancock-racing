@@ -1,11 +1,11 @@
-import {EVENT_CUP_BADGE,EVENT_CUP_ART,EVENT_CUP_TRACKS,isEventCup,cupName,cupBadge,cupArt} from './event-cup.js?v=1';
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=66';
-import {createCupHud} from './cup-hud.js?v=20';
-import {createCupEventIntro} from './cup-event-intro.js?v=19';
+import {EVENT_CUP_BADGE,EVENT_CUP_ART,EVENT_CUP_TRACKS,isEventCup,cupName,cupBadge,cupArt} from './event-cup.js?v=2';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=67';
+import {createCupHud} from './cup-hud.js?v=21';
+import {createCupEventIntro} from './cup-event-intro.js?v=20';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=12';
 import {accountToken,currentAccount,syncCircuitLaunchProgress} from './account-client.js?v=8';
-import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium,SUNSET_CUP_BADGE} from './tournament-ui.js?v=32';
+import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium,SUNSET_CUP_BADGE} from './tournament-ui.js?v=33';
 import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=13';
 import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose,multiplayerCadence} from './online-motion.js?v=5';
@@ -429,7 +429,7 @@ export function installLAN(game){
   const lobbyCount=r.partyBots?.length?r.players.length+' PLAYER'+(r.players.length===1?'':'S')+' · '+r.partyBots.length+' AI':r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS';putText($('lanCount'),lobbyCount);putText($('heritageLobbyCount'),lobbyCount);const lobbyFooter=dialog.querySelector('.heritageLobbyFooter span');if(lobbyFooter&&!state.localCup)putText(lobbyFooter,r.partyBots?.length?'Invite friends: real players take the AI slots.':'Share the private room code to invite more players.');putText($('heritageLobbyReadyStatus'),r.players.length>=2&&r.players.every(p=>p.ready)?'ALL RACERS READY':'WAITING FOR RACERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),raceLength(r.track,r.laps));
   const t=r.tournament,wc=r.worldCupEntry===true&&!t;setCupBadge($('lanSelectionLogo'),t,logoSrc);
   const kicker=dialog.querySelector('.lanKicker');if(t){putText(kicker,cupEventLabel(t));const points=t.standings?.[0];putText($('heritageLobbyReadyStatus'),t.completed&&points?points.name+' LEADS · '+points.points+' PTS':r.players.length>=2&&r.players.every(p=>p.ready)?'ALL RACERS READY':'WAITING FOR RACERS');putText($('lanRaceSettings'),t.phase==='setup'?'⚙ '+(isEventCup(t)?'EVENT CUP':'EDIT SUNSET CUP'):'🏆 CUP IN PROGRESS')}else{putText(kicker,'HANCOCK RACING CO. / ONLINE');putText($('lanRaceSettings'),'⚙ RACE SETTINGS')}
-  const cup=!!cupEventLabel(t),art=$('lanLobbyTrackArt'),asset=wc?WORLD_CUP_ART:cup?(isEventCup(t)?'hancock-track-art/event-cup-bg.webp?v=1':cupArt(t)):tracks[r.track]?.art;
+  const cup=!!cupEventLabel(t),art=$('lanLobbyTrackArt'),asset=wc?WORLD_CUP_ART:cup?(isEventCup(t)?'hancock-track-art/event-cup-bg.webp?v=2':cupArt(t)):tracks[r.track]?.art;
   const card=art?.closest('.lanLobbyCircuit');card?.classList.toggle('isCupLobby',cup||wc);card?.classList.toggle('isWorldCupLobby',wc);card?.classList.toggle('isTopgearLobby',!cup&&!wc&&r.track==='topgear');if(asset&&art.getAttribute('src')!==asset)art.src=asset;if(art)art.alt=wc?'Car Football World Cup':cup?cupName(t):trackName(r.track);
   if($('lanLobbyCupLogo')){const badge=$('lanLobbyCupLogo');badge.hidden=!(cup||wc);badge.alt=wc?'World Cup':cupName(t);const src=wc?WORLD_CUP_BADGE:cupBadge(t);if(badge.getAttribute('src')!==src)badge.src=src;}
   const title=dialog.querySelector('.heritageLobbyCircuitLabel');putText(title,wc?'WORLD CUP':cup?cupName(t).toUpperCase():'CURRENT CIRCUIT');if(wc){putText(kicker,'HANCOCK RACING CO. / WORLD CUP');putText($('lanLobbyCircuit'),'CAR FOOTBALL WORLD CUP');putText($('lanLobbyLaps'),'3 KNOCKOUT ROUNDS');}
@@ -479,7 +479,7 @@ export function installLAN(game){
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','164');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','165');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='shuffle-lobby'&&r.track==='shuffleboard'){state.readyIntent=null;if(!$('shuffleRedMembers'))showShuffleTeamLobby(r);else updateShuffleTeamLobby(r);return}
    if(r.phase==='lobby'&&state.view==='SHUFFLEBOARD LOBBY'){showLobby(r);return}
@@ -487,22 +487,22 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='bombtag'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING BOMB TAG');
     sessionStorage.setItem('hancockBombTagRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('bomb-tag.html',location.href);target.searchParams.set('v','13');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('bomb-tag.html',location.href);target.searchParams.set('v','14');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='bowling'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR BOWLING');
     sessionStorage.setItem('hancockBowlingRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','38');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','39');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='shuffleboard'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR SHUFFLEBOARD');
     sessionStorage.setItem('hancockShuffleboardRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','16');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','17');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&roadTrack(r.track)&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING '+trackName(r.track));
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19255');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19256');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
