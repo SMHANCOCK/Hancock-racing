@@ -62,3 +62,5 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 
 /* Keep controls inside the actual visible Android/PWA viewport. */
 #game{height:var(--party-height,100dvh);max-height:var(--party-height,100dvh);min-height:0}
+
+.bowlingScore span small{display:block;color:#c6b9a0;font-size:8px;line-height:1.1;margin-top:2px;letter-spacing:.04em}.bowlingScore.active span small{color:#ffe4aa}.bowlingScore span{max-width:103px}@media(max-width:650px){.bowlingScore span{max-width:37px}.bowlingScore span small{font-size:7px}}

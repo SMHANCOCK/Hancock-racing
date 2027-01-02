@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=2;
+export const BOWLING_VERSION=3;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21});
 export const BOWLING_ROLL_MS=6400,BOWLING_REPLAY_MS=3100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
@@ -69,38 +69,45 @@ export function resolveBowlingRoll(standing,impact,record=false){
 }
 export function createBowlingMatch(players,now=0){
  const order=[...players].sort((a,b)=>a.slot-b.slot).map(p=>p.id);if(order.length<2||order.length>4)throw Error('Bowling needs two to four competitors.');
- return {order,frames:Object.fromEntries(order.map(id=>[id,Array.from({length:10},()=>[])])),frame:0,index:0,serial:0,pins:newPins(),readyAt:now,lastRoll:null,drive:null,next:null,finished:false,winners:[],disconnected:[]};
+ const lanes=Object.fromEntries(order.map(id=>[id,{id,frame:0,serial:0,pins:newPins(),readyAt:now,lastRoll:null,drive:null,next:null,finished:false}]));
+ return {order,frames:Object.fromEntries(order.map(id=>[id,Array.from({length:10},()=>[])])),lanes,finished:false,winners:[],disconnected:[]};
 }
-export function bowlingTurn(m){
- if(!m||m.finished)return null;const id=m.order[m.index];
- return {id,frame:m.frame+1,ball:(m.frames[id]?.[m.frame]?.length||0)+1,shot:m.serial+1};
+export function bowlingTurn(m,id=m?.order[0]){
+ const l=m?.lanes[id];if(!l||m.finished||l.finished||m.disconnected.includes(id))return null;
+ return {id,frame:l.frame+1,ball:(m.frames[id][l.frame]?.length||0)+1,shot:l.serial+1};
 }
-function nextFrame(m){
- do{m.index++;if(m.index>=m.order.length){m.index=0;m.frame++}}while(m.frame<10&&m.disconnected.includes(m.order[m.index]));
- if(m.frame>=10){m.finished=true;const active=m.order.filter(id=>!m.disconnected.includes(id)),best=Math.max(...active.map(id=>bowlingScore(m.frames[id]).total));m.winners=active.filter(id=>bowlingScore(m.frames[id]).total===best)}
+function finishIfReady(m,now){
+ const active=m.order.filter(id=>!m.disconnected.includes(id));
+ if(active.length<=1||active.every(id=>m.lanes[id].finished)){
+  m.finished=true;const best=Math.max(...active.map(id=>bowlingScore(m.frames[id]).total));m.winners=active.filter(id=>bowlingScore(m.frames[id]).total===best);
+ }
 }
 export function advanceBowling(m,now){
- if(!m||m.finished||!m.next||now<m.readyAt)return;
- const next=m.next;m.next=null;m.drive=null;
- if(next==='frame'){nextFrame(m);m.pins=newPins()}else if(next==='reset')m.pins=newPins();
+ if(!m||m.finished)return;
+ for(const id of m.order){
+  const l=m.lanes[id];if(l.finished||!l.next||now<l.readyAt)continue;
+  const next=l.next;l.next=null;l.drive=null;
+  if(next==='frame'){l.frame++;l.pins=newPins();if(l.frame>=10)l.finished=true}
+  else if(next==='reset')l.pins=newPins();
+ }
+ finishIfReady(m,now);
 }
 export function takeBowlingRoll(m,id,impact,now){
- advanceBowling(m,now);const turn=bowlingTurn(m);
- if(!turn||turn.id!==id||turn.shot!==impact.shot||now<m.readyAt||m.next)throw Error('Wait for your bowling turn.');
- const before=copy(m.pins),result=resolveBowlingRoll(before,impact),f=m.frames[id][m.frame],n=result.knocked;
- f.push(n);m.pins=result.standing;m.serial++;m.drive=null;
- const strike=n===10,spare=!strike&&((f.length===2&&f[0]!==10&&f[0]+n===10)||(m.frame===9&&f.length===3&&f[0]===10&&f[1]!==10&&f[1]+n===10));
- if(m.frame<9)m.next=strike||f.length===2?'frame':'keep';
- else if(f.length===1)m.next=strike?'reset':'keep';
- else if(f.length===2){if(f[0]===10)m.next=strike?'reset':'keep';else m.next=spare?'reset':'frame'}
- else m.next='frame';
- m.lastRoll={...impact,id,serial:m.serial,frame:m.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9,after:result.after};
- m.readyAt=now+BOWLING_ROLL_MS+(m.lastRoll.replay?BOWLING_REPLAY_MS:0);return m;
+ advanceBowling(m,now);const turn=bowlingTurn(m,id),l=m.lanes[id];
+ if(!turn||turn.shot!==impact.shot||now<l.readyAt||l.next)throw Error('Wait for your bowling turn.');
+ const before=copy(l.pins),result=resolveBowlingRoll(before,impact),f=m.frames[id][l.frame],n=result.knocked;
+ f.push(n);l.pins=result.standing;l.serial++;l.drive=null;
+ const strike=n===10,spare=!strike&&((f.length===2&&f[0]!==10&&f[0]+n===10)||(l.frame===9&&f.length===3&&f[0]===10&&f[1]!==10&&f[1]+n===10));
+ if(l.frame<9)l.next=strike||f.length===2?'frame':'keep';
+ else if(f.length===1)l.next=strike?'reset':'keep';
+ else if(f.length===2){if(f[0]===10)l.next=strike?'reset':'keep';else l.next=spare?'reset':'frame'}
+ else l.next='frame';
+ l.lastRoll={...impact,id,serial:l.serial,frame:l.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9};
+ l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0);return m;
 }
 export function dropBowler(m,id,now){
- if(!m||m.finished||m.disconnected.includes(id))return;
- m.disconnected.push(id);const active=m.order.filter(p=>!m.disconnected.includes(p));if(active.length<=1){m.finished=true;m.winners=active;m.readyAt=now;return}
- if(m.order[m.index]===id){m.next=null;m.drive=null;nextFrame(m);m.pins=newPins();m.readyAt=now+750}
+ if(!m||m.finished||!m.lanes[id]||m.disconnected.includes(id))return;
+ m.disconnected.push(id);const l=m.lanes[id];l.finished=true;l.next=null;l.drive=null;l.readyAt=now;finishIfReady(m,now);
 }
 export function bowlingMark(frame,i){const marks=[];for(let j=0;j<frame.length;j++){const n=frame[j];marks.push(n===10?'X':j>0&&frame[j-1]!==10&&frame[j-1]+n===10&&!(i===9&&j===2&&frame[0]!==10)?'/':n===0?'–':String(n))}return marks}
 export function chooseBowlingAI(m){
@@ -109,11 +116,15 @@ export function chooseBowlingAI(m){
 
 // The authoritative result is recorded at impact; hide it in presentation
 // until the animation has shown the ball reaching the deck and the pins falling.
-export function bowlingRollUnrevealed(m,now){
- return !!(m?.next&&m.lastRoll&&now<m.lastRoll.at+BOWLING_REVEAL_MS);
+export function bowlingRollUnrevealed(m,now,id=m?.order[0]){
+ const l=m?.lanes[id];return !!(l?.next&&l.lastRoll&&now<l.lastRoll.at+BOWLING_REVEAL_MS);
 }
 export function bowlingDisplayFrames(m,now){
- if(!bowlingRollUnrevealed(m,now))return m.frames;
- const {id,frame}=m.lastRoll;
- return {...m.frames,[id]:m.frames[id].map((balls,i)=>i===frame-1?balls.slice(0,-1):balls)};
+ const result={...m.frames};
+ for(const id of m.order){
+  if(!bowlingRollUnrevealed(m,now,id))continue;
+  const {frame}=m.lanes[id].lastRoll;
+  result[id]=m.frames[id].map((balls,i)=>i===frame-1?balls.slice(0,-1):balls);
+ }
+ return result;
 }
