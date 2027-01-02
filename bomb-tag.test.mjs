@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:7});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:8});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -148,7 +148,7 @@ test('held launch throttle starts immediately, with quicker low-speed accelerati
 test('online Bomb Tag fills vacant slots with server-controlled bots without registering them as people',()=>{
  for(const humans of [2,3,4]){
   let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:1,maxPlayers:humans,mode:'online'});
-  const reg=i=>({name:'Human '+i,car:'mini',color:'#dc2020',bombTagVersion:7});
+  const reg=i=>({name:'Human '+i,car:'mini',color:'#dc2020',bombTagVersion:8});
   let r=room.register('k0',reg(0),true);assert.equal(r.partyBots.length,3);
   for(let i=1;i<humans;i++){const before=r.partyBots;r=room.register('k'+i,reg(i));assert.equal(r.partyBots.length,3-i);assert.ok(before.some(p=>p.slot===i)&&!r.partyBots.some(p=>p.slot===i))}
   assert.equal(room.players.size,humans);assert.equal(r.players.length,humans);assert.ok(r.partyBots.every(p=>p.bot&&p.ready&&!p.registered&&!p.host));
@@ -165,4 +165,16 @@ test('online Bomb Tag fills vacant slots with server-controlled bots without reg
   for(let i=0;i<humans;i++)room.act('k'+i,'continue');
   assert.equal(room.phase,'lobby');assert.equal(room.players.size,humans);assert.equal(room.snapshot('k0').partyBots.length,4-humans);
  }
+});
+
+test('exploded cars stay solid on exact synchronized poses; disconnected cars do not leave wrecks',async()=>{
+ const {bombDrivingObstacles}=await import('./bomb-tag-engine.js');
+ const m=createBombTag(roster,0,0),dead=m.cars[0],c=m.cars[1];Object.assign(dead,{x:0,z:0,yaw:0});m.at=19980;advanceBombTag(m,20001);
+ const wreck=bombDrivingObstacles(m).find(o=>o.id===dead.id);assert.equal(wreck.type,'wreck');assert.equal(wreck.x,0);assert.equal(wreck.z,0);
+ assert.deepEqual(bombDrivingObstacles(bombTagSnapshot(m)),bombDrivingObstacles(m));
+ Object.assign(c,{x:0,z:-7,yaw:0,speed:14,steer:0});let bumped=false,alarm=0;
+ for(let i=0;i<80;i++){driveBombCar(c,KEYS.GAS,1/30,id=>{if(id===dead.id)alarm++},bombDrivingObstacles(m));if(c.bumpGrace>0)bumped=true;assert.ok((bombSolidContact(c,wreck)?.depth||0)<.075)}
+ assert.ok(bumped);assert.ok(c.speed>4);assert.equal(alarm,0);assert.equal(dead.x,0);assert.equal(dead.z,0);
+ dropBombPlayer(m,'p2',20100);assert.equal(bombDrivingObstacles(m).filter(o=>o.type==='wreck').length,1);
+ assert.equal(bombDrivingObstacles(createBombTag(roster,100000)).filter(o=>o.type==='wreck').length,0);
 });

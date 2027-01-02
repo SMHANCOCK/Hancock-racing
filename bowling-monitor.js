@@ -83,3 +83,33 @@ export function paintBowlingCelebration(g,event,art){
   g.save();g.globalAlpha=alpha;g.strokeStyle=c;g.lineWidth=1.8;g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.moveTo(x,y-r);g.lineTo(x,y+r);g.stroke();g.restore();
  }
 }
+
+// All four lanes on the overhead TVs. The personal HUD retains the
+// full-size individual card, including the pending-bonus indicator.
+export function paintBowlingSharedScoreboard(g,models){
+ const W=MONITOR_WIDTH,H=MONITOR_HEIGHT;
+ const gradient=g.createLinearGradient(0,0,0,H);gradient.addColorStop(0,'#087bd3');gradient.addColorStop(.36,'#0754bd');gradient.addColorStop(1,'#05164b');g.fillStyle=gradient;g.fillRect(0,0,W,H);
+ text(g,'LIVE SCORES',12,23,25,'#f0fbff','left',900);
+ text(g,'10 FRAME BOWLING',W-12,23,13,'#bce7ff','right',800);
+ const left=106,cell=33.5,last=46,scoreX=454,top=64,rowH=50;
+ text(g,'PLAYER',12,49,13,'#e6f5ff','left');
+ for(let i=0;i<10;i++){const x=left+i*cell,w=i===9?last:cell;text(g,i+1,x+w/2,49,13,'#dcf4ff')}
+ text(g,'TOTAL',483,49,13,'#dcf4ff');
+ for(let j=0;j<Math.min(4,models.length);j++){
+  const m=models[j],y=top+j*rowH;
+  fill(g,j%2?'#103a8c':'#144da6',8,y,496,rowH-2);
+  text(g,String(m.lane).padStart(2,'0'),13,y+11,12,'#93daff','left');
+  text(g,m.name,13,y+30,17,'#fff','left',900,89);
+  for(let i=0;i<10;i++){
+   const x=left+i*cell,w=i===9?last:cell,active=!m.finished&&i===m.frame-1;
+   fill(g,active?'#9d324a':'#1459b4',x,y,w-1,rowH-2);
+   text(g,m.marks[i].join(' '),x+w/2,y+12,13,'#f3fbff','center',800,w-4);
+   fill(g,'#9cc6ff60',x,y+24,w-1,1);
+   text(g,m.totals[i]??'',x+w/2,y+36,15,'#fff');
+  }
+  fill(g,'#072b76',scoreX,y,50,rowH-2);
+  text(g,m.total,479,y+23,25,'#fff','center',900);
+  if(m.pendingBonus)text(g,'*',499,y+9,13,'#ffd383');
+ }
+ text(g,'* BONUS PENDING',12,H-11,12,'#ffd383','left',800);
+}

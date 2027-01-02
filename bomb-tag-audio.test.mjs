@@ -43,3 +43,18 @@ test('flight audio caches one buffer and starts from the current shared eliminat
  assert.equal(creates,1);assert.equal(disconnected,4);
  assert.equal(playGhostFlight(ctx,.87,3),false);
 });
+
+test('trolley collision cues are shared, replayable on next hit, not triggered by cones or old snapshots',async()=>{
+ const m=createBombTag(roster,0,0),tracker=createBombCueTracker();
+ m.knocks=[{id:'trolley1',at:100,x:2,z:3,hits:1},{id:'cone00',at:100,x:1,z:0,hits:1}];
+ assert.deepEqual(tracker.sample(m,110).filter(c=>c.kind==='trolley'),[{kind:'trolley',id:'trolley1',x:2,z:3,age:.01,hits:1}]);
+ assert.equal(tracker.sample(m,120).filter(c=>c.kind==='trolley').length,0);
+ m.knocks[0]={...m.knocks[0],at:500,hits:2};assert.equal(tracker.sample(m,510).filter(c=>c.kind==='trolley').length,1);
+ tracker.reset();assert.equal(tracker.sample(m,1100).filter(c=>c.kind==='trolley').length,0);
+});
+test('metal crash has a bounded natural clatter tail and parked cars have three different voices',async()=>{
+ const {renderTrolleyCrash,TROLLEY_CRASH_END,parkedAlarmVoice}=await import('./bomb-tag-audio.js');
+ const rate=24000,s=renderTrolleyCrash(new Float32Array(Math.ceil(rate*TROLLEY_CRASH_END)),rate);
+ assert.ok(s.every(v=>Number.isFinite(v)&&Math.abs(v)<=.85));assert.ok(Math.max(...s)>.2);assert.ok(Math.abs(s.at(-1))<.001);
+ assert.equal(new Set(['park00','park01','park02','park03','park10','park11','park12','park13'].map(id=>JSON.stringify(parkedAlarmVoice(id)))).size,3);
+});

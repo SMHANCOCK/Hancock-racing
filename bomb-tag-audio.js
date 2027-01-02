@@ -1,12 +1,12 @@
 // Original procedural arcade sound effects. No recordings, music or samples
 // from other games are used. The shared visual fuse determines cue timing.
-import {bombFusePulse} from './bomb-tag-engine.js?v=7';
+import {bombFusePulse,BOMB_PROPS} from './bomb-tag-engine.js?v=8';
 
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createBombCueTracker(){
- let deadline=null,lastBeat=-1,lastGhost=-1;
+ let deadline=null,lastBeat=-1,lastGhost=-1;const knocks=new Map();
  return {
-  reset(){deadline=null;lastBeat=-1;lastGhost=-1},
+  reset(){deadline=null;lastBeat=-1;lastGhost=-1;knocks.clear()},
   sample(match,t){
    const cues=[];
    if(!match)return cues;
@@ -16,6 +16,14 @@ export function createBombCueTracker(){
     // One cue at the bounce peak (never a burst of missed sounds after
     // dropped frames, a suspended tab, or an online clock correction).
     if(beat>lastBeat){lastBeat=beat;if(beat>0)cues.push({kind:'beep',urgency:f.urgency,carrier:match.carrier})}
+   }
+   for(const k of match.knocks||[]){
+    if(!BOMB_PROPS.some(p=>p.id===k.id&&p.type==='trolley'))continue;
+    const key=k.at+':'+k.hits;
+    if(knocks.get(k.id)===key)continue;
+    knocks.set(k.id,key);
+    const age=t-k.at;
+    if(age>=0&&age<550)cues.push({kind:'trolley',id:k.id,x:k.x,z:k.z,age:age/1000,hits:k.hits});
    }
    const e=match.event,age=e?t-e.at:Infinity;
    if(e?.kind==='out'&&e.serial!==lastGhost&&age>=160&&age<2000){lastGhost=e.serial;cues.push({kind:'ghost',id:e.id,age:age/1000})}
@@ -84,4 +92,43 @@ export function playGhostFlight(ctx,volume=1,age=.16){
  source.connect(gain);gain.connect(ctx.destination);
  source.onended=()=>{source.disconnect();gain.disconnect()};
  source.start(t,offset);return true;
+}
+
+// Original resonant metal basket, caster rattle, and heavy initial clank.
+export const TROLLEY_CRASH_END=.84;
+const trolleyBuffers=new WeakMap();
+export function renderTrolleyCrash(samples,rate){
+ let seed=574392,low=0,mid=0;
+ const taps=[[0,1],[.042,.66],[.105,.52],[.176,.40],[.26,.29],[.37,.19],[.49,.11],[.61,.07]];
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate;seed=(1664525*seed+1013904223)>>>0;const n=seed/2147483648-1;
+  low+=(n-low)*.075;mid+=(n-mid)*.37;let sound=0;
+  for(let j=0;j<taps.length;j++){
+   const [at,a]=taps[j],d=t-at;if(d<0||d>.26)continue;
+   const attack=Math.min(1,d/.003),decay=Math.exp(-d*(18+j*2)),r=(j%3)*.055+1;
+   const metal=.27*Math.sin(TAU*438*r*d)+.18*Math.sin(TAU*891*r*d)+.14*Math.sin(TAU*1597*r*d)+.09*Math.sin(TAU*2407*r*d);
+   sound+=a*attack*decay*(metal+.46*(mid-low)+.11*(n-mid)+.15*low);
+  }
+  samples[i]=clamp(sound*Math.min(1,(TROLLEY_CRASH_END-t)/.08),-.85,.85);
+ }
+ return samples;
+}
+export function playTrolleyCrash(ctx,volume=1,age=0,hits=1){
+ if(ctx?.state!=='running'||age>=TROLLEY_CRASH_END||volume<.025)return false;
+ let buffer=trolleyBuffers.get(ctx);
+ if(!buffer){buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*TROLLEY_CRASH_END),ctx.sampleRate);renderTrolleyCrash(buffer.getChannelData(0),ctx.sampleRate);trolleyBuffers.set(ctx,buffer)}
+ const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;src.playbackRate.value=.94+(hits%4)*.035;
+ gain.gain.value=.68*clamp(volume,0,1);src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect()};src.start(ctx.currentTime,clamp(age,0,TROLLEY_CRASH_END-.01));return true;
+}
+// Three distinct car-horn voicings distributed across the parked models.
+export function parkedAlarmVoice(id){
+ const i=/^park(\d)(\d)$/.exec(id||''),n=i?Number(i[1])*4+Number(i[2]):0;
+ return [{hz:[390,490],type:'triangle',end:1,hold:.17},{hz:[470,590],type:'sawtooth',end:.97,hold:.13},{hz:[340,430],type:'triangle',end:1.10,hold:.23}][n%3];
+}
+export function playParkedAlarm(ctx,id,distance){
+ if(ctx?.state!=='running'||distance>35)return false;
+ const v=parkedAlarmVoice(id),t=ctx.currentTime,level=.036*Math.max(.08,1-distance/38),duration=v.hold+.055;
+ const g=envelope(ctx,ctx.destination,t,.012,v.hold,duration,level);
+ for(const hz of v.hz)oscillator(ctx,g,{type:v.type,hz,end:hz*v.end,t,duration});
+ setTimeout(()=>g.disconnect(),(duration+.1)*1000);return true;
 }

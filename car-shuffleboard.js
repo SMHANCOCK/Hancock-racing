@@ -1,3 +1,4 @@
+import {createShufflePuckAssets,makeShufflePuck} from './shuffleboard-puck.js?v=1';
 import {createShuffleAudio,shuffleAudioEvents,shuffleFrameSpeed} from './shuffleboard-audio.js?v=1';
 import {buildShuffleArena} from './shuffleboard-arena.js?v=1';
 import {createShufflePoseSmoother,sampleShuffleSand,hudPuckAllocation,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js?v=1';
@@ -209,7 +210,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19249');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19250');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -242,11 +243,8 @@ const meshes=new Map(),fallenPucks=new Map();let fallRound=0;
 let puckAssets=null;
 function puckMesh(p){
  if(meshes.has(p.id))return meshes.get(p.id);
- if(!puckAssets)puckAssets={baseGeometry:new THREE.CylinderGeometry(BOARD.radius,BOARD.radius,.19,32),topGeometry:new THREE.CylinderGeometry(.32,.32,.035,32),stripeGeometry:new THREE.BoxGeometry(.20,.018,.5),
-  baseMaterial:new THREE.MeshStandardMaterial({color:0xc3c5c5,roughness:.28,metalness:.7}),stripeMaterial:new THREE.MeshStandardMaterial({color:0xf0eae0}),topMaterials:Object.fromEntries(['red','blue'].map(team=>[team,new THREE.MeshStandardMaterial({color:teamColor(team),roughness:.36,metalness:.12})]))};
- const root=new THREE.Group(),base=new THREE.Mesh(puckAssets.baseGeometry,puckAssets.baseMaterial);base.position.y=.11;root.add(base);
- const top=new THREE.Mesh(puckAssets.topGeometry,puckAssets.topMaterials[p.team]);top.position.y=.22;root.add(top);
- const stripe=new THREE.Mesh(puckAssets.stripeGeometry,puckAssets.stripeMaterial);stripe.position.y=.246;root.add(stripe);scene.add(root);meshes.set(p.id,root);return root;
+ if(!puckAssets)puckAssets=createShufflePuckAssets(THREE,BOARD.radius);
+ const root=makeShufflePuck(THREE,puckAssets,p.team);scene.add(root);meshes.set(p.id,root);return root;
 }
 function ensureCar(id){
  const p=player(id)||players[0];if(!p)return;const key=[p.car,p.color,p.roofColor,p.stripeColor,p.skin,p.paintFinish].join('|');if(key===carKey&&carMesh)return;

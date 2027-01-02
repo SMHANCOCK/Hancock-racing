@@ -1,7 +1,7 @@
 import {bowlingHudLanes,bowlingHudTotal,paintBowlingHudCar} from './bowling-hud.js?v=1';
 import {RETRO_MURAL_HEIGHT,RETRO_MURAL_Y,RETRO_TV_Y,RETRO_CEILING_Y,RETRO_ART_WIDTH,RETRO_ART_HEIGHT,paintRetroMural,paintRetroFascia,paintRetroReflection,attachRetroLaneReflection} from './bowling-retro-art.js?v=2';
 import {bowlingTvCamera} from './bowling-tv-camera.js?v=1';
-import {MONITOR_WIDTH,MONITOR_HEIGHT,bowlingMonitorModel,bowlingMonitorEvent,paintBowlingScoreboard,paintBowlingCelebration} from './bowling-monitor.js?v=2';
+import {MONITOR_WIDTH,MONITOR_HEIGHT,bowlingMonitorModel,bowlingMonitorEvent,paintBowlingScoreboard,paintBowlingCelebration,paintBowlingSharedScoreboard} from './bowling-monitor.js?v=3';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,BOWLING_APPROACH} from './bowling-drive.js?v=13';
@@ -172,7 +172,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19249');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19250');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -386,21 +386,29 @@ function setup3D(){
 
  const resize=()=>{const r=$('arena').getBoundingClientRect();if(!r.width||!r.height)return;arenaWidth=r.width;arenaHeight=r.height;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe($('arena'));resize();
 }
-let lastHallAnimation=0;
+let lastHallAnimation=0,sharedScoreCanvas=null,sharedScoreKey='',personalScoreKey='';
 function updateHallScore(visibleFrames,time=now()){
  if(!match)return;
- for(const [x,{canvas,texture}] of hallScreens){
-  const screen=hallScreens.get(x),id=match.order.find(id=>laneX(id)===x),l=match.lanes[id],actor=player(id),frames=visibleFrames[id]||[],name=!online&&id===you?offlineMonitorName:actor?.name||'OPEN PLAY';
-  const event=bowlingMonitorEvent(l?.lastRoll,time,id===you?bowlingTvCamera(l?.lastRoll,time):null),key=event?'event|'+id+'|'+event.serial+'|'+event.kind+'|'+Math.floor(event.elapsed/125)+'|'+Number(monitorArt[event.kind]?.complete):JSON.stringify([id,name,l?.frame,l?.finished,frames]);
-  if(key===screen.key)continue;screen.key=key;
-  const g=canvas.getContext('2d');
-  if(event)paintBowlingCelebration(g,event,monitorArt[event.kind]);
-  else paintBowlingScoreboard(g,bowlingMonitorModel({name,lane:LANE_X.indexOf(x)+1,frame:l?Math.min(10,l.frame+1):1,finished:!!l?.finished,frames}));
-  texture.needsUpdate=true;
-  // The small HUD TV is a direct mirror of the player's 3D monitor. Its
-  // canvas only updates when that real screen changes, not every frame.
-  if(x===0){const hud=$('scoreMonitorCanvas');hud.getContext('2d').drawImage(canvas,0,0,hud.width,hud.height)}
+ const rows=LANE_X.map((x,i)=>{
+  const id=match.order.find(id=>laneX(id)===x),l=match.lanes[id],actor=player(id),frames=visibleFrames[id]||[],name=!online&&id===you?offlineMonitorName:actor?.name||'OPEN PLAY';
+  return {x,id,model:bowlingMonitorModel({name,lane:i+1,frame:l?Math.min(10,l.frame+1):1,finished:!!l?.finished,frames}),event:bowlingMonitorEvent(l?.lastRoll,time,id===you?bowlingTvCamera(l?.lastRoll,time):null)};
+ });
+ const models=rows.filter(r=>r.id).map(r=>r.model),sharedKey=JSON.stringify(models);
+ if(sharedScoreKey!==sharedKey||!sharedScoreCanvas){
+  sharedScoreKey=sharedKey;if(!sharedScoreCanvas){sharedScoreCanvas=document.createElement('canvas');sharedScoreCanvas.width=MONITOR_WIDTH;sharedScoreCanvas.height=MONITOR_HEIGHT}
+  paintBowlingSharedScoreboard(sharedScoreCanvas.getContext('2d'),models);
  }
+ for(const {x,id,event} of rows){
+  const screen=hallScreens.get(x);if(!screen)continue;
+  const key=event?'event|'+id+'|'+event.serial+'|'+event.kind+'|'+Math.floor(event.elapsed/125)+'|'+Number(monitorArt[event.kind]?.complete):'shared|'+sharedScoreKey;
+  if(key===screen.key)continue;screen.key=key;
+  const g=screen.canvas.getContext('2d');
+  if(event)paintBowlingCelebration(g,event,monitorArt[event.kind]);
+  else g.drawImage(sharedScoreCanvas,0,0);
+  screen.texture.needsUpdate=true;
+ }
+ const ownRow=rows.find(r=>r.id===you);
+ if(ownRow){const key=JSON.stringify(ownRow.model);if(key!==personalScoreKey){personalScoreKey=key;const hud=$('scoreMonitorCanvas');paintBowlingScoreboard(hud.getContext('2d'),ownRow.model)}}
 }
 const pinMeshes=new Map();let ballMesh=null;
 function bowlingResin(color){return new THREE.MeshPhysicalMaterial({color,map:ballMaterialTexture,envMap:laneEnvironment,envMapIntensity:.85,roughness:.18,metalness:.12,clearcoat:1,clearcoatRoughness:.045})}

@@ -29,3 +29,11 @@ test('all four displays share actual lane frame scores and limited event texture
  assert.ok(calls.includes('STEVE')&&calls.includes('X')&&calls.includes('/')&&calls.includes('20'));
  paintBowlingCelebration(g,{kind:'strike',elapsed:400},{complete:true,naturalWidth:768});assert.ok(calls.includes('art'));
 });
+
+test('shared lane TV includes every player and real score, while individual HUD keeps its own card',async()=>{
+ const {paintBowlingSharedScoreboard}=await import('./bowling-monitor.js');
+ const calls=[],g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:()=>({width:40}),fillText:(...args)=>calls.push(args[0]),drawImage(){}},{get:(obj,k)=>k in obj?obj[k]:()=>{}});
+ const models=['STEVE','EDITH','EVIE','JOSIE'].map((name,i)=>bowlingMonitorModel({name,lane:i+1,frame:2,frames:[[i+2,3]]}));
+ paintBowlingSharedScoreboard(g,models);for(const m of models){assert.ok(calls.includes(m.name));assert.ok(calls.includes(String(m.total)))}
+ const src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8');assert.match(src,/paintBowlingSharedScoreboard\(sharedScoreCanvas/);assert.match(src,/paintBowlingScoreboard\(hud.getContext\('2d'\),ownRow.model\)/);
+});
