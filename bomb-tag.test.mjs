@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp} from './bomb-tag-engine.js';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,bombSolidContact} from './bomb-tag-engine.js';
 import {Room} from './online-relay/room-state.js';
 const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
 test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:3});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:4});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -56,7 +56,7 @@ test('random successor waits for shared ghost animation, then all surviving cars
 });
 
 test('parked cars and planted islands block driving; prop impact is bounded and shared',()=>{
- const m=createBombTag(roster,0,0),o=BOMB_OBSTACLES.find(x=>x.type==='island'),c=m.cars[0];Object.assign(c,{x:o.x,z:o.z-7,yaw:0,speed:15});for(let i=0;i<40;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.z<o.z-o.l/2&&c.speed<10);
+ const m=createBombTag(roster,0,0),o=BOMB_OBSTACLES.find(x=>x.type==='island'),c=m.cars[0];Object.assign(c,{x:o.x,z:o.z-7,yaw:0,speed:15});for(let i=0;i<40;i++){driveBombCar(c,KEYS.GAS);assert.equal(bombSolidContact(c,o),null)}assert.ok(Math.abs(c.x-o.x)>2&&c.speed>6);
  const p=BOMB_PROPS[0];Object.assign(c,{x:p.x,z:p.z-2,yaw:0,speed:12});bombInput(m,c.id,KEYS.GAS,0);advanceBombTag(m,100);assert.ok(m.knocks.some(k=>k.id===p.id));assert.deepEqual(bombTagSnapshot(m).knocks,m.knocks);advanceBombTag(m,500);assert.equal(m.knocks.filter(k=>k.id===p.id).length,1);
 });
 
@@ -72,5 +72,42 @@ test('trolleys can be hit repeatedly at actual moved positions, including anothe
 });
 test('two centre lamp posts have solid footprints and leave an open centre lane',()=>{
  const lamp=BOMB_OBSTACLES.filter(o=>o.type==='lamp');assert.equal(lamp.length,2);assert.ok(lamp.every(l=>Math.abs(l.x)>8&&Math.abs(l.z)<4));
- const c={car:'fiesta',x:lamp[0].x,z:lamp[0].z-5,yaw:0,speed:14,steer:0,alive:true};for(let i=0;i<30;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.z<lamp[0].z-.8&&c.speed<7);
+ const c={car:'fiesta',x:lamp[0].x,z:lamp[0].z-5,yaw:0,speed:14,steer:0,alive:true};for(let i=0;i<40;i++){driveBombCar(c,KEYS.GAS);assert.equal(bombSolidContact(c,lamp[0]),null)}assert.ok(Math.abs(c.x-lamp[0].x)>1.5&&c.speed>5);
+});
+
+test('full throttle escapes head-on kerbs, parked vehicles, lamp posts and shelter walls rather than gluing',()=>{
+ const park=BOMB_OBSTACLES.find(o=>o.type==='car'&&o.z>0),island=BOMB_OBSTACLES.find(o=>o.type==='island'),lamp=BOMB_OBSTACLES.find(o=>o.type==='lamp'),shelter=BOMB_OBSTACLES.find(o=>o.type==='shelter');
+ const cases=[
+  ...[park,island,lamp,shelter].map(o=>({x:o.x,z:o.z-o.l/2-4,yaw:0})),
+  {x:31,z:0,yaw:Math.PI/2},{x:0,z:19,yaw:0},{x:32,z:19,yaw:Math.PI/4}
+ ];
+ for(const car of ['mini','fiesta','veyron','galaxy'])for(const p of cases){
+  const c={...p,car,speed:14,steer:0,alive:true};let still=0,hit=false,prev={x:c.x,z:c.z};
+  for(let i=0;i<90;i++){driveBombCar(c,KEYS.GAS);if(c.bumpGrace>0)hit=true;
+   assert.ok(Math.abs(c.x)<ARENA.x&&Math.abs(c.z)<ARENA.z);for(const o of BOMB_OBSTACLES)assert.ok((bombSolidContact(c,o)?.depth||0)<.08,car+' penetrates '+o.id);
+   if(i>10&&Math.hypot(c.x-prev.x,c.z-prev.z)<.04)still++;prev={x:c.x,z:c.z}}
+  assert.ok(hit,'fixture contacted a solid');assert.ok(still<12,car+' was trapped '+still+' steps');assert.ok(c.speed>4,car+' failed to recover speed');
+ }
+});
+test('braking and reversing away from a parked car remains controllable',()=>{
+ const p=BOMB_OBSTACLES.find(o=>o.type==='lamp'),c={car:'mini',x:p.x,z:p.z-4,yaw:0,speed:8,steer:0,alive:true};
+ for(let i=0;i<13;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.bumpGrace>0);
+ for(let i=0;i<45;i++)driveBombCar(c,KEYS.BRAKE|KEYS.LEFT);assert.ok(c.speed<-3);assert.ok(!bombSolidContact(c,p));
+});
+test('245 seeded angled obstacle encounters never get trapped by alternating corner normals',()=>{
+ let rng=1234;const rand=()=>((rng=(rng*1664525+1013904223)>>>0)/4294967296);
+ const cars=['mini','fiesta','veyron','galaxy'];let samples=0,worstStill=0;
+ for(let j=0;j<350;j++){
+  const o=BOMB_OBSTACLES[j%BOMB_OBSTACLES.length],a=rand()*Math.PI*2,d=Math.max(o.w,o.l)/2+3.2,car=cars[j%4];
+  const p={car,x:o.x+Math.sin(a)*d,z:o.z+Math.cos(a)*d,yaw:a+Math.PI,speed:8+rand()*13,steer:0,alive:true};
+  if(Math.abs(p.x)>ARENA.x-1.8||Math.abs(p.z)>ARENA.z-1.8||BOMB_OBSTACLES.some(o=>bombSolidContact(p,o)))continue;
+  samples++;let still=0,prev={x:p.x,z:p.z};
+  for(let i=0;i<90;i++){
+   driveBombCar(p,KEYS.GAS);
+   if(i>10&&Math.hypot(p.x-prev.x,p.z-prev.z)<.035)still++;
+   prev={x:p.x,z:p.z};for(const o of BOMB_OBSTACLES)assert.ok((bombSolidContact(p,o)?.depth||0)<.10,car+' penetrated '+o.id);
+  }
+  worstStill=Math.max(worstStill,still);assert.ok(p.speed>3,'car recovered speed');assert.ok(still<12,'car did not get stuck in '+o.id);
+ }
+ assert.equal(samples,245);assert.ok(worstStill<=3);
 });
