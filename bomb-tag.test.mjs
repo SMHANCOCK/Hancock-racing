@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS} from './bomb-tag-engine.js';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp} from './bomb-tag-engine.js';
 import {Room} from './online-relay/room-state.js';
 const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
 test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:2});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:3});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -58,4 +58,19 @@ test('random successor waits for shared ghost animation, then all surviving cars
 test('parked cars and planted islands block driving; prop impact is bounded and shared',()=>{
  const m=createBombTag(roster,0,0),o=BOMB_OBSTACLES.find(x=>x.type==='island'),c=m.cars[0];Object.assign(c,{x:o.x,z:o.z-7,yaw:0,speed:15});for(let i=0;i<40;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.z<o.z-o.l/2&&c.speed<10);
  const p=BOMB_PROPS[0];Object.assign(c,{x:p.x,z:p.z-2,yaw:0,speed:12});bombInput(m,c.id,KEYS.GAS,0);advanceBombTag(m,100);assert.ok(m.knocks.some(k=>k.id===p.id));assert.deepEqual(bombTagSnapshot(m).knocks,m.knocks);advanceBombTag(m,500);assert.equal(m.knocks.filter(k=>k.id===p.id).length,1);
+});
+
+test('trolleys can be hit repeatedly at actual moved positions, including another player while moving',()=>{
+ const m=createBombTag(roster,0,0),p=BOMB_PROPS.find(v=>v.id==='trolley1'),c=m.cars[0],d=m.cars[1];
+ Object.assign(c,{x:p.x,z:p.z-2,yaw:0,speed:11});bombInput(m,c.id,KEYS.GAS,0);advanceBombTag(m,40);
+ let k=m.knocks.find(v=>v.id===p.id);assert.ok(k&&k.hits===1);
+ const q=sampleBombProp(p,k,70);Object.assign(c,{x:0,z:0,speed:0});Object.assign(d,{x:q.x,z:q.z-1.8,yaw:0,speed:10});bombInput(m,d.id,KEYS.GAS,40);advanceBombTag(m,80);
+ k=m.knocks.find(v=>v.id===p.id);assert.equal(k.hits,2);assert.equal(m.knocks.filter(v=>v.id===p.id).length,1);
+ Object.assign(d,{x:0,z:0,speed:0});m.at=1300;const landed=sampleBombProp(p,k,1300);assert.equal(landed.y,0);Object.assign(c,{x:landed.x,z:landed.z-2,yaw:0,speed:11});bombInput(m,c.id,KEYS.GAS,1300);advanceBombTag(m,1340);
+ const k3=m.knocks.find(v=>v.id===p.id);assert.ok(k3.hits>=3);assert.ok(Math.hypot(k3.x-landed.x,k3.z-landed.z)<.1);assert.equal(m.knocks.filter(v=>v.id===p.id).length,1);
+ assert.deepEqual(bombTagSnapshot(m).knocks,m.knocks);
+});
+test('two centre lamp posts have solid footprints and leave an open centre lane',()=>{
+ const lamp=BOMB_OBSTACLES.filter(o=>o.type==='lamp');assert.equal(lamp.length,2);assert.ok(lamp.every(l=>Math.abs(l.x)>8&&Math.abs(l.z)<4));
+ const c={car:'fiesta',x:lamp[0].x,z:lamp[0].z-5,yaw:0,speed:14,steer:0,alive:true};for(let i=0;i<30;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.z<lamp[0].z-.8&&c.speed<7);
 });

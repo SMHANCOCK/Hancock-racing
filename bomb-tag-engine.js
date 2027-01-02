@@ -1,15 +1,17 @@
 import {circuitOverlap,circuitPairKey,circuitDims} from './circuit-contact.js?v=8';
 // A fictional arcade hot-potato token, not a weapon simulation.
 // Fixed-step authority shared by solo and relay; clients only supply control masks.
-export const BOMB_TAG_VERSION=2, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
+export const BOMB_TAG_VERSION=3, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // One shared layout for rendering, local prediction, offline AI and relay.
 export const BOMB_OBSTACLES=Object.freeze([
- ...[-1,1].flatMap((side,i)=>[-28,-21,21,28].map((x,j)=>{const car=['focus','tiguan','estate','a1','sport','mini','galaxy','p406'][i*4+j],color=['#6e8495','#959aa2','#2c343c','#a22c31','#28333b','#bbaf74','#b1b4bb','#536d80'][i*4+j],[w,l]=circuitDims(car);return {id:'park'+i+j,type:'car',x,z:side*19.6,yaw:side===1?Math.PI:0,car,color,w,l}})),
+ ...[-1,1].flatMap((side,i)=>[-28.9,-22.1,22.1,28.9].map((x,j)=>{const car=['focus','tiguan','estate','a1','sport','mini','galaxy','p406'][i*4+j],color=['#6e8495','#959aa2','#2c343c','#a22c31','#28333b','#bbaf74','#b1b4bb','#536d80'][i*4+j],[w,l]=circuitDims(car);return {id:'park'+i+j,type:'car',x,z:side*19.6,yaw:side===1?Math.PI:0,car,color,w,l}})),
  {id:'islandWest',type:'island',x:-19,z:6,w:3.4,l:8},
  {id:'islandEast',type:'island',x:19,z:-6,w:3.4,l:8},
  {id:'trolleyWest',type:'shelter',x:-31,z:-3,w:4.4,l:5.4},
  {id:'trolleyEast',type:'shelter',x:31,z:3,w:4.4,l:5.4},
+ {id:'lampWest',type:'lamp',x:-12,z:0,w:1.2,l:1.2},
+ {id:'lampEast',type:'lamp',x:12,z:0,w:1.2,l:1.2},
 ]);
 export const BOMB_PROPS=Object.freeze([
  ...[-1,1].flatMap((s,i)=>[-13,-10,10,13].map((x,j)=>({id:'cone'+i+j,type:'cone',x,z:s*15.5,r:.38}))),
@@ -32,7 +34,7 @@ const HALF=2.25;
 export function createBombTag(players,startAt,seed=1){
  const cars=players.slice(0,4).map((p,i)=>{const a=i*Math.PI/2+Math.PI/4;return {id:p.id,car:p.car||'fiesta',slot:i,x:Math.sin(a)*12,z:Math.cos(a)*12,yaw:wrap(a+Math.PI),speed:0,steer:0,alive:true,place:null,passes:0,input:0,inputAt:0}});
  const carrier=cars[Math.abs(seed>>>0)%cars.length]?.id;
- return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},knocks:[],finished:false,winner:null};
+ return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},propTouches:{},knocks:[],finished:false,winner:null};
 }
 export function driveBombCar(c,mask,dt=STEP){
  if(!c.alive)return;
@@ -102,6 +104,43 @@ export function bombBotMask(m,c,now){
  const steering=delta>.16?KEYS.LEFT:delta<-.16?KEYS.RIGHT:0;
  return steering|(Math.abs(delta)>1.35&&c.speed>6?KEYS.BRAKE:KEYS.GAS);
 }
+// Latest motion is bounded to one event per prop. Sample precisely the
+// same moving/settled pose for the renderer and for another collision.
+const PROP_MS=850;
+export function sampleBombProp(p,k,at){
+ if(!k)return {x:p.x,z:p.z,y:0,yaw:0,tilt:0,roll:0};
+ const u=clamp((at-k.at)/PROP_MS,0,1),ease=1-(1-u)**2;
+ const height=p.type==='trolley'?.48:1.15;
+ return {x:k.x+(k.endX-k.x)*ease,z:k.z+(k.endZ-k.z)*ease,
+ y:u===1?0:k.y*(1-u)+Math.sin(Math.PI*u)*height,yaw:k.yaw+k.spin*u*2.5,tilt:k.tilt*(1-u)+k.spin*u*(p.type==='trolley'?.30:1.45),roll:k.roll*(1-u)-k.spin*u*.27};
+}
+function propBlocked(x,z,r){
+ if(Math.abs(x)>ARENA.x-r||Math.abs(z)>ARENA.z-r)return true;
+ for(const o of BOMB_OBSTACLES){const dx=x-o.x,dz=z-o.z,cs=Math.cos(o.yaw||0),sn=Math.sin(o.yaw||0);
+  if(Math.abs(dx*cs-dz*sn)<o.w*.5+r&&Math.abs(dx*sn+dz*cs)<o.l*.5+r)return true}
+ return false;
+}
+function knockProp(m,c,p,at,fx,fz,w,l){
+ const i=m.knocks.findIndex(k=>k.id===p.id),old=i<0?null:m.knocks[i],q=sampleBombProp(p,old,at),dx=q.x-c.x,dz=q.z-c.z;
+ const a=dx*fx+dz*fz,b=dx*fz-dz*fx;
+ if(Math.abs(a)>l/2+p.r||Math.abs(b)>w/2+p.r)return;
+ const touchKey=c.id+'|'+p.id,last=m.propTouches[touchKey]??-Infinity;
+ // Keep a very short per-car debounce against physics-step chatter, not
+ // a forever flag. A different racer can hit the moving object at once.
+ if(at-last<130)return;
+ m.propTouches[touchKey]=at;
+ const dir=Math.sign(c.speed)||1,side=Math.sign(b)||1;
+ let vx=fx*dir*.9+fz*side*.55,vz=fz*dir*.9-fx*side*.55;
+ const dist=clamp(Math.abs(c.speed) *.24+.4,.55,p.type==='trolley'?4.8:3.6),norm=Math.hypot(vx,vz)||1;vx/=norm;vz/=norm;
+ let endX=q.x,endZ=q.z;
+ // Clip the travel at solid parked cars, shelter walls, fence and posts.
+ // Reflect a short shove if the original direction is blocked.
+ for(let pass=0;pass<2;pass++){for(let d=.15;d<=dist+.001;d+=.15){const x=q.x+vx*d,z=q.z+vz*d;if(propBlocked(x,z,p.r))break;endX=x;endZ=z}
+  if(Math.hypot(endX-q.x,endZ-q.z)>.2)break;vx*=-1;vz*=-1}
+ const k={id:p.id,at,x:q.x,z:q.z,y:q.y,yaw:q.yaw,tilt:q.tilt,roll:q.roll,endX,endZ,spin:side,hits:(old?.hits||0)+1};
+ if(i<0)m.knocks.push(k);else m.knocks[i]=k;
+ c.speed*=p.type==='trolley'?.87:.96;
+}
 export function advanceBombTag(m,now,bots=[]){
  if(!m||m.finished||now<m.startAt)return;
  // Bound catch-up and stale controls: no massive jumps after suspended clients.
@@ -113,10 +152,8 @@ export function advanceBombTag(m,now,bots=[]){
   if(m.at>=m.deadline){eliminate(m,m.carrier,m.at);if(m.finished||m.nextAt)continue}
   const active=m.cars.filter(c=>c.alive);
   for(const c of active){const mask=bots.includes(c.id)?bombBotMask(m,c,m.at):m.at-c.inputAt<650?c.input:0;driveBombCar(c,mask);
-   if(Math.abs(c.speed)>1.8){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),[w,l]=circuitDims(c.car);
-    for(const p of BOMB_PROPS){if(m.knocks.some(k=>k.id===p.id))continue;const dx=p.x-c.x,dz=p.z-c.z;
-     if(Math.abs(dx*fx+dz*fz)<l/2+p.r&&Math.abs(dx*fz-dz*fx)<w/2+p.r){const dir=Math.sign(c.speed)||1,side=Math.sign(dx*fz-dz*fx)||1;m.knocks.push({id:p.id,at:m.at,dx:fx*dir*.90+fz*side*.55,dz:fz*dir*.90-fx*side*.55,spin:side});c.speed*=p.type==='trolley'?.88:.96}
-    }
+   if(Math.abs(c.speed)>.35){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),[w,l]=circuitDims(c.car);
+    for(const p of BOMB_PROPS)knockProp(m,c,p,m.at,fx,fz,w,l);
    }
   }
   for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++)collide(m,active[i],active[j],m.at);
@@ -124,7 +161,7 @@ export function advanceBombTag(m,now,bots=[]){
  if(m.nextAt)resumeBomb(m,now);
  if(!m.finished&&!m.nextAt&&now>=m.deadline)eliminate(m,m.carrier,m.deadline);
 }
-export function bombTagSnapshot(m){const {touches,rng,...publicState}=m;return {...publicState,cars:m.cars.map(({input,inputAt,...c})=>c)}}
+export function bombTagSnapshot(m){const {touches,propTouches,rng,...publicState}=m;return {...publicState,cars:m.cars.map(({input,inputAt,...c})=>c)}}
 // Visual timing only: continuous phase tied to the current shared fuse.
 export function bombFusePulse(m,now){
  const span=Math.max(12,20-2*(m.cars.length-m.cars.filter(c=>c.alive).length));
