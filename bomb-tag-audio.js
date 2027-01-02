@@ -18,7 +18,7 @@ export function createBombCueTracker(){
     if(beat>lastBeat){lastBeat=beat;if(beat>0)cues.push({kind:'beep',urgency:f.urgency,carrier:match.carrier})}
    }
    const e=match.event,age=e?t-e.at:Infinity;
-   if(e?.kind==='out'&&e.serial!==lastGhost&&age>=140&&age<2000){lastGhost=e.serial;cues.push({kind:'ghost',id:e.id})}
+   if(e?.kind==='out'&&e.serial!==lastGhost&&age>=160&&age<2000){lastGhost=e.serial;cues.push({kind:'ghost',id:e.id,age:age/1000})}
    return cues;
   }
  };
@@ -39,21 +39,49 @@ export function playTntBeep(ctx,urgency,volume=1){
  oscillator(ctx,edge,{type:'square',hz:hz*1.72,end:hz*1.88,t,duration:duration*.59});
  setTimeout(()=>{g.disconnect();edge.disconnect()},160);return true;
 }
-const noiseBuffers=new WeakMap();
-function ghostNoise(ctx){
- if(noiseBuffers.has(ctx))return noiseBuffers.get(ctx);
- const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*1.35),ctx.sampleRate),samples=buffer.getChannelData(0);
- let x=18573;
- for(let i=0;i<samples.length;i++){x=(1664525*x+1013904223)>>>0;samples[i]=(x/4294967296)*2-1}
- noiseBuffers.set(ctx,buffer);return buffer;
+// The audible downstroke follows the same phase as the visible wing pivots.
+// A cached, original sound effect blends feather rustles with a soft
+// non-melodic, glassy halo. No rising whistle or additional network data.
+export const GHOST_WING_RATE=9.5;
+export const GHOST_FLIGHT_END=2.9;
+const flightBuffers=new WeakMap();
+export function renderGhostFlight(samples,sampleRate){
+ let x=18573,low=0,mid=0;
+ const lowStep=1-Math.exp(-TAU*360/sampleRate),midStep=1-Math.exp(-TAU*2400/sampleRate);
+ const smooth=n=>{n=clamp(n,0,1);return n*n*(3-2*n)};
+ for(let i=0;i<samples.length;i++){
+  const t=i/sampleRate;
+  x=(1664525*x+1013904223)>>>0;
+  const white=x/2147483648-1;
+  low+=(white-low)*lowStep;
+  mid+=(white-mid)*midStep;
+  const flight=smooth((t-.16)/.075)*smooth((GHOST_FLIGHT_END-t)/.42);
+  const distance=1-.63*clamp((t-.16)/2.74,0,1);
+  const down=Math.pow(Math.max(0,-Math.cos(t*GHOST_WING_RATE)),6);
+  const up=Math.pow(Math.max(0,Math.cos(t*GHOST_WING_RATE)),10);
+  const flutter=(.68*low+.44*(mid-low)+.12*(white-mid))*(down+.25*up)*.73*distance;
+  const halo=smooth((t-.24)/.42)*smooth((GHOST_FLIGHT_END-t)/.75);
+  // Inharmonic, simultaneous partials: an airy celestial shimmer, not a tune.
+  const shimmer=(.028*Math.sin(TAU*623*t)+.018*Math.sin(TAU*1371*t+.6)+.010*Math.sin(TAU*1919*t+1.2)+.005*Math.sin(TAU*2763*t))*(.77+.23*Math.sin(TAU*1.35*t))*halo*distance;
+  samples[i]=(flutter+shimmer)*flight;
+ }
+ return samples;
 }
-export function playGhostWhoosh(ctx,volume=1){
+function ghostFlightBuffer(ctx){
+ if(flightBuffers.has(ctx))return flightBuffers.get(ctx);
+ const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*GHOST_FLIGHT_END),ctx.sampleRate);
+ renderGhostFlight(buffer.getChannelData(0),ctx.sampleRate);
+ flightBuffers.set(ctx,buffer);return buffer;
+}
+export function playGhostFlight(ctx,volume=1,age=.16){
  if(ctx?.state!=='running')return false;
- const level=clamp(volume,0,1),t=ctx.currentTime,duration=1.28;
- const g=envelope(ctx,ctx.destination,t,.16,.46,duration,.055*level);
- // Airy upward sweep with a gentle rising whistle; no tune or sampled motif.
- const air=ctx.createBufferSource();air.buffer=ghostNoise(ctx);const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.Q.setValueAtTime(.72,t);filter.frequency.setValueAtTime(410,t);filter.frequency.exponentialRampToValueAtTime(2700,t+1.05);air.connect(filter);filter.connect(g);air.start(t);air.stop(t+duration);air.onended=()=>{air.disconnect();filter.disconnect()};
- const whistle=envelope(ctx,ctx.destination,t,.08,.30,1.19,.039*level);oscillator(ctx,whistle,{type:'sine',hz:330,end:1580,t,duration:1.23});
- const soft=envelope(ctx,ctx.destination,t,.09,.25,.66,.011*level);oscillator(ctx,soft,{type:'triangle',hz:245,end:680,t,duration:.72});
- setTimeout(()=>{g.disconnect();whistle.disconnect();soft.disconnect()},1480);return true;
+ const level=clamp(volume,0,1),offset=clamp(age,0,GHOST_FLIGHT_END);
+ if(level<.02||offset>=GHOST_FLIGHT_END)return false;
+ const source=ctx.createBufferSource(),gain=ctx.createGain();
+ source.buffer=ghostFlightBuffer(ctx);
+ const t=ctx.currentTime;
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+.025);
+ source.connect(gain);gain.connect(ctx.destination);
+ source.onended=()=>{source.disconnect();gain.disconnect()};
+ source.start(t,offset);return true;
 }
