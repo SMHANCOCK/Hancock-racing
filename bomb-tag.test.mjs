@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS} from './bomb-tag-engine.js';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS} from './bomb-tag-engine.js';
 import {Room} from './online-relay/room-state.js';
 const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
 test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:1});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:2});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -53,4 +53,9 @@ test('random successor waits for shared ghost animation, then all surviving cars
   const x=m.cars[1].x;advanceBombTag(m,m.nextAt-10);assert.equal(m.cars[1].x,x);assert.equal(m.carrier,null);
   advanceBombTag(m,m.nextAt+1);assert.ok(m.carrier&&m.carrier!=='p0');found.add(m.carrier);assert.equal(m.deadline,20000+ELIMINATION_MS+18000);
  }assert.equal(found.size,3);
+});
+
+test('parked cars and planted islands block driving; prop impact is bounded and shared',()=>{
+ const m=createBombTag(roster,0,0),o=BOMB_OBSTACLES.find(x=>x.type==='island'),c=m.cars[0];Object.assign(c,{x:o.x,z:o.z-7,yaw:0,speed:15});for(let i=0;i<40;i++)driveBombCar(c,KEYS.GAS);assert.ok(c.z<o.z-o.l/2&&c.speed<10);
+ const p=BOMB_PROPS[0];Object.assign(c,{x:p.x,z:p.z-2,yaw:0,speed:12});bombInput(m,c.id,KEYS.GAS,0);advanceBombTag(m,100);assert.ok(m.knocks.some(k=>k.id===p.id));assert.deepEqual(bombTagSnapshot(m).knocks,m.knocks);advanceBombTag(m,500);assert.equal(m.knocks.filter(k=>k.id===p.id).length,1);
 });

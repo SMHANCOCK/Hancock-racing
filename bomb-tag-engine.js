@@ -1,13 +1,38 @@
-import {circuitOverlap,circuitPairKey} from './circuit-contact.js?v=8';
+import {circuitOverlap,circuitPairKey,circuitDims} from './circuit-contact.js?v=8';
 // A fictional arcade hot-potato token, not a weapon simulation.
 // Fixed-step authority shared by solo and relay; clients only supply control masks.
-export const BOMB_TAG_VERSION=1, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
+export const BOMB_TAG_VERSION=2, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// One shared layout for rendering, local prediction, offline AI and relay.
+export const BOMB_OBSTACLES=Object.freeze([
+ ...[-1,1].flatMap((side,i)=>[-28,-21,21,28].map((x,j)=>{const car=['focus','tiguan','estate','a1','sport','mini','galaxy','p406'][i*4+j],color=['#6e8495','#959aa2','#2c343c','#a22c31','#28333b','#bbaf74','#b1b4bb','#536d80'][i*4+j],[w,l]=circuitDims(car);return {id:'park'+i+j,type:'car',x,z:side*19.6,yaw:side===1?Math.PI:0,car,color,w,l}})),
+ {id:'islandWest',type:'island',x:-19,z:6,w:3.4,l:8},
+ {id:'islandEast',type:'island',x:19,z:-6,w:3.4,l:8},
+ {id:'trolleyWest',type:'shelter',x:-31,z:-3,w:4.4,l:5.4},
+ {id:'trolleyEast',type:'shelter',x:31,z:3,w:4.4,l:5.4},
+]);
+export const BOMB_PROPS=Object.freeze([
+ ...[-1,1].flatMap((s,i)=>[-13,-10,10,13].map((x,j)=>({id:'cone'+i+j,type:'cone',x,z:s*15.5,r:.38}))),
+ {id:'trolley1',type:'trolley',x:-24,z:12,r:.65},
+ {id:'trolley2',type:'trolley',x:24,z:-12,r:.65},
+ {id:'trolley3',type:'trolley',x:-28,z:-9,r:.65},
+ {id:'trolley4',type:'trolley',x:28,z:9,r:.65}
+]);
+function staticContact(c,o){
+ if(o.type==='car')return circuitOverlap(c,{...o,y:0});
+ const [w,l]=circuitDims(c.car),fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),rx=fz,rz=-fx,dx=o.x-c.x,dz=o.z-c.z;
+ if(Math.abs(dx)>o.w/2+l/2+w/2||Math.abs(dz)>o.l/2+l/2+w/2)return null;
+ let best=null;
+ for(const [nx,nz] of [[1,0],[0,1],[fx,fz],[rx,rz]]){
+  const proj=dx*nx+dz*nz,depth=(Math.abs(fx*nx+fz*nz)*l+Math.abs(rx*nx+rz*nz)*w+Math.abs(nx)*o.w+Math.abs(nz)*o.l)/2-Math.abs(proj);
+  if(depth<=0)return null;if(!best||depth<best.depth)best={nx:nx*(Math.sign(proj)||1),nz:nz*(Math.sign(proj)||1),depth};
+ }return best;
+}
 const HALF=2.25;
 export function createBombTag(players,startAt,seed=1){
  const cars=players.slice(0,4).map((p,i)=>{const a=i*Math.PI/2+Math.PI/4;return {id:p.id,car:p.car||'fiesta',slot:i,x:Math.sin(a)*12,z:Math.cos(a)*12,yaw:wrap(a+Math.PI),speed:0,steer:0,alive:true,place:null,passes:0,input:0,inputAt:0}});
  const carrier=cars[Math.abs(seed>>>0)%cars.length]?.id;
- return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},finished:false,winner:null};
+ return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},knocks:[],finished:false,winner:null};
 }
 export function driveBombCar(c,mask,dt=STEP){
  if(!c.alive)return;
@@ -20,6 +45,8 @@ export function driveBombCar(c,mask,dt=STEP){
  const nx=c.x+Math.sin(c.yaw)*c.speed*dt,nz=c.z+Math.cos(c.yaw)*c.speed*dt;
  c.x=clamp(nx,-ARENA.x+HALF,ARENA.x-HALF);c.z=clamp(nz,-ARENA.z+HALF,ARENA.z-HALF);
  if(c.x!==nx||c.z!==nz)c.speed*=.38;
+ for(const o of BOMB_OBSTACLES){const hit=staticContact(c,o);if(hit){c.x-=hit.nx*(hit.depth+.035);c.z-=hit.nz*(hit.depth+.035);c.x=clamp(c.x,-ARENA.x+HALF,ARENA.x-HALF);c.z=clamp(c.z,-ARENA.z+HALF,ARENA.z-HALF);c.speed*=.40}}
+ 
 }
 export function bombInput(m,id,mask,now){
  if(!Number.isInteger(mask)||mask<0||mask>15)throw Error('Invalid driving controls.');
@@ -65,6 +92,12 @@ export function bombBotMask(m,c,now){
  else{const dx=c.x-carrier.x,dz=c.z-carrier.z,d=Math.hypot(dx,dz)||1,side=c.slot%2?1:-1;tx=c.x+dx/d*17+dz/d*side*9;tz=c.z+dz/d*17-dx/d*side*9}
  tx=clamp(tx,-ARENA.x+7,ARENA.x-7);tz=clamp(tz,-ARENA.z+7,ARENA.z-7);
  if(!chase&&Math.hypot(tx-c.x,tz-c.z)<4){tx=-c.x*.6;tz=-c.z*.7}
+ // Look ahead for solid objects; choose an open shoulder rather than
+ // repeatedly accelerating against a parked vehicle.
+ const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),rx=fz,rz=-fx;
+ let near=null;
+ for(const o of BOMB_OBSTACLES){const dx=o.x-c.x,dz=o.z-c.z,a=dx*fx+dz*fz,b=dx*rx+dz*rz,r=Math.max(o.w,o.l)*.5;if(a>0&&a<Math.max(6,Math.abs(c.speed)*.38+r)&&Math.abs(b)<r+1.15&&(!near||a<near.a))near={a,b,r}}
+ if(near){const sign=near.b>=0?-1:1;tx=c.x+fx*5+rx*sign*(near.r+3);tz=c.z+fz*5+rz*sign*(near.r+3)}
  const delta=wrap(Math.atan2(tx-c.x,tz-c.z)-c.yaw);
  const steering=delta>.16?KEYS.LEFT:delta<-.16?KEYS.RIGHT:0;
  return steering|(Math.abs(delta)>1.35&&c.speed>6?KEYS.BRAKE:KEYS.GAS);
@@ -79,7 +112,13 @@ export function advanceBombTag(m,now,bots=[]){
   if(m.nextAt){resumeBomb(m,m.at);if(m.nextAt||m.finished)continue}
   if(m.at>=m.deadline){eliminate(m,m.carrier,m.at);if(m.finished||m.nextAt)continue}
   const active=m.cars.filter(c=>c.alive);
-  for(const c of active){const mask=bots.includes(c.id)?bombBotMask(m,c,m.at):m.at-c.inputAt<650?c.input:0;driveBombCar(c,mask)}
+  for(const c of active){const mask=bots.includes(c.id)?bombBotMask(m,c,m.at):m.at-c.inputAt<650?c.input:0;driveBombCar(c,mask);
+   if(Math.abs(c.speed)>1.8){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),[w,l]=circuitDims(c.car);
+    for(const p of BOMB_PROPS){if(m.knocks.some(k=>k.id===p.id))continue;const dx=p.x-c.x,dz=p.z-c.z;
+     if(Math.abs(dx*fx+dz*fz)<l/2+p.r&&Math.abs(dx*fz-dz*fx)<w/2+p.r){const dir=Math.sign(c.speed)||1,side=Math.sign(dx*fz-dz*fx)||1;m.knocks.push({id:p.id,at:m.at,dx:fx*dir*.90+fz*side*.55,dz:fz*dir*.90-fx*side*.55,spin:side});c.speed*=p.type==='trolley'?.88:.96}
+    }
+   }
+  }
   for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++)collide(m,active[i],active[j],m.at);
  }
  if(m.nextAt)resumeBomb(m,now);
