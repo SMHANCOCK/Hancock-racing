@@ -1,12 +1,13 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=9';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=10';
 import {bowlingReturnPose,reverseActive,BOWLING_RETURN_MS,bowlingReturnElapsed,bowlingBotSetupPose} from './bowling-return.js?v=3';
 import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
-import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=6';
+import {bowlingBallColour} from './bowling-ball-colour.js?v=1';
+import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=7';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=9';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=10';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -135,7 +136,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19235');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19236');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -332,11 +333,12 @@ function updateHallScore(visibleFrames){
 const pinMeshes=new Map();let ballMesh=null;
 function bowlingResin(color){return new THREE.MeshPhysicalMaterial({color,map:ballMaterialTexture,envMap:laneEnvironment,envMapIntensity:.85,roughness:.18,metalness:.12,clearcoat:1,clearcoatRoughness:.045})}
 function bowlingBall(){
- if(ballMesh)return ballMesh;
- const root=new THREE.Group(),sphere=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,28,20),bowlingResin(0xb32540));root.add(sphere);
+ const color=bowlingBallColour(player(you));
+ if(ballMesh){if(ballMesh.userData.paint!==color){ballMesh.children[0].material.color.set(color);ballMesh.userData.paint=color}return ballMesh;}
+ const root=new THREE.Group(),sphere=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,28,20),bowlingResin(color));root.add(sphere);
  const holeMat=new THREE.MeshStandardMaterial({color:0x1b1718,roughness:.8});
  for(const [x,z] of [[-.18,.13],[.18,.13],[0,-.20]]){const hole=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),holeMat);hole.scale.set(1,.18,1);hole.position.set(x,Math.sqrt(BOARD.radius**2-x*x-z*z)-.012,z);root.add(hole)}
- scene.add(root);ballMesh=root;return root;
+ root.userData.paint=color;scene.add(root);ballMesh=root;return root;
 }
 function pinMesh(p){
  if(pinMeshes.has(p.id))return pinMeshes.get(p.id);
@@ -377,7 +379,7 @@ function reflectPin(x,p,idx){
 function sideFrame(id,t,dt){
  const l=match.lanes[id],anim=animations.get(id),shot=anim?.shot,elapsed=shot?t-shot.at:Infinity,playing=!!(l.next&&shot&&elapsed>=0&&elapsed<SHOT_MS);
  const idx=playing?rollIndex(elapsed,anim.frames):0,a=playing?anim.frames[Math.floor(idx)]:null,b=playing?anim.frames[Math.ceil(idx)]:null,f=idx-Math.floor(idx);
- const reset=pinsetterFrame(l,anim,t),pins=l.finished?[]:reset?reset.pins:playing?a.pins.map((p,i)=>{const q=b.pins[i];return {...p,x:lerp(p.x,q.x,f),z:lerp(p.z,q.z,f),fall:lerp(p.fall||0,q.fall||0,f)}}):l.next&&anim?anim.frames.at(-1).pins:l.pins;
+ const reset=pinsetterFrame(l,anim,t),pins=l.finished?[]:reset?reset.pins:playing?a.pins.map((p,i)=>{const q=b.pins[i];return {...p,x:lerp(p.x,q.x,f),z:lerp(p.z,q.z,f),fall:lerp(p.fall||0,q.fall||0,f),rockX:lerp(p.rockX||0,q.rockX||0,f),rockZ:lerp(p.rockZ||0,q.rockZ||0,f)}}):l.next&&anim?anim.frames.at(-1).pins:l.pins;
  let ball=playing?{...a.ball,x:lerp(a.ball.x,b.ball.x,f),z:lerp(a.ball.z,b.ball.z,f),y:lerp(a.ball.y??.36+BOARD.radius,b.ball.y??.36+BOARD.radius,f)}:l.next?shot&&anim?.frames.at(-1).ball:null;
  const identity=l.serial+'|'+!!l.next,home=newLaunchCar(player(id)?.car,true),bot=aiStates.get(id),pose=l.next&&shot?bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(shot,t)):online?l.drive:bot?(t<bot.at?bowlingBotSetupPose(home,bot.drive,(t-bot.setupAt)/(bot.at-bot.setupAt)):bot.drive):null,raw=pose||home;
  let smooth=sidePoses.get(id);if(!smooth||!online||(l.next&&elapsed>=BOWLING_RETURN_MS))smooth={...raw,key:identity};else{for(const k of ['x','z','yaw','speed','steer','ballX'])smooth[k]=lerp(smooth[k]||0,raw[k]||0,1-Math.exp(-dt*13));smooth.key=identity}sidePoses.set(id,smooth);
@@ -388,13 +390,13 @@ function renderSides(t,dt,reflectionCount){
  let n=0,k=0;
  for(const x of SIDE_X){const id=match.order.find(id=>laneX(id)===x),v=id?sideFrame(id,t,dt):null;
   showPinsetter(x,v?.reset);
-  for(const p of v?.pins||sparePins){reflectionCount=reflectPin(x,p,reflectionCount);const o=sideDummy,fall=(p.fall||0)*1.52,dir=p.fallDir||0;o.position.set(x+p.x,p.y??.36,p.z);o.rotation.set(Math.cos(dir)*fall,0,-Math.sin(dir)*fall);o.updateMatrix();sidePins.setMatrixAt(n++,o.matrix);
+  for(const p of v?.pins||sparePins){reflectionCount=reflectPin(x,p,reflectionCount);const o=sideDummy,fall=(p.fall||0)*1.52,dir=p.fallDir||0;o.position.set(x+p.x,p.y??.36,p.z);o.rotation.set(Math.cos(dir)*fall+(p.rockX||0),0,-Math.sin(dir)*fall+(p.rockZ||0));o.updateMatrix();sidePins.setMatrixAt(n++,o.matrix);
    for(const h of [1.15,1.28]){const saved=o.position.clone();o.position.add(new THREE.Vector3(0,h,0).applyQuaternion(o.quaternion));o.updateMatrix();sideRings.setMatrixAt(k++,o.matrix);o.position.copy(saved)}
   }
   if(!id)continue;const p=player(id);if(!p)continue;let car=sideCars.get(id);
   if(!car){car=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#226bc4',p,{animateWheels:true});if(car){scene.add(car);sideCars.set(id,car);installReverseLights(THREE,car);resetVehicleWheels(car)}}
   if(car){car.visible=v.showCar;car.position.set(x+v.pose.x,.35,v.pose.z);car.rotation.y=v.pose.yaw;updateVehicleWheels(car,dt,{speed:v.pose.speed,steer:v.pose.steer});setReverseLights(car,v.showCar&&reverseActive(v.pose))}
-  let ball=sideBalls.get(id);if(!ball){ball=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,20,12),bowlingResin([0x296daa,0x358c70,0xd59b30][SIDE_X.indexOf(x)]));scene.add(ball);sideBalls.set(id,ball)}
+  let ball=sideBalls.get(id);if(!ball){ball=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,20,12),bowlingResin(bowlingBallColour(p)));ball.userData.paint=bowlingBallColour(p);scene.add(ball);sideBalls.set(id,ball)}else if(ball.userData.paint!==bowlingBallColour(p)){ball.userData.paint=bowlingBallColour(p);ball.material.color.set(ball.userData.paint)}
   ball.visible=v.showBall;if(v.ball){ball.position.set(x+v.ball.x,v.ball.gutter?Math.max(v.ball.y??.36+BOARD.radius,gutterClearance(v.ball.x)):v.ball.y??.36+BOARD.radius,v.ball.z);ball.rotation.set(v.ball.z/BOARD.radius,0,-v.ball.x/BOARD.radius)}
  }
  sidePins.count=n;sideRings.count=k;sidePins.instanceMatrix.needsUpdate=true;sideRings.instanceMatrix.needsUpdate=true;pinReflections.count=reflectionCount;pinReflections.instanceMatrix.needsUpdate=true;
@@ -416,7 +418,7 @@ function render(nowMs,dt){
  const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&!!own().next;
  const frameIndex=playing?rollIndex(elapsed,animation.frames):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
  const reset=pinsetterFrame(own(),animation,t),current=turn(),pins=reset?reset.pins:playing?frameA.pins:own().finished?[]:own().next&&animation?animation.frames.at(-1).pins:own().pins,seen=new Set();showPinsetter(0,reset);
- let reflectionCount=0;for(const p of pins){reflectionCount=reflectPin(0,p,reflectionCount);const mesh=pinMesh(p);seen.add(p.id);const q=frameB?.pins.find(v=>v.id===p.id)||p,fall=lerp(p.fall||0,q.fall||0,f)*1.52,dir=p.fallDir||0;mesh.position.set(lerp(p.x,q.x,f),p.y??.36,lerp(p.z,q.z,f));mesh.rotation.set(Math.cos(dir)*fall,0,-Math.sin(dir)*fall);mesh.visible=true}
+ let reflectionCount=0;for(const p of pins){reflectionCount=reflectPin(0,p,reflectionCount);const mesh=pinMesh(p);seen.add(p.id);const q=frameB?.pins.find(v=>v.id===p.id)||p,fall=lerp(p.fall||0,q.fall||0,f)*1.52,dir=p.fallDir||0;mesh.position.set(lerp(p.x,q.x,f),p.y??.36,lerp(p.z,q.z,f));mesh.rotation.set(Math.cos(dir)*fall+lerp(p.rockX||0,q.rockX||0,f),0,-Math.sin(dir)*fall+lerp(p.rockZ||0,q.rockZ||0,f));mesh.visible=true}
  for(const [id,m] of pinMeshes)if(!seen.has(id))m.visible=false;
  const ball=playing?frameA.ball:{x:currentDrive()?.ballX||0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
  b.position.set(bx,ball.gutter||q.gutter?Math.max(lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),gutterClearance(bx)):lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),bz);b.visible=!ball.out&&(playing||!own().finished&&!match.finished&&!own().next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter&&bz<=BOARD.length;ballShadow.position.set(bx,.354,bz)}

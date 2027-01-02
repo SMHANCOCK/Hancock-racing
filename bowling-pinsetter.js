@@ -1,6 +1,6 @@
 // Timed presentation derived from the authoritative lane and its same replay.
 // No extra network traffic, no scoring mutations.
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,newPins} from './bowling-engine.js?v=9';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,newPins} from './bowling-engine.js?v=10';
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t,smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 export const SWEEP_FRONT=BOARD.head-1.45,SWEEP_BACK=BOARD.length+.52;
 export const PARKED_SWEEP=Object.freeze({z:SWEEP_FRONT,y:3.25,angle:-.88});

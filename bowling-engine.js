@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=9;
+export const BOWLING_VERSION=10;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
 export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
@@ -37,21 +37,64 @@ export function gutterClearance(center){
  return top;
 }
 export function bowlingBallSpeed(power){return 6.0+18.0*power}
+// Stable, independent per-roll seed from the authoritative lane and impact
+// clock. The replay carries the seed, not the resulting pin animations.
+export function bowlingRollSeed(id,serial,at){
+ let h=2166136261;for(const ch of String(id)+'|'+serial+'|'+at)h=Math.imul(h^ch.charCodeAt(0),16777619);
+ h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);return (h^(h>>>16))>>>0;
+}
+const noise=(seed,salt)=>bowlingRollSeed(seed,salt,0)/4294967296;
+// Small normal variation in pin contact elasticity on a dead-centre,
+// full-power opening ball. The physical simulation still determines
+// every fallen pin. Never grant a synthetic strike or edit the score.
+export function bowlingRestitution(standing,impact){
+ if(standing.length!==10||impact.power<.999||Math.abs(impact.aim)>1e-6||Math.abs(impact.spin)>1e-6||Math.abs(impact.startX||0)>1e-6||!Number.isInteger(impact.rollSeed))return 1.40;
+ const r=noise(impact.rollSeed,17);
+ return r<.45?1.38:r<.88?1.405:1.42;
+}
+function addStandingWobble(frames,pins,near,seed){
+ const survivors=pins.filter(p=>!p.down),count=survivors.length;
+ if(!count||count>3||noise(seed,73)>(count<=2?.65:.22))return;
+ // Prefer pins which really received a glancing impact. If several
+ // remain, only the most precarious one (occasionally two) will rock.
+ const candidates=survivors.map(p=>({p,hit:near.get(p.id)})).filter(v=>v.hit).sort((a,b)=>b.hit.speed-a.hit.speed);
+ if(!candidates.length)return;
+ const selected=candidates.slice(0,count>1&&noise(seed,81)<.24?2:1);
+ const lastDown=frames.findIndex(f=>f.pins.filter(p=>p.down).length===pins.length-count);
+ const motions=selected.map(({p,hit},i)=>{
+  const from=Math.max(1,Math.floor(hit.tick/4),lastDown-2),duration=28+Math.floor(noise(seed,91+i)*9),amplitude=clamp(.065+hit.speed*.037,.09,.22);
+  return {id:p.id,from,duration,amplitude,dir:hit.dir};
+ });
+ // Let the last rock settle during the same video. Duplicate terminal
+ // samples only if necessary; the final frame is precisely upright.
+ const end=Math.max(frames.length-1,...motions.map(m=>m.from+m.duration+1));
+ while(frames.length<=end){const f=frames.at(-1);frames.push({ball:{...f.ball},pins:f.pins.map(p=>({...p}))})}
+ for(const m of motions)for(let i=m.from;i<m.from+m.duration;i++){
+  const p=frames[i].pins.find(p=>p.id===m.id);if(!p||p.down)continue;
+  const q=(i-m.from)/m.duration,amp=m.amplitude*Math.sin(q*Math.PI*5.5)*Math.pow(1-q,1.5)*Math.min(1,q*9);
+  let rx=Math.cos(m.dir)*amp,rz=-Math.sin(m.dir)*amp;
+  // Match the lane silhouette constraint: a wobbling top cannot protrude
+  // through the neighbouring lane or rear wall.
+  const dx=-Math.sin(rz)*1.74,dz=Math.sin(rx)*Math.cos(rz)*1.74;
+  const factor=Math.min(1,dx<0?(p.x+2.62)/Math.max(.001,-dx):dx>0?(2.62-p.x)/Math.max(.001,dx):1,dz>0?(BOWLING_LANE.length+.01-p.z)/Math.max(.001,dz):1);
+  p.rockX=rx*Math.max(0,factor);p.rockZ=rz*Math.max(0,factor);
+ }
+}
 export function resolveBowlingRoll(standing,impact,record=false){
  if(!validBowlingImpact(impact))throw Error('Invalid bowling impact.');
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
  // A wider controllable pocket near centre, while extreme off-centre hits
  // still curve into the gutter. A heavier bowling ball transfers momentum more readily.
  const angle=impact.aim*(.06+.023*impact.aim*impact.aim),v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:4,gutter:false,out:false};
- const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius;
+ const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius,elasticity=bowlingRestitution(standing,impact),near=record?new Map():null;let tick=0;
  const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
- const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<4.6)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
+ const knock=(p,dx,dz,speed)=>{if(p===ball||p.down)return;if(speed<4.6){if(near&&speed>.35&&speed>(near.get(p.id)?.speed||0))near.set(p.id,{speed,dir:Math.atan2(dx,dz),tick});return}p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
  function collide(a,b,ar,br){
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=ar+br||d<1e-8)return;
   const nx=dx/d,nz=dz/d,penetration=ar+br-d,ia=1/a.mass,ib=1/b.mass,sep=(penetration+.0001)/(ia+ib);
   a.x-=nx*sep*ia;a.z-=nz*sep*ia;b.x+=nx*sep*ib;b.z+=nz*sep*ib;
   const approach=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;if(approach<=0)return;
-  const impulse=1.40*approach/(ia+ib);
+  const impulse=elasticity*approach/(ia+ib);
   a.vx-=nx*impulse*ia;a.vz-=nz*impulse*ia;b.vx+=nx*impulse*ib;b.vz+=nz*impulse*ib;
   knock(a,-nx,-nz,impulse*ia);knock(b,nx,nz,impulse*ib);
  }
@@ -65,7 +108,7 @@ export function resolveBowlingRoll(standing,impact,record=false){
   if(p.z>zhi){p.z=zhi;if(p.vz>0)p.vz*=-.28}
  }
  if(record)frames.push(sample());
- for(let i=0;i<1800;i++){
+ for(let i=0;i<1800;i++){tick=i;
   let moving=false;
   if(!ball.out){
    let speed=Math.hypot(ball.vx,ball.vz),next=Math.max(0,speed-.46*dt);
@@ -110,6 +153,7 @@ export function resolveBowlingRoll(standing,impact,record=false){
  }
  if(record)frames.push(sample());
  const fallen=pins.filter(p=>p.down).map(p=>p.id),next=standing.filter(p=>!fallen.includes(p.id));
+ if(record&&fallen.length)addStandingWobble(frames,pins,near,impact.rollSeed??bowlingRollSeed(impact.aim,impact.power,impact.startX||0));
  return {knocked:fallen.length,fallen,standing:next,frames,after:sample()};
 }
 export function createBowlingMatch(players,now=0){
@@ -140,14 +184,14 @@ export function advanceBowling(m,now){
 export function takeBowlingRoll(m,id,impact,now){
  advanceBowling(m,now);const turn=bowlingTurn(m,id),l=m.lanes[id];
  if(!turn||turn.shot!==impact.shot||now<l.readyAt||l.next)throw Error('Wait for your bowling turn.');
- const before=copy(l.pins),result=resolveBowlingRoll(before,impact),f=m.frames[id][l.frame],n=result.knocked;
+ const before=copy(l.pins),rollSeed=bowlingRollSeed(id,turn.shot,now),result=resolveBowlingRoll(before,{...impact,rollSeed}),f=m.frames[id][l.frame],n=result.knocked;
  f.push(n);l.pins=result.standing;l.serial++;l.drive=null;
  const strike=n===10,spare=!strike&&((f.length===2&&f[0]!==10&&f[0]+n===10)||(l.frame===9&&f.length===3&&f[0]===10&&f[1]!==10&&f[1]+n===10));
  if(l.frame<9)l.next=strike||f.length===2?'frame':'keep';
  else if(f.length===1)l.next=strike?'reset':'keep';
  else if(f.length===2){if(f[0]===10)l.next=strike?'reset':'keep';else l.next=spare?'reset':'frame'}
  else l.next='frame';
- l.lastRoll={...impact,id,serial:l.serial,frame:l.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9};
+ l.lastRoll={...impact,rollSeed,id,serial:l.serial,frame:l.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9};
  l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS;return m;
 }
 export function dropBowler(m,id,now){
