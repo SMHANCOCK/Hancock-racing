@@ -34,7 +34,7 @@ export function resolveShot(previous,{id,team,aim,power,spin=0,startX=0},record=
  if(!validShot(aim,power,spin,startX))throw Error('Set aim and power within the guide.');
  const pucks=copy(previous).map(p=>({...p,vx:0,vz:0,spin:0})), angle=aim*BOARD.aimMax,velocity=4+10.1*power;
  pucks.push({id,team,x:startX,z:BOARD.launch,vx:Math.sin(angle)*velocity,vz:Math.cos(angle)*velocity,spin,out:false});
- const frames=[],dt=1/120,R=BOARD.radius,frame=()=>pucks.map(({vx,vz,spin,...p})=>({...p}));
+ const frames=[],contacts=[],dt=1/120,R=BOARD.radius,frame=()=>pucks.map(({vx,vz,spin,...p})=>({...p}));
  if(record)frames.push(frame());
  for(let i=0;i<1800;i++){
   let moving=false;
@@ -51,13 +51,13 @@ export function resolveShot(previous,{id,team,aim,power,spin=0,startX=0},record=
    const nx=dx/d,nz=dz/d,separation=(2*R-d)*.5+.0001;
    p.x-=nx*separation;p.z-=nz*separation;q.x+=nx*separation;q.z+=nz*separation;
    const v=(p.vx-q.vx)*nx+(p.vz-q.vz)*nz;
-   if(v>0){const impulse=.96*v;p.vx-=impulse*nx;p.vz-=impulse*nz;q.vx+=impulse*nx;q.vz+=impulse*nz;moving=true}
+   if(v>0){if(record&&v>.12)contacts.push({index:1+i/4,strength:v,x:(p.x+q.x)/2});const impulse=.96*v;p.vx-=impulse*nx;p.vz-=impulse*nz;q.vx+=impulse*nx;q.vz+=impulse*nz;moving=true}
   }
   if(record&&i%4===0)frames.push(frame());
   if(!moving)break;
  }
  const board=frame();if(record)frames.push(board);
- return {board,frames}; 
+ return record?{board,frames,contacts}:{board,frames}; 
 }
 export function createShuffleMatch(players,now=0){
  const teams=shuffleTeams(players);

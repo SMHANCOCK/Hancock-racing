@@ -1,3 +1,4 @@
+import {createShuffleAudio,shuffleAudioEvents,shuffleFrameSpeed} from './shuffleboard-audio.js?v=1';
 import {buildShuffleArena} from './shuffleboard-arena.js?v=1';
 import {createShufflePoseSmoother,sampleShuffleSand,hudPuckAllocation,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js?v=1';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
@@ -7,7 +8,7 @@ import {collectPuckFalls,puckFallPose,puckFloorPose,PUCK_FALL_TAIL_MS} from './s
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,alignmentInfo} from './shuffleboard-drive.js?v=9';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=9';
+import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=10';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection,rawVehicleFaces} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -21,7 +22,13 @@ const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id));
 const spectatorSmoother=createShufflePoseSmoother();
 let localDrive=null,aiDrive=null,turnIdentity='',queue=[],queueFrom=0,accum=0,driveWaiting=false,keyMask=0,pointerMask=0;
 let partyScreen=null,graphicsLost=false;
-const carCache=createPartyCache(4,disposePartyCar);
+const carCache=createPartyCache(4,disposePartyCar),shuffleSound=createShuffleAudio();
+for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>shuffleSound.unlock(),{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)shuffleSound.reset()});
+addEventListener('pagehide',()=>shuffleSound.close());
+// Online guests may begin as spectators after a user-activated lobby.
+// Try immediately; the existing local gesture listeners retry if blocked.
+if(online)shuffleSound.unlock();
 const canDrive=()=>!graphicsLost&&!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=match.readyAt&&match.shot<BOARD.shots*2&&!$('setup').open&&!$('results').open;
 function clearDriveInput(){keyMask=pointerMask=0;for(const el of controls)el.classList.remove('active')}
 function syncDriveTurn(){
@@ -44,7 +51,7 @@ function preferred(){let p={};try{p=accountGarage()||JSON.parse(localStorage.get
 const preferredCar=preferred();
 for(const v of VEHICLE_ROSTER){if(v.id==='original'||!canSelectVehicle(v.id))continue;const o=document.createElement('option');o.value=v.id;o.textContent=v.name;$('car').append(o)}$('car').value=preferredCar.id;
 function localStart(){
- turnIdentity='';hudRosterKey='';clearTimeout(flowTimer);flowTimer=0;fallenPucks.clear();for(const mesh of meshes.values())scene.remove(mesh);meshes.clear();clearDriveInput();
+ shuffleSound.reset();turnIdentity='';hudRosterKey='';clearTimeout(flowTimer);flowTimer=0;fallenPucks.clear();for(const mesh of meshes.values())scene.remove(mesh);meshes.clear();clearDriveInput();
  const id=$('car').value||preferredCar.id,selection=motorwaySelection(id,id===preferredCar.id?preferredCar.color:vehicleInfo(id).color,id===preferredCar.id?preferredCar:{});
  players=[{...selection,id:you,name:'YOU',slot:0,car:selection.id,color:selection.color},{id:'ai',name:'CLUB AI',slot:1,car:'mini',color:'#226bc4'}];
  match=createShuffleMatch(players,now()+500);lastSerial=0;lastFeedbackSerial=0;animation=null;seenEnd=0;botAt=0;feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;shotPending=false;guideDirty=true;
@@ -184,8 +191,8 @@ function consumeMatch(m){
  const t=turn();if(online&&match.drive?.player===you&&match.drive.shot===t?.shot){const ack=match.drive.steps;if(ack>=queueFrom){queue.splice(0,ack-queueFrom);queueFrom=ack}}
  syncDriveTurn();
  if(match.lastShot&&match.lastShot.serial>lastSerial){
-  lastSerial=match.lastShot.serial;const shot=match.lastShot,{frames,board}=resolveShot(shot.before,shot,true);
-  animation={shot,frames,board,falls:collectPuckFalls(frames,BOARD),start:shot.at};feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;guideDirty=true;
+  lastSerial=match.lastShot.serial;const shot=match.lastShot,{frames,board,contacts}=resolveShot(shot.before,shot,true);
+  animation={shot,frames,board,contacts,falls:collectPuckFalls(frames,BOARD),start:shot.at};feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;guideDirty=true;
  }
 }
 function consume(r){
@@ -202,7 +209,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19241');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19242');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -254,9 +261,10 @@ function tacticalBoard(board,settled=false){
  for(const puck of board){if(puck.out||puck.z<BOARD.start)continue;ctx.beginPath();ctx.arc(X(puck.x),Z(puck.z),7,0,Math.PI*2);ctx.fillStyle=puck.team==='red'?'#c22136':'#2869c1';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();const points=settled&&!puck.id.startsWith('staged-')?puckPoints(puck):0;if(points){ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(points,X(puck.x),Z(puck.z)+.5)}}
  if(targetMarker?.visible&&targetMarker.userData.valid){ctx.beginPath();ctx.arc(X(targetMarker.position.x),Z(targetMarker.position.z),8,0,Math.PI*2);ctx.strokeStyle='#8c551d';ctx.setLineDash([3,2]);ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}
 }
+let lastSetupX=null;
 let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0;
 function render(nowMs,dt){
- if(graphicsLost||!renderer||!match||$('setup').open||$('results').open)return;
+ if(graphicsLost||!renderer||!match||$('setup').open||$('results').open){shuffleSound.reset();return}
  const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=shot?.carImpact?0:600;
  const landingTail=animation?.falls?.size?PUCK_FALL_TAIL_MS:820,travelMs=SHOT_MS-approach-landingTail;
  const landed=playing&&elapsed>=approach+travelMs,settled=landed&&(!animation?.falls?.size||elapsed>=SHOT_MS-80);
@@ -264,6 +272,11 @@ function render(nowMs,dt){
  const frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
  const current=turn(),round=roundScene(match,t),sweeping=round?.phase==='sweep',resetting=!!round;
  const rawPose=currentDrive(),displayPose=!playing&&!resetting&&online&&current?.id!==you?spectatorSmoother.sample(rawPose,nowMs):rawPose;
+ const setupX=!playing&&!resetting?displayPose?.puckX:null,setupMoving=setupX!=null&&lastSetupX!=null&&Math.abs(setupX-lastSetupX)>.003;
+ lastSetupX=setupX??null;
+ if(playing&&!animation.audioEvents)animation.audioEvents=shuffleAudioEvents(animation,travelMs,approach);
+ shuffleSound.update({serial:playing?shot.serial:null,replay:replaying,elapsed,events:playing?animation.audioEvents:[],speed:playing&&!landed&&elapsed>=approach?shuffleFrameSpeed(animation.frames,frameIndex,travelMs):0,sweeping,setupMoving,time:nowMs});
+
  if(sandCloud){const pos=sandCloud.geometry.attributes.position;
   const opacity=playing&&shot?.carImpact?sampleShuffleSand(elapsed,shot.serial,shot.startX||0,BOARD.launch,pos.array):0;
   sandCloud.visible=opacity>0;sandCloud.material.opacity=opacity;
