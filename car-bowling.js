@@ -1,10 +1,10 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=4';
-import {pinsetterFrame} from './bowling-pinsetter.js?v=1';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=5';
+import {pinsetterFrame} from './bowling-pinsetter.js?v=2';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins} from './bowling-engine.js?v=4';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=5';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -14,7 +14,7 @@ let pending=null;try{if(new URLSearchParams(location.search).get('online')==='1'
 const online=pending?.room?.track==='bowling',transport=online?parent.hancockLANTransport:null;
 let room=online?pending.room:null,match=online?room.bowling:null,players=online?room.players:[],you=online?room.you:'you',clockOffset=online?Number(pending.clockOffset)||0:0,timer=0,busy=false,leaving=false,shotPending=false,viewTop=false,onlineStatus='',lastSerial=0,animation=null,seenEnd=0,flowTimer=0,feedbackUntil=0,feedback='',guideDirty=true,carKey='',carMesh=null,aimGuide=null,targetMarker=null,renderer=null,scene=null,camera=null,arenaWidth=0,arenaHeight=0,lastFrame=performance.now(),botAt=0;
 const now=()=>Date.now()+clockOffset,teamColor=t=>t==='red'?0xcc2337:0x277cd6,player=id=>players.find(p=>p.id===id),turn=()=>bowlingTurn(match,you),own=()=>match?.lanes[you];
-const LANE_X=[-7.7,0,7.7,15.4],SIDE_X=[-7.7,7.7,15.4],laneX=id=>id===you?0:SIDE_X[match.order.filter(v=>v!==you).indexOf(id)];
+const LANE_X=[-BOARD.spacing,0,BOARD.spacing,BOARD.spacing*2],SIDE_X=[-BOARD.spacing,BOARD.spacing,BOARD.spacing*2],HALL_X=BOARD.spacing/2,laneX=id=>id===you?0:SIDE_X[match.order.filter(v=>v!==you).indexOf(id)];
 const pinsetters=new Map();
 const animations=new Map(),aiStates=new Map(),sideCars=new Map(),sideBalls=new Map(),sidePoses=new Map(),hallScreens=new Map();
 let sidePins=null,sideRings=null,sideDummy=null;const sparePins=newPins();
@@ -129,7 +129,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19229');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19230');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -157,9 +157,9 @@ function setup3D(){
  const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  // Bright cream bowling centre with muted aqua accents and honey-yellow
  // pillars. The ceiling stays open for the optional overhead camera.
- box(49,.26,78+extra,3.85,-.38,16+extra/2,0xcac6ba);box(35,9,.34,3.85,4.3,BOARD.length+2.4,0xf2e4ad);
+ box(54,.26,78+extra,HALL_X,-.99,16+extra/2,0xcac6ba);box(43,9,.34,HALL_X,4.3,BOARD.length+2.4,0xf2e4ad);
  for(const side of [-1,1]){
-  const x=3.85+side*17.5;
+  const x=HALL_X+side*21.1;
   box(.32,9,55+extra,x,4.3,13+extra/2,0xf1dfa4);box(.40,1.9,55+extra,x-side*.12,.75,13+extra/2,0xc2d8d6);
   box(.42,.18,55+extra,x-side*.12,1.80,13+extra/2,0x5f969e);
   for(const z of [-9,1,11,21,31,41,51,BOARD.length+2]){
@@ -171,7 +171,7 @@ function setup3D(){
  }
  // Broad recessed ceiling fixtures like a family bowling alley.
  for(const z of [-5,5,15,25,35,45,BOARD.length-2]){
-  box(34,.25,.32,3.85,8,z,0xe5d7ad);for(const x of LANE_X){
+  box(42,.25,.32,HALL_X,8,z,0xe5d7ad);for(const x of LANE_X){
    box(3.4,.12,.55,x,7.7,z,0xcbd0c7);box(3.2,.04,.43,x,7.62,z,0xfff9e5,true);
   }
  }
@@ -186,16 +186,33 @@ function setup3D(){
  const mark=new THREE.CanvasTexture(wood);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const laneMaterial=new THREE.MeshStandardMaterial({map:mark,roughness:.25,metalness:.06});
  // Lane number markers, matching approach/runway and pin decks. The centre
  // lane and all pinsetter architecture share the authoritative 50m length.
+ const gutterVertices=[],gutterIndices=[],sections=BOWLING_GUTTER_STEPS,gutterLen=BOARD.length+9+1.6;
+ for(let i=0;i<=sections;i++){const x=(i/sections-.5)*BOARD.gutterWidth,y=gutterProfile(x);gutterVertices.push(x,y,-gutterLen/2,x,y,gutterLen/2);if(i<sections){const a=i*2;gutterIndices.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ const gutterGeo=new THREE.BufferGeometry();gutterGeo.setAttribute('position',new THREE.Float32BufferAttribute(gutterVertices,3));gutterGeo.setIndex(gutterIndices);gutterGeo.computeVertexNormals();
+ const gutters=new THREE.InstancedMesh(gutterGeo,new THREE.MeshStandardMaterial({color:0x354959,metalness:.18,roughness:.38,side:THREE.DoubleSide}),LANE_X.length*2),gutterDummy=new THREE.Object3D();let gutterIndex=0;
  for(const [i,x] of LANE_X.entries()){
-  box(7.4,.50,BOARD.length+10,x,-.15,13+extra/2,0xd8bd89);box(6,.12,BOARD.length,x,.27,half,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
+  box(6,.50,BOARD.length+10,x,-.15,13+extra/2,0xd8bd89);box(6,.12,BOARD.length,x,.27,half,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
   const surface=new THREE.Mesh(new THREE.PlaneGeometry(6,BOARD.length),laneMaterial);surface.rotation.x=-Math.PI/2;surface.position.set(x,.337,half);scene.add(surface);
-  for(const side of [-1,1]){box(.60,.055,BOARD.length+9,x+side*3.33,.145,13+extra/2,0x263746,true,.23);box(.13,.15,BOARD.length+10,x+side*3.69,.23,13+extra/2,0xd3dce0,false,.30);box(.10,.045,BOARD.length,x+side*3.03,.225,half,0x74828c,false,.24)}
-  box(6,.009,.075,x,.345,0,0x5e5747);box(6,.015,5.4,x,.348,BOARD.length-2.7,0xd8bd89);box(7.3,.10,1.5,x,.19,BOARD.length+.8,0x222d39);
+  for(const side of [-1,1]){
+   gutterDummy.position.set(x+side*BOARD.gutterCenter,0,(BOARD.length-9+1.6)/2);gutterDummy.updateMatrix();gutters.setMatrixAt(gutterIndex++,gutterDummy.matrix);
+   box(.13,.15,BOARD.length+9,x+side*4.76,.26,(BOARD.length-9)/2,0xd3dce0,false,.30);
+   box(.045,.06,BOARD.length+9,x+side*3.0,.30,(BOARD.length-9)/2,0x8699a4,false,.25);
+   // Recessed channel's support and the raised divider between lanes.
+   box(.16,.80,BOARD.length+9,x+side*4.82,-.37,(BOARD.length-9)/2,0x8ea1a8);
+  }
+  box(6,.009,.075,x,.345,0,0x5e5747);box(6,.015,5.4,x,.348,BOARD.length-2.7,0xd8bd89);box(9.5,.10,1.5,x,-.82,BOARD.length+.8,0x222d39);
   // Deep dark pinsetter opening surrounded by pale metal and thin light bar.
-  box(6.75,2.8,.4,x,1.4,BOARD.length+1.5,0x202b39);box(6.7,.17,.4,x,2.89,BOARD.length+1.25,0xeef2dd,true);
-  for(const side of [-1,1])box(.18,3.25,.68,x+side*3.37,1.58,BOARD.length+1.48,0x8ba4aa);
+  box(9.35,2.8,.4,x,1.4,BOARD.length+1.5,0x202b39);box(9.3,.17,.4,x,2.89,BOARD.length+1.25,0xeef2dd,true);
+  for(const side of [-1,1]){
+   box(.18,3.25,.68,x+side*4.72,1.58,BOARD.length+1.48,0x8ba4aa);
+   const front=BOARD.head-1.25,rear=BOARD.length+1.32,railLength=rear-front;
+   box(.18,.20,railLength,x+side*2.82,3.18,(front+rear)/2,0x637986,false,.29);
+   box(.30,.28,.50,x+side*2.82,3.18,rear-.1,0x8a9ea9,false,.30);
+   box(.21,.62,.30,x+side*2.82,3.08,rear,0x8a9ea9,false,.31);
+  }
   for(let j=-3;j<=3;j++){const z=9.2+Math.abs(j)*.48,xx=x+j*.58;const marker=new THREE.Shape();marker.moveTo(-.075,-.18);marker.lineTo(.075,-.18);marker.lineTo(0,.16);marker.closePath();const o=new THREE.Mesh(new THREE.ShapeGeometry(marker),new THREE.MeshBasicMaterial({color:0x67543e,side:THREE.DoubleSide}));o.rotation.x=-Math.PI/2;o.position.set(xx,.346,z);scene.add(o)}
  }
+ gutters.instanceMatrix.needsUpdate=true;gutters.computeBoundingSphere();scene.add(gutters);
  // An original colourful bowling mural over each deck, not a recreation of
  // any game's protected graphics. Large high-contrast pins, ball and motion stripes.
  const palettes=[['#407bb9','#b7e6e4','#f7c25a'],['#c75c40','#f7d49a','#4d8dcc'],['#4e9d83','#d5ecc6','#e89953']];
@@ -221,9 +238,10 @@ function setup3D(){
  sideRings=new THREE.InstancedMesh(new THREE.CylinderGeometry(.147,.147,.075,12),new THREE.MeshStandardMaterial({color:0xba2334,roughness:.42}),60);sideDummy=new THREE.Object3D();
  sidePins.count=0;sideRings.count=0;sidePins.frustumCulled=sideRings.frustumCulled=false;scene.add(sidePins,sideRings);
  flushBoxes();
- for(const x of LANE_X){const group=new THREE.Group(),sweep=new THREE.Mesh(new THREE.BoxGeometry(5.92,.22,.26),new THREE.MeshStandardMaterial({color:0xb04c30,metalness:.18,roughness:.35}));group.add(sweep);
-  for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.13,1.35,.16),new THREE.MeshStandardMaterial({color:0x647985,metalness:.28,roughness:.52}));arm.position.set(side*2.82,.68,0);group.add(arm)}
-  group.position.set(x,2.7,BOARD.head-1.1);group.visible=false;scene.add(group);pinsetters.set(x,group);
+ const sweepGeo=new THREE.BoxGeometry(5.92,.22,.26),armGeo=new THREE.BoxGeometry(.13,1,.16),carriageGeo=new THREE.BoxGeometry(.32,.24,.48),bladeMat=new THREE.MeshStandardMaterial({color:0xb04c30,metalness:.18,roughness:.35}),armMat=new THREE.MeshStandardMaterial({color:0x647985,metalness:.28,roughness:.52}),carriageMat=new THREE.MeshStandardMaterial({color:0x97aab1,metalness:.26,roughness:.30});
+ for(const x of LANE_X){const group=new THREE.Group(),blade=new THREE.Mesh(sweepGeo,bladeMat),arms=[];group.add(blade);
+  for(const side of [-1,1]){const arm=new THREE.Mesh(armGeo,armMat),carriage=new THREE.Mesh(carriageGeo,carriageMat);arm.position.x=carriage.position.x=side*2.82;carriage.position.y=3.18;group.add(arm,carriage);arms.push(arm)}
+  group.position.x=x;scene.add(group);pinsetters.set(x,{group,blade,arms});showPinsetter(x,null);
  }
  aimGuide=new THREE.Mesh(new THREE.PlaneGeometry(.075,1),new THREE.MeshBasicMaterial({color:0x567c72,transparent:true,opacity:.77,depthWrite:false}));aimGuide.rotation.x=-Math.PI/2;scene.add(aimGuide);
  // Two soft contact shadows follow the actual moving car/ball. No shadow maps
@@ -258,13 +276,15 @@ function ensureCar(id){
 }
 function clearSideVisuals(){for(const m of sideCars.values()){scene?.remove(m);disposePartyCar(m)}sideCars.clear();for(const m of sideBalls.values()){scene?.remove(m);m.geometry.dispose();m.material.dispose()}sideBalls.clear();sidePoses.clear()}
 function showPinsetter(x,reset){
- const m=pinsetters.get(x);if(m){m.visible=!!reset;if(reset)m.position.set(x,reset.bar.y,reset.bar.z)}
+ const m=pinsetters.get(x);if(!m)return;const bar=reset?.bar||{z:BOARD.length+.52,y:2.70};
+ m.group.position.z=bar.z;m.blade.position.y=bar.y;
+ for(const arm of m.arms){arm.position.y=(bar.y+.11+3.18)/2;arm.scale.y=Math.max(.1,3.18-(bar.y+.11))}
 }
 function sideFrame(id,t,dt){
  const l=match.lanes[id],anim=animations.get(id),shot=anim?.shot,elapsed=shot?t-shot.at:Infinity,playing=!!(l.next&&shot&&elapsed>=0&&elapsed<SHOT_MS);
- const idx=playing?clamp(elapsed/SHOT_MS,0,1)*(anim.frames.length-1):0,a=playing?anim.frames[Math.floor(idx)]:null,b=playing?anim.frames[Math.ceil(idx)]:null,f=idx-Math.floor(idx);
+ const idx=playing?clamp(elapsed/(SHOT_MS*.88),0,1)*(anim.frames.length-1):0,a=playing?anim.frames[Math.floor(idx)]:null,b=playing?anim.frames[Math.ceil(idx)]:null,f=idx-Math.floor(idx);
  const reset=pinsetterFrame(l,anim,t),pins=l.finished?[]:reset?reset.pins:playing?a.pins.map((p,i)=>{const q=b.pins[i];return {...p,x:lerp(p.x,q.x,f),z:lerp(p.z,q.z,f),fall:lerp(p.fall||0,q.fall||0,f)}}):l.next&&anim?anim.frames.at(-1).pins:l.pins;
- let ball=playing?{...a.ball,x:lerp(a.ball.x,b.ball.x,f),z:lerp(a.ball.z,b.ball.z,f)}:l.next?shot&&anim?.frames.at(-1).ball:{x:0,z:BOARD.launch};
+ let ball=playing?{...a.ball,x:lerp(a.ball.x,b.ball.x,f),z:lerp(a.ball.z,b.ball.z,f),y:lerp(a.ball.y??.36+BOARD.radius,b.ball.y??.36+BOARD.radius,f)}:l.next?shot&&anim?.frames.at(-1).ball:{x:0,z:BOARD.launch};
  const identity=l.serial+'|'+!!l.next,pose=l.next?shot?.carImpact:online?l.drive:aiStates.get(id)?.drive,raw=pose||newLaunchCar(player(id)?.car);
  let smooth=sidePoses.get(id);if(!smooth||smooth.key!==identity||!online)smooth={...raw,key:identity};else for(const k of ['x','z','yaw','speed','steer'])smooth[k]=lerp(smooth[k],raw[k],1-Math.exp(-dt*13));sidePoses.set(id,smooth);
  return {pins,ball,reset,pose:smooth,playing,showCar:!l.finished,showBall:!l.finished&&!!ball&&!ball.out&&(!l.next||playing)};
@@ -280,7 +300,7 @@ function renderSides(t,dt){
   if(!car){car=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#226bc4',p,{animateWheels:true});if(car){scene.add(car);sideCars.set(id,car);resetVehicleWheels(car)}}
   if(car){car.visible=v.showCar;car.position.set(x+v.pose.x,.35,v.pose.z);car.rotation.y=v.pose.yaw;updateVehicleWheels(car,dt,{speed:v.playing?0:v.pose.speed,steer:v.pose.steer})}
   let ball=sideBalls.get(id);if(!ball){ball=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,20,12),new THREE.MeshStandardMaterial({color:[0x296daa,0x358c70,0xd59b30][SIDE_X.indexOf(x)],roughness:.23,metalness:.2}));scene.add(ball);sideBalls.set(id,ball)}
-  ball.visible=v.showBall;if(v.ball){ball.position.set(x+v.ball.x,v.ball.gutter?.2:.36+BOARD.radius,v.ball.z);ball.rotation.set(v.ball.z/BOARD.radius,0,-v.ball.x/BOARD.radius)}
+  ball.visible=v.showBall;if(v.ball){ball.position.set(x+v.ball.x,v.ball.gutter?Math.max(v.ball.y??.36+BOARD.radius,gutterClearance(v.ball.x)):v.ball.y??.36+BOARD.radius,v.ball.z);ball.rotation.set(v.ball.z/BOARD.radius,0,-v.ball.x/BOARD.radius)}
  }
  sidePins.count=n;sideRings.count=k;sidePins.instanceMatrix.needsUpdate=true;sideRings.instanceMatrix.needsUpdate=true;
 }
@@ -294,21 +314,21 @@ let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.3
 function render(nowMs,dt){
  if(graphicsLost||!renderer||!match||$('setup').open||$('results').open)return;
  const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&!!own().next;
- const fraction=playing?clamp(elapsed/SHOT_MS,0,1):1,frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
+ const fraction=playing?clamp(elapsed/(SHOT_MS*.88),0,1):1,frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
  const reset=pinsetterFrame(own(),animation,t),current=turn(),pins=reset?reset.pins:playing?frameA.pins:own().finished?[]:own().next&&animation?animation.frames.at(-1).pins:own().pins,seen=new Set();showPinsetter(0,reset);
  for(const p of pins){const mesh=pinMesh(p);seen.add(p.id);const q=frameB?.pins.find(v=>v.id===p.id)||p,fall=lerp(p.fall||0,q.fall||0,f)*1.52,dir=p.fallDir||0;mesh.position.set(lerp(p.x,q.x,f),p.y??.36,lerp(p.z,q.z,f));mesh.rotation.set(Math.cos(dir)*fall,0,-Math.sin(dir)*fall);mesh.visible=true}
  for(const [id,m] of pinMeshes)if(!seen.has(id))m.visible=false;
  const ball=playing?frameA.ball:{x:0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
- b.position.set(bx,ball.gutter?.20:.36+BOARD.radius,bz);b.visible=!ball.out&&(playing||!own().finished&&!match.finished&&!own().next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter;ballShadow.position.set(bx,.354,bz)}
+ b.position.set(bx,ball.gutter||q.gutter?Math.max(lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),gutterClearance(bx)):lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),bz);b.visible=!ball.out&&(playing||!own().finished&&!match.finished&&!own().next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter;ballShadow.position.set(bx,.354,bz)}
  const actor=playing?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:currentDrive();if(!pose)pose=newLaunchCar(player(actor)?.car);carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer})}}else if(carMesh)carMesh.visible=false;if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
  if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=REVEAL_MS){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?REPLAY_MS+500:900);updateUI(true)}
  if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(pins,ball)}
  renderSides(t,dt);
  if(aimGuide){const pose=currentDrive();aimGuide.visible=canDrive()&&canAlignCar(pose);if(aimGuide.visible){const front=pose.z+pose.length*.5,d=Math.max(.01,BOARD.launch-front);aimGuide.position.set(pose.x,.349,front+d*.5);aimGuide.scale.y=d;aimGuide.material.color.setHex(bowlingAlignment(pose).valid?0x507c67:0xa84b2f)}}
 
- const focusZ=reset?BOARD.head:playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,topView=viewTop||own().finished,desiredPos=topView?new THREE.Vector3(3.85,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):reset?new THREE.Vector3(0,4.5,BOARD.head-8.2):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:6.8,Math.min(-14.6,(currentDrive()?.z||-5)-9.2));
- const desiredLook=topView?new THREE.Vector3(3.85,0,BOARD.length/2+1):reset?new THREE.Vector3(0,1.4,BOARD.head+2.1):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
- if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=topView?48:playing?56:60;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
+ const focusZ=reset?BOARD.head:playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,topView=viewTop||own().finished,desiredPos=topView?new THREE.Vector3(HALL_X,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):reset?new THREE.Vector3(0,4.5,BOARD.head-8.2):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:6.8,Math.min(-14.6,(currentDrive()?.z||-5)-9.2));
+ const desiredLook=topView?new THREE.Vector3(HALL_X,0,BOARD.length/2+1):reset?new THREE.Vector3(0,1.4,BOARD.head+2.1):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
+ if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=topView?48:playing?57:64;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*5);cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }
 function tick(ms){
  requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;
@@ -318,7 +338,7 @@ function tick(ms){
    if(!current||now()<l.readyAt||l.next){aiStates.delete(id);continue}
    let state=aiStates.get(id);if(!state||state.shot!==current.shot){
     const c=newLaunchCar(player(id)?.car),i=match.order.indexOf(id),seed=Math.sin((l.serial+1)*12.9898+i*78.233)*43758.5453,variation=(seed-Math.floor(seed));
-    const target=l.pins.length<10?l.pins[(i+l.serial)%Math.max(1,l.pins.length)]?.x||0:0,offset=clamp(target/3.5+(variation-.5)*.48,-.8,.8),power=.72+variation*.27,gap=(power*7.55)**2/(2*6.8),distance=gap+c.length*.5+BOARD.radius;
+    const target=l.pins.length<10?l.pins[(i+l.serial)%Math.max(1,l.pins.length)]?.x||0:0,offset=clamp(target/3.5+(variation-.5)*.48,-.8,.8),power=.72+variation*.27,gap=(power*8.23)**2/(2*8.1),distance=gap+c.length*.5+BOARD.radius;
     c.yaw=0;c.x=-offset*c.width*.5;c.z=Math.max(-9+c.length*.5,BOARD.launch-distance);
     state={shot:current.shot,drive:c,at:now()+650+i*330+variation*700,acc:0};aiStates.set(id,state);
    }

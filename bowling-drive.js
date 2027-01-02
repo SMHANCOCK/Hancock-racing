@@ -2,8 +2,8 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=4';
-export const BOWLING_DRIVE_VERSION=4, DRIVE_STEP=1/60;
+import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=5';
+export const BOWLING_DRIVE_VERSION=5, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function newLaunchCar(car='fiesta'){
@@ -12,7 +12,7 @@ export function newLaunchCar(car='fiesta'){
 }
 export function launchIntent(pose){
  const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
- return {aim:clamp(offset*.55,-1,1),power:clamp(s/7.55,.05,1),spin:clamp(offset*.9,-1,1)};
+ return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/8.23,.05,1),spin:clamp(offset*.9,-1,1)};
 }
 export function canAlignCar(p){return !!p&&!p.hit&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
 export function bowlingAlignment(p){
@@ -29,7 +29,7 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
   p.speed=0;p.yaw=0;p.steer=0;p.x=clamp(p.x+steer*1.15*dt,-bx,bx);p.steps++;return p;
  }
  if(brake)p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt);
- else if(gas)p.speed=Math.min(9.1,p.speed+6.8*dt);
+ else if(gas)p.speed=Math.min(10.4,p.speed+8.1*dt);
  else p.speed*=Math.exp(-dt*2.6);
  if(Math.abs(p.speed)<.012)p.speed=0;
  p.yaw=0;p.steer=0;p.z+=p.speed*dt;
