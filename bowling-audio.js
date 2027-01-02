@@ -1,4 +1,5 @@
-// Original procedural sound effects. No recordings or musical material.
+// Original procedural sound effects plus a CC0 ten-pin strike recording.
+// See bowling-sound-credits.md for source and licence.
 // A lane's actual visible ball/pin frames drive the cues, including replay.
 const TAU=2*Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const randomGenerator=seed=>()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/2147483648-1};
@@ -62,7 +63,13 @@ export function createBowlingCueTracker(){
   const first=contact&&!s.contact;
   if(first){s.contact=true;s.pending=Math.max(1,s.pending)}
   if(down>s.down){s.pending+=down-s.down;s.down=down}
-  if(s.pending&&time-s.last>=170){cues.push({kind:'pins',strength:first?1:clamp(.34+s.pending*.09,.43,.67)});s.pending=0;s.last=time}
+  if(s.pending&&time-s.last>=170){
+   // The authoritative roll has already been simulated. Use its pin count
+   // only for audio selection, never to trigger a sound before visual contact.
+   const count=Number.isFinite(shot.knocked)?shot.knocked:s.pending;
+   cues.push({kind:'pins',strength:first?(count>=6?1:clamp(.36+count*.09,.36,.81)):clamp(.22+s.pending*.065,.27,.50),major:first&&count>=6});
+   s.pending=0;s.last=time
+  }
   return cues;
  }};
 }
@@ -73,10 +80,14 @@ export function bowlingFrameSpeed(frames,index){
  return n&&a&&!a.out&&!b.out?Math.hypot(b.x-a.x,b.z-a.z)*30/n:0;
 }
 export function createBowlingSoundscape(){
- let ctx=null,buffers=null,lastUpdate=new Map();const voices=new Map(),tracker=createBowlingCueTracker();
+ let ctx=null,buffers=null,recording=null,recordingRequest=null,lastUpdate=new Map();const voices=new Map(),tracker=createBowlingCueTracker();
  function unlock(){
   try{const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return;if(!ctx)ctx=new AC();
    if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{});
+   if(!recordingRequest&&typeof fetch==='function'){
+    const owner=ctx;
+    recordingRequest=fetch(new URL('./bowling-strike.mp3?v=1',import.meta.url)).then(r=>{if(!r.ok)throw Error('audio unavailable');return r.arrayBuffer()}).then(b=>owner.decodeAudioData(b)).then(b=>{if(ctx===owner)recording=b}).catch(()=>{});
+   }
   }catch{}
  }
  function createBuffer(seconds,synth,...args){const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*seconds),ctx.sampleRate);synth(b.getChannelData(0),ctx.sampleRate,...args);return b}
@@ -85,19 +96,19 @@ export function createBowlingSoundscape(){
  function quiet(id){const v=voices.get(id);if(!v)return;voices.delete(id);try{v.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.035);v.src.stop(ctx.currentTime+.16)}catch{}}
  function clear(){for(const id of voices.keys())quiet(id);tracker.clear();lastUpdate.clear()}
  let variant=0;
- function cue(kind,volume,panning){
-  if(ctx?.state!=='running'||volume<.02)return;const b=load(),src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=kind==='launch'?b.launch:b.pins[(variant++)%b.pins.length];g.gain.value=volume;src.connect(g);const p=pan(g,panning);src.onended=()=>{src.disconnect();g.disconnect();p?.disconnect()};src.start();
+ function cue(kind,volume,panning,major=false){
+  if(ctx?.state!=='running'||volume<.02)return;const b=load(),src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=kind==='launch'?b.launch:major&&recording?recording:b.pins[(variant++)%b.pins.length];g.gain.value=volume;if(kind==='pins'&&!major)src.playbackRate.value=1.10+(variant%3)*.055;src.connect(g);const p=pan(g,panning);src.onended=()=>{src.disconnect();g.disconnect();p?.disconnect()};src.start();
  }
  function update(id,{shot,replay=false,elapsed=0,frame=null,time=0,speed=0,volume=1,panning=0}={}){
   const active=!!shot&&!!frame,rolling=active&&!frame.ball.out&&speed>.35;
   if(ctx?.state!=='running'||globalThis.document?.hidden){quiet(id);return}
   if(!active){quiet(id);tracker.sample(id);lastUpdate.delete(id);return}
   if(time-(lastUpdate.get(id)??-Infinity)<30)return;lastUpdate.set(id,time);
-  for(const c of tracker.sample(id,{shot,replay,elapsed,frame,time}))cue(c.kind,c.strength*volume*(c.kind==='launch'?.55:.96),panning);
+  for(const c of tracker.sample(id,{shot,replay,elapsed,frame,time}))cue(c.kind,c.strength*volume*(c.kind==='launch'?.55:.96),panning,c.major);
   if(!rolling){quiet(id);return}
   let v=voices.get(id);const target=clamp(speed/24,.035,1)*.85*volume*(frame.ball.gutter?.72:1);
   if(!v){const src=ctx.createBufferSource(),g=ctx.createGain(),filter=ctx.createBiquadFilter();src.buffer=load().roll;src.loop=true;filter.type='lowpass';filter.frequency.value=800;g.gain.value=.0001;src.connect(filter);filter.connect(g);const p=pan(g,panning);src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();p?.disconnect()};src.start();v={src,gain:g,filter};voices.set(id,v)}
   const t=ctx.currentTime;v.gain.gain.setTargetAtTime(target,t,.07);v.filter.frequency.setTargetAtTime(280+clamp(speed/24,0,1)*1050,t,.075);v.src.playbackRate.setTargetAtTime(.76+clamp(speed/24,0,1)*.42,t,.08);
  }
- return {unlock,update,clear,close(){clear();ctx?.close().catch(()=>{});ctx=null;buffers=null}};
+ return {unlock,update,clear,close(){clear();ctx?.close().catch(()=>{});ctx=null;buffers=null;recording=null;recordingRequest=null}};
 }

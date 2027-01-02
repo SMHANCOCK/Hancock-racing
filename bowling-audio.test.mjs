@@ -41,3 +41,19 @@ test('pin crash has a strong immediate broad impact and an audible cascading tai
   assert.ok(rms(a,[19200,24960])<.03);assert.ok(Math.abs(a.at(-1))<1e-9);
  }
 });
+
+test('real CC0 recording is selected once at visual contact for major hits; lighter hits remain distinct',()=>{
+ const shot={serial:1,before:newPins(),knocked:10},frame={pins:shot.before.map(p=>({...p,down:false})),ball:{out:false}},tracker=createBowlingCueTracker();
+ assert.equal(tracker.sample('p',{shot,frame,elapsed:0,time:0})[0].kind,'launch');
+ frame.pins[0].x+=.06;
+ const major=tracker.sample('p',{shot,frame,elapsed:2100,time:2100});
+ assert.equal(major[0].major,true);assert.equal(major[0].strength,1);
+ frame.pins[0].down=true;
+ const subsequent=tracker.sample('p',{shot,frame,elapsed:2300,time:2300});
+ assert.equal(subsequent[0].major,false);assert.ok(subsequent[0].strength<.6);
+ const small=tracker.sample('small',{shot:{...shot,knocked:2},frame,elapsed:2100,time:2100});
+ assert.equal(small[0].major,false);assert.ok(small[0].strength<1);
+ const audio=fs.readFileSync(new URL('./bowling-strike.mp3',import.meta.url));
+ assert.ok(audio.length>10000&&audio.length<100000);
+ assert.match(fs.readFileSync(new URL('./bowling-sound-credits.md',import.meta.url),'utf8'),/766871.*CC0/);
+});

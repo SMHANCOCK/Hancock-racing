@@ -3,7 +3,7 @@ import {installPartyFullscreen} from './party-fullscreen.js?v=2';
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,BOWLING_APPROACH} from './bowling-drive.js?v=13';
 import {bowlingReturnPose,reverseActive,BOWLING_RETURN_MS,bowlingReturnElapsed} from './bowling-return.js?v=3';
 import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
-import {createBowlingSoundscape,bowlingFrameSpeed} from './bowling-audio.js?v=2';
+import {createBowlingSoundscape,bowlingFrameSpeed} from './bowling-audio.js?v=3';
 import {bowlingFeedbackAt} from './bowling-replay-ui.js?v=1';
 import {bowlingBallColour} from './bowling-ball-colour.js?v=1';
 import {advanceBowlingBots} from './bowling-ai.js?v=1';
@@ -145,7 +145,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19240');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19241');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
