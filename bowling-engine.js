@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=12;
+export const BOWLING_VERSION=13;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
 export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;

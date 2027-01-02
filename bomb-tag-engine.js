@@ -1,7 +1,7 @@
 import {circuitOverlap,circuitPairKey,circuitDims} from './circuit-contact.js?v=8';
 // A fictional arcade hot-potato token, not a weapon simulation.
 // Fixed-step authority shared by solo and relay; clients only supply control masks.
-export const BOMB_TAG_VERSION=6, ELIMINATION_MS=2700, TAG_ESCAPE_MS=2200, TAG_BOOST_SEC=1.35, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
+export const BOMB_TAG_VERSION=7, ELIMINATION_MS=2700, TAG_ESCAPE_MS=2200, TAG_BOOST_SEC=1.35, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // One shared layout for rendering, local prediction, offline AI and relay.
 export const BOMB_OBSTACLES=Object.freeze([

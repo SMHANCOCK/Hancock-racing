@@ -1,6 +1,6 @@
 // Original procedural arcade sound effects. No recordings, music or samples
 // from other games are used. The shared visual fuse determines cue timing.
-import {bombFusePulse} from './bomb-tag-engine.js?v=6';
+import {bombFusePulse} from './bomb-tag-engine.js?v=7';
 
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createBombCueTracker(){

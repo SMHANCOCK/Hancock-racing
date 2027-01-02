@@ -18,7 +18,8 @@ assert.match(js,/wireReadyButton\(status\)/);
 assert.match(js,/command\('config',\{track:ids\[index\]/);
 assert.match(js,/function displayRoomCode\(r\)\{return r.code.slice\(0,4\)\+'-'\+r.code.slice\(4\)\}/);
 assert.match(js,/command\('loadout',\{car:pick.id,color:pick.color/);
-assert.match(js,/putText\(\$\('heritageLobbyCount'\),r.players.length/);
+assert.match(js,/putText\(\$\('heritageLobbyCount'\),lobbyCount\)/);
+assert.match(js,/const lobbyCount=r.partyBots\?\.length\?r.players.length[^;]+:r.players.length\+' \/ '\+\(r.maxPlayers\|\|4\)\+' PLAYERS'/);
 function element(name,children=[]){
  return {name,children,parent:null,className:'',inserted:[],append(...nodes){for(let node of nodes){if(node.parent)node.parent.children.splice(node.parent.children.indexOf(node),1);node.parent=this;this.children.push(node)}},insertAdjacentHTML(where,markup){this.inserted.push([where,markup])},querySelector(q){return this.children.find(n=>n.name===q)}};
 }

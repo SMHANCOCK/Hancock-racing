@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:6});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:7});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -143,4 +143,26 @@ test('held launch throttle starts immediately, with quicker low-speed accelerati
  const m=createBombTag(roster,1000,0),c=m.cars[0];bombInput(m,c.id,KEYS.GAS,900);advanceBombTag(m,950);assert.equal(c.speed,0);advanceBombTag(m,1040);assert.ok(c.speed>.55);
  const a={car:'mini',x:0,z:-6,yaw:0,speed:0,steer:0,alive:true};for(let i=0;i<10;i++)driveBombCar(a,KEYS.GAS);assert.ok(a.speed>5.8);
  const b={car:'mini',x:0,z:-6,yaw:0,speed:9,steer:0,alive:true,escapeTime:TAG_BOOST_SEC};for(let i=0;i<18;i++)driveBombCar(b,KEYS.GAS);assert.ok(b.speed>20);assert.ok(b.speed<=26);
+});
+
+test('online Bomb Tag fills vacant slots with server-controlled bots without registering them as people',()=>{
+ for(const humans of [2,3,4]){
+  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:1,maxPlayers:humans,mode:'online'});
+  const reg=i=>({name:'Human '+i,car:'mini',color:'#dc2020',bombTagVersion:7});
+  let r=room.register('k0',reg(0),true);assert.equal(r.partyBots.length,3);
+  for(let i=1;i<humans;i++){const before=r.partyBots;r=room.register('k'+i,reg(i));assert.equal(r.partyBots.length,3-i);assert.ok(before.some(p=>p.slot===i)&&!r.partyBots.some(p=>p.slot===i))}
+  assert.equal(room.players.size,humans);assert.equal(r.players.length,humans);assert.ok(r.partyBots.every(p=>p.bot&&p.ready&&!p.registered&&!p.host));
+  assert.throws(()=>room.act('k0','start'),/ready/);
+  for(let i=0;i<humans;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
+  r=room.act('k0','start');assert.equal(r.bombtag.cars.length,4);
+  assert.equal(new Set([...r.players,...r.partyBots].map(p=>p.id)).size,4);
+  const bots=r.partyBots.map(p=>p.id),m=room.bombMatch,initial=m.cars.map(c=>({id:c.id,x:c.x,z:c.z}));
+  for(t=r.startAt;t<r.startAt+3000;t+=100)r=room.act('k0','poll',{round:r.round,bombInput:0,compactRace:1});
+  for(const id of bots){const c=m.cars.find(p=>p.id===id),p=initial.find(p=>p.id===id);assert.ok(Math.hypot(c.x-p.x,c.z-p.z)>2)}
+  for(;t<r.startAt+90000&&!m.finished;t+=100)r=room.act('k0','poll',{round:r.round,bombInput:0});
+  assert.ok(m.finished);assert.equal(m.cars.filter(c=>c.alive).length,1);assert.ok(m.cars.every(c=>c.place>=1&&c.place<=4));
+  for(let i=1;i<humans;i++)assert.deepEqual(room.act('k'+i,'poll').bombtag,r.bombtag);
+  for(let i=0;i<humans;i++)room.act('k'+i,'continue');
+  assert.equal(room.phase,'lobby');assert.equal(room.players.size,humans);assert.equal(room.snapshot('k0').partyBots.length,4-humans);
+ }
 });

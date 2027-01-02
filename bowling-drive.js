@@ -2,8 +2,8 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=12';
-export const BOWLING_DRIVE_VERSION=12, DRIVE_STEP=1/60;
+import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=13';
+export const BOWLING_DRIVE_VERSION=13, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=13.6,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
