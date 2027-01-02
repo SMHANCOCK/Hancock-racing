@@ -3,15 +3,16 @@
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
 import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=13';
-export const BOWLING_DRIVE_VERSION=14, DRIVE_STEP=1/60;
+export const BOWLING_DRIVE_VERSION=15, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=13.6,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
-// A narrow about-five-tick window at launch speed. Both the meter and
-// server judge actual impact power using the same boundaries.
-export const BOWLING_SWEET_MIN=.80,BOWLING_SWEET_MAX=.85,BOWLING_OVERHIT_MIN=.95;
+// The narrow green window is flanked by amber near misses and red misses.
+export const BOWLING_AMBER_MIN=.75,BOWLING_SWEET_MIN=.81,BOWLING_SWEET_MAX=.84,BOWLING_AMBER_MAX=.91;
 export function bowlingPowerQuality(power){
- return power>=BOWLING_OVERHIT_MIN?'overhit':power>=BOWLING_SWEET_MIN&&power<=BOWLING_SWEET_MAX?'sweet':'normal';
+ if(power>=BOWLING_SWEET_MIN&&power<=BOWLING_SWEET_MAX)return 'sweet';
+ if(power>=BOWLING_AMBER_MIN&&power<=BOWLING_AMBER_MAX)return 'near';
+ return power<BOWLING_AMBER_MIN?'underhit':'overhit';
 }
 export const BALL_X_LIMIT=BOARD.width/2-BOARD.radius-.17;
 export function newLaunchCar(car='fiesta',placeBall=false){
@@ -20,13 +21,13 @@ export function newLaunchCar(car='fiesta',placeBall=false){
 }
 export function launchIntent(pose){
  const power=clamp(Math.max(0,pose.speed)/BOWLING_IMPACT_SPEED,.05,1),offset=pose.hit?.offset??0,startX=pose.ballX||0;
- // Over-driving the bumper adds an increasing sideways hook, even on a
- // centred hit. Exact-centre has a consistent direction; intentional
- // off-centre contact still controls aim and spin. A placed ball keeps
- // its selected starting line. The narrow sweet zone adds no hook.
- const q=clamp((power-BOWLING_SWEET_MAX)/(1-BOWLING_SWEET_MAX),0,1),over=q*q*(3-2*q);
- const direction=Math.sign(Math.abs(offset)>.02?offset:startX)||1;
- const extraSpin=.65*over*Math.pow(1-Math.abs(offset),4);
+ // Misses curve progressively on either side of the green zone.
+ // Low and high power have opposite, learnable timing hooks. Deliberate
+ // offset still determines the initial angle and dominates extreme spin.
+ const under=power<BOWLING_SWEET_MIN,delta=under?BOWLING_SWEET_MIN-power:power-BOWLING_SWEET_MAX;
+ const q=clamp(delta/(under?.13:1-BOWLING_SWEET_MAX),0,1);
+ const direction=(Math.sign(Math.abs(offset)>.02?offset:startX)||1)*(under?-1:1);
+ const extraSpin=(under?.60:.65)*Math.pow(q,.8)*Math.pow(1-Math.abs(offset),4);
  return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power,spin:clamp(offset*.9+direction*extraSpin,-1,1),startX};
 }
 export function canAlignCar(p){return !!p&&!p.hit&&!p.placingBall&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}

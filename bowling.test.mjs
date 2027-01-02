@@ -35,7 +35,7 @@ test('spare resets tenth rack and ordinary open frame never grants a third ball'
 test('relay validates independent actual driving, shared poses, replay and no account writes',()=>{
  let now=0;const r=new Room('ABCD2345',()=>now,{track:'bowling',mode:'online',laps:1,maxPlayers:4});
  assert.throws(()=>r.register('old',{name:'Old',bowlingVersion:2}),/latest/);
- for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:14},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
+ for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:15},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
  const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[4,1],[0,1],[2,10],[4,18]]}};
  assert.throws(()=>r.act('p0','poll',{round:start.round,bowlingShot:{shot:1,power:.88,aim:0}}),/Drive/);
  let s=r.act('p0','poll',packet);const id=s.you;assert.equal(s.bowling.lanes[id].drive.steps,30);
@@ -250,16 +250,19 @@ test('narrow timing window is attainable with all cars, green is straight, red f
   let shown=0;for(let i=0;i<240&&!p.hit;i++){if(i===gas)shown=bowlingCoastPower(p);stepLaunchCar(p,i<gas?4:0)}
   assert.ok(p.hit);return {shown,shot:launchIntent(p)};
  };
- assert.equal(BOWLING_SWEET_MIN,.80);assert.equal(BOWLING_SWEET_MAX,.85);
- assert.equal(bowlingPowerQuality(.799),'normal');assert.equal(bowlingPowerQuality(.80),'sweet');assert.equal(bowlingPowerQuality(.85),'sweet');assert.equal(bowlingPowerQuality(.851),'normal');assert.equal(bowlingPowerQuality(.95),'overhit');
+ assert.equal(BOWLING_SWEET_MIN,.81);assert.equal(BOWLING_SWEET_MAX,.84);
+ assert.equal(bowlingPowerQuality(.74),'underhit');assert.equal(bowlingPowerQuality(.80),'near');assert.equal(bowlingPowerQuality(.81),'sweet');assert.equal(bowlingPowerQuality(.84),'sweet');assert.equal(bowlingPowerQuality(.85),'near');assert.equal(bowlingPowerQuality(.92),'overhit');
  for(const car of ['fiesta','mini','veyron','mx5','mondeo','f40','tiguan']){
   const hits=[];for(let g=65;g<80;g++){const {shot,shown}=drive(car,g);if(bowlingPowerQuality(shot.power)==='sweet'){hits.push(g);assert.equal(shot.spin,0);assert.equal(shot.aim,0);assert.ok(Math.abs(shown-shot.power)<.015)}}
-  assert.ok(hits.length>=3&&hits.length<=6,car+': '+hits);
+  assert.ok(hits.length>=2&&hits.length<=4,car+': '+hits);
   const {shot:full}=drive(car,180);assert.equal(full.power,1);assert.equal(bowlingPowerQuality(full.power),'overhit');
   const drift=resolveBowlingRoll(newPins(),full,true).frames.find(f=>f.ball.z>=40).ball;
   assert.ok(drift.x>1&&drift.spinYaw>1,car);
-  const {shot:sweet}=drive(car,hits[2],.45);assert.equal(sweet.startX,.45);assert.equal(sweet.spin,0);assert.equal(sweet.aim,0);
-  const {shot:side}=drive(car,hits[2],0,-.3);assert.ok(side.spin<-.25&&side.aim<-.15);
+  const {shot:sweet}=drive(car,hits[Math.floor(hits.length/2)],.45);assert.equal(sweet.startX,.45);assert.equal(sweet.spin,0);assert.equal(sweet.aim,0);
+  const {shot:side}=drive(car,hits[Math.floor(hits.length/2)],0,-.3);assert.ok(side.spin<-.25&&side.aim<-.15);
   const {shot:left}=drive(car,180,-.4);assert.ok(left.spin<-.6&&left.startX===-.4);
+  const {shot:under}=drive(car,60),{shot:nearLow}=drive(car,67),{shot:nearHigh}=drive(car,78);
+  assert.equal(bowlingPowerQuality(under.power),'underhit');assert.equal(bowlingPowerQuality(nearLow.power),'near');assert.equal(bowlingPowerQuality(nearHigh.power),'near');
+  assert.ok(under.spin<nearLow.spin&&nearLow.spin<0&&nearHigh.spin>0&&nearHigh.spin<full.spin);
  }
 });

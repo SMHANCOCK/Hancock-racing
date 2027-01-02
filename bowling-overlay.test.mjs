@@ -20,6 +20,6 @@ test('power guide is separate from the throttle and occupies the central gap',()
 test('modern power guide uses shared timings and retains the colour on impact',()=>{
  const css=fs.readFileSync(new URL('./car-bowling.css',import.meta.url),'utf8'),src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8');
  assert.match(src,/bowlingPowerQuality\(power\)/);assert.match(src,/showPowerResult\(localDrive\)/);
- assert.match(css,/data-quality="sweet"[^}]*#[0-9a-f]+/);assert.match(css,/data-quality="overhit"[^}]*#[0-9a-f]+/);
+ assert.match(css,/data-quality="sweet"[^}]*#[0-9a-f]+/);assert.match(css,/data-quality="overhit"[^}]*#[0-9a-f]+/);assert.match(css,/data-quality="near"[^}]*#[0-9a-f]+/);assert.match(css,/data-quality="underhit"/);
  assert.match(css,/powerTrack.is-result\{visibility:visible\}/);
 });

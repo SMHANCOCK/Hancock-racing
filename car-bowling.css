@@ -88,13 +88,16 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 .powerTrack>b{font:900 10px/1 Barlow,Arial,sans-serif;letter-spacing:1.6px;color:#fff7e5;text-shadow:0 1px 4px #000,0 1px 2px #000}
 .powerRail{display:block;position:relative;height:12px;overflow:hidden;border-radius:999px;background:linear-gradient(#0a111aef,#202d3aef);border:1px solid #aeb8c0a8;box-shadow:inset 0 2px 4px #0008,0 2px 5px #0009}
 .powerRail #powerFill{position:absolute;inset:1px;background:linear-gradient(90deg,#b3dbf4,#f6fbff);border-radius:999px;transform-origin:left;transform:scaleX(0)}
-.powerRail i{position:absolute;top:0;bottom:0;left:var(--sweet-left,80%);width:var(--sweet-width,5%);border-left:1px solid #baffcb;border-right:1px solid #baffcb;background:#30e1829a}
+.powerRail i{position:absolute;inset:0;background:linear-gradient(90deg,transparent 0 65%,#f3414a9c 65% var(--amber-min,75%),#ffcc419c var(--amber-min,75%) var(--sweet-min,81%),#37f28cee var(--sweet-min,81%) var(--sweet-max,84%),#ffcc419c var(--sweet-max,84%) var(--amber-max,91%),#f3414a9c var(--amber-max,91%) 100%);pointer-events:none}
+#arena .powerTrack[data-quality="near"] .powerRail{border-color:#ffe179;box-shadow:0 0 8px #ffbf38b0,inset 0 0 5px #ffd16670}
+#arena .powerTrack[data-quality="near"] #powerFill{background:linear-gradient(90deg,#f4a625,#fff1a8)}
+#arena .powerTrack[data-quality="near"]>b{color:#ffe5a0}
 #arena .powerTrack[data-quality="sweet"] .powerRail{border-color:#76ffa3;box-shadow:0 0 9px #32ff82b0,inset 0 0 5px #40e97d80}
 #arena .powerTrack[data-quality="sweet"] #powerFill{background:linear-gradient(90deg,#27bd74,#afffd0)}
 #arena .powerTrack[data-quality="sweet"]>b{color:#baffcc}
-#arena .powerTrack[data-quality="overhit"] .powerRail{border-color:#ff6a66;box-shadow:0 0 9px #ff3239c0,inset 0 0 5px #fa3d3f80}
-#arena .powerTrack[data-quality="overhit"] #powerFill{background:linear-gradient(90deg,#e52942,#ffb2a9)}
-#arena .powerTrack[data-quality="overhit"]>b{color:#ffb7ad}
+#arena .powerTrack[data-quality="underhit"] .powerRail,#arena .powerTrack[data-quality="overhit"] .powerRail{border-color:#ff6a66;box-shadow:0 0 9px #ff3239c0,inset 0 0 5px #fa3d3f80}
+#arena .powerTrack[data-quality="underhit"] #powerFill,#arena .powerTrack[data-quality="overhit"] #powerFill{background:linear-gradient(90deg,#e52942,#ffb2a9)}
+#arena .powerTrack[data-quality="underhit"]>b,#arena .powerTrack[data-quality="overhit"]>b{color:#ffb7ad}
 #arena .powerTrack.is-result{visibility:visible}
 #arena .powerTrack.is-result .powerRail i{opacity:.55}
 /* Full-screen lane: pedal groups float over the game, with no card behind

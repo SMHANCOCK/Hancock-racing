@@ -3,7 +3,7 @@
 // Keep plans private (not in the wire snapshot); lane.drive is only the visible
 // pose that the existing side-lane renderer already knows how to interpolate.
 import {BOWLING_LANE as BOARD,advanceBowling,bowlingTurn,takeBowlingRoll} from './bowling-engine.js?v=13';
-import {newLaunchCar,stepLaunchCar,drivePose,launchIntent,DRIVE_STEP,DRIVE_KEYS} from './bowling-drive.js?v=14';
+import {newLaunchCar,stepLaunchCar,drivePose,launchIntent,DRIVE_STEP,DRIVE_KEYS} from './bowling-drive.js?v=15';
 import {bowlingBotSetupPose} from './bowling-return.js?v=3';
 const plans=new WeakMap(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const STEP_MS=DRIVE_STEP*1000,MAX_STEPS=200;

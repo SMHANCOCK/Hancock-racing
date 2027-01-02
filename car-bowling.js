@@ -4,13 +4,13 @@ import {bowlingTvCamera} from './bowling-tv-camera.js?v=1';
 import {MONITOR_WIDTH,MONITOR_HEIGHT,bowlingMonitorModel,bowlingMonitorEvent,paintBowlingScoreboard,paintBowlingCelebration,paintBowlingSharedScoreboard} from './bowling-monitor.js?v=3';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,bowlingPowerQuality,BOWLING_SWEET_MIN,BOWLING_SWEET_MAX,BOWLING_APPROACH} from './bowling-drive.js?v=14';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,bowlingPowerQuality,BOWLING_AMBER_MIN,BOWLING_SWEET_MIN,BOWLING_SWEET_MAX,BOWLING_AMBER_MAX,BOWLING_APPROACH} from './bowling-drive.js?v=15';
 import {bowlingReturnPose,reverseActive,BOWLING_RETURN_MS,bowlingReturnElapsed} from './bowling-return.js?v=3';
 import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
 import {createBowlingSoundscape,bowlingFrameSpeed,bowlingContactElapsed,bowlingGutterElapsed,bowlingSideAudioMix} from './bowling-audio.js?v=6';
 import {bowlingFeedbackAt} from './bowling-replay-ui.js?v=1';
 import {bowlingBallColour} from './bowling-ball-colour.js?v=1';
-import {advanceBowlingBots} from './bowling-ai.js?v=2';
+import {advanceBowlingBots} from './bowling-ai.js?v=3';
 import {makePartyNameTag,disposePartyNameTag} from './party-name-tag.js?v=1';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=11';
 import {readPad} from './game-input.js?v=2';
@@ -37,19 +37,19 @@ for(const kind of ['strike','spare','split']){const img=new Image();img.src='bow
 const animations=new Map(),sideCars=new Map(),sideBalls=new Map(),sidePoses=new Map(),sideTags=new Map(),hallScreens=new Map();
 let sidePins=null,sideRings=null,sideDummy=null,pinReflections=null,reflectionDummy=null;const sparePins=newPins();
 const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id)),powerTrack=$('powerTrack'),powerFill=$('powerFill'),powerLabel=$('powerLabel');let lastPower=-1,lastPowerQuality='',powerResult=null;
-powerTrack.style.setProperty('--sweet-left',(BOWLING_SWEET_MIN*100)+'%');powerTrack.style.setProperty('--sweet-width',((BOWLING_SWEET_MAX-BOWLING_SWEET_MIN)*100)+'%');
+for(const [key,value] of [['amber-min',BOWLING_AMBER_MIN],['sweet-min',BOWLING_SWEET_MIN],['sweet-max',BOWLING_SWEET_MAX],['amber-max',BOWLING_AMBER_MAX]])powerTrack.style.setProperty('--'+key,(value*100)+'%');
 function updatePower(){
  const enabled=canDrive()&&localDrive&&!localDrive.placingBall&&!localDrive.releaseGas;
  const result=powerResult&&performance.now()<powerResult.until?powerResult:null;
  const show=!!enabled||!!result;if(powerTrack.hidden===show)powerTrack.hidden=!show;
- const power=result?result.power:enabled?bowlingCoastPower(localDrive):0,quality=bowlingPowerQuality(power);
+ const power=result?result.power:enabled?bowlingCoastPower(localDrive):0,quality=power<.025&&!result?'normal':bowlingPowerQuality(power);
  const v=Math.round(power*1000);if(v!==lastPower){powerFill.style.transform='scaleX('+(v/1000)+')';lastPower=v}
  const key=quality+'|'+!!result;if(key!==lastPowerQuality){
   lastPowerQuality=key;powerTrack.dataset.quality=quality;powerTrack.classList.toggle('is-result',!!result);
-  powerLabel.textContent=result?(quality==='sweet'?'SWEET SPOT':quality==='overhit'?'OVERHIT':'POWER'):'POWER';
+  powerLabel.textContent=result?(quality==='sweet'?'SWEET SPOT':quality==='near'?'CLOSE':quality==='underhit'?'UNDERHIT':'OVERHIT'):'POWER';
  }
 }
-function showPowerResult(p){const {power}=launchIntent(p),quality=bowlingPowerQuality(power);powerResult=quality==='normal'?null:{power,until:performance.now()+900};}
+function showPowerResult(p){const {power}=launchIntent(p);powerResult={power,until:performance.now()+900};}
 
 let localDrive=null,turnIdentity='',queue=[],queueFrom=0,accum=0,driveWaiting=false,keyMask=0,pointerMask=0;
 let partyScreen=null,graphicsLost=false;
@@ -185,7 +185,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19252');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19253');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
