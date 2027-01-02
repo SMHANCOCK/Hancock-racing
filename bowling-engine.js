@@ -1,8 +1,8 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=8;
+export const BOWLING_VERSION=9;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
-export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100,BOWLING_RETURN_PHASE_MS=2900;
+export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=a=>a.map(p=>({...p}));
@@ -40,7 +40,9 @@ export function bowlingBallSpeed(power){return 6.0+18.0*power}
 export function resolveBowlingRoll(standing,impact,record=false){
  if(!validBowlingImpact(impact))throw Error('Invalid bowling impact.');
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
- const angle=impact.aim*.083,v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:3,gutter:false,out:false};
+ // A wider controllable pocket near centre, while extreme off-centre hits
+ // still curve into the gutter. A heavier bowling ball transfers momentum more readily.
+ const angle=impact.aim*(.06+.023*impact.aim*impact.aim),v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:4,gutter:false,out:false};
  const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius;
  const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
  const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<4.6)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
@@ -67,7 +69,7 @@ export function resolveBowlingRoll(standing,impact,record=false){
   let moving=false;
   if(!ball.out){
    let speed=Math.hypot(ball.vx,ball.vz),next=Math.max(0,speed-.46*dt);
-   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*.30*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
+   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*.20*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
    if(!ball.gutter&&Math.abs(ball.x)>=BOWLING_LANE.width*.5-BR*.25){ball.gutter=true;ball.gutterSide=Math.sign(ball.x);ball.gutterFrom=ball.x;ball.gutterTime=0}
    if(ball.gutter){
     // Captive ball smoothly rolls across the lip and settles into the recessed trough.
@@ -146,7 +148,7 @@ export function takeBowlingRoll(m,id,impact,now){
  else if(f.length===2){if(f[0]===10)l.next=strike?'reset':'keep';else l.next=spare?'reset':'frame'}
  else l.next='frame';
  l.lastRoll={...impact,id,serial:l.serial,frame:l.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9};
- l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS;return m;
+ l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS;return m;
 }
 export function dropBowler(m,id,now){
  if(!m||m.finished||!m.lanes[id]||m.disconnected.includes(id))return;

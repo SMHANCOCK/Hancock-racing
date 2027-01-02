@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from './three.module.js';
 import {VEHICLE_ROSTER,createVehicleVisual} from './vehicle-roster.js';
 import {newLaunchCar} from './bowling-drive.js';
-import {bowlingReturnPose,BOWLING_RETURN_MS,reverseActive,bowlingReturnStart,bowlingReturnElapsed,bowlingBotSetupPose} from './bowling-return.js';
+import {bowlingReturnPose,BOWLING_RETURN_MS,reverseActive,bowlingReturnElapsed,bowlingBotSetupPose} from './bowling-return.js';
 import {installReverseLights,setReverseLights,reverseLampPositions} from './bowling-reverse-lights.js';
-import {BOWLING_ROLL_MS,BOWLING_RETURN_PHASE_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS} from './bowling-engine.js';
+import {BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS} from './bowling-engine.js';
 import {disposePartyCar} from './party-render-cache.js';
 test('automatic reverse begins at actual impact, stays within lane, finishes at exactly the ready pose before pin reset',()=>{
  assert.ok(BOWLING_RETURN_MS<BOWLING_ROLL_MS);
@@ -39,17 +39,17 @@ test('rear reversing lamps fit every real garage vehicle and only light while re
  }
 });
 
-test('every lane visibly reverses after pinsetter and reaches the exact next ready pose without a reset',()=>{
- assert.equal(BOWLING_RETURN_PHASE_MS,BOWLING_RETURN_MS);
+test('every lane reverses during the original ball video and remains at the exact start through replay and pin reset',()=>{
+ assert.ok(BOWLING_RETURN_MS<BOWLING_ROLL_MS);
  for(const replay of [false,true])for(const car of ['fiesta','mini','focus','mx5','veyron']){
-  const home=newLaunchCar(car,true),at=12345,readyAt=at+BOWLING_ROLL_MS+(replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS,lane={readyAt},shot={at,carImpact:{x:.65,z:home.z+4.35,speed:10.88,yaw:0}};
-  const start=bowlingReturnStart(lane,shot),pose=t=>bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(lane,shot,t));
-  assert.equal(start,readyAt-BOWLING_RETURN_MS);
+  const home=newLaunchCar(car,true),at=12345,readyAt=at+BOWLING_ROLL_MS+(replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS,lane={readyAt},shot={at,carImpact:{x:.65,z:home.z+4.35,speed:10.88,yaw:0}};
+  const start=shot.at,pose=t=>bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(shot,t));
+  assert.equal(start,at);
   assert.deepEqual(pose(start-1),pose(start));assert.equal(reverseActive(pose(start-1)),false);
   let prev=pose(start);
-  for(let t=start+10;t<readyAt;t+=10){const next=pose(t);assert.ok(next.z<=prev.z+1e-8);assert.ok(Math.hypot(next.x-prev.x,next.z-prev.z)<.15);prev=next}
+  for(let t=start+10;t<start+BOWLING_RETURN_MS;t+=10){const next=pose(t);if(t>start+240)assert.ok(next.z<=prev.z+1e-8);assert.ok(Math.hypot(next.x-prev.x,next.z-prev.z)<.15);prev=next}
   assert.equal(reverseActive(pose(start+1000)),true);
-  assert.deepEqual(pose(readyAt),home);assert.ok(Math.hypot(prev.x-home.x,prev.z-home.z)<.001);
+  assert.deepEqual(pose(at+BOWLING_RETURN_MS),home);assert.deepEqual(pose(at+BOWLING_ROLL_MS),home);assert.deepEqual(pose(readyAt),home);assert.ok(Math.hypot(prev.x-home.x,prev.z-home.z)<.001);
   const target={...home,x:-.7,z:home.z+.6,ballX:1};
   assert.equal(bowlingBotSetupPose(home,target,0).x,home.x);
   assert.equal(bowlingBotSetupPose(home,target,0).z,home.z);

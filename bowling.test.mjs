@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newPins,bowlingScore,bowlingMark,resolveBowlingRoll,createBowlingMatch,bowlingTurn,takeBowlingRoll,advanceBowling,dropBowler,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,BOWLING_RETURN_PHASE_MS,BOWLING_LANE,BOWLING_REVEAL_MS,bowlingDisplayFrames,bowlingRollUnrevealed,gutterClearance,gutterProfile,bowlingBallSpeed} from './bowling-engine.js';
+import {newPins,bowlingScore,bowlingMark,resolveBowlingRoll,createBowlingMatch,bowlingTurn,takeBowlingRoll,advanceBowling,dropBowler,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,BOWLING_LANE,BOWLING_REVEAL_MS,bowlingDisplayFrames,bowlingRollUnrevealed,gutterClearance,gutterProfile,bowlingBallSpeed} from './bowling-engine.js';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP,SWEEP_FRONT,SWEEP_BACK} from './bowling-pinsetter.js';
 import {newLaunchCar,stepLaunchCar,launchIntent,packDrive} from './bowling-drive.js';
 import {Room} from './online-relay/room-state.js';
@@ -13,18 +13,18 @@ test('official ten-pin scoring: perfect game 300, all spares 150, open 90, pendi
  assert.deepEqual(bowlingMark([10,5,5],9),['X','5','/']);assert.deepEqual(bowlingMark([5,5,10],9),['5','/','X']);
 });
 test('rolling ball can strike via pin chain, partial impact leaves standing pins, extreme angle gutters; deterministic replay',()=>{
- const impact={aim:-.12,power:1,spin:-.186,startX:.2},a=resolveBowlingRoll(newPins(),impact,true),b=resolveBowlingRoll(newPins(),impact);
+ const impact={aim:-.15,power:1,spin:-.195,startX:.2},a=resolveBowlingRoll(newPins(),impact,true),b=resolveBowlingRoll(newPins(),impact);
  assert.equal(a.knocked,10);assert.ok(BOWLING_LANE.length>=48&&BOWLING_LANE.head>=43);assert.ok(BOWLING_ROLL_MS>=4000&&BOWLING_ROLL_MS<=4500);assert.deepEqual(a.after,b.after);assert.deepEqual(a.frames.at(-1),b.after);
  const partial=resolveBowlingRoll(newPins(),{aim:.4,power:.88,spin:0});assert.ok(partial.knocked>0&&partial.knocked<10);assert.equal(partial.standing.length,10-partial.knocked);
  const gutter=resolveBowlingRoll(newPins(),{aim:1,power:.88,spin:0});assert.equal(gutter.knocked,0);assert.equal(gutter.after.ball.gutter,true);
 });
 test('independent lanes: every competitor bowls simultaneously, strike replay locks only own lane',()=>{
- for(const n of [2,3,4]){const m=createBowlingMatch(players(n));const impact={shot:1,aim:-.12,power:1,spin:-.186,startX:.2};
+ for(const n of [2,3,4]){const m=createBowlingMatch(players(n));const impact={shot:1,aim:-.15,power:1,spin:-.195,startX:.2};
   for(const id of m.order){const t=bowlingTurn(m,id);assert.equal(t.id,id);takeBowlingRoll(m,id,impact,0);assert.equal(m.lanes[id].lastRoll.strike,true);assert.throws(()=>takeBowlingRoll(m,id,{...impact,shot:2},0),/turn/)}
-  advanceBowling(m,BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS);assert.ok(m.order.every(id=>m.lanes[id].frame===1));
+  advanceBowling(m,BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS);assert.ok(m.order.every(id=>m.lanes[id].frame===1));
  }
  const m=createBowlingMatch(players(2)),l=m.lanes.p0;l.frame=9;let now=0;
- for(let i=0;i<3;i++){const t=bowlingTurn(m,'p0');assert.equal(t.ball,i+1);takeBowlingRoll(m,'p0',{shot:t.shot,aim:-.12,power:1,spin:-.186,startX:.2},now);now=l.readyAt;advanceBowling(m,now);if(i<2)assert.equal(l.pins.length,10)}
+ for(let i=0;i<3;i++){const t=bowlingTurn(m,'p0');assert.equal(t.ball,i+1);takeBowlingRoll(m,'p0',{shot:t.shot,aim:-.15,power:1,spin:-.195,startX:.2},now);now=l.readyAt;advanceBowling(m,now);if(i<2)assert.equal(l.pins.length,10)}
  assert.deepEqual(m.frames.p0[9],[10,10,10]);assert.equal(bowlingTurn(m,'p0'),null);assert.equal(m.finished,false);assert.equal(bowlingTurn(m,'p1').frame,1);
 });
 test('spare resets tenth rack and ordinary open frame never grants a third ball',()=>{
@@ -35,22 +35,22 @@ test('spare resets tenth rack and ordinary open frame never grants a third ball'
 test('relay validates independent actual driving, shared poses, replay and no account writes',()=>{
  let now=0;const r=new Room('ABCD2345',()=>now,{track:'bowling',mode:'online',laps:1,maxPlayers:4});
  assert.throws(()=>r.register('old',{name:'Old',bowlingVersion:2}),/latest/);
- for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:8},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
- const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[2,4],[4,1],[0,1],[2,3],[4,21]]}};
+ for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:9},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
+ const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[4,1],[0,1],[2,7],[4,21]]}};
  assert.throws(()=>r.act('p0','poll',{round:start.round,bowlingShot:{shot:1,power:.88,aim:0}}),/Drive/);
  let s=r.act('p0','poll',packet);const id=s.you;assert.equal(s.bowling.lanes[id].drive.steps,30);
  s=r.act('p1','poll',packet);const other=s.you;assert.equal(s.bowling.lanes[other].drive.steps,30);assert.equal(s.bowling.lanes[id].drive.steps,30);
  now+=900;s=r.act('p0','poll',{round:start.round,bowlingDrive:{shot:1,from:30,runs:[[4,42]]}});const lane=s.bowling.lanes[id];assert.equal(lane.serial,1);assert.equal(lane.lastRoll.strike,true);assert.ok(lane.lastRoll.carImpact.speed>7);
- assert.equal(lane.readyAt,now+BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS);assert.deepEqual(completedOnlineEntries(r),[]);assert.deepEqual(completedRaceParticipations(r),[]);
+ assert.equal(lane.readyAt,now+BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS);assert.deepEqual(completedOnlineEntries(r),[]);assert.deepEqual(completedRaceParticipations(r),[]);
  s=r.act('p1','poll',{round:start.round,bowlingDrive:{shot:1,from:30,runs:[[4,42]]}});assert.equal(s.bowling.lanes[other].serial,1);
  assert.equal(s.bowling.lanes[id].serial,1);
  now=lane.readyAt;r.act('p1','poll',{round:start.round});assert.equal(r.bowlingMatch.lanes[id].frame,1);
 });
 test('horizontal alignment earns a strike, straight full throttle leaves several pins, steering locks while moving',()=>{
  for(const car of ['fiesta','mini','veyron','mx5','mondeo','aygo','f40','tiguan']){
-  const center=newLaunchCar(car);for(let i=0;i<180&&!center.hit;i++)stepLaunchCar(center,4);assert.ok(center.hit);assert.ok(resolveBowlingRoll(newPins(),launchIntent(center)).knocked<=7);
+  const center=newLaunchCar(car);for(let i=0;i<180&&!center.hit;i++)stepLaunchCar(center,4);assert.ok(center.hit);assert.ok(resolveBowlingRoll(newPins(),launchIntent(center)).knocked<=8);
   let strikes=0,misses=0;for(let taps=1;taps<=25;taps++){const p=newLaunchCar(car),z=p.z;for(let i=0;i<taps;i++)stepLaunchCar(p,2);assert.equal(p.z,z);const x=p.x;for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,6);assert.equal(p.x,x);assert.equal(p.yaw,0);const n=resolveBowlingRoll(newPins(),launchIntent(p)).knocked;if(n===10)strikes++;else misses++}
-  assert.ok(strikes>=1&&strikes<=6&&misses>=19,car+' strikes '+strikes);
+  assert.ok(strikes>=3&&strikes<=12&&misses>=13,car+' strikes '+strikes);
  }
  const m=createBowlingMatch(players(3));dropBowler(m,'p1',0);assert.equal(m.finished,false);dropBowler(m,'p2',0);assert.equal(m.finished,true);assert.deepEqual(m.winners,['p0']);
 });
@@ -91,7 +91,7 @@ test('falling pin silhouettes stay wholly inside the lane, including wall reboun
 });
 test('real pinsetter sweeps fallen pins, preserves standing pins, drops a fresh rack and independently locks drive',()=>{
  for(const strike of [true,false]){
-  const m=createBowlingMatch(players(2)),l=m.lanes.p0,impact=strike?{shot:1,aim:-.12,power:1,spin:-.186,startX:.2}:{shot:1,aim:.4,power:.88,spin:0};
+  const m=createBowlingMatch(players(2)),l=m.lanes.p0,impact=strike?{shot:1,aim:-.15,power:1,spin:-.195,startX:.2}:{shot:1,aim:.4,power:.88,spin:0};
   takeBowlingRoll(m,'p0',impact,0);
   const anim={shot:l.lastRoll,frames:resolveBowlingRoll(l.lastRoll.before,l.lastRoll,true).frames},begin=BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0);
   assert.equal(pinsetterFrame(l,anim,begin-1),null);assert.equal(pinsetterFrame(l,anim,begin).bar.z,SWEEP_FRONT);assert.ok(pinsetterFrame(l,anim,begin+500).bar.y<3.25);
@@ -122,8 +122,8 @@ test('wide recessed gutter truly fits the ball, with a smooth contained transiti
 test('stronger throttle and ball acceleration remain deterministic and central hits are not strikes',()=>{
  const p=newLaunchCar('fiesta');for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4);
  assert.ok(p.hit&&p.speed>10.5);assert.equal(launchIntent(p).power,1);assert.equal(bowlingBallSpeed(1),24);
- assert.equal(resolveBowlingRoll(newPins(),launchIntent(p)).knocked,6);
- const aligned=newLaunchCar('fiesta');for(let i=0;i<6;i++)stepLaunchCar(aligned,2);for(let i=0;i<180&&!aligned.hit;i++)stepLaunchCar(aligned,4);
+ assert.equal(resolveBowlingRoll(newPins(),launchIntent(p)).knocked,8);
+ const aligned=newLaunchCar('fiesta');for(let i=0;i<7;i++)stepLaunchCar(aligned,2);for(let i=0;i<180&&!aligned.hit;i++)stepLaunchCar(aligned,4);
  assert.equal(resolveBowlingRoll(newPins(),launchIntent(aligned)).knocked,10);
 });
 
@@ -162,7 +162,7 @@ test('ball placement is horizontal, requires confirmation and release, and the s
  assert.ok(p.ballX>.21&&p.ballX<.23);assert.equal(p.x,0);
  for(let i=0;i<30;i++)stepLaunchCar(p,4);
  assert.equal(p.z,start);assert.equal(p.speed,0);assert.equal(p.placingBall,false);assert.equal(p.releaseGas,true);
- stepLaunchCar(p,0);for(let i=0;i<20;i++)stepLaunchCar(p,2);
+ stepLaunchCar(p,0);for(let i=0;i<21;i++)stepLaunchCar(p,2);
  assert.ok(Math.abs(p.ballX-8*1.65/60)<1e-9);assert.ok(p.x>.37);
  for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4);
  const shot=launchIntent(p),r=resolveBowlingRoll(newPins(),shot,true);
@@ -176,5 +176,5 @@ test('balls which reach the pins are collected in the rear pit or gutter, with v
   if(r.knocked){count++;assert.equal(r.after.ball.out,true);}
   if(r.frames.some(f=>!f.ball.out&&!f.ball.gutter&&f.ball.z>BOWLING_LANE.length+.25&&f.ball.y<.9))drop++;
  }
- assert.ok(count>25&&drop>20);
+ assert.ok(count>50&&drop>=15);
 });

@@ -18,15 +18,11 @@ export function bowlingReturnPose(impact,home,elapsed){
 }
 export const reverseActive=pose=>Number(pose?.speed)<-.06;
 
-// Show the return after the uninterrupted ball/replay/pinsetter cameras.
-// While those cameras are active the car brakes and waits at the contact
-// point; it never disappears or teleports to the next launch position.
-export function bowlingReturnStart(lane){
- return lane.readyAt-BOWLING_RETURN_MS;
-}
-export function bowlingReturnElapsed(lane,shot,t){
- const first=Math.max(0,t-shot.at),start=bowlingReturnStart(lane);
- return t<start?Math.min(first,240):240+(BOWLING_RETURN_MS-240)*clamp((t-start)/BOWLING_RETURN_MS,0,1);
+// Return concurrently with the original shot video, not during the
+// replay and never on the ready transition. Every lane uses its own
+// authoritative impact clock, independent of the player's camera.
+export function bowlingReturnElapsed(shot,t){
+ return Math.max(0,t-shot.at);
 }
 // Offline opponents move from the same ready pose to their chosen aim
 // and run-up before driving, rather than spawning at the target.
