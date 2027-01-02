@@ -9,3 +9,10 @@ test('control buttons are inside arena and no static footer or card behind them'
  assert.match(src,/status.hidden=!statusMessage/);assert.match(src,/is-cinematic',settling\|\|!!tv/);
  assert.match(css,/#arena.is-cinematic \.driveControls\{visibility:hidden/);
 });
+
+test('power guide is separate from the throttle and occupies the central gap',()=>{
+ const html=fs.readFileSync(new URL('./car-bowling.html',import.meta.url),'utf8'),css=fs.readFileSync(new URL('./car-bowling.css',import.meta.url),'utf8');
+ assert.match(html,/<button type="button" id="gas"[^>]*><b>THROTTLE<\/b><\/button><div id="powerTrack"/);
+ assert.match(css,/#arena \.powerTrack\{grid-column:3;grid-row:1;[^}]*pointer-events:none/);
+ assert.match(css,/\.powerRail\{[^}]*height:12px/);
+});

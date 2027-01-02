@@ -6,10 +6,10 @@ test('roster follows visible lane order from every local perspective, not score 
  for(const you of ids){const rows=bowlingHudLanes(ids,you);assert.equal(rows[1].id,you);assert.deepEqual(rows.map(x=>x.lane),[1,2,3,4]);assert.deepEqual(rows.filter(x=>x.id!==you).map(x=>x.id),ids.filter(x=>x!==you))}
  assert.equal(bowlingHudTotal({a:[[10],[7,3],[8,1]]},'a'),47);
 });
-test('single lane-ordered top row uses real car previews and mirrors the existing scoreboard rather than pin deck',()=>{
+test('single lane-ordered top row uses real car previews and shows own scoreboard rather than pin deck',()=>{
  const html=fs.readFileSync(new URL('./car-bowling.html',import.meta.url),'utf8'),src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('./car-bowling.css',import.meta.url),'utf8');
  assert.doesNotMatch(html,/PIN DECK|frameRack|frameGrid|miniBoard/);assert.doesNotMatch(src,/tacticalBoard|miniBoard|frameGrid/);
- assert.match(src,/paintBowlingHudCar\(car,p\)/);assert.match(src,/bowlingHudLanes\(match.order,you\)/);assert.match(src,/LANE_X=\[BOARD.spacing,0,-BOARD.spacing,-BOARD.spacing\*2\]/);assert.match(src,/drawImage\(canvas,0,0,hud.width,hud.height\)/);
+ assert.match(src,/paintBowlingHudCar\(car,p\)/);assert.match(src,/bowlingHudLanes\(match.order,you\)/);assert.match(src,/LANE_X=\[BOARD.spacing,0,-BOARD.spacing,-BOARD.spacing\*2\]/);assert.match(src,/paintBowlingScoreboard\(hud.getContext\('2d'\),ownRow.model\)/);assert.match(src,/paintBowlingSharedScoreboard\(/);
  assert.match(css,/grid-template-rows:auto minmax\(0,1fr\)/);assert.match(src,/screen'\?36:topView\?48:playing\?54:59/);
  const calls=[],canvas={width:184,height:98,getContext:()=>new Proxy({fill:()=>calls.push('face')},{get:(o,k)=>o[k]||(()=>{})}),setAttribute:()=>{}};
  paintBowlingHudCar(canvas,{car:'fiesta',color:'#cf2931'});assert.ok(calls.length>100);

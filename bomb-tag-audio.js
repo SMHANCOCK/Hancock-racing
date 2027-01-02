@@ -1,12 +1,12 @@
-// Original procedural arcade sound effects. No recordings, music or samples
-// from other games are used. The shared visual fuse determines cue timing.
+// Original procedural cues plus licensed recorded trolley and explosion effects.
+// The shared visual fuse determines cue timing; see bomb-tag-sound-credits.md.
 import {bombFusePulse,BOMB_PROPS} from './bomb-tag-engine.js?v=8';
 
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createBombCueTracker(){
- let deadline=null,lastBeat=-1,lastGhost=-1;const knocks=new Map();
+ let deadline=null,lastBeat=-1,lastGhost=-1,lastExplosion=-1;const knocks=new Map();
  return {
-  reset(){deadline=null;lastBeat=-1;lastGhost=-1;knocks.clear()},
+  reset(){deadline=null;lastBeat=-1;lastGhost=-1;lastExplosion=-1;knocks.clear()},
   sample(match,t){
    const cues=[];
    if(!match)return cues;
@@ -26,6 +26,7 @@ export function createBombCueTracker(){
     if(age>=0&&age<550)cues.push({kind:'trolley',id:k.id,x:k.x,z:k.z,age:age/1000,hits:k.hits});
    }
    const e=match.event,age=e?t-e.at:Infinity;
+   if(e?.kind==='out'&&e.serial!==lastExplosion&&age>=0&&age<650){lastExplosion=e.serial;cues.push({kind:'explosion',id:e.id,x:e.x,z:e.z,age:age/1000})}
    if(e?.kind==='out'&&e.serial!==lastGhost&&age>=160&&age<2000){lastGhost=e.serial;cues.push({kind:'ghost',id:e.id,age:age/1000})}
    return cues;
   }
@@ -94,7 +95,30 @@ export function playGhostFlight(ctx,volume=1,age=.16){
  source.start(t,offset);return true;
 }
 
-// Original resonant metal basket, caster rattle, and heavy initial clank.
+// Both licensed clips are fetched once in Bomb Tag, decoded once per
+// unlocked context and reused; no network requests during individual hits.
+const recordedBuffers=new WeakMap();
+export function prepareBombRecordings(ctx,fetcher=globalThis.fetch){
+ if(!ctx||typeof fetcher!=='function')return Promise.resolve();
+ const cached=recordedBuffers.get(ctx);if(cached)return cached.ready;
+ const entry={trolley:null,explosion:null,ready:null};recordedBuffers.set(ctx,entry);
+ const load=async(kind,path)=>{try{const response=await fetcher(new URL(path,import.meta.url));if(!response.ok)throw Error('Sound unavailable');entry[kind]=await ctx.decodeAudioData(await response.arrayBuffer())}catch{}};
+ entry.ready=Promise.all([load('trolley','./bomb-trolley-crash.mp3?v=1'),load('explosion','./bomb-explosion.mp3?v=1')]);
+ return entry.ready;
+}
+function playRecorded(ctx,kind,volume,age,rate=1){
+ const buffer=recordedBuffers.get(ctx)?.[kind];
+ if(ctx?.state!=='running'||!buffer||volume<.025||age>=buffer.duration/rate)return false;
+ const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;src.playbackRate.value=rate;
+ gain.gain.value=clamp(volume,0,1);src.connect(gain);gain.connect(ctx.destination);
+ src.onended=()=>{src.disconnect();gain.disconnect()};
+ src.start(ctx.currentTime,Math.max(0,age*rate));return true;
+}
+export function playBombExplosion(ctx,volume=1,age=0){
+ if(ctx?.state!=='running')return false;
+ return playRecorded(ctx,'explosion',.86*volume,age);
+}
+// Original resonant metal fallback if the recorded asset is unavailable.
 export const TROLLEY_CRASH_END=.84;
 const trolleyBuffers=new WeakMap();
 export function renderTrolleyCrash(samples,rate){
@@ -114,7 +138,9 @@ export function renderTrolleyCrash(samples,rate){
  return samples;
 }
 export function playTrolleyCrash(ctx,volume=1,age=0,hits=1){
- if(ctx?.state!=='running'||age>=TROLLEY_CRASH_END||volume<.025)return false;
+ if(ctx?.state!=='running'||volume<.025)return false;
+ if(playRecorded(ctx,'trolley',.85*volume,age,.96+(hits%4)*.025))return true;
+ if(age>=TROLLEY_CRASH_END)return false;
  let buffer=trolleyBuffers.get(ctx);
  if(!buffer){buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*TROLLEY_CRASH_END),ctx.sampleRate);renderTrolleyCrash(buffer.getChannelData(0),ctx.sampleRate);trolleyBuffers.set(ctx,buffer)}
  const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;src.playbackRate.value=.94+(hits%4)*.035;

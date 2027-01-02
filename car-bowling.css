@@ -82,14 +82,18 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 @keyframes bowlGold{0%{transform:translate3d(0,-10px,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),265px,0) rotate(var(--rot));opacity:0}}
 @media(prefers-reduced-motion:reduce){#celebration{display:none}}
 
-/* Subtle coast-power guide inside existing throttle, no extra controls. */
-.throttleButton{position:relative}.powerTrack{position:absolute;left:13%;right:13%;bottom:5px;height:4px;overflow:hidden;border-radius:3px;background:#290b14a8;pointer-events:none}.powerTrack[hidden]{display:none}.powerTrack #powerFill{position:absolute;inset:0;background:#fff4d4;transform-origin:left;transform:scaleX(0)}.powerTrack i{position:absolute;top:0;bottom:0;left:76%;width:13%;border-left:1px solid #ffe4a0;border-right:1px solid #ffe4a0;background:#eaa9447a}
-
+/* Keep the timing guide in the open centre, away from either thumb. */
+#arena .powerTrack{grid-column:3;grid-row:1;align-self:center;justify-self:center;width:min(100%,210px);min-width:0;display:grid;gap:4px;pointer-events:none;text-align:center}
+#arena .powerTrack[hidden]{display:none}
+.powerTrack>b{font:900 10px/1 Barlow,Arial,sans-serif;letter-spacing:1.3px;color:#fff7e5;text-shadow:0 1px 4px #000,0 1px 2px #000}
+.powerRail{display:block;position:relative;height:12px;overflow:hidden;border-radius:4px;background:#171b21e8;border:1px solid #f7dfb29a;box-shadow:0 2px 5px #0007}
+.powerRail #powerFill{position:absolute;inset:0;background:linear-gradient(90deg,#f8eee0,#ffe5a3);transform-origin:left;transform:scaleX(0)}
+.powerRail i{position:absolute;top:0;bottom:0;left:76%;width:13%;border-left:1px solid #ffde83;border-right:1px solid #ffde83;background:#eaa94485}
 /* Full-screen lane: pedal groups float over the game, with no card behind
    them. The gap keeps the car and its run-up visible. */
 #arena{--pedal-width:clamp(62px,17vw,148px);--pedal-height:clamp(48px,13dvh,76px);--pedal-bottom:8px;--pedal-gap:8px}
 #arena .driveControls{position:absolute;left:8px;right:8px;bottom:var(--pedal-bottom);display:grid;grid-template-columns:var(--pedal-width) var(--pedal-width) minmax(0,1fr) var(--pedal-width) var(--pedal-width);gap:var(--pedal-gap);padding:0;background:transparent;border:0;box-shadow:none;z-index:4;pointer-events:none}
-#arena .driveButton{height:var(--pedal-height);pointer-events:auto;background:#121b25a8;border:1.3px solid #fcf2dcad;border-radius:7px;box-shadow:0 2px 4px #0006;text-shadow:0 1px 2px #000}
+#arena .driveButton{grid-row:1;height:var(--pedal-height);pointer-events:auto;background:#121b25a8;border:1.3px solid #fcf2dcad;border-radius:7px;box-shadow:0 2px 4px #0006;text-shadow:0 1px 2px #000}
 #arena .driveButton.throttleButton{background:#b62430ad;border-color:#ffc6a2}#arena .driveButton.brakeButton{background:#5b1d26aa;border-color:#e5aaa8}
 #arena .driveButton.active:not(:disabled){background:#48566ddc;border-color:#ffe1a0;box-shadow:inset 0 0 0 1px #ffe1a0,0 0 6px #ffd17a70}
 #arena .driveButton.throttleButton.active:not(:disabled){background:#e3313ddd}#arena .driveButton.brakeButton.active:not(:disabled){background:#8b2d36dd}

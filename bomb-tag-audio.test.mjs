@@ -12,7 +12,7 @@ test('fuse beeps follow the accelerating bounce, survive handovers, and never re
 });
 test('each actual elimination produces exactly one delayed flight cue, never on a tag or disconnect',()=>{
  const m=createBombTag(roster,1000,0),tracker=createBombCueTracker();m.at=20980;advanceBombTag(m,21001);
- assert.equal(m.event.kind,'out');assert.deepEqual(tracker.sample(m,21001),[]);
+ assert.equal(m.event.kind,'out');assert.equal(tracker.sample(m,21001)[0]?.kind,'explosion');assert.deepEqual(tracker.sample(m,21002),[]);
  assert.equal(tracker.sample(m,21165)[0]?.kind,'ghost');assert.deepEqual(tracker.sample(m,21200),[]);
  assert.deepEqual(tracker.sample(m,23300),[]);
  advanceBombTag(m,21000+ELIMINATION_MS+1);assert.equal(m.event.kind,'new');assert.deepEqual(tracker.sample(m,21000+ELIMINATION_MS+1),[]);
@@ -57,4 +57,25 @@ test('metal crash has a bounded natural clatter tail and parked cars have three 
  const rate=24000,s=renderTrolleyCrash(new Float32Array(Math.ceil(rate*TROLLEY_CRASH_END)),rate);
  assert.ok(s.every(v=>Number.isFinite(v)&&Math.abs(v)<=.85));assert.ok(Math.max(...s)>.2);assert.ok(Math.abs(s.at(-1))<.001);
  assert.equal(new Set(['park00','park01','park02','park03','park10','park11','park12','park13'].map(id=>JSON.stringify(parkedAlarmVoice(id)))).size,3);
+});
+
+test('recordings decode once and play both clips at the shared event age',async()=>{
+ const {prepareBombRecordings,playBombExplosion,playTrolleyCrash}=await import('./bomb-tag-audio.js');
+ const loaded=[],played=[];let decodes=0;
+ const ctx={state:'running',currentTime:4,destination:{},decodeAudioData:async()=>({duration:2}),createGain:()=>({gain:{},connect(){},disconnect(){}}),createBufferSource:()=>({playbackRate:{},connect(){},disconnect(){},start(t,offset){played.push([this.buffer.duration,t,offset,this.playbackRate.value])}})};
+ ctx.decodeAudioData=async()=>{decodes++;return {duration:2}};
+ const fetcher=async url=>{loaded.push(url.pathname.split('/').at(-1));return {ok:true,arrayBuffer:async()=>new ArrayBuffer(10)}};
+ await prepareBombRecordings(ctx,fetcher);await prepareBombRecordings(ctx,fetcher);
+ assert.deepEqual(loaded,['bomb-trolley-crash.mp3','bomb-explosion.mp3']);assert.equal(decodes,2);
+ assert.equal(playTrolleyCrash(ctx,1,.3,2),true);assert.equal(playBombExplosion(ctx,1,.2),true);
+ assert.equal(played.length,2);assert.ok(Math.abs(played[0][2]-.303)<1e-6);assert.equal(played[1][2],.2);
+ assert.equal(playBombExplosion(ctx,1,3),false);
+});
+test('late explosion snapshots trigger once; stale and non-explosion events never play',()=>{
+ const tracker=createBombCueTracker(),m=createBombTag(roster,1000,0);
+ m.event={kind:'out',id:'p1',x:4,z:8,at:1000,serial:1};
+ assert.deepEqual(tracker.sample(m,1200).filter(x=>x.kind==='explosion'),[{kind:'explosion',id:'p1',x:4,z:8,age:.2}]);
+ assert.equal(tracker.sample(m,1250).filter(x=>x.kind==='explosion').length,0);
+ m.event={...m.event,serial:2};assert.equal(tracker.sample(m,2000).filter(x=>x.kind==='explosion').length,0);
+ m.event={...m.event,kind:'disconnect',serial:3,at:2000};assert.equal(tracker.sample(m,2010).filter(x=>x.kind==='explosion').length,0);
 });

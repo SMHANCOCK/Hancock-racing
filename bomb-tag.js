@@ -1,6 +1,6 @@
 import {createBombEffects} from './bomb-tag-effects.js?v=1';
 import {makePartyNameTag,disposePartyNameTag} from './party-name-tag.js?v=1';
-import {createBombCueTracker,playTntBeep,playGhostFlight,GHOST_WING_RATE,playTrolleyCrash,playParkedAlarm} from './bomb-tag-audio.js?v=4';
+import {createBombCueTracker,playTntBeep,playGhostFlight,GHOST_WING_RATE,playTrolleyCrash,playParkedAlarm,prepareBombRecordings,playBombExplosion} from './bomb-tag-audio.js?v=5';
 import {driverInitials,standingsCarKey} from './live-standings.js?v=1';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {ARENA,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,parkAlarmPulse,ELIMINATION_MS,STEP,KEYS,createBombTag,advanceBombTag,bombInput,driveBombCar,bombFusePulse,bombDrivingObstacles} from './bomb-tag-engine.js?v=8';
@@ -116,12 +116,13 @@ function updateLampWarning(match,t,pulse){const alert=match.carrier&&t>=match.st
 // Small local, non-musical horn chirp. The shared alarm phase controls it;
 // audio only starts following a player gesture and nearby cars are louder.
 let alarmAudio=null;const alarmBeeps=new Map(),bombCues=createBombCueTracker();
-function unlockAlarmAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!alarmAudio)alarmAudio=new AC();if(alarmAudio.state==='suspended')alarmAudio.resume().catch(()=>{})}catch{}}
+function unlockAlarmAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!alarmAudio){alarmAudio=new AC();prepareBombRecordings(alarmAudio)}if(alarmAudio.state==='suspended')alarmAudio.resume().catch(()=>{})}catch{}}
 addEventListener('pointerdown',unlockAlarmAudio,{once:true,capture:true});addEventListener('keydown',unlockAlarmAudio,{once:true,capture:true});
 function updateBombSounds(match,t){
  const cues=bombCues.sample(match,t);
  if(document.hidden||alarmAudio?.state!=='running')return;
  for(const cue of cues){
+  if(cue.kind==='explosion'){const p=mine(),dist=p?Math.hypot(p.x-cue.x,p.z-cue.z):0;playBombExplosion(alarmAudio,Math.max(.52,1-dist/100),cue.age);continue}
   if(cue.kind==='ghost'){playGhostFlight(alarmAudio,.87,cue.age);continue}
   if(cue.kind==='trolley'){const p=mine(),dist=p?Math.hypot(p.x-cue.x,p.z-cue.z):0;playTrolleyCrash(alarmAudio,Math.max(0,1-dist/65),cue.age,cue.hits);continue}
   const p=mine(),holder=match.cars.find(c=>c.id===cue.carrier),dist=p&&holder?Math.hypot(p.x-holder.x,p.z-holder.z):0;
@@ -167,7 +168,7 @@ function localStart(){alarmBeeps.clear();bombCues.reset();const id=$('car').valu
 $('play').onclick=()=>{screen.request();localStart()};
 function consume(r){if(leaving)return;if(r.phase==='lobby'){returnLobby(r);return}if(r.track!=='bombtag'||!r.bombtag)throw Error('Bomb Tag room changed.');room=r;match=r.bombtag;receivedAt=performance.now();const c=mine();if(!localPose&&c)localPose={...c};if(c&&(c.protectedUntil||0)>lastEscapeUntil){lastEscapeUntil=c.protectedUntil;localPose={...c};acc=0}$('connection').textContent=''}
 async function poll(){if(!online||leaving||busy)return;busy=true;const began=Date.now();try{const r=await transport.racePoll({round:room.round,bombInput:input(),compactRace:1});const rtt=Date.now()-began;if(Number.isFinite(r.serverTime)&&rtt<1000)offset=lerp(offset,r.serverTime-(began+Date.now())/2,.12);consume(r)}catch(e){$('connection').textContent='Reconnecting…';clear()}finally{busy=false;if(!leaving)pollTimer=setTimeout(poll,match?.finished?250:65)}}
-function returnLobby(r){if(leaving)return;leaving=true;clearTimeout(pollTimer);const track=pending.returnTrack||'sunset';sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset:offset,fromMotorway:true}}));sessionStorage.removeItem('hancockBombTagRoom');transport.suspend('RETURNING TO RACE LOBBY');const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19250');url.searchParams.set('track',track);location.assign(url.href)}
+function returnLobby(r){if(leaving)return;leaving=true;clearTimeout(pollTimer);const track=pending.returnTrack||'sunset';sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset:offset,fromMotorway:true}}));sessionStorage.removeItem('hancockBombTagRoom');transport.suspend('RETURNING TO RACE LOBBY');const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19251');url.searchParams.set('track',track);location.assign(url.href)}
 async function leave(){if(!online){location.assign('play.html');return}if(!match?.finished&&!confirm('Leave the Bomb Tag match?'))return;leaving=true;clearTimeout(pollTimer);try{await transport.request('leave')}catch{}transport.close();sessionStorage.removeItem('hancockBombTagRoom');parent.location.assign(new URL('play.html',location.href).href)}
 $('exit').onclick=leave;$('home').onclick=e=>{if(online){e.preventDefault();leave()}};
 $('continue').onclick=async()=>{if(!online){screen.request();localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR RACERS…'}catch(e){$('continue').disabled=false;$('connection').textContent=e.message}};
