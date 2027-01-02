@@ -364,7 +364,7 @@ export function renderTournamentStandings(container,t,you,preview){
  const table=el('div','hrc-tour-grid'),header=el('div','hrc-tour-row head');for(const title of ['POS','RACER','EVENT','TOTAL'])header.append(el('span','',title));table.append(header);
  const rows=new Map();for(const p of standings){const r=el('div','hrc-tour-row'+(finished&&top.includes(p)?' champ':'')+(p.id===you?' you':''));r.dataset.player=p.id;r.dataset.champion=String(finished&&top.includes(p));rows.set(p.id,r);r.append(el('span','hrc-tour-rank'),tournamentDriver(p,you,preview),el('b','',completed?(p.lastRank?['','1ST','2ND','3RD','4TH'][p.lastRank]||p.lastRank:'—')+' · +'+(p.lastPoints??0):'—'),el('b','',(p.points??0)+' PTS'));setTournamentPlace(r.firstChild,p.rank);table.append(r)}
  box.append(table);const next=t.events[completed];
- box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?'NEXT: '+tournamentMapName(next.track||next):'The next event will appear in the lobby.'));
+ box.append(el('div','hrc-tour-note',finished?(t.reason?'Tournament ended early because fewer than two racers remained.':top.length>1?top.map(p=>p.name).join(' & ')+' share the cup.':'Tournament has ended.'):next?(isEventCup(t)?'NEXT: MYSTERY EVENT':'NEXT: '+tournamentMapName(next.track||next)):'The next event will appear in the lobby.'));
  installPodiumButton(container,box,t,you,preview);
  container.replaceChildren(box);
  // One reveal per scored event, not per network poll or unrelated room update.
@@ -400,6 +400,7 @@ export function cupEventSchedule(t){
  const current=Math.max(0,Math.min(t.events.length-1,Number(t.index)||0));
  return t.events.map((event,i)=>{
   const id=typeof event==='string'?event:event?.track,map=TOURNAMENT_MAPS[id];
+  if(isEventCup(t)&&i>current&&!t.finished)return {number:i+1,id:'mystery',name:'Mystery event',art:'hancock-track-art/event-cup.webp?v=2',detail:'Revealed before the next lobby',status:'upcoming'};
   return {number:i+1,id,name:map?.name||tournamentMapName(id),art:map?.art||'',detail:id==='motorway'?'Survival':id==='football'?'Team match':id==='bowling'?'10 frames':id==='shuffleboard'?'First to 14':id==='bombtag'?'Last car standing':(Number(event?.laps)||3)+' '+((Number(event?.laps)||3)===1?'lap':'laps'),status:i<completed?'complete':!t.finished&&i===current?'current':t.finished?'not-played':'upcoming'};
  });
 }
@@ -409,7 +410,7 @@ export function createCupEventsViewer(){
  function render(){
   if(!panel?.open||!tournament)return;
   const events=cupEventSchedule(tournament),key=JSON.stringify(events);if(key===signature)return;signature=key;
-  panel.querySelector('h2').textContent=cupName(tournament)+' events';panel.querySelector('.hrc-cup-event-title img').src=cupBadge(tournament);panel.querySelector('.hrc-cup-event-title img').alt=cupName(tournament);panel.querySelector('.hrc-cup-event-footer').textContent=isEventCup(tournament)?'Three randomly drawn events.':'Event order is set by the host.';
+  panel.querySelector('h2').textContent=cupName(tournament)+' events';panel.querySelector('.hrc-cup-event-title img').src=cupBadge(tournament);panel.querySelector('.hrc-cup-event-title img').alt=cupName(tournament);panel.querySelector('.hrc-cup-event-footer').textContent=isEventCup(tournament)?'Mystery events are revealed one round at a time.':'Event order is set by the host.';
   count.textContent=events.filter(e=>e.status==='complete').length+' / '+events.length+' EVENTS COMPLETE';
   const scroll=list.scrollTop;list.replaceChildren();
   for(const event of events){

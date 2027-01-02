@@ -45,7 +45,7 @@ function tournamentVehicle(room,p){
  return {car:p.car,color:p.color,...(p.car==='mini'?{roofColor:p.roofColor,stripeColor:p.stripeColor}:{}),skin:p.skin||'',paintFinish:p.paintFinish||'standard'};
 }
 export class TournamentSeries{
- constructor(events,cupType='sunset'){this.cupType=cupType;this.events=tournamentEvents(events,cupType);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.standingsAt=0;this.nextAt=0;this.reason=null}
+ constructor(events,cupType='sunset'){this.cupType=cupType;this.cupId=cupType==='event'?globalThis.crypto.randomUUID():null;this.events=tournamentEvents(events,cupType);this.index=0;this.phase='setup';this.members=new Map();this.results=[];this.standingsAt=0;this.nextAt=0;this.reason=null}
  get locked(){return this.phase!=='setup'}
  get result(){return this.phase==='results'||this.phase==='complete'}
  get current(){return this.events[this.index]}
@@ -116,9 +116,9 @@ export class TournamentSeries{
   // During a live event the HUD needs the event index and schedule, not
   // the already-scored placements and previous-round cars on every poll.
   // Full authoritative standings/history are still sent in lobbies/results.
-  if(compact&&this.phase==='event')return {protocol:TOURNAMENT_PROTOCOL,...(this.cupType==='event'?{cupType:'event'}:{}),phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished:false,standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason};
+  if(compact&&this.phase==='event')return {protocol:TOURNAMENT_PROTOCOL,...(this.cupType==='event'?{cupType:'event',cupId:this.cupId}:{}),phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished:false,standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason};
   const standings=this.standings(room),finished=this.phase==='complete';
-  return {protocol:TOURNAMENT_PROTOCOL,...(this.cupType==='event'?{cupType:'event'}:{}),phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
+  return {protocol:TOURNAMENT_PROTOCOL,...(this.cupType==='event'?{cupType:'event',cupId:this.cupId}:{}),phase:this.phase,events:this.events,index:this.index,completed:this.results.length,finished,standings,results:this.results,lastResult:this.results.at(-1)??null,winners:finished&&this.results.length>0?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:this.standingsAt,nextAt:this.nextAt,reason:this.reason,scoring:{places:PLACES,footballWin:10,footballDraw:8,footballLoss:6}};
  }
  next(room){
   if(!this.result)throw Error('Wait for this tournament event to finish.');

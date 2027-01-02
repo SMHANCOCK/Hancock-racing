@@ -1,11 +1,12 @@
+import {createEventCupRoulette} from './event-cup-roulette.js?v=1';
 import {EVENT_CUP_BADGE,EVENT_CUP_ART,EVENT_CUP_TRACKS,isEventCup,cupName,cupBadge,cupArt} from './event-cup.js?v=2';
-import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=67';
+import {createOfflineCup,readOfflineCup,saveOfflineCup,clearOfflineCup,configureOfflineCup,updateOfflineCupCar,readyOfflineCup,beginOfflineCup,retryOfflineCup,advanceOfflineCup,offlineCupRoom,cupEventURL,cupHubURL} from './offline-cup.js?v=68';
 import {createCupHud} from './cup-hud.js?v=21';
-import {createCupEventIntro} from './cup-event-intro.js?v=20';
+import {createCupEventIntro} from './cup-event-intro.js?v=21';
 import {consumeCircuitContacts} from './circuit-contact.js?v=8';
 import {syncRoomAccountRewards} from './account-rewards-ui.js?v=12';
 import {accountToken,currentAccount,syncCircuitLaunchProgress} from './account-client.js?v=8';
-import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium,SUNSET_CUP_BADGE} from './tournament-ui.js?v=33';
+import {installTournamentStyles,openTournamentPicker,renderTournamentStandings,tournamentMapName,setCupBadge,cupEventLabel,createCupResultsView,createCupEventsViewer,pendingCupPodium,openPendingCupPodium,SUNSET_CUP_BADGE} from './tournament-ui.js?v=34';
 import {createTransport,normalizeOnlineCode} from './garage-transport-relay.js?v=13';
 import {pushPose,samplePose} from './lan-motion.js?v=2';
 import {createRaceStream,createOnlineMotion,pushOnlinePose,sampleOnlinePose,multiplayerCadence} from './online-motion.js?v=5';
@@ -46,11 +47,11 @@ export function installLAN(game){
  async function keepAwake(){if(!state.connected||document.hidden||wakePending||wakeLock&&!wakeLock.released)return;wakePending=true;try{const lock=await navigator.wakeLock?.request('screen');if(!state.connected){await lock?.release();return}wakeLock=lock}catch{}finally{wakePending=false}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
  const dialog=document.createElement('section');dialog.id='lanDialog';dialog.hidden=true;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.innerHTML='<div class="lanPanel"><div class="lanTop"><button id="lanBack" class="lanSecondary">← BACK</button><div class="lanHeading"><img id="lanSelectionLogo" class="lanSelectionLogo" alt="Hancock Racing Co."><small class="lanKicker">ONLINE FAMILY</small><strong id="lanTitle">MULTIPLAYER</strong></div><span id="lanBadge"><span class="lanBadgeText">PRIVATE ROOM</span><svg class="lanNetworkIcon" viewBox="0 0 72 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="26" y="5" width="20" height="16" rx="1"/><path d="M36 21v10M30 25h12M36 31H13v9M36 31h23v9"/><rect x="3" y="40" width="20" height="16" rx="1"/><rect x="49" y="40" width="20" height="16" rx="1"/><path d="M13 56v5M7 61h12M59 56v5M53 61h12"/></svg><svg class="lanHostNetworkIcon" viewBox="0 0 72 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="36" cy="10" r="8"/><circle cx="12" cy="48" r="8"/><circle cx="60" cy="48" r="8"/><path d="M32 17 17 41M40 17l15 24M20 48h32M23 23l-4 10 9-4M49 23l4 10-9-4"/></svg></span></div><div id="lanBody"></div><p id="lanMessage" role="status"></p></div>';document.body.append(dialog);installTournamentStyles();
- const body=$('lanBody'),message=$('lanMessage');
+ const body=$('lanBody'),message=$('lanMessage'),cupRoulette=createEventCupRoulette(dialog,tracks);
  const logoSrc=document.querySelector('#menu .hancockLogo')?.getAttribute('src');if(logoSrc)$('lanSelectionLogo').src=logoSrc;
  function say(s=''){message.textContent=s}
  function page(title,html){
-  cupEventsViewer.close();
+  cupRoulette.cancel();cupEventsViewer.close();
   const selecting=title==='MULTIPLAYER',online=true;state.view=title;setCupBadge($('lanSelectionLogo'),null,logoSrc);
   $('onlineInvite')?.remove();dialog.classList.toggle('onlineMode',online);dialog.classList.toggle('offlineCupMode',!!state.localCup);
   dialog.classList.toggle('lanSelection',selecting);dialog.classList.toggle('lanJoinScreen',title==='JOIN GAME');dialog.classList.toggle('lanHostScreen',title==='HOST GAME');dialog.classList.toggle('lanLobbyScreen',title==='RACE LOBBY');dialog.classList.toggle('lanResultsScreen',title==='RACE RESULTS');dialog.classList.toggle('shuffleTeamScreen',title==='SHUFFLEBOARD LOBBY');
@@ -317,7 +318,7 @@ export function installLAN(game){
   if(!room.host||(!shared&&!state.localCup)||$('lanLobbySettings')||state.pending)return;
   const panel=document.createElement('div');panel.id='lanLobbySettings';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.innerHTML='<div class="lanLobbySettingsPanel" style="height:auto;overflow:auto;display:block"><header class="lanLobbySettingsHead"><h2>SUNSET CUP EVENTS</h2><button id="lanCloseLobbySettings" class="lanSecondary" type="button">← BACK</button></header><div id="tournamentLobbyPicker"></div><p id="lanSettingsNotice" role="status"></p></div>';
   body.append(panel);$('lanCloseLobbySettings').onclick=()=>{panel.remove();if(draft.onBack)draft.onBack();else $('lanRaceSettings')?.focus()};
-  if(isEventCup(room.tournament)){panel.querySelector('h2').textContent='EVENT CUP';const dest=$('tournamentLobbyPicker');const p=document.createElement('p');p.textContent='Three events randomly drawn: '+room.tournament.events.map(e=>tournamentMapName(e.track)).join(' → ');dest.append(p);const cancel=document.createElement('button');cancel.textContent='CANCEL TOURNAMENT';cancel.onclick=async()=>{if(await command('tournament-config',{events:[]}))panel.remove()};dest.append(cancel);return}
+  if(isEventCup(room.tournament)){panel.querySelector('h2').textContent='EVENT CUP';const dest=$('tournamentLobbyPicker');const p=document.createElement('p');p.textContent='Three different mystery events. The next event is revealed before each lobby.';dest.append(p);const cancel=document.createElement('button');cancel.textContent='CANCEL TOURNAMENT';cancel.onclick=async()=>{if(await command('tournament-config',{events:[]}))panel.remove()};dest.append(cancel);return}
   const chosen=room.tournament?.events;const laps=draft.laps??(chosen?.find(e=>!specialTrack(e.track))?.laps||(!specialTrack(room.track)?room.laps:3));
   openTournamentPicker($('tournamentLobbyPicker'),{selected:chosen,onApply:async ids=>{const ok=await command('tournament-config',{events:eventList(ids,laps),maxPlayers:draft.maxPlayers??room.maxPlayers});if(ok)panel.remove();else if($('lanSettingsNotice'))$('lanSettingsNotice').textContent=message.textContent||'Could not configure tournament.'}});if(room.tournament?.phase==='setup'){const cancel=document.createElement('button');cancel.type='button';cancel.textContent='CANCEL TOURNAMENT';cancel.style.cssText='min-height:38px;margin-top:5px;border:1px solid #b6aa96;background:#eee5d8;color:#28231e;font:bold 12px system-ui;border-radius:5px;padding:7px';cancel.onclick=async()=>{if(await command('tournament-config',{events:[]}))panel.remove()};$('tournamentLobbyPicker').append(cancel)}$('lanCloseLobbySettings').focus();
  }
@@ -420,12 +421,13 @@ export function installLAN(game){
  }
  function showLobby(r){
   page('RACE LOBBY',"<div class=\"lanLobbyContent\"><section class=\"lanLobbyCircuit\"><div class=\"lanLobbyCircuitArt\"><img id=\"lanLobbyTrackArt\" alt=\"\"><img id=\"lanLobbyCupLogo\" class=\"lanLobbyCupLogo\" alt=\"Sunset Cup\" hidden></div><div class=\"lanLobbyCircuitInfo\"><div><h2 id=\"lanLobbyCircuit\"></h2><div class=\"lanLobbyStats\"><span><svg viewBox=\"0 0 36 36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 34 7-29c8-5 15 7 22 1l-5 20c-8 4-15-7-22-2\"/><g fill=\"currentColor\" stroke=\"none\"><path d=\"m12 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z\"/></g></svg><b id=\"lanLobbyLaps\"></b></span><span><svg viewBox=\"0 0 36 36\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"9\" r=\"5.5\"/><circle cx=\"6\" cy=\"12\" r=\"4\"/><circle cx=\"30\" cy=\"12\" r=\"4\"/><path d=\"M10 27v-5a8 8 0 0 1 16 0v5zM0 26v-5a6 6 0 0 1 9-5c-2 3-2 7-2 10zm29 0c0-3 0-7-2-10a6 6 0 0 1 9 5v5z\"/></svg><b id=\"lanCount\"></b></span></div></div><svg id=\"lanLobbyTrackOutline\" viewBox=\"0 0 180 100\" aria-label=\"Circuit outline\"><path id=\"lanLobbyPathGlow\" fill=\"none\" stroke=\"#ff3344\" stroke-width=\"9\" stroke-linejoin=\"round\" opacity=\".25\"/><path id=\"lanLobbyPath\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.8\" stroke-linejoin=\"round\"/></svg><button id=\"lanViewCupEvents\" class=\"lanViewCupEvents\" type=\"button\" hidden>VIEW EVENTS ›</button></div></section><div id=\"lanPlayers\" class=\"lanLobbyPlayers\"></div><div class=\"lanLobbyActions\"><button id=\"lanRaceSettings\" class=\"lanSecondary\" type=\"button\">⚙ RACE SETTINGS</button><button id=\"lanLobbyCar\" class=\"lanSecondary\" type=\"button\">✎ CHANGE CAR / COLOUR</button><button id=\"lanStart\" type=\"button\"><svg viewBox=\"0 0 36 36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 34 7-29c8-5 15 7 22 1l-5 20c-8 4-15-7-22-2\"/><g fill=\"currentColor\" stroke=\"none\"><path d=\"m12 5 6 2-2 6-6-2zm12 4 6 1-2 6-6-1zm-9 5 6 2-2 6-6-2zm12 5 5-1-2 6-5 1z\"/></g></svg><span id=\"lanStartLabel\">START RACE →</span></button></div></div>");
-  cupEventsViewer.bind($('lanViewCupEvents'));if(state.localCup){const view=$('lanViewCupEvents'),open=view.onclick;view.onclick=()=>{open();const footer=document.querySelector('.hrc-cup-event-footer');if(footer)footer.textContent=isEventCup(r.tournament)?'Three randomly drawn events.':'Edit the event order before the first race.'}}$('lanLobbyCupLogo').src=SUNSET_CUP_BADGE;showInvite(r);$('lanLobbyTrackArt').src=tracks[r.track]?.art||tracks.sunset.art;$('lanLobbyTrackArt').alt=trackName(r.track);
+  cupEventsViewer.bind($('lanViewCupEvents'));if(state.localCup){const view=$('lanViewCupEvents'),open=view.onclick;view.onclick=()=>{open();const footer=document.querySelector('.hrc-cup-event-footer');if(footer)footer.textContent=isEventCup(r.tournament)?'Mystery events are revealed one round at a time.':'Edit the event order before the first race.'}}$('lanLobbyCupLogo').src=SUNSET_CUP_BADGE;showInvite(r);$('lanLobbyTrackArt').src=tracks[r.track]?.art||tracks.sunset.art;$('lanLobbyTrackArt').alt=trackName(r.track);
   const path=outlineFor(r.track);if(path){$('lanLobbyPath').setAttribute('d',path);$('lanLobbyPathGlow').setAttribute('d',path)}
   button('lanRaceSettings',openLobbySettings);button('lanLobbyCar',editCar);button('lanStart',()=>command(state.room?.tournament?.finished?'tournament-next':'start'));updateLobby(r);
  }
  function updateLobby(r){
   if(!$('lanPlayers')||!$('lanStart'))return;
+  cupRoulette.show(r);
   const lobbyCount=r.partyBots?.length?r.players.length+' PLAYER'+(r.players.length===1?'':'S')+' · '+r.partyBots.length+' AI':r.players.length+' / '+(r.maxPlayers||4)+' PLAYERS';putText($('lanCount'),lobbyCount);putText($('heritageLobbyCount'),lobbyCount);const lobbyFooter=dialog.querySelector('.heritageLobbyFooter span');if(lobbyFooter&&!state.localCup)putText(lobbyFooter,r.partyBots?.length?'Invite friends: real players take the AI slots.':'Share the private room code to invite more players.');putText($('heritageLobbyReadyStatus'),r.players.length>=2&&r.players.every(p=>p.ready)?'ALL RACERS READY':'WAITING FOR RACERS');putText($('lanLobbyCircuit'),trackName(r.track));putText($('lanLobbyLaps'),raceLength(r.track,r.laps));
   const t=r.tournament,wc=r.worldCupEntry===true&&!t;setCupBadge($('lanSelectionLogo'),t,logoSrc);
   const kicker=dialog.querySelector('.lanKicker');if(t){putText(kicker,cupEventLabel(t));const points=t.standings?.[0];putText($('heritageLobbyReadyStatus'),t.completed&&points?points.name+' LEADS · '+points.points+' PTS':r.players.length>=2&&r.players.every(p=>p.ready)?'ALL RACERS READY':'WAITING FOR RACERS');putText($('lanRaceSettings'),t.phase==='setup'?'⚙ '+(isEventCup(t)?'EVENT CUP':'EDIT SUNSET CUP'):'🏆 CUP IN PROGRESS')}else{putText(kicker,'HANCOCK RACING CO. / ONLINE');putText($('lanRaceSettings'),'⚙ RACE SETTINGS')}
@@ -445,6 +447,7 @@ export function installLAN(game){
   $('lanRaceSettings').disabled=state.editing||!!state.readyIntent||!!t&&(!r.host||t.phase!=='setup');$('lanLobbyCar').disabled=state.editing||!!state.readyIntent;putText($('lanStartLabel'),r.host?(r.track==='bombtag'?'START BOMB TAG →':wc?'ENTER WORLD CUP →':r.track==='bowling'?'START BOWLING →':r.track==='shuffleboard'?(r.players.length>2?'ENTER TEAM LOBBY →':'START SHUFFLEBOARD →'):r.track==='football'?'ENTER TEAM LOBBY →':r.track==='motorway-race'?'START RACE →':r.track==='motorway'?'START SURVIVAL →':'START RACE →'):'WAITING FOR HOST');$('lanStart').disabled=!r.host||state.editing||!!state.readyIntent||r.players.length<2||!r.players.every(p=>p.ready);if(t?.finished){putText($('lanStartLabel'),r.host?'END TOURNAMENT →':'WAITING FOR HOST');$('lanStart').disabled=!r.host;putText($('heritageLobbyReadyStatus'),'TOURNAMENT ENDED · NOT ENOUGH RACERS')}flushReadyIntent(r);
  }
   async function command(action,data={}){
+   if(action==='start'&&cupRoulette.active())return false;
    if(state.localCup){
     const c=state.localCup;
     if(action==='tournament-config'){
@@ -475,11 +478,11 @@ export function installLAN(game){
    for(const p of r.players){if(p.id===r.you||p.disconnected)continue;let v=remote.get(p.id);if(!v){v=game.spawn(p,grid(p.slot));remote.set(p.id,v)}if(p.state){const arrival=Date.now()+state.clockOffset;if(state.mode==='online'){if(!v.onlineMotion)v.onlineMotion=createOnlineMotion();if(pushOnlinePose(v.onlineMotion,p.state,arrival))v.latestCircuitContact=p.state}else{v.latestCircuitContact=p.state;if(!v.poseHistory)v.poseHistory=[];pushPose(v.poseHistory,p.state,arrival)}}v.finisher=p.finish!==null?p:null}
  }
  function consume(r){
-   syncRoomAccountRewards(r);syncCircuitLaunchProgress(r);if(r.phase!=='race')cupIntro.hide();if(r.phase!=='lobby')cupEventsViewer.close();state.room=r;if(r.mode==='online')state.mode='online';
+   syncRoomAccountRewards(r);syncCircuitLaunchProgress(r);if(r.phase!=='race')cupIntro.hide();if(r.phase!=='lobby'){cupEventsViewer.close();cupRoulette.cancel();}state.room=r;if(r.mode==='online')state.mode='online';
    if(r.integrated===true&&r.footballProtocol===1&&shared){
     if(state.switching)return;state.switching=true;state.readyIntent=null;clearTimeout(state.timer);raceStream.stop();shared.suspend('ENTERING CAR FOOTBALL');
     sessionStorage.setItem('hancockFootballPending',JSON.stringify({room:r}));
-    const target=new URL('car-football.html',location.href);target.searchParams.set('v','165');target.searchParams.set('integrated','1');location.assign(target.href);return;
+    const target=new URL('car-football.html',location.href);target.searchParams.set('v','166');target.searchParams.set('integrated','1');location.assign(target.href);return;
    }
    if(r.phase==='shuffle-lobby'&&r.track==='shuffleboard'){state.readyIntent=null;if(!$('shuffleRedMembers'))showShuffleTeamLobby(r);else updateShuffleTeamLobby(r);return}
    if(r.phase==='lobby'&&state.view==='SHUFFLEBOARD LOBBY'){showLobby(r);return}
@@ -487,22 +490,22 @@ export function installLAN(game){
    if(r.phase==='race'&&r.track==='bombtag'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING BOMB TAG');
     sessionStorage.setItem('hancockBombTagRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('bomb-tag.html',location.href);target.searchParams.set('v','14');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('bomb-tag.html',location.href);target.searchParams.set('v','15');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='bowling'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR BOWLING');
     sessionStorage.setItem('hancockBowlingRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','39');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-bowling.html',location.href);target.searchParams.set('v','40');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.track==='shuffleboard'&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING CAR SHUFFLEBOARD');
     sessionStorage.setItem('hancockShuffleboardRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','17');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('car-shuffleboard.html',location.href);target.searchParams.set('v','18');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&roadTrack(r.track)&&shared){
     if(state.switching)return;state.switching=true;clearTimeout(state.timer);raceStream.stop();shared.suspend('LOADING '+trackName(r.track));
     sessionStorage.setItem('hancockMotorwayRoom',JSON.stringify({room:r,clockOffset:state.clockOffset,returnTrack:game.track()}));
-    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19256');target.searchParams.set('online','1');location.assign(target.href);return;
+    const target=new URL('motorway-mayhem.html',location.href);target.searchParams.set('v','40-19257');target.searchParams.set('online','1');location.assign(target.href);return;
    }
    if(r.phase==='race'&&r.round!==state.round){state.readyIntent=null;state.round=r.round;state.active=true;state.finished=false;state.resultsViewed=false;state.resultsOpenedAt=0;state.cupEventSeen=false;state.circuitContactAck=0;state.coneAck=0;state.conePending.clear();state.launchFinalEvidenceSent=false;state.finalPose=null;dialog.hidden=true;removeRemote();const mine=r.players.find(p=>p.id===r.you);game.setCar(mine.car,mine.color,mine);game.begin(grid(mine.slot),r.laps)}
    else if(r.phase==='lobby'&&state.active){state.active=false;state.finished=false;state.finalPose=null;removeRemote();game.home(true);showLobby(r)}
@@ -606,10 +609,10 @@ export function installLAN(game){
  function finish(){if(state.finished)return;cupIntro.hide();cupHud.hide();state.finished=true;state.resultsViewed=false;state.finalPose=game.pose(true);const reveal=()=>{if(!state.finished||state.resultsViewed)return;state.resultsViewed=true;state.resultsOpenedAt=performance.now();renderResults(state.room);schedule()};if(game.celebrate)game.celebrate(reveal);else{game.stop();reveal()}schedule()}
  function endLocal(error=''){
    try{wakeLock?.release()}catch{}wakeLock=null;
-   cupIntro.hide();cupHud.hide();clearTimeout(state.timer);raceStream.stop();state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.readyIntent=null;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
+   cupRoulette.cancel();cupIntro.hide();cupHud.hide();clearTimeout(state.timer);raceStream.stop();state.epoch++;state.pending=false;state.editing=false;state.switching=false;state.readyIntent=null;state.connected=false;state.active=false;state.finished=false;state.finalPose=null;state.session=null;state.room=null;state.round=0;state.clockBestRtt=Infinity;state.clockOffset=0;state.latency=0;state.lastPollAt=0;removeRemote();game.home();open();say(error)
  }
  function closeOfflineCup(){
-   dialog.hidden=true;state.room=null;state.localCup=null;state.cupEventSeen=false;game.home();
+   cupRoulette.cancel();dialog.hidden=true;state.room=null;state.localCup=null;state.cupEventSeen=false;game.home();
  }
  function openOfflineCup(definition='sunset',existing=null,view='lobby'){
    if(state.connected||state.active)return false;

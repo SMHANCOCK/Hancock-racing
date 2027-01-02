@@ -1,4 +1,4 @@
-import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=33';
+import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=34';
 import {cupName,cupBadge} from './event-cup.js?v=2';
 
 // The existing authoritative start clocks own visibility; never delay local
