@@ -1,8 +1,9 @@
 // Offline tournament state is deliberately local to this tab; it never uses
 // the multiplayer transport or grants the online-only Sunset Cup livery.
 import {tournamentEvents} from './online-relay/tournament.js';
-export const OFFLINE_CUPS=Object.freeze([{id:'sunset',name:'Sunset Cup',art:'hancock-track-art/sunset-cup.webp',badge:'menu-assets/sunset-cup-logo.svg?v=2',pickerArt:'hancock-track-art/sunset-cup-menu.webp?v=1',pickerBadge:'menu-assets/sunset-cup-menu-badge.webp?v=1',events:['sunset','london','cliff','motorway','football']}]);
-export const OFFLINE_CUP_BUILD='19254';
+import {drawEventCupEvents,EVENT_CUP_TRACKS,EVENT_CUP_ART,EVENT_CUP_BADGE} from './event-cup.js?v=1';
+export const OFFLINE_CUPS=Object.freeze([{id:'sunset',name:'Sunset Cup',art:'hancock-track-art/sunset-cup.webp',badge:'menu-assets/sunset-cup-logo.svg?v=2',pickerArt:'hancock-track-art/sunset-cup-menu.webp?v=1',pickerBadge:'menu-assets/sunset-cup-menu-badge.webp?v=1',events:['sunset','london','cliff','motorway','football']},{id:'event',name:'Event Cup',art:EVENT_CUP_ART,badge:EVENT_CUP_BADGE,pickerArt:'hancock-track-art/event-cup-bg.webp?v=1',pickerBadge:'menu-assets/event-cup-menu-badge.webp?v=1',events:EVENT_CUP_TRACKS}]);
+export const OFFLINE_CUP_BUILD='19255';
 export const OFFLINE_CUP_KEY='hancock-offline-cup-v1';
 export const OFFLINE_CUP_BOTS=Object.freeze([
  {id:'bot-0',name:'Riley · AI',car:'clio',color:'#1e3e63',slot:1,bot:true},
@@ -17,14 +18,14 @@ export function createOfflineCup(profile={},definition='sunset',id=globalThis.cr
  const def=cupDefinition(definition);if(!def)throw Error('Unknown cup');
  const player={...cosmetics(profile),id:'player',slot:0,name:safeName(profile.name),host:true,ready:false};
  if(player.car==='original'){player.car='fiesta';player.color='#c9ad16';player.skin='';player.paintFinish='standard'}
- return {version:1,id,definition,phase:'setup',index:0,events:tournamentEvents(def.events),players:[player,...OFFLINE_CUP_BOTS.map(p=>({...p,ready:true}))],results:[]};
+ return {version:1,id,definition,phase:'setup',index:0,events:definition==='event'?drawEventCupEvents():tournamentEvents(def.events),players:[player,...OFFLINE_CUP_BOTS.map(p=>({...p,ready:true}))],results:[]};
 }
 export function readOfflineCup(storage=globalThis.sessionStorage){
  try{const c=JSON.parse(storage?.getItem(OFFLINE_CUP_KEY)||'null');return c?.version===1&&typeof c.id==='string'&&cupDefinition(c.definition)&&validPhase.includes(c.phase)&&Array.isArray(c.events)&&c.events.length>=2&&Number.isInteger(c.index)&&c.index>=0&&c.index<c.events.length&&Array.isArray(c.players)&&c.players.length===4&&c.players.map(p=>p.id).join(',')==='player,bot-0,bot-1,bot-2'&&Array.isArray(c.results)?c:null}catch{return null}
 }
 export function saveOfflineCup(c,storage=globalThis.sessionStorage){try{storage?.setItem(OFFLINE_CUP_KEY,JSON.stringify(c));return !!storage}catch{return false}}
 export function clearOfflineCup(storage=globalThis.sessionStorage){try{storage?.removeItem(OFFLINE_CUP_KEY)}catch{}}
-export function configureOfflineCup(c,events){if(c.phase!=='setup')return false;c.events=tournamentEvents(events);c.index=0;c.players[0].ready=false;return true}
+export function configureOfflineCup(c,events){if(c.phase!=='setup'||c.definition==='event')return false;c.events=tournamentEvents(events);c.index=0;c.players[0].ready=false;return true}
 export function updateOfflineCupCar(c,profile){
  if(!['setup','ready'].includes(c.phase))return false;const player=c.players[0],next=cosmetics(profile);if(next.car==='original')return false;
  Object.assign(player,next,{ready:false});return true;
@@ -42,7 +43,7 @@ export function offlineCupStandings(c){
  return rows;
 }
 export function offlineCupTournament(c){
- const standings=offlineCupStandings(c),finished=c.phase==='complete';return {protocol:1,phase:c.phase,events:c.events,index:c.index,completed:c.results.length,finished,standings,results:c.results,lastResult:c.results.at(-1)||null,winners:finished?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:0,nextAt:0,reason:null,offline:true,cupId:c.id};
+ const standings=offlineCupStandings(c),finished=c.phase==='complete';return {protocol:1,...(c.definition==='event'?{cupType:'event'}:{}),phase:c.phase,events:c.events,index:c.index,completed:c.results.length,finished,standings,results:c.results,lastResult:c.results.at(-1)||null,winners:finished?standings.filter(p=>p.rank===1).map(p=>p.id):[],standingsAt:0,nextAt:0,reason:null,offline:true,cupId:c.id};
 }
 export function offlineCupRoom(c,phase='lobby'){
  const event=offlineCupEvent(c);return {offline:true,mode:'offline',phase,round:c.index+1,code:c.id,host:true,you:'player',maxPlayers:4,track:event.track,laps:event.laps,players:c.players.map(p=>({...p})),tournament:offlineCupTournament(c),serverTime:Date.now(),manualCircuitResults:true};
@@ -52,14 +53,14 @@ export function offlineCupRoom(c,phase='lobby'){
 export function recordOfflineCup(c,track,rows,{winner=null,score=null}={}){
  if(c.phase!=='event'||offlineCupEvent(c)?.track!==track||c.results.some(r=>r.index===c.index)||!Array.isArray(rows)||rows.length!==4)return false;
  const ids=new Set(rows.map(r=>r.id));if(ids.size!==4||c.players.some(p=>!ids.has(p.id)))return false;
- const football=track==='football';
- if(football){if(![null,'red','blue'].includes(winner)||!rows.every(r=>['red','blue'].includes(r.team))||rows.filter(r=>r.team==='red').length!==2||!score||!Number.isInteger(score.red)||!Number.isInteger(score.blue)||score.red<0||score.blue<0)return false}
- else if(new Set(rows.map(r=>r.rank)).size!==4||rows.some(r=>!Number.isInteger(r.rank)||r.rank<1||r.rank>4))return false;
+ const football=track==='football',teamMatch=football||track==='shuffleboard';
+ if(teamMatch){if(![null,'red','blue'].includes(winner)||!rows.every(r=>['red','blue'].includes(r.team))||rows.filter(r=>r.team==='red').length!==2||!score||!Number.isInteger(score.red)||!Number.isInteger(score.blue)||score.red<0||score.blue<0)return false}
+ else if((track!=='bowling'&&new Set(rows.map(r=>r.rank)).size!==4)||rows.some(r=>!Number.isInteger(r.rank)||r.rank<1||r.rank>4))return false;
  const placements=rows.map(r=>{
-  const member=c.players.find(p=>p.id===r.id),rank=football?winner===null||r.team===winner?1:2:r.rank;
-  const vehicle={...cosmetics(member),...r.vehicle};return {id:r.id,rank,points:football?(winner===null?8:r.team===winner?10:6):POINTS[rank-1],...r.team?{team:r.team}:{},finish:Number.isFinite(r.finish)?Math.max(0,r.finish):null,bestLap:Number.isFinite(r.bestLap)?r.bestLap:null,...Number.isFinite(r.score)?{score:r.score}:{},vehicle};
+  const member=c.players.find(p=>p.id===r.id),rank=teamMatch?winner===null||r.team===winner?1:2:r.rank;
+  const vehicle={...cosmetics(member),...r.vehicle};return {id:r.id,rank,points:teamMatch?(winner===null?8:r.team===winner?10:6):POINTS[rank-1],...r.team?{team:r.team}:{},finish:Number.isFinite(r.finish)?Math.max(0,r.finish):null,bestLap:Number.isFinite(r.bestLap)?r.bestLap:null,...Number.isFinite(r.score)?{score:r.score}:{},vehicle};
  });
- placements.sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id));c.results.push({index:c.index,track,placements,...football?{winnerTeam:winner,score:{red:score.red,blue:score.blue}}:{}});
+ placements.sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id));c.results.push({index:c.index,track,placements,...teamMatch?{winnerTeam:winner,score:{red:score.red,blue:score.blue}}:{}});
  c.phase=c.index===c.events.length-1?'complete':'results';return true;
 }
 export function activeOfflineCup(track,params=new URLSearchParams(globalThis.location?.search||''),storage=globalThis.sessionStorage){
@@ -71,9 +72,9 @@ export function staleOfflineCupEntry(track,params=new URLSearchParams(globalThis
 }
 export function cupHubURL(c,view='lobby',base=globalThis.location?.href){const url=new URL('play.html',base);url.searchParams.set('v',OFFLINE_CUP_BUILD);url.searchParams.set('offlineCup',c.id);url.searchParams.set('cupView',view);return url.href}
 export function cupEventURL(c,base=globalThis.location?.href){
- const track=offlineCupEvent(c).track,file=track==='motorway'?'motorway-mayhem.html':track==='football'?'car-football.html':'index.html';
+ const track=offlineCupEvent(c).track,file=({motorway:'motorway-mayhem.html',football:'car-football.html',shuffleboard:'car-shuffleboard.html',bowling:'car-bowling.html',bombtag:'bomb-tag.html'})[track]||'index.html';
  const url=new URL(file,base);url.searchParams.set('v',OFFLINE_CUP_BUILD);url.searchParams.set('offlineCup',c.id);url.searchParams.set('cupView','event');
- if(track==='football')url.searchParams.set('offline','1');else if(track!=='motorway'){url.searchParams.set('embedded','1');url.searchParams.set('track',track);url.searchParams.set('autostart','race')}
+ if(track==='football')url.searchParams.set('offline','1');else if(file==='index.html'){url.searchParams.set('embedded','1');url.searchParams.set('track',track);url.searchParams.set('autostart','race')}
  return url.href;
 }
 export function cupMatchRoster(c,local,teams){

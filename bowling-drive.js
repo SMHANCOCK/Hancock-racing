@@ -3,10 +3,10 @@
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
 import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=13';
-export const BOWLING_DRIVE_VERSION=16, DRIVE_STEP=1/60;
+export const BOWLING_DRIVE_VERSION=17, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=17.5,BOWLING_HIGH_ACCEL=6.4,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
+export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=13.1,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
 // The narrow green window is flanked by amber near misses and red misses.
 export const BOWLING_AMBER_MIN=.75,BOWLING_SWEET_MIN=.81,BOWLING_SWEET_MAX=.84,BOWLING_AMBER_MAX=.91;
 export function bowlingPowerQuality(power){
@@ -53,7 +53,10 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
   p.speed=0;p.yaw=0;p.steer=0;p.x=clamp(p.x+steer*1.15*dt,-bx,bx);p.steps++;return p;
  }
  if(brake)p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt);
- else if(gas)p.speed=Math.min(13.5,p.speed+(p.speed<6?BOWLING_ACCEL:BOWLING_HIGH_ACCEL)*dt);
+ // Cancel the diminishing remaining-runup coast penalty at each step.
+ // This makes the predicted impact power charge at a constant rate, rather
+ // than dropping to a slower acceleration band just before the green.
+ else if(gas)p.speed=Math.min(13.5,p.speed+(BOWLING_ACCEL-BOWLING_COAST*p.speed)*dt/(1+BOWLING_COAST*dt));
  else p.speed*=Math.exp(-dt*BOWLING_COAST);
  if(Math.abs(p.speed)<.012)p.speed=0;
  p.yaw=0;p.steer=0;p.z+=p.speed*dt;

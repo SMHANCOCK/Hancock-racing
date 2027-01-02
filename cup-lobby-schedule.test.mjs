@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {cupEventSchedule,TOURNAMENT_MAPS} from './tournament-ui.js';
-const events=Object.keys(TOURNAMENT_MAPS).map(track=>({track,laps:['football','motorway'].includes(track)?1:3}));
+const events=['sunset','london','cliff','motorway','football'].map(track=>({track,laps:['football','motorway'].includes(track)?1:3}));
 const list=cupEventSchedule({events,index:2,completed:2,phase:'setup'});
 assert.deepEqual(list.map(e=>e.id),events.map(e=>e.track));
 assert.deepEqual(list.map(e=>e.status),['complete','complete','current','upcoming','upcoming']);
@@ -11,7 +11,7 @@ assert.deepEqual(cupEventSchedule(null),[]);
 const client=readFileSync('garage-client.js','utf8'),football=readFileSync('car-football.js','utf8'),shared=readFileSync('tournament-ui.js','utf8');
 assert.match(client,/cupEventsViewer\.bind\(\$\('lanViewCupEvents'\)\)/);
 assert.match(client,/cupEventsViewer\.sync\(t\)/);
-assert.match(client,/asset=wc\?WORLD_CUP_ART:cup\?'hancock-track-art\/sunset-cup.webp'/);
+assert.match(client,/asset=wc\?WORLD_CUP_ART:cup\?\(isEventCup\(t\)\?/);
 assert.match(client,/\!r\.host\|\|t\.phase!=='setup'/);
 assert.match(football,/cupEventsViewer\.bind\(\$\('footballCupViewEvents'\)\)/);
 assert.match(football,/cupEventsViewer\.sync\(s\.tournament\)/);

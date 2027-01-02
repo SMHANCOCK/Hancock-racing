@@ -1,4 +1,4 @@
-import {SUNSET_CUP_BADGE} from './tournament-ui.js?v=31';
+import {cupBadge,cupName} from './event-cup.js?v=1';
 
 // Share the relay's actual round number. No extra poll, clock, canvas render
 // or layout work is required as the round remains constant during gameplay.
@@ -37,9 +37,9 @@ export function createCupHud(container){
    }
    badge=document.createElement('aside');badge.className='cupHudBadge';badge.hidden=true;
    badge.innerHTML='<img alt=""><div><small>EVENT</small><b></b></div>';
-   badge.querySelector('img').src=SUNSET_CUP_BADGE;parent.append(badge);
+   parent.append(badge);
   }
-  if(next!==label){label=next;badge.querySelector('b').textContent=next;badge.setAttribute('aria-label','Sunset Cup, event '+round.event+' of '+round.total)}
+  if(cupName(room.tournament)+'|'+next!==label){label=cupName(room.tournament)+'|'+next;badge.querySelector('img').src=cupBadge(room.tournament);badge.querySelector('b').textContent=next;badge.setAttribute('aria-label',cupName(room.tournament)+', event '+round.event+' of '+round.total)}
   if(badge.hidden)badge.hidden=false;
   return true;
  }

@@ -1,11 +1,12 @@
 import {ROAD_MAX_LENGTH,ROAD_WORLD_SCALE} from './vehicle-scale.js?v=2';
 import {createPodiumSunset,addPodiumGroundConfetti,GOLD_CONFETTI_TONES} from './cup-podium-sunset.js?v=2';
+import {createEventCupPodiumArena} from './event-cup-podium-arena.js?v=1';
 // Sunset Cup awards ceremony. Everything here is lazy and scoped to its open dialog.
 export function podiumPositions(awards){
  const order=[2,1,3],sorted=[...awards].sort((a,b)=>order.indexOf(a.rank)-order.indexOf(b.rank)||String(a.id).localeCompare(String(b.id)));
  return sorted.map((p,i)=>({...p,x:(i-(sorted.length-1)/2)*5.05,height:{1:2.0,2:1.20,3:.78}[p.rank]||.65}));
 }
-const badge='menu-assets/sunset-cup-logo.svg?v=2';
+import {cupName,cupBadge,isEventCup} from './event-cup.js?v=1';
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 function styles(){
  if(document.getElementById('cupPodiumStyle'))return;
@@ -39,12 +40,13 @@ function styles(){
  @media(orientation:portrait){.cupPodiumHeader{align-items:flex-start}.cupPodiumClose{max-width:42vw}.cupPodiumLabel{min-width:50px;padding:4px;font-size:clamp(9px,2.3vw,14px);max-width:26vw}}
  `;document.head.append(s);
 }
-export async function openCupPodium({awards,you,preview,anchor,onClose}){
- styles();const slots=podiumPositions(awards),dialog=make('dialog','cupPodium');dialog.setAttribute('aria-label','Sunset Cup podium ceremony');
+export async function openCupPodium({awards,you,preview,anchor,onClose,tournament}){
+ const badge=cupBadge(tournament),name=cupName(tournament);
+ styles();const slots=podiumPositions(awards),dialog=make('dialog','cupPodium');dialog.setAttribute('aria-label',name+' podium ceremony');
  const world=make('div','cupPodiumWorld'),labels=make('div','cupPodiumLabels'),header=make('header','cupPodiumHeader'),brand=make('div','cupPodiumBrand'),logo=make('img'),heading=make('div','cupPodiumHeading'),close=make('button','cupPodiumClose','VIEW FINAL STANDINGS →');
- logo.src=badge;logo.alt='Sunset Cup';heading.append(make('small','','HANCOCK RACING CO.'));heading.append(document.createTextNode('PODIUM CEREMONY'));brand.append(logo,heading);header.append(brand,close);
- const loading=make('div','cupPodiumLoading'),loadingLogo=make('img');loadingLogo.src=badge;loadingLogo.alt='Sunset Cup';loading.setAttribute('role','status');loading.append(loadingLogo,make('strong','','PREPARING THE PODIUM'),make('span','','Loading Sunset Raceway and the winning cars…'),make('i'));
- dialog.append(world,labels,header,make('div','cupPodiumFooter','SUNSET CUP  •  CHAMPIONSHIP COMPLETE'),loading);document.body.append(dialog);
+ logo.src=badge;logo.alt=name;heading.append(make('small','','HANCOCK RACING CO.'));heading.append(document.createTextNode('PODIUM CEREMONY'));brand.append(logo,heading);header.append(brand,close);
+ const loading=make('div','cupPodiumLoading'),loadingLogo=make('img');loadingLogo.src=badge;loadingLogo.alt=name;loading.setAttribute('role','status');loading.append(loadingLogo,make('strong','','PREPARING THE PODIUM'),make('span','',isEventCup(tournament)?'Loading the bowling alley and winning cars…':'Loading Sunset Raceway and the winning cars…'),make('i'));
+ dialog.append(world,labels,header,make('div','cupPodiumFooter',name.toUpperCase()+'  •  CHAMPIONSHIP COMPLETE'),loading);document.body.append(dialog);
  let closed=false,frame=0,renderer=null,scene=null,ro=null,observer=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let mediaChanged=null,visibilityChanged=null;
  function dispose(){
@@ -59,7 +61,7 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
  observer=new MutationObserver(()=>{if(!visible())dispose()});for(let n=anchor;n;n=n.parentElement)observer.observe(n,{childList:true,attributes:true,attributeFilter:['hidden','class','style']});
  function fallback(){
   if(closed)return;world.replaceChildren();labels.replaceChildren();const row=make('div','cupPodiumFallback');
-  for(const p of slots){const card=make('article');card.style.minHeight=(p.rank===1?'78%':p.rank===2?'61%':'49%');const trophy=make('img');trophy.src='menu-assets/sunset-cup-'+p.metal+'.svg?v=2';trophy.alt=p.label;
+  for(const p of slots){const card=make('article');card.style.minHeight=(p.rank===1?'78%':p.rank===2?'61%':'49%');const trophy=make('img');trophy.src=isEventCup(tournament)?badge:'menu-assets/sunset-cup-'+p.metal+'.svg?v=2';if(isEventCup(tournament))trophy.style.filter=p.rank===1?'none':p.rank===2?'grayscale(1)':'sepia(.8) brightness(.8)';trophy.alt=p.label;
    const v=p.vehicle||preview?.fallback?.(p.id);if(v?.car&&preview?.draw){const canvas=make('canvas');canvas.width=240;canvas.height=140;try{if(preview.draw(canvas,v))card.append(canvas)}catch{}}
    card.append(trophy,make('strong','',p.name+(p.id===you?' (YOU)':'')),make('small','',p.label+' · '+p.points+' PTS'));row.append(card)}
   world.append(row);
@@ -75,7 +77,7 @@ export async function openCupPodium({awards,you,preview,anchor,onClose}){
   function mesh(g,m,x,y,z,parent=scene){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
   const manager=new T.LoadingManager();let assetFailure=false;let assetTimer;
   const assetsReady=new Promise(resolve=>{manager.onError=()=>{assetFailure=true};manager.onLoad=()=>{clearTimeout(assetTimer);resolve(!assetFailure)};assetTimer=setTimeout(()=>resolve(false),10000)});
-  createPodiumSunset(T,scene,manager);
+  if(isEventCup(tournament))createEventCupPodiumArena(T,scene,manager);else createPodiumSunset(T,scene,manager);
   const metals={1:gold,2:mat('#b7c2c7',.55,.33),3:mat('#c88b58',.45,.38)};
   function kart(v){const g=new T.Group(),kit=footballKitPaint(v.skin),elite=v.skin===ONLINE_CHAMPION_SKIN,paint=mat(elite?ONLINE_CHAMPION_BODY:kit||(v.skin==='sunset-cup'?'#c69731':v.paintFinish==='gold'?'#d6a72e':v.color||'#ff5a3c')),glass=mat('#b9e9f1'),seat=mat('#313b4b');for(const [w,h,d,x,y,z,m] of [[2.2,.5,3.2,0,.65,0,paint],[1.75,.55,1.5,0,1.08,-.4,paint],[1.35,.3,.75,0,1.43,-.5,glass],[1.3,.5,.55,0,1.1,.75,seat],[2.7,.2,.48,0,.8,1.55,paint],[2.5,.25,.35,0,.65,-1.6,paint]])mesh(new T.BoxGeometry(w,h,d),m,x,y,z,g);for(const x of [-1.18,1.18])for(const z of [-1.04,1.04])mesh(new T.CylinderGeometry(.48,.48,.35,10),dark,x,.49,z,g).rotation.z=Math.PI/2;if(!elite&&['metallic','gold'].includes(v.paintFinish))configureMetallicMaterial(paint,false,v.paintFinish);if(v.skin==='sunset-cup')for(const side of [-1,1])for(const [w,d,y,z] of [[.23,.36,.907,1.12],[.23,.40,.907,-1.31],[.23,.31,.782,-1.60]])mesh(new T.BoxGeometry(w,.012,d),dark,side*.29,y,z,g);if(v.skin==='football-10')addKartNumberTen(T,g);if(kit)addKartFootballKit(T,g,footballKitStyle(v.skin));if(elite)addKartOnlineChampion(T,g);return g}
   const markers=[];

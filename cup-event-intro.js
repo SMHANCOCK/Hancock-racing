@@ -1,4 +1,5 @@
-import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=31';
+import {TOURNAMENT_MAPS,SUNSET_CUP_BADGE} from './tournament-ui.js?v=32';
+import {cupName,cupBadge} from './event-cup.js?v=1';
 
 // The existing authoritative start clocks own visibility; never delay local
 // physics or start a client-side timer that could desynchronise a room.
@@ -7,10 +8,10 @@ export function cupEventIntroModel(room,seconds){
  if(!t||t.phase!=='event'||!['race','match'].includes(room.phase)||!Number.isFinite(seconds)||seconds<=3||!Array.isArray(t.events))return null;
  const index=t.index,event=t.events[index],track=typeof event==='string'?event:event?.track,map=TOURNAMENT_MAPS[track];
  if(!Number.isInteger(index)||index<0||!map)return null;
- const type=track==='motorway'?'MOTORWAY SURVIVAL':track==='football'?'CAR FOOTBALL':'CIRCUIT RACE';
+ const type=track==='motorway'?'MOTORWAY SURVIVAL':track==='football'?'CAR FOOTBALL':track==='bowling'?'CAR BOWLING':track==='shuffleboard'?'CAR SHUFFLEBOARD':track==='bombtag'?'BOMB TAG':'CIRCUIT RACE';
  const laps=Number(event?.laps??room.laps)||3;
- const detail=track==='motorway'?'SURVIVAL · OVERTAKE TRAFFIC':track==='football'?'TEAM MATCH'+(room.duration?' · '+Math.round(room.duration/60)+' MIN':''):laps+' '+(laps===1?'LAP':'LAPS');
- return {key:JSON.stringify([room.code,room.round,index,track,t.events.length,laps,room.duration]),index,total:t.events.length,track,name:map.name,art:map.art,type,detail};
+ const detail=track==='motorway'?'SURVIVAL · OVERTAKE TRAFFIC':track==='football'?'TEAM MATCH'+(room.duration?' · '+Math.round(room.duration/60)+' MIN':''):track==='bowling'?'TEN FRAMES':track==='shuffleboard'?'FIRST TO 14':track==='bombtag'?'LAST CAR STANDING':laps+' '+(laps===1?'LAP':'LAPS');
+ return {key:JSON.stringify([room.code,room.round,index,track,t.events.length,laps,room.duration]),index,total:t.events.length,track,name:map.name,art:map.art,type,detail,cup:cupName(t),badge:cupBadge(t)};
 }
 
 const icons={
@@ -83,7 +84,7 @@ export function createCupEventIntro(){
   }
   if(key!==model.key){
    key=model.key;const q=s=>shell.querySelector(s);
-   q('.cupIntroRound b').textContent=model.index+1;q('.cupIntroTotal').textContent='OF '+model.total;q('.cupIntroArt').src=model.art;
+   q('.cupIntroBadge').src=model.badge;q('.cupIntroBadge').alt=model.cup;q('.cupIntroBrand strong').textContent=model.cup.toUpperCase();q('.cupIntroRound b').textContent=model.index+1;q('.cupIntroTotal').textContent='OF '+model.total;q('.cupIntroArt').src=model.art;
    q('.cupIntroArt').alt=model.name+' artwork';q('.cupIntroName').textContent=model.name;q('.cupIntroDetail').textContent=model.detail;
    q('.cupIntroType span').textContent=model.type;q('.cupIntroType svg').innerHTML=icons[model.track==='motorway'?'motorway':model.track==='football'?'football':'circuit'];
    q('.cupIntroProgress').replaceChildren(...Array.from({length:model.total},(_,i)=>{const mark=document.createElement('i');mark.className=i<model.index?'done':i===model.index?'current':'';return mark}));

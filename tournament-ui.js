@@ -1,21 +1,25 @@
 // Shared tournament standings view. The room owns all scores and ordering.
+import {cupName,cupBadge,isEventCup} from './event-cup.js?v=1';
 export const TOURNAMENT_MAPS={
  sunset:{name:'Sunset Raceway',art:'hancock-track-art/sunset-circuit.jpg'},
  london:{name:'Metro Grand Prix',art:'hancock-track-art/metro-grand-prix.jpg'},
  cliff:{name:'Cliffhanger',art:'hancock-track-art/cliffhanger.jpg'},
  motorway:{name:'Motorway Survival',art:'hancock-track-art/motorway-sunset.webp'},
- football:{name:'Car Football',art:'hancock-track-art/car-football.webp'}
+ football:{name:'Car Football',art:'hancock-track-art/car-football.webp'},
+ shuffleboard:{name:'Car Shuffleboard',art:'hancock-track-art/shuffleboard-menu.webp'},
+ bowling:{name:'Car Bowling',art:'hancock-track-art/car-bowling-menu.webp'},
+ bombtag:{name:'Bomb Tag',art:'hancock-track-art/bomb-tag-menu.webp'}
 };
 export function tournamentMapName(id){return TOURNAMENT_MAPS[id]?.name||String(id||'Event')}
 export const SUNSET_CUP_BADGE='menu-assets/sunset-cup-logo.svg?v=2';
 export function cupEventLabel(t){
  if(!t||!Array.isArray(t.events)||!t.events.length)return null;
- return 'SUNSET CUP · EVENT '+(Math.max(0,Math.min(t.events.length-1,Number(t.index)||0))+1)+' / '+t.events.length;
+ return cupName(t).toUpperCase()+' · EVENT '+(Math.max(0,Math.min(t.events.length-1,Number(t.index)||0))+1)+' / '+t.events.length;
 }
 // The snapshot, rather than remembered local state, controls which emblem is shown.
 export function setCupBadge(img,t,defaultSource){
  if(!img)return;
- const active=!!cupEventLabel(t),src=active?SUNSET_CUP_BADGE:defaultSource,alt=active?'Sunset Cup':'Hancock Racing Co.';
+ const active=!!cupEventLabel(t),src=active?cupBadge(t):defaultSource,alt=active?cupName(t):'Hancock Racing Co.';
  if(src&&img.getAttribute('src')!==src)img.setAttribute('src',src);
  if(img.getAttribute('alt')!==alt)img.setAttribute('alt',alt);
 }
@@ -108,6 +112,8 @@ export function installTournamentStyles(){
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option img{grid-row:1/3;width:100%!important;height:clamp(62px,15vh,92px)!important;max-height:92px!important;object-fit:contain!important;object-position:center;filter:drop-shadow(0 2px 6px #0009)}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong{color:#fffaf0!important;padding:0!important;align-self:end;text-shadow:0 2px 4px #0009!important}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option small{color:#fff3db!important;font:650 clamp(10px,2vh,14px) system-ui!important;align-self:start;text-align:left;text-shadow:0 1px 3px #0009}
+ #lanDialog #lanHostPickTrack.eventCupHost,#lanDialog .eventCupOption{background:linear-gradient(135deg,#454950,#15191e)!important;color:#fff!important}
+ #lanDialog #lanHostPickTrack.eventCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;background:transparent!important}
  #lanDialog #lanHostPickTrack.sunsetCupHost{background:radial-gradient(ellipse at center,rgba(18,12,20,.24),transparent 68%),url('hancock-track-art/sunset-cup.webp') center/cover no-repeat!important}
  #lanDialog #lanHostPickTrack.sunsetCupHost #lanHostTrackArt{object-fit:contain!important;padding:clamp(12px,4vw,30px)!important;box-sizing:border-box;background:transparent!important;filter:drop-shadow(0 3px 9px #0008)}
  #lanDialog #lanTrackPicker #lanTrackChoices .hrc-tour-option strong::after{color:#fff3db!important}
@@ -204,10 +210,10 @@ export function tournamentAwards(t){
 }
 function renderTournamentAwards(t,you){
  const awards=tournamentAwards(t);if(!awards.length)return null;
- const podium=el('div','hrc-tour-awards');podium.setAttribute('aria-label','Sunset Cup podium trophies');podium.style.setProperty('--award-count',String(awards.length));
+ const podium=el('div','hrc-tour-awards');podium.setAttribute('aria-label',cupName(t)+' podium trophies');podium.style.setProperty('--award-count',String(awards.length));
  for(const p of awards){
   const card=el('figure','hrc-tour-award');card.dataset.rank=String(p.rank);
-  const img=el('img','');img.src='menu-assets/sunset-cup-'+p.metal+'.svg?v=2';img.alt=p.metal[0].toUpperCase()+p.metal.slice(1)+' Sunset Cup trophy · '+p.label;
+  const img=el('img','');img.src=isEventCup(t)?cupBadge(t):'menu-assets/sunset-cup-'+p.metal+'.svg?v=2';img.alt=p.metal[0].toUpperCase()+p.metal.slice(1)+' '+cupName(t)+' trophy · '+p.label;if(isEventCup(t))img.style.filter=p.rank===1?'none':p.rank===2?'grayscale(1) brightness(1.15)':'sepia(.8) saturate(1.5) brightness(.82)';
   const cap=el('figcaption','');cap.append(el('small','',p.label),el('strong','',p.name+(p.id===you?' (YOU)':'')));
   card.append(img,cap);podium.append(card);
  }
@@ -318,9 +324,9 @@ function installPodiumButton(container,box,t,you,preview){
  const eligible=()=>!session.cancelled&&container.isConnected&&!container.hidden&&container.getClientRects().length>0&&!container.closest('[hidden]');
  async function show(){
   if(session.opening||session.dispose||!eligible())return;session.opening=true;clearTimeout(session.timer);button.disabled=true;button.textContent='LOADING PODIUM…';
-  try{const {openCupPodium}=await import('./cup-podium.js?v=14');if(!eligible())return;
+  try{const {openCupPodium}=await import('./cup-podium.js?v=15');if(!eligible())return;
    let ended=false;
-   const stop=await openCupPodium({awards,you,preview,anchor:container,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
+   const stop=await openCupPodium({awards,you,preview,anchor:container,tournament:t,onClose:()=>{ended=true;session.dispose=null;if(button.isConnected){const focus=container.dataset.podiumFooter==='true'?document.getElementById(({lanTournamentResults:'lanContinue',footballTournamentStandings:'resultBack',motorwayTournamentStandings:'retry'})[container.id]):button;focus?.focus({preventScroll:true})}}});
    session.seen=true;container.dispatchEvent(new Event('podium-viewed',{bubbles:true}));
    if(!eligible()||ended)stop();else session.dispose=stop;
   }catch(e){/* Optional ceremony must never block final standings. */}
@@ -340,9 +346,9 @@ export function renderTournamentStandings(container,t,you,preview){
  const key=JSON.stringify([t,you]);if(container.dataset.tournamentKey===key)return true;container.dataset.tournamentKey=key;
  const completed=Number(t.completed)||0,total=t.events.length,finished=!!t.finished,standings=t.standings;
  const box=el('section','hrc-tournament');box.setAttribute('aria-label','Tournament standings');
- const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src='menu-assets/sunset-cup-logo.svg?v=2';cupLogo.alt='Sunset Cup';brand.append(cupLogo,el('div','hrc-tour-kicker',finished?'SUNSET CUP · COMPLETE':'SUNSET CUP · TOURNAMENT STANDINGS'));box.append(brand);
+ const brand=el('div','hrc-tour-brand'),cupLogo=el('img');cupLogo.src=cupBadge(t);cupLogo.alt=cupName(t);brand.append(cupLogo,el('div','hrc-tour-kicker',cupName(t).toUpperCase()+(finished?' · COMPLETE':' · TOURNAMENT STANDINGS')));box.append(brand);
  const champIds=new Set(t.winners||[]);const top=finished?standings.filter(p=>champIds.has(p.id)):standings.filter(p=>p.rank===1&&!p.withdrawn);
- const heading=finished?(t.reason?'SUNSET CUP ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':'SUNSET CUP COMPLETE'):'OVERALL STANDINGS';
+ const heading=finished?(t.reason?cupName(t).toUpperCase()+' ENDED':top.length===1?top[0].name+' WINS!':top.length>1?'JOINT WINNERS!':cupName(t).toUpperCase()+' COMPLETE'):'OVERALL STANDINGS';
  const headingEl=el('strong','hrc-tour-heading',heading);headingEl.dataset.countHeading=finished?'FINAL STANDINGS':'OVERALL STANDINGS';box.append(headingEl);
  const row=el('div','hrc-tour-eventline');const latest=completed>0?t.events[completed-1]:null;
  row.append(el('span','',completed+' / '+total+' EVENTS COMPLETE'+(latest?' · '+tournamentMapName(latest.track||latest):'')));
@@ -374,14 +380,15 @@ export function renderTournamentStandings(container,t,you,preview){
 }
 export function openTournamentPicker(container,{selected,onApply,onBack}){
  installTournamentStyles();
- const chosen=Array.isArray(selected)&&selected.length?selected.map(e=>e.track||e):Object.keys(TOURNAMENT_MAPS);
+ const sunsetTracks=['sunset','london','cliff','motorway','football'];
+ const chosen=Array.isArray(selected)&&selected.length?selected.map(e=>e.track||e).filter(id=>sunsetTracks.includes(id)):[...sunsetTracks];
  const wrapper=el('div','hrc-tour-select');
  const subtitle=el('p','', 'Choose your Sunset Cup events in the order you want to play. All five are included by default.');
  const grid=el('div','hrc-tour-select-grid'),list=el('div','hrc-tour-select-list'),footer=el('div','hrc-tour-select-footer');
  const summary=el('p',''),apply=el('button','','CONFIRM TOURNAMENT →'),all=el('button','','SELECT ALL');apply.type=all.type='button';footer.append(summary,all,apply);
  const rules=el('p','','Circuit & motorway: 10 / 6 / 3 / 1 points. Football: winners 10, losing team 6, draw 8 each.');
- function render(){grid.replaceChildren();list.replaceChildren();for(const [id,map] of Object.entries(TOURNAMENT_MAPS)){const i=chosen.indexOf(id),btn=el('button','','');btn.type='button';btn.dataset.event=id;btn.setAttribute('aria-pressed',String(i!==-1));const image=el('img');image.src=map.art;image.alt='';btn.append(image,el('strong','',map.name),el('i','',i===-1?'+':i+1));btn.onclick=()=>{if(i===-1)chosen.push(id);else chosen.splice(i,1);render();grid.querySelector('[data-event="'+id+'"]').focus()};grid.append(btn)}chosen.forEach((id,i)=>list.append(el('span','',(i+1)+'. '+tournamentMapName(id))));summary.textContent=chosen.length+' EVENTS SELECTED · MINIMUM 2';apply.disabled=chosen.length<2}
- all.onclick=()=>{chosen.splice(0,chosen.length,...Object.keys(TOURNAMENT_MAPS));render()};apply.onclick=()=>{if(chosen.length>=2)onApply([...chosen])};
+ function render(){grid.replaceChildren();list.replaceChildren();for(const [id,map] of Object.entries(TOURNAMENT_MAPS).filter(([id])=>sunsetTracks.includes(id))){const i=chosen.indexOf(id),btn=el('button','','');btn.type='button';btn.dataset.event=id;btn.setAttribute('aria-pressed',String(i!==-1));const image=el('img');image.src=map.art;image.alt='';btn.append(image,el('strong','',map.name),el('i','',i===-1?'+':i+1));btn.onclick=()=>{if(i===-1)chosen.push(id);else chosen.splice(i,1);render();grid.querySelector('[data-event="'+id+'"]').focus()};grid.append(btn)}chosen.forEach((id,i)=>list.append(el('span','',(i+1)+'. '+tournamentMapName(id))));summary.textContent=chosen.length+' EVENTS SELECTED · MINIMUM 2';apply.disabled=chosen.length<2}
+ all.onclick=()=>{chosen.splice(0,chosen.length,...sunsetTracks);render()};apply.onclick=()=>{if(chosen.length>=2)onApply([...chosen])};
  wrapper.append(subtitle,grid,list,rules,footer);container.replaceChildren(wrapper);render();return wrapper;
 }
 
@@ -393,7 +400,7 @@ export function cupEventSchedule(t){
  const current=Math.max(0,Math.min(t.events.length-1,Number(t.index)||0));
  return t.events.map((event,i)=>{
   const id=typeof event==='string'?event:event?.track,map=TOURNAMENT_MAPS[id];
-  return {number:i+1,id,name:map?.name||tournamentMapName(id),art:map?.art||'',detail:id==='motorway'?'Survival':id==='football'?'Team match':(Number(event?.laps)||3)+' '+((Number(event?.laps)||3)===1?'lap':'laps'),status:i<completed?'complete':!t.finished&&i===current?'current':t.finished?'not-played':'upcoming'};
+  return {number:i+1,id,name:map?.name||tournamentMapName(id),art:map?.art||'',detail:id==='motorway'?'Survival':id==='football'?'Team match':id==='bowling'?'10 frames':id==='shuffleboard'?'First to 14':id==='bombtag'?'Last car standing':(Number(event?.laps)||3)+' '+((Number(event?.laps)||3)===1?'lap':'laps'),status:i<completed?'complete':!t.finished&&i===current?'current':t.finished?'not-played':'upcoming'};
  });
 }
 export function createCupEventsViewer(){
@@ -402,6 +409,7 @@ export function createCupEventsViewer(){
  function render(){
   if(!panel?.open||!tournament)return;
   const events=cupEventSchedule(tournament),key=JSON.stringify(events);if(key===signature)return;signature=key;
+  panel.querySelector('h2').textContent=cupName(tournament)+' events';panel.querySelector('.hrc-cup-event-title img').src=cupBadge(tournament);panel.querySelector('.hrc-cup-event-title img').alt=cupName(tournament);panel.querySelector('.hrc-cup-event-footer').textContent=isEventCup(tournament)?'Three randomly drawn events.':'Event order is set by the host.';
   count.textContent=events.filter(e=>e.status==='complete').length+' / '+events.length+' EVENTS COMPLETE';
   const scroll=list.scrollTop;list.replaceChildren();
   for(const event of events){

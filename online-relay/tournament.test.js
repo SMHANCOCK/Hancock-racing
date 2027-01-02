@@ -207,3 +207,47 @@ test('Cup football rejects all-human co-op and does not auto-expand 1v1',async()
   const started=await a.request('start');assert.equal(started.phase,'match');assert.equal(started.match.cars.length,2);assert.ok(started.match.cars.every(p=>!p.bot));
  }finally{h.cleanup()}
 });
+
+test('Event Cup draws three party events, preserves four identities and freezes cumulative results across all party modes',async()=>{
+ const {EVENT_CUP_TRACKS}=await import('../event-cup.js');
+ const {BOWLING_DRIVE_VERSION}=await import('../bowling-drive.js');
+ const caps={eventCupVersion:1,bombTagVersion:8,bowlingVersion:BOWLING_DRIVE_VERSION,shuffleboardVersion:9,footballTeamColourVersion:3};
+ const seen=new Set();
+ for(const rng of [0,.999]){
+  const h=harness(),players=Array.from({length:4},()=>h.make()),host=players[0];
+  try{
+   const original=Math.random;let s;
+   try{Math.random=()=>rng;s=await host.request('host',profile('Host',{...caps,track:'sunset',laps:1,tournamentType:'event',tournamentEvents:['sunset','london']}))}finally{Math.random=original}
+   const code=s.code,schedule=s.tournament.events.map(e=>e.track);assert.equal(s.tournament.cupType,'event');assert.equal(schedule.length,3);assert.equal(new Set(schedule).size,3);assert.ok(schedule.every(t=>EVENT_CUP_TRACKS.includes(t)));schedule.forEach(t=>seen.add(t));
+   for(let i=1;i<4;i++){const guest=await players[i].request('join',profile('Player '+i,{code,...caps}));assert.deepEqual(guest.tournament.events,s.tournament.events)}
+   const server=h.rooms.get(code),ids=(await host.request('poll')).players.map(p=>p.id),keys=[...server.sockets.values()].map(c=>c.key);
+   let expected=Object.fromEntries(ids.map(id=>[id,0]));
+   for(let i=0;i<3;i++){
+    const track=schedule[i];let start=await readyStart(players,track,1),room=server.room,now=Date.now()+9000;room.clock=()=>now;
+    if(track==='shuffleboard'){
+     assert.equal(start.phase,'shuffle-lobby');for(const p of players)await p.request('ready',{ready:true});
+     start=await host.request('start');room.shuffleMatch.scores={red:14,blue:8};room.shuffleMatch.winner='red';room.shuffleMatch.finished=true;
+     for(const id of ids)expected[id]+=room.shuffleMatch.teams.red.includes(id)?10:6;
+    }else if(track==='football'){
+     assert.equal(start.integrated,true);for(const p of players)await p.request('ready',{ready:true});start=await host.request('start');room=server.room;room.clock=()=>now;room.lastTick=now-100;room.match.phase='play';room.match.score.red=2;room.match.score.blue=1;room.match.remaining=.001;
+     for(const p of room.players.values())expected[p.id]+=p.team==='red'?10:6;
+    }else if(track==='bowling'){
+     assert.equal(start.phase,'race');room.bowlingMatch.finished=true;
+     for(let j=0;j<4;j++){const id=ids[j];room.bowlingMatch.frames[id]=Array.from({length:10},()=>[7-j,1]);room.bowlingMatch.lanes[id].finished=true;expected[id]+=[10,6,3,1][j]}
+     room.bowlingMatch.winners=[ids[0]];
+    }else {
+     assert.equal(start.phase,'race');room.bombMatch.finished=true;room.bombMatch.winner=ids[0];room.bombMatch.carrier=null;
+     for(const c of room.bombMatch.cars){c.place=ids.indexOf(c.id)+1;c.alive=c.id===ids[0];expected[c.id]+=[10,6,3,1][c.place-1]}
+    }
+    s=await host.request('poll');assert.equal(s.tournament.completed,i+1,track);assert.equal(s.tournament.phase,i===2?'complete':'results');assert.equal(s.tournament.reward,undefined);
+    assert.deepEqual(Object.fromEntries(s.tournament.standings.map(p=>[p.id,p.points])),expected);
+    for(const p of players){const r=await p.request('poll');assert.equal(r.tournament.completed,i+1);assert.deepEqual(r.tournament.standings,s.tournament.standings)}
+    await assert.rejects(players[1].request('tournament-next'),/Only the host/);await assert.rejects(host.request('tournament-next'),/moment/);now+=70000;
+    assert.equal((await host.request('poll')).tournament.completed,i+1);
+    s=await host.request('tournament-next');assert.equal(s.phase,'lobby');assert.equal(s.code,code);assert.deepEqual(s.players.map(p=>p.id),ids);assert.deepEqual([...server.sockets.values()].map(c=>c.key),keys);
+    if(i<2)assert.equal(s.track,schedule[i+1]);else assert.equal(s.tournament,undefined);
+   }
+  }finally{h.cleanup()}
+ }
+ assert.deepEqual([...seen].sort(),[...EVENT_CUP_TRACKS].sort());
+});

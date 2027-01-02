@@ -7,6 +7,7 @@ export {AccountStore,LeaderboardStore};
 import {FootballRoom} from './football-room.js';
 import {worldCupNationUnlock,WORLD_CUP_ONLINE_CHAMPION} from '../world-cup-rewards.js';
 import {TournamentSeries,tournamentEvents,requireTournamentPlayers,TOURNAMENT_PROTOCOL} from './tournament.js';
+import {drawEventCupEvents} from '../event-cup.js';
 
 const ORIGIN='https://smhancock.github.io';
 const IDLE_MS=30000,MAX_ROOM_MS=2*60*60*1000,MAX_SOCKETS=6;
@@ -44,7 +45,7 @@ export default {async fetch(request,env){
   return account;
  }
  const board=await leaderboardRoute(request,env);if(board)return board;
- if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:13,vehicleScaleVersion:1,topgearCircuit:1,heathfieldCircuit:4,circuitAssistVersion:1,dunsfoldConeVersion:1,heathfieldConeVersion:1,bombTagVersion:8,bowlingVersion:16,shuffleboardVersion:9,sharedMotorway:true,motorwayRaceVersion:1,motorwayMaxMph:200,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,worldCupEliteVersion:1,worldCupNationPickerVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,circuitLaunchRewardVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
+ if(request.method==='GET'&&(url.pathname==='/'||url.pathname==='/health'))return json({service:'hancock-racing-relay',version:4,rosterVersion:13,vehicleScaleVersion:1,topgearCircuit:1,heathfieldCircuit:4,circuitAssistVersion:1,dunsfoldConeVersion:1,heathfieldConeVersion:1,bombTagVersion:8,bowlingVersion:17,shuffleboardVersion:9,sharedMotorway:true,motorwayRaceVersion:1,motorwayMaxMph:200,motorwayBonusVersion:1,motorwayDraftVersion:2,motorwayContactVersion:1,motorwaySolidContactVersion:1,circuitContactVersion:1,circuitContactCompactVersion:1,performanceAuditVersion:1,cupEventIntroVersion:1,footballSkidKickoffVersion:1,footballLaunchTuneVersion:1,circuitFinishViewVersion:1,crowdedPayloadVersion:1,footballFlickTurnVersion:1,footballExhibitionCoopVersion:1,footballWorldCupVersion:1,worldCupEntryVersion:1,worldCupEliteVersion:1,worldCupNationPickerVersion:1,footballBallPathVersion:1,footballReplayWireVersion:1,footballLocalPredictionVersion:1,motorwayCatchupVersion:1,footballProtocol:1,footballHandoff:1,footballDriveVersion:2,footballTeamColourVersion:3,countryTeamKitsVersion:1,footballBallSnowVersion:1,tournamentProtocol:TOURNAMENT_PROTOCOL,eventCupVersion:1,tournamentResultsVersion:1,transport:'websocket',motorway:true,maxPlayers:4,accountVersion:env.ACCOUNTS?1:0,accountKdf:PASSWORD_KDF,leaderboardVersion:env.LEADERBOARDS?1:0,careerProfileVersion:1,circuitLaunchRewardVersion:1,metallicPaintVersion:1,teamKitAchievementVersion:1,aygoAchievementVersion:1,imprezaAchievementVersion:1,beanAchievementVersion:1});
  const code=roomCode(url.pathname);
  if(!code)return json({error:'Not found'},404);
  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket required'},426);
@@ -119,7 +120,7 @@ export class FamilyRoom {
   this.collectWorldCupRewards(room);
   this.persistAchievements();
   const cup=this.tournament;
-  if(!this.env.ACCOUNTS||!cup||cup.phase!=='complete'||cup.reason||cup.results.length!==cup.events.length)return;
+  if(!this.env.ACCOUNTS||!cup||cup.cupType==='event'||cup.phase!=='complete'||cup.reason||cup.results.length!==cup.events.length)return;
   const ranking=cup.snapshot(room),winners=new Set(ranking.winners),cupId=this.idFor(this.cupIds,cup);
   if(!this.cupRewards.has(cup))this.cupRewards.set(cup,new Map());
   for(const p of room.players.values()){
@@ -208,12 +209,12 @@ export class FamilyRoom {
  }
  configureTournament(key,data){
   if(this.room.kind==='football'||this.room.phase!=='lobby'||this.tournament?.locked)throw Error('Tournament events can only be chosen before the first event.');
-  if(data.events===null||Array.isArray(data.events)&&data.events.length===0){this.tournament=null;return this.room.snapshot(key)}
-  const events=tournamentEvents(data.events);
-  requireTournamentPlayers([...this.room.players.values()],events);
+  if(data.tournamentType!=='event'&&(data.events===null||Array.isArray(data.events)&&data.events.length===0)){this.tournament=null;return this.room.snapshot(key)}
+  const cupType=data.tournamentType==='event'?'event':'sunset',events=cupType==='event'?drawEventCupEvents():tournamentEvents(data.events);
+  requireTournamentPlayers([...this.room.players.values()],events,cupType);
   this.room.act(key,'config',{...events[0],maxPlayers:data.maxPlayers??this.room.maxPlayers});
   for(const p of this.room.players.values())p.ready=false;
-  this.tournament=new TournamentSeries(events);return this.room.snapshot(key);
+  this.tournament=new TournamentSeries(events,cupType);return this.room.snapshot(key);
  }
  tournamentNext(key){
   if(!this.tournament)throw Error('No tournament is active.');
@@ -274,16 +275,16 @@ export class FamilyRoom {
    if(!c.joined){
     if(msg.action==='host'){
      if(this.room)throw err('Room code already in use.','unavailable-id');
-     const events=msg.data.tournamentEvents===undefined?null:tournamentEvents(msg.data.tournamentEvents);
-     if(events){if(msg.data.footballProtocol===1)throw Error('Host tournaments from the main game lobby.');requireTournamentPlayers([msg.data],events)}
+     const cupType=msg.data.tournamentType==='event'?'event':'sunset',events=cupType==='event'?drawEventCupEvents():msg.data.tournamentEvents===undefined?null:tournamentEvents(msg.data.tournamentEvents);
+     if(events){if(msg.data.footballProtocol===1)throw Error('Host tournaments from the main game lobby.');requireTournamentPlayers([msg.data],events,cupType)}
      const r=msg.data.footballProtocol===1?new FootballRoom(c.code,Date.now,msg.data):new Room(c.code,Date.now,{...msg.data,...(events?{...events[0],worldCupEntry:false}:{}),mode:'online'});
-     result=r.register(c.key,msg.data,true);this.room=r;this.tournament=events?new TournamentSeries(events):null;this.createdAt=now;c.joined=true;
+     result=r.register(c.key,msg.data,true);this.room=r;this.tournament=events?new TournamentSeries(events,cupType):null;this.createdAt=now;c.joined=true;
     }else if(msg.action==='join'){
      if(!this.room)throw err('Room not found. Check the code and keep the host game open.','room-not-found');
      if(normalizeOnlineCode(msg.data.code)!==c.code)throw err('Invalid room code.','invalid-code');
      if(this.tournament){
       if(this.tournament.locked)throw Error('Tournament already underway. Join before the first event starts.');
-      requireTournamentPlayers([msg.data],this.tournament.events);
+      requireTournamentPlayers([msg.data],this.tournament.events,this.tournament.cupType);
      }
      const standaloneFootball=this.room.kind==='football'&&!this.room.integrated;
      if(this.room.integrated){if(msg.data.footballHandoff!==1||msg.data.footballProtocol===1)throw err('Use the latest main Hancock Racing game to join this Car Football room.','wrong-mode')}
@@ -307,7 +308,7 @@ export class FamilyRoom {
     }else{
      if(this.tournament&&msg.action==='config'&&this.room.kind!=='football')throw Error('Tournament events are locked. Use tournament settings before the first event.');
      if(this.tournament&&msg.action==='reset')throw Error('Tournament events cannot be reset.');
-     if(this.tournament&&msg.action==='start'&&this.room.kind!=='football')requireTournamentPlayers([...this.room.players.values()],this.tournament.events);
+     if(this.tournament&&msg.action==='start'&&this.room.kind!=='football')requireTournamentPlayers([...this.room.players.values()],this.tournament.events,this.tournament.cupType);
      if(msg.action==='start')this.room.cupIntroSeconds=this.tournament?3:0;
      result=this.room.act(c.key,msg.action,msg.data);
      this.observeLaunch(c,msg,now);
