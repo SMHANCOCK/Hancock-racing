@@ -22,7 +22,7 @@ import {bowlingScore,bowlingTurn,resolveBowlingRoll} from './bowling-engine.js';
 test('two and three real bowlers share authoritative AI lanes through ten frames and need only real people to continue',()=>{
  for(const humans of [2,3]){
   let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bowling',laps:1,maxPlayers:4,mode:'online'});
-  for(let i=0;i<humans;i++)room.register('k'+i,{name:'Human '+i,car:'fiesta',color:'#bb2233',bowlingVersion:15},i===0);
+  for(let i=0;i<humans;i++)room.register('k'+i,{name:'Human '+i,car:'fiesta',color:'#bb2233',bowlingVersion:16},i===0);
   for(let i=0;i<humans;i++)room.act('k'+i,'ready',{ready:true,track:'bowling',laps:1});
   let r=room.act('k0','start');const m=room.bowlingMatch,bots=r.partyBots;
   assert.equal(m.order.length,4);assert.equal(r.players.length,humans);assert.equal(bots.length,4-humans);
@@ -30,7 +30,7 @@ test('two and three real bowlers share authoritative AI lanes through ten frames
    r=room.act('k0','poll',{round:r.round});
    for(let i=0;i<humans;i++){
     const id=room.players.get('k'+i).id,l=m.lanes[id],turn=bowlingTurn(m,id);
-    if(turn&&t>=l.readyAt+1400)room.act('k'+i,'poll',{round:r.round,bowlingDrive:{shot:turn.shot,from:0,runs:[[4,1],[0,1],[2,10],[4,74],[0,20]]}});
+    if(turn&&t>=l.readyAt+1400)room.act('k'+i,'poll',{round:r.round,bowlingDrive:{shot:turn.shot,from:0,runs:[[4,1],[0,1],[2,10],[4,54],[0,42]]}});
    }
   }
   assert.ok(m.finished);assert.equal(room.players.size,humans);

@@ -3,7 +3,7 @@
 // Keep plans private (not in the wire snapshot); lane.drive is only the visible
 // pose that the existing side-lane renderer already knows how to interpolate.
 import {BOWLING_LANE as BOARD,advanceBowling,bowlingTurn,takeBowlingRoll} from './bowling-engine.js?v=13';
-import {newLaunchCar,stepLaunchCar,drivePose,launchIntent,DRIVE_STEP,DRIVE_KEYS} from './bowling-drive.js?v=15';
+import {newLaunchCar,stepLaunchCar,drivePose,launchIntent,DRIVE_STEP,DRIVE_KEYS} from './bowling-drive.js?v=16';
 import {bowlingBotSetupPose} from './bowling-return.js?v=3';
 const plans=new WeakMap(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const STEP_MS=DRIVE_STEP*1000,MAX_STEPS=200;
@@ -14,7 +14,7 @@ function createPlan(match,l,bot,now,shot,centred=false){
  target=l.pins.length<10?l.pins[(i+l.serial)%Math.max(1,l.pins.length)]?.x||0:(i%2?.55:-.55),
  startX=centred?0:(variation-.5)*2.7,
  offset=centred?0:clamp((target-startX)/2.8+(variation-.5)*.24,-.8,.8),
- gasTicks=centred?74:Math.round(55+variation*25+i*2);
+ gasTicks=centred?54:Math.round(42+variation*18+i*1.4);
  c.yaw=0;c.ballX=startX;c.x=clamp(startX-offset*c.width*.5,-(BOARD.width/2-c.width*.5-.06),BOARD.width/2-c.width*.5-.06);
  const setupAt=now;
  return {shot,drive:c,home:newLaunchCar(bot.car,true),setupAt,at:setupAt+950+i*330+variation*700,gasTicks};
