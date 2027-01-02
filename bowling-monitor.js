@@ -19,15 +19,17 @@ export function bowlingSplit(shot){
  }
  return false;
 }
-export function bowlingMonitorEvent(shot,time){
+export function bowlingMonitorEvent(shot,time,tv=null){
  if(!shot)return null;
  const kind=shot.strike?'strike':shot.spare?'spare':bowlingSplit(shot)?'split':null;
  const elapsed=time-shot.at-BOWLING_REVEAL_MS;
+ if(tv?.phase==='screen')return kind&&tv.elapsed<1250?{kind,elapsed:tv.elapsed,serial:shot.serial}:null;
+ if(tv?.phase==='return')return null;
  return kind&&elapsed>=0&&elapsed<(shot.replay?MONITOR_REPLAY_EVENT_MS:MONITOR_EVENT_MS)?{kind,elapsed,serial:shot.serial}:null;
 }
 export function bowlingMonitorModel({name='OPEN PLAY',lane=1,frame=1,frames=[],finished=false}={}){
  const rounds=Array.from({length:10},(_,i)=>frames[i]||[]),scores=bowlingScore(rounds);
- return {name,lane,frame,finished,marks:rounds.map((r,i)=>bowlingMark(r,i)),totals:scores.totals,total:scores.total};
+ return {name,lane,frame,finished,marks:rounds.map((r,i)=>bowlingMark(r,i)),totals:scores.totals,total:scores.total,pendingBonus:rounds.some((r,i)=>scores.totals[i]===null&&((r[0]===10)||(r.length>=2&&r[0]+r[1]===10)))};
 }
 const fill=(g,c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 function text(g,value,x,y,size,colour='#fff',align='center',weight=800,max=Infinity){
@@ -60,7 +62,7 @@ export function paintBowlingScoreboard(g,m){
   text(g,m.totals[i]??'',x+w/2,top+91,22);
  }
  fill(g,'#0d368e',12,225,W-24,49);
- text(g,'TOTAL SCORE',23,249,21,'#cdeeff','left',900);
+ text(g,'TOTAL SCORE',23,249,21,'#cdeeff','left',900);if(m.pendingBonus)text(g,'BONUS PENDING',205,249,13,'#ffd383','left',800);
  text(g,m.total,W-23,249,39,'#fff','right',900);
 }
 export function paintBowlingCelebration(g,event,art){
