@@ -369,3 +369,5 @@
 #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard .onlineMapArt>img{height:100%;width:100%;object-fit:cover}
 #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyMapCard .onlineMapArt>.topgearCardBadge{inset:8% 18% 30%}
 #lanDialog #lanHostPickTrack.topgearSelected,#lanDialog .isTopgearLobby .lanLobbyCircuitArt{position:relative!important;overflow:hidden!important;isolation:isolate}
+
+@media(orientation:landscape){#lanDialog.lanHostScreen #lanTrackPicker #lanTrackChoices:has([data-track=bombtag]) .lanTrackChoice:not(.hrc-tour-option){grid-column:span 3!important}}

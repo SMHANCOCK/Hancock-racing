@@ -1,0 +1,56 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS} from './bomb-tag-engine.js';
+import {Room} from './online-relay/room-state.js';
+const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
+test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
+ const m=createBombTag(roster,1000,0);m.cars[0].x=0;m.cars[0].z=0;m.cars[1].x=2;m.cars[1].z=0;m.cars[0].yaw=m.cars[1].yaw=Math.PI/2;m.at=2000;
+ advanceBombTag(m,2040);assert.equal(m.carrier,'p1');assert.equal(m.deadline,21000);assert.equal(m.cars[0].passes,1);
+ m.cars[0].x=0;m.cars[1].x=2;advanceBombTag(m,2080);assert.equal(m.carrier,'p1');
+});
+test('countdown eliminates one at a time; final survivor wins and keeps place',()=>{
+ const m=createBombTag(roster,1000,0);
+ for(let i=0;i<3;i++){const deadline=m.deadline,carrier=m.carrier;m.at=deadline-40;advanceBombTag(m,deadline+1);assert.equal(m.cars.find(c=>c.id===carrier).alive,false);assert.equal(m.cars.find(c=>c.id===carrier).place,4-i);if(!m.finished){assert.equal(m.carrier,null);advanceBombTag(m,m.nextAt+1);assert.ok(m.carrier)}}
+ assert.ok(m.finished);assert.equal(m.cars.filter(c=>c.alive).length,1);assert.equal(m.cars.find(c=>c.id===m.winner).place,1);
+});
+test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
+ const m=createBombTag(roster,0);const c=m.cars[0];for(let i=0;i<500;i++)driveBombCar(c,KEYS.GAS);assert.ok(Math.abs(c.x)<ARENA.x&&Math.abs(c.z)<ARENA.z);assert.ok(c.speed<=22);
+ assert.throws(()=>bombInput(m,c.id,16,0),/Invalid/);assert.throws(()=>bombInput(m,c.id,2.5,0),/Invalid/);assert.equal('input' in bombTagSnapshot(m).cars[0],false);
+ bombInput(m,c.id,KEYS.GAS,0);m.at=700;c.speed=0;advanceBombTag(m,800);assert.equal(c.speed,0);
+});
+test('four real player room follows server authority, same results and same code on return',()=>{
+ let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:1});
+ room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
+ for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
+ let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
+ room.act('k0','poll',{round:r.round,bombInput:4,state:{finish:true}});assert.equal(m.finished,false);
+ t+=400;room.act('k0','poll',{round:r.round,bombInput:4});assert.ok(m.cars[0].speed>0);
+ assert.throws(()=>room.act('k0','poll',{round:r.round,bombInput:17}),/Invalid/);
+ for(let i=0;i<3;i++){m.at=m.deadline-40;t=m.deadline+2;r=room.act('k0','poll',{round:r.round});if(!m.finished){assert.equal(m.carrier,null);t=m.nextAt+1;r=room.act('k0','poll',{round:r.round});assert.ok(m.carrier)}}
+ assert.ok(r.bombtag.finished);for(let i=1;i<4;i++)assert.deepEqual(room.act('k'+i,'poll').bombtag,r.bombtag);
+ for(let i=0;i<4;i++)room.act('k'+i,'continue');assert.equal(room.phase,'lobby');assert.equal(room.bombMatch,null);assert.equal(room.players.size,4);
+});
+test('offline bots move and finish; disconnect of carrier advances game',()=>{
+ const m=createBombTag(roster,0,1);for(let t=0;t<90000&&!m.finished;t+=1000/30)advanceBombTag(m,t,['p1','p2','p3']);assert.ok(m.finished);assert.ok(m.cars.some(c=>c.passes>0));
+ const n=createBombTag(roster,0,0);dropBombPlayer(n,'p0',1200);assert.equal(n.carrier,null);advanceBombTag(n,n.nextAt+1);assert.notEqual(n.carrier,'p0');assert.ok(n.carrier);assert.equal(n.cars[0].alive,false);
+});
+
+test('fresh third-car contact shares original fuse; no tag after expiry',()=>{
+ const m=createBombTag(roster,0,0);for(const c of m.cars)c.yaw=Math.PI/2;
+ Object.assign(m.cars[0],{x:0,z:0});Object.assign(m.cars[1],{x:2,z:0});m.at=1100;advanceBombTag(m,1140);assert.equal(m.carrier,'p1');
+ m.cars[0].x=-15;m.cars[1].x=0;m.cars[2].x=2;m.cars[2].z=0;m.at=2500;advanceBombTag(m,2540);assert.equal(m.carrier,'p2');assert.equal(m.deadline,20000);
+ m.cars[2].x=0;m.cars[3].x=2;m.cars[3].z=0;m.at=19980;advanceBombTag(m,20040);assert.equal(m.cars[2].alive,false);assert.equal(m.cars[3].alive,true);
+});
+test('cartoon crate accelerates continuously and flash frequency remains bounded',()=>{
+ const m=createBombTag(roster,1000,0),a=bombFusePulse(m,1000),b=bombFusePulse(m,11000),c=bombFusePulse(m,20999);
+ assert.ok(a.frequency<b.frequency&&b.frequency<c.frequency&&c.frequency<=2.5);assert.ok(a.phase<b.phase&&b.phase<c.phase);assert.ok(c.pulse>=0&&c.pulse<=1);
+ const before=bombFusePulse(m,12000);m.carrier='p2';assert.deepEqual(bombFusePulse(m,12000),before);
+});
+
+test('random successor waits for shared ghost animation, then all surviving cars are eligible',()=>{
+ const found=new Set();for(let seed=1;seed<=500;seed++){
+  const m=createBombTag(roster,0,seed*991);m.carrier='p0';m.at=19980;advanceBombTag(m,20001);assert.equal(m.carrier,null);assert.equal(m.nextAt,20000+ELIMINATION_MS);assert.equal(m.cars[0].outAt,20000);
+  const x=m.cars[1].x;advanceBombTag(m,m.nextAt-10);assert.equal(m.cars[1].x,x);assert.equal(m.carrier,null);
+  advanceBombTag(m,m.nextAt+1);assert.ok(m.carrier&&m.carrier!=='p0');found.add(m.carrier);assert.equal(m.deadline,20000+ELIMINATION_MS+18000);
+ }assert.equal(found.size,3);
+});

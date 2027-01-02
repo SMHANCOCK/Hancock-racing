@@ -876,3 +876,5 @@ html.hrc-mobile #lanDialog.heritageOnline.lanLobbyScreen #lanLobbySettings .lanL
  #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bowling]) .lanLobbyMapCard{grid-column:span 4}
  #lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bowling]) .lanLobbyMapCard:is([data-track=motorway-race],[data-track=football],[data-track=shuffleboard],[data-track=bowling]){grid-column:span 3}
 }
+
+@media(orientation:landscape){#lanDialog.heritageOnline #lanLobbySettings.lanLobbyMapPicker .lanLobbyEventGrid:has([data-track=bombtag]) .lanLobbyMapCard{grid-column:span 3!important}}

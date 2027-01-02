@@ -24,7 +24,7 @@ export function completedRaceAccounts(room){
 }
 // Circuit positions come from the relay, never a browser reward flag.
 export function completedRaceParticipations(room){
- if(['shuffleboard','bowling'].includes(room?.track))return [];
+ if(['shuffleboard','bowling','bombtag'].includes(room?.track))return [];
  const completed=new Set(completedRaceAccounts(room));if(!completed.size)return [];
  const racers=[...room.players.values()],circuit=['sunset','london','cliff','topgear','heathfield'].includes(room.track);
  const allFinished=racers.length>=2&&racers.every(p=>!p.disconnected&&p.finish!==null&&Number.isFinite(p.finish));
@@ -38,7 +38,7 @@ export function authenticatedRegistration(data,account){
  return clean;
 }
 export function completedOnlineEntries(room){
- if(!room||['shuffleboard','bowling'].includes(room.track))return [];
+ if(!room||['shuffleboard','bowling','bombtag'].includes(room.track))return [];
  const football=room.kind==='football';
  if(football?(room.phase!=='results'||!room.match):(room.phase!=='race'||!room.returnAt))return [];
  const entries=[];

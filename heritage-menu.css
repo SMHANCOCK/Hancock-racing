@@ -375,3 +375,13 @@
  #menu:not(.finished) #panel #menuHome .modeGrid:has(#shuffleboardMode) > .modeCard{grid-column:span 1}
  #menu:not(.finished) #panel #menuHome .modeGrid:has(#bowlingMode) > #lanMode{grid-column:span 2}
 }
+
+#menu:not(.finished) #panel #menuHome #bombTagMode{--heritage-art:url('hancock-track-art/bomb-tag-menu.webp?v=1');--heritage-index:'07';text-decoration:none}
+#menu:not(.finished) #panel #menuHome:has(#bombTagMode) #lanMode{--heritage-index:'08'}
+@media(orientation:landscape){
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bombTagMode)> .modeCard{grid-column:span 3!important}
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bombTagMode)> .modeCard strong{font-size:clamp(13px,min(2.25vw,4.6vh),23px)!important}
+}
+@media(orientation:portrait){
+ #menu:not(.finished) #panel #menuHome .modeGrid:has(#bombTagMode)> #lanMode{grid-column:span 1}
+}
