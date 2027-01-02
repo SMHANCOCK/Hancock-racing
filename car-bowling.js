@@ -1,7 +1,8 @@
-import {createPartyCupFlow} from './party-cup.js?v=3';
+import {createPartyCupFlow} from './party-cup.js?v=4';
 import {bowlingHudLanes,bowlingHudTotal,paintBowlingHudCar} from './bowling-hud.js?v=1';
 import {RETRO_MURAL_HEIGHT,RETRO_MURAL_Y,RETRO_TV_Y,RETRO_CEILING_Y,RETRO_ART_WIDTH,RETRO_ART_HEIGHT,paintRetroMural,paintRetroFascia,paintRetroReflection,attachRetroLaneReflection} from './bowling-retro-art.js?v=2';
-import {bowlingTvCamera} from './bowling-tv-camera.js?v=1';
+import {bowlingTvCamera,createBowlingScoreCamera} from './bowling-tv-camera.js?v=2';
+const scoreCamera=createBowlingScoreCamera();
 import {MONITOR_WIDTH,MONITOR_HEIGHT,bowlingMonitorModel,bowlingMonitorEvent,paintBowlingScoreboard,paintBowlingCelebration,paintBowlingSharedScoreboard} from './bowling-monitor.js?v=3';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
@@ -60,7 +61,7 @@ for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=
 document.addEventListener('visibilitychange',()=>{if(document.hidden)bowlingSound.clear()});
 addEventListener('pagehide',()=>bowlingSound.close());
 if(online)bowlingSound.unlock();
-const canDrive=()=>!bowlingTvCamera(animation?.shot,now())&&!graphicsLost&&!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=own().readyAt&&!own().next&&!$('setup').open&&!$('results').open;
+const canDrive=()=>!scoreCamera.view(animation?.shot,now())&&!graphicsLost&&!partyScreen?.blocked()&&!!match&&!match.finished&&!driveWaiting&&!leaving&&turn()?.id===you&&now()>=own().readyAt&&!own().next&&!$('setup').open&&!$('results').open;
 function clearDriveInput(){keyMask=pointerMask=0;for(const el of controls)el.classList.remove('active')}
 function syncDriveTurn(){
  const t=turn(),key=t?.id+'|'+t?.shot;
@@ -78,7 +79,7 @@ for(const v of VEHICLE_ROSTER){if(v.id==='original'||!canSelectVehicle(v.id))con
 let offlineMonitorName='YOU';
 function localStart(){
  try{offlineMonitorName=partyCup.offline?.players[0].name||(currentAccount()?.username||localStorage.getItem('hancock-racer-name')||localStorage.getItem('hancock-racer-name-backup')||'YOU').trim().slice(0,24)||'YOU'}catch{offlineMonitorName='YOU'}
- turnIdentity='';powerResult=null;bowlingSound.clear();clearTimeout(flowTimer);flowTimer=0;clearDriveInput();
+ turnIdentity='';powerResult=null;scoreCamera.reset();bowlingSound.clear();clearTimeout(flowTimer);flowTimer=0;clearDriveInput();
  const id=$('car').value||preferredCar.id,selection=motorwaySelection(id,id===preferredCar.id?preferredCar.color:vehicleInfo(id).color,id===preferredCar.id?preferredCar:{});
  players=partyCup.offline?partyCup.offline.players.map(p=>({...p})):[{...selection,id:you,name:'YOU',slot:0,car:selection.id,color:selection.color},{id:'ai1',name:'CLUB AI',slot:1,car:'mini',color:'#226bc4'},{id:'ai2',name:'ACE AI',slot:2,car:'focus',color:'#b82a3c'},{id:'ai3',name:'PIN AI',slot:3,car:'mx5',color:'#e6b948'}];
  clearSideVisuals();animations.clear();const start=now()+(partyCup.offline?4500:500);partyCup.start(start);match=createBowlingMatch(players,start);lastSerial=0;lastFeedbackSerial=0;animation=null;seenEnd=0;feedback='';feedbackUntil=0;shotPending=false;guideDirty=true;
@@ -105,9 +106,9 @@ function updateBowlingHud(visibleFrames,active){
 function updateUI(force=false){
  if(!match)return;
  syncDriveTurn();const current=turn(),ready=canDrive(),settling=now()<own().readyAt&&!!own().lastRoll&&!!own().next,replaying=settling&&own().lastRoll?.replay&&now()-own().lastRoll.at>=SHOT_MS&&now()-own().lastRoll.at<SHOT_MS+REPLAY_MS;
- const tv=bowlingTvCamera(animation?.shot,now());
+ const tv=scoreCamera.view(animation?.shot,now());
  const unrevealed=bowlingRollUnrevealed(match,now(),you),placing=ready&&!!localDrive?.placingBall,align=ready&&canAlignCar(localDrive),resetting=!!pinsetterFrame(own(),animation,now());
- const sig=[...match.order.map(id=>{const l=match.lanes[id];return [l.serial,l.frame,l.finished,bowlingRollUnrevealed(match,now(),id)]}),match.finished,ready,settling,feedback,onlineStatus,replaying,unrevealed,placing,align,resetting,tv?.phase].join('|');
+ const sig=[...match.order.map(id=>{const l=match.lanes[id];return [l.serial,l.frame,l.finished,bowlingRollUnrevealed(match,now(),id)]}),match.finished,ready,settling,feedback,onlineStatus,replaying,unrevealed,placing,align,resetting,tv?.phase,scoreCamera.isManual()].join('|');
  if(!force&&sig===uiSignature)return;uiSignature=sig;const visibleFrames=bowlingDisplayFrames(match,now());updateHallScore(visibleFrames,now());
  const actor=settling?player(own().lastRoll.id):player(current?.id),active=actor?.id||you;
  updateBowlingHud(visibleFrames,active);
@@ -122,10 +123,11 @@ function updateUI(force=false){
  $('brake').disabled=!ready||placing;$('gas').querySelector('b').textContent=placing?'SET BALL':'THROTTLE';
  if(!align&&!placing){pointerMask&=~3;keyMask&=~3}
  const statusMessage=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'';const status=$('status');status.textContent=statusMessage;status.hidden=!statusMessage;
+ const scoreButton=$('scoreboardView');scoreButton.textContent=scoreCamera.isManual()?'BACK TO LANE':tv?.phase==='screen'?'HOLD SCOREBOARD':'SCOREBOARD';scoreButton.setAttribute('aria-pressed',String(scoreCamera.isManual()));scoreButton.setAttribute('aria-label',scoreCamera.isManual()?'Back to lane':tv?.phase==='screen'?'Hold scoreboard open':'View scoreboard');
  const banner=$('endBanner'),showFeedback=!!feedback&&now()<feedbackUntil&&!replaying&&!tv;
  $('arena').classList.toggle('is-cinematic',settling||!!tv);$('arena').classList.toggle('is-replaying',replaying);$('arena').classList.toggle('is-tv-reveal',!!tv);$('arena').classList.toggle('has-shot-feedback',showFeedback);$('replayLabel').hidden=!replaying;
  if(showFeedback){$('endLabel').textContent='FRAME '+(own().lastRoll?.frame||frame);$('endScore').textContent=feedback;$('endDetail').textContent=(own().lastRoll?.knocked??0)+' PINS DOWN';banner.hidden=false}else banner.hidden=true;
- if(match.finished&&!tv&&!$('results').open&&!flowTimer){flowTimer=setTimeout(()=>{flowTimer=0;showResults()},1200)}
+ if(match.finished&&!tv&&!$('results').open&&!flowTimer){flowTimer=setTimeout(()=>{flowTimer=0;if(!scoreCamera.view(animation?.shot,now()))showResults()},1200)}
 }
 function showResults(){
  if(!match?.finished||leaving||$('results').open)return;
@@ -141,6 +143,7 @@ function pointerButton(id,mask){
 }
 for(const [id,mask] of [['left',2],['right',1],['gas',4],['brake',8]])pointerButton(id,mask);
 $('camera').onclick=()=>{viewTop=!viewTop;$('camera').textContent=viewTop?'◉ CHASE':'◉ VIEW'};
+$('scoreboardView').onclick=()=>{if(!match||leaving||$('setup').open||$('results').open)return;clearDriveInput();accum=0;const opened=scoreCamera.toggle(animation?.shot,now());if(opened&&flowTimer){clearTimeout(flowTimer);flowTimer=0}updateUI(true)};
 // Mobile Chrome/iOS: long-held pedals must never launch text selection,
 // callouts or drag images; preserve native form editing and pointer capture.
 const textEntry=target=>!!target?.closest?.('input,textarea,select,[contenteditable="true"]');
@@ -187,7 +190,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19257');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19258');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(await partyCup.click(room,transport,consume,e=>{onlineStatus=e.message;updateUI(true)}))return;if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -406,7 +409,7 @@ function updateHallScore(visibleFrames,time=now()){
  if(!match)return;
  const rows=LANE_X.map((x,i)=>{
   const id=match.order.find(id=>laneX(id)===x),l=match.lanes[id],actor=player(id),frames=visibleFrames[id]||[],name=!online&&id===you?offlineMonitorName:actor?.name||'OPEN PLAY';
-  return {x,id,model:bowlingMonitorModel({name,lane:i+1,frame:l?Math.min(10,l.frame+1):1,finished:!!l?.finished,frames}),event:bowlingMonitorEvent(l?.lastRoll,time,id===you?bowlingTvCamera(l?.lastRoll,time):null)};
+  return {x,id,model:bowlingMonitorModel({name,lane:i+1,frame:l?Math.min(10,l.frame+1):1,finished:!!l?.finished,frames}),event:id===you&&scoreCamera.isManual()?null:bowlingMonitorEvent(l?.lastRoll,time,id===you?bowlingTvCamera(l?.lastRoll,time):null)};
  });
  const models=rows.filter(r=>r.id).map(r=>r.model),sharedKey=JSON.stringify(models);
  if(sharedScoreKey!==sharedKey||!sharedScoreCanvas){
@@ -529,23 +532,25 @@ function render(nowMs,dt){
  renderSides(t,dt,reflectionCount,ballReflectionCount,replaying);
  if(aimGuide){const pose=currentDrive();aimGuide.visible=canDrive()&&(pose?.placingBall||canAlignCar(pose));if(aimGuide.visible){if(pose.placingBall){aimGuide.rotation.z=Math.PI/2;aimGuide.position.set(0,.349,BOARD.launch);aimGuide.scale.y=4.2;aimGuide.material.color.setHex(0x507c67)}else{aimGuide.rotation.z=0;const front=pose.z+pose.length*.5,d=Math.max(.01,BOARD.launch-front);aimGuide.position.set(pose.x,.349,front+d*.5);aimGuide.scale.y=d;aimGuide.material.color.setHex(bowlingAlignment(pose).valid?0x507c67:0xa84b2f)}}}
 
- const tv=bowlingTvCamera(shot,t),monitorReset=!!reset&&!tv&&!!bowlingMonitorEvent(shot,t);
- const focusZ=reset?BOARD.head:playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,topView=!tv&&(viewTop||own().finished),desiredPos=tv?.phase==='screen'?new THREE.Vector3(0,RETRO_TV_Y-.15,PIN_HOUSE_FRONT-(portrait?14.5:7.4)):tv?.phase==='return'?new THREE.Vector3(0,portrait?8.8:6.8,-14.6):topView?new THREE.Vector3(HALL_X,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):reset?(monitorReset?new THREE.Vector3(0,3.9,BOARD.head-13.6):new THREE.Vector3(0,2.55,BOARD.head-7.5)):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:6.8,Math.min(-14.6,(currentDrive()?.z||-5)-9.2));
- const desiredLook=tv?.phase==='screen'?new THREE.Vector3(0,RETRO_TV_Y,PIN_HOUSE_FRONT-.36):tv?.phase==='return'?new THREE.Vector3(0,.35,1.2):topView?new THREE.Vector3(HALL_X,0,BOARD.length/2+1):reset?(monitorReset?new THREE.Vector3(0,3.6,BOARD.head+.7):new THREE.Vector3(0,1.4,BOARD.head+2.1)):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
+ const tv=scoreCamera.view(shot,t),autoReturn=tv?.phase==='return'&&!tv.manual,monitorReset=!!reset&&!tv&&!!bowlingMonitorEvent(shot,t);
+ const focusZ=reset?BOARD.head:playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,topView=tv?.phase!=='screen'&&!autoReturn&&(viewTop||own().finished),desiredPos=tv?.phase==='screen'?new THREE.Vector3(0,RETRO_TV_Y-.15,PIN_HOUSE_FRONT-(portrait?14.5:7.4)):autoReturn?new THREE.Vector3(0,portrait?8.8:6.8,-14.6):topView?new THREE.Vector3(HALL_X,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):reset?(monitorReset?new THREE.Vector3(0,3.9,BOARD.head-13.6):new THREE.Vector3(0,2.55,BOARD.head-7.5)):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:6.8,Math.min(-14.6,(currentDrive()?.z||-5)-9.2));
+ const desiredLook=tv?.phase==='screen'?new THREE.Vector3(0,RETRO_TV_Y,PIN_HOUSE_FRONT-.36):autoReturn?new THREE.Vector3(0,.35,1.2):topView?new THREE.Vector3(HALL_X,0,BOARD.length/2+1):reset?(monitorReset?new THREE.Vector3(0,3.6,BOARD.head+.7):new THREE.Vector3(0,1.4,BOARD.head+2.1)):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
  // Hold launch briefly, then keep the ball and pinsetter views uninterrupted.
- if(playing&&!replaying&&!topView&&wallElapsed<1000){const q=clamp((wallElapsed-430)/570,0,1),intro=1-q*q*(3-2*q);desiredPos.lerp(new THREE.Vector3(0,portrait?8.8:6.8,-14.6),intro);desiredLook.lerp(new THREE.Vector3(0,.35,1.2),intro)}
+ if(playing&&!replaying&&!topView&&tv?.phase!=='screen'&&wallElapsed<1000){const q=clamp((wallElapsed-430)/570,0,1),intro=1-q*q*(3-2*q);desiredPos.lerp(new THREE.Vector3(0,portrait?8.8:6.8,-14.6),intro);desiredLook.lerp(new THREE.Vector3(0,.35,1.2),intro)}
  if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=tv?.phase==='screen'?36:topView?48:playing?54:59;
  const blend=1-Math.exp(-dt*(playing?8:5));
  if(tv){
-  const key=shot.serial+'|'+tv.phase;
+  const key=(tv.manual?'manual|'+tv.start:(shot?.serial??0))+'|'+tv.phase;
   if(key!==tvCameraKey){tvCameraKey=key;tvCameraOrigin={pos:cameraPosition.clone(),look:cameraLook.clone(),fov:camera.fov}}
   // Wall-clock easing reaches the monitor even when a phone skips a frame.
   const q=clamp(tv.phase==='screen'?tv.elapsed/500:(t-tv.holdEnd)/(tv.end-tv.holdEnd),0,1),ease=q*q*(3-2*q);
   cameraPosition.copy(tvCameraOrigin.pos).lerp(desiredPos,ease);cameraLook.copy(tvCameraOrigin.look).lerp(desiredLook,ease);camera.fov=lerp(tvCameraOrigin.fov,fov,ease);camera.updateProjectionMatrix();
  }else{
+  // On a skipped frame, complete the return before the pedals become
+  // visible again rather than leaving the driver looking at the TV.
+  if(tvCameraKey){cameraPosition.copy(desiredPos);cameraLook.copy(desiredLook);camera.fov=fov;camera.updateProjectionMatrix()}
+  else{if(Math.abs(camera.fov-fov)>.03){camera.fov=lerp(camera.fov,fov,blend);camera.updateProjectionMatrix()}cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend)}
   tvCameraKey='';tvCameraOrigin=null;
-  if(Math.abs(camera.fov-fov)>.03){camera.fov=lerp(camera.fov,fov,blend);camera.updateProjectionMatrix()}
-  cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);
  }
  camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }

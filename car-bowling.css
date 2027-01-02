@@ -114,3 +114,12 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #status[hidden]{display:none!important}#status{position:absolute;left:50%;bottom:calc(var(--pedal-height) + var(--pedal-bottom) + 8px);transform:translateX(-50%);z-index:5;max-width:60%;padding:4px 8px;border-radius:4px;background:#1b2225d5;color:#fff1c0;pointer-events:none;font-size:11px}
 @media(orientation:landscape) and (max-height:360px){#arena{--pedal-height:49px;--pedal-bottom:6px;--pedal-gap:6px}}
 @media(max-width:650px){#arena{--pedal-width:clamp(54px,17.5vw,112px);--pedal-gap:5px}#arena .driveControls{left:5px;right:5px}}
+
+/* Scoreboard access is local, visible during every shot and the TV reveal. */
+#arena .cameraActions{position:absolute;right:8px;bottom:calc(var(--pedal-height) + var(--pedal-bottom) + 8px);display:flex;align-items:center;gap:6px;z-index:6}
+#arena .cameraActions .camera{position:static;min-height:32px;font:800 11px/1 Barlow,Arial,sans-serif;white-space:nowrap;touch-action:manipulation}
+#arena .cameraActions #scoreboardView{visibility:visible;color:#e7f5ff;border-color:#94c9fa;background:linear-gradient(#183a53e8,#132230e8)}
+#arena .cameraActions #scoreboardView[aria-pressed=true]{color:#fff;background:linear-gradient(#32628f,#1d3a60);border-color:#b6e1ff}
+#arena.is-tv-reveal .cameraActions #camera{display:none}
+#arena.is-tv-reveal .cameraActions,#arena.is-cinematic .cameraActions{bottom:9px}
+@media(max-height:360px){#arena .cameraActions .camera{min-height:30px;padding:5px 8px;font-size:10px}}
