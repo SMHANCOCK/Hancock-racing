@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,bombSolidContact} from './bomb-tag-engine.js';
+import {createBombTag,advanceBombTag,ELIMINATION_MS,bombInput,dropBombPlayer,bombTagSnapshot,bombFusePulse,driveBombCar,ARENA,KEYS,BOMB_OBSTACLES,BOMB_PROPS,sampleBombProp,bombSolidContact,parkAlarmPulse,PARK_ALARM_MS} from './bomb-tag-engine.js';
 import {Room} from './online-relay/room-state.js';
 const roster=Array.from({length:4},(_,i)=>({id:'p'+i}));
 test('tag changes carrier, not countdown; touch cooldown stops instant retag',()=>{
@@ -19,7 +19,7 @@ test('drive speed, arena bounds, brake, invalid masks and stale input',()=>{
 });
 test('four real player room follows server authority, same results and same code on return',()=>{
  let t=1000;const room=new Room('ABCDEFGH',()=>t,{track:'bombtag',laps:3,maxPlayers:4,mode:'online'});assert.equal(room.laps,1);
- const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:4});
+ const reg=i=>({name:'Player '+i,car:'mini',color:'#dc2020',bombTagVersion:5});
  room.register('k0',reg(0),true);for(let i=1;i<4;i++)room.register('k'+i,reg(i));
  for(let i=0;i<4;i++)room.act('k'+i,'ready',{ready:true,track:'bombtag',laps:1});
  let r=room.act('k0','start'),m=room.bombMatch;t=r.startAt+50;
@@ -110,4 +110,16 @@ test('245 seeded angled obstacle encounters never get trapped by alternating cor
   worstStill=Math.max(worstStill,still);assert.ok(p.speed>3,'car recovered speed');assert.ok(still<12,'car did not get stuck in '+o.id);
  }
  assert.equal(samples,245);assert.ok(worstStill<=3);
+});
+
+test('only a real parked-car collision triggers the brief shared flashing alarm, and it can retrigger',()=>{
+ const m=createBombTag(roster,0,0),o=BOMB_OBSTACLES.find(o=>o.type==='car'&&o.z>0),c=m.cars[0];
+ Object.assign(c,{x:o.x,z:o.z-o.l/2-3,yaw:0,speed:12,steer:0,alive:true});
+ for(let t=0;t<900;t+=1000/30){bombInput(m,c.id,KEYS.GAS,t);advanceBombTag(m,t)}
+ const alarm=m.alarms.find(a=>a.id===o.id);assert.ok(alarm);assert.deepEqual(bombTagSnapshot(m).alarms,m.alarms);
+ assert.ok(parkAlarmPulse(m,o.id,alarm.at).on);assert.equal(parkAlarmPulse(m,o.id,alarm.at+400).on,false);assert.equal(parkAlarmPulse(m,o.id,alarm.at+PARK_ALARM_MS).active,false);
+ const first=alarm.at;Object.assign(c,{x:0,z:0,speed:0});m.at=first+PARK_ALARM_MS+10;advanceBombTag(m,m.at+40);assert.equal(m.alarms.some(a=>a.id===o.id),false);
+ Object.assign(c,{x:o.x,z:o.z-o.l/2-3,yaw:0,speed:12,steer:0,bumpGrace:0,escapeDir:0});const start=m.at;
+ for(let t=start;t<start+900;t+=1000/30){bombInput(m,c.id,KEYS.GAS,t);advanceBombTag(m,t)}
+ assert.ok(m.alarms.find(a=>a.id===o.id)?.at>first);
 });

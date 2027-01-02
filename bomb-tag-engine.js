@@ -1,7 +1,7 @@
 import {circuitOverlap,circuitPairKey,circuitDims} from './circuit-contact.js?v=8';
 // A fictional arcade hot-potato token, not a weapon simulation.
 // Fixed-step authority shared by solo and relay; clients only supply control masks.
-export const BOMB_TAG_VERSION=4, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
+export const BOMB_TAG_VERSION=5, ELIMINATION_MS=2700, STEP=1/30, ARENA={x:38,z:25}, KEYS={LEFT:1,RIGHT:2,GAS:4,BRAKE:8};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // One shared layout for rendering, local prediction, offline AI and relay.
 export const BOMB_OBSTACLES=Object.freeze([
@@ -47,12 +47,12 @@ function edgeHits(c){
 }
 // Project out of all solids, not just the first object. This also resolves
 // the common parked-car/kerb wedge when another car shunts the player.
-function resolveStatic(c,vx=0,vz=0){
+function resolveStatic(c,vx=0,vz=0,onParkedHit=null){
  let strongest=null,quality=-Infinity;
  const resolve=h=>{const inward=vx*h.nx+vz*h.nz;if(inward>quality){strongest=h;quality=inward}c.x-=h.nx*(h.depth+.018);c.z-=h.nz*(h.depth+.018)};
  for(let pass=0;pass<5;pass++){let collided=false;
   for(const h of edgeHits(c)){resolve(h);collided=true}
-  for(const o of BOMB_OBSTACLES){const h=bombSolidContact(c,o);if(h){resolve(h);collided=true}}
+  for(const o of BOMB_OBSTACLES){const h=bombSolidContact(c,o);if(h){if(o.type==='car'&&onParkedHit&&vx*h.nx+vz*h.nz>.15)onParkedHit(o.id);resolve(h);collided=true}}
   if(!collided)break;
  }
  return strongest?{...strongest,inward:quality}:null;
@@ -79,9 +79,9 @@ function slideHeading(c,h,turn,dir){
 export function createBombTag(players,startAt,seed=1){
  const cars=players.slice(0,4).map((p,i)=>{const a=i*Math.PI/2+Math.PI/4;return {id:p.id,car:p.car||'fiesta',slot:i,x:Math.sin(a)*12,z:Math.cos(a)*12,yaw:wrap(a+Math.PI),speed:0,steer:0,alive:true,place:null,passes:0,input:0,inputAt:0}});
  const carrier=cars[Math.abs(seed>>>0)%cars.length]?.id;
- return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},propTouches:{},knocks:[],finished:false,winner:null};
+ return {cars,carrier,startAt,at:startAt,deadline:startAt+20000,lockUntil:startAt+1000,serial:0,event:null,nextAt:0,rng:(seed>>>0)||1,touches:{},propTouches:{},knocks:[],alarms:[],finished:false,winner:null};
 }
-export function driveBombCar(c,mask,dt=STEP){
+export function driveBombCar(c,mask,dt=STEP,onParkedHit=null){
  if(!c.alive)return;
  const turn=(mask&KEYS.RIGHT?1:0)-(mask&KEYS.LEFT?1:0);
  const gas=!!(mask&KEYS.GAS),brake=!!(mask&KEYS.BRAKE);
@@ -94,7 +94,7 @@ export function driveBombCar(c,mask,dt=STEP){
  c.yaw=wrap(c.yaw-c.steer*steerRate*dt*(c.speed<-.1?-1:1)*(Math.abs(c.speed)>.15||c.bumpGrace>0?1:.75));
  const vx=Math.sin(c.yaw)*c.speed,vz=Math.cos(c.yaw)*c.speed;
  c.x+=vx*dt;c.z+=vz*dt;
- const dir=Math.sign(c.speed)||1,hit=resolveStatic(c,Math.sin(c.yaw)*dir,Math.cos(c.yaw)*dir);
+ const dir=Math.sign(c.speed)||1,hit=resolveStatic(c,Math.sin(c.yaw)*dir,Math.cos(c.yaw)*dir,Math.abs(c.speed)>1.2?onParkedHit:null);
  if(hit&&hit.inward>.04&&Math.abs(c.speed)>.01){
   const first=c.bumpGrace===0;
   // Keep the chosen turn direction through a contact episode. Re-picking
@@ -205,8 +205,21 @@ function knockProp(m,c,p,at,fx,fz,w,l){
  if(i<0)m.knocks.push(k);else m.knocks[i]=k;
  c.speed*=p.type==='trolley'?.87:.96;
 }
+// A parked-car alarm is room-wide state, never a client-declared
+// collision. Each car has at most one short alarm in flight.
+export const PARK_ALARM_MS=5200,PARK_ALARM_HALF_MS=380;
+export function parkAlarmPulse(m,id,t){
+ const a=m?.alarms?.find(v=>v.id===id);if(!a||t<a.at||t>=a.at+PARK_ALARM_MS)return {active:false,on:false,phase:-1};
+ const phase=Math.floor((t-a.at)/PARK_ALARM_HALF_MS);
+ return {active:true,on:phase%2===0,phase,at:a.at};
+}
+function triggerParkAlarm(m,id,t){
+ const prev=m.alarms.find(a=>a.id===id);if(prev&&t-prev.at<PARK_ALARM_MS)return;
+ if(prev)prev.at=t;else m.alarms.push({id,at:t});
+}
 export function advanceBombTag(m,now,bots=[]){
  if(!m||m.finished||now<m.startAt)return;
+ m.alarms=m.alarms.filter(a=>now-a.at<PARK_ALARM_MS);
  // Bound catch-up and stale controls: no massive jumps after suspended clients.
  if(now-m.at>1000)m.at=now-1000;
  const ms=1000*STEP;let steps=0;
@@ -215,7 +228,7 @@ export function advanceBombTag(m,now,bots=[]){
   if(m.nextAt){resumeBomb(m,m.at);if(m.nextAt||m.finished)continue}
   if(m.at>=m.deadline){eliminate(m,m.carrier,m.at);if(m.finished||m.nextAt)continue}
   const active=m.cars.filter(c=>c.alive);
-  for(const c of active){const mask=bots.includes(c.id)?bombBotMask(m,c,m.at):m.at-c.inputAt<650?c.input:0;driveBombCar(c,mask);
+  for(const c of active){const mask=bots.includes(c.id)?bombBotMask(m,c,m.at):m.at-c.inputAt<650?c.input:0;driveBombCar(c,mask,STEP,id=>triggerParkAlarm(m,id,m.at));
    if(Math.abs(c.speed)>.35){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),[w,l]=circuitDims(c.car);
     for(const p of BOMB_PROPS)knockProp(m,c,p,m.at,fx,fz,w,l);
    }
