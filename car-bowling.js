@@ -1,6 +1,8 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=7';
+import {bowlingReturnPose,reverseActive} from './bowling-return.js?v=1';
+import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=4';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
@@ -133,7 +135,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19232');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19233');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -345,7 +347,7 @@ function pinMesh(p){
 }
 function ensureCar(id){
  const p=player(id)||players[0];if(!p)return;const key=[p.car,p.color,p.roofColor,p.stripeColor,p.skin,p.paintFinish].join('|');if(key===carKey&&carMesh)return;
- if(carMesh)scene.remove(carMesh);carKey=key;carMesh=carCache.use(key,()=>createVehicleVisual(THREE,p.car||'fiesta',p.color||'#c9ad16',p,{animateWheels:true}));if(carMesh){scene.add(carMesh);resetVehicleWheels(carMesh)}
+ if(carMesh)scene.remove(carMesh);carKey=key;carMesh=carCache.use(key,()=>createVehicleVisual(THREE,p.car||'fiesta',p.color||'#c9ad16',p,{animateWheels:true}));if(carMesh){scene.add(carMesh);installReverseLights(THREE,carMesh);resetVehicleWheels(carMesh)}
 }
 function clearSideVisuals(){for(const m of sideCars.values()){scene?.remove(m);disposePartyCar(m)}sideCars.clear();for(const m of sideBalls.values()){scene?.remove(m);m.geometry.dispose();m.material.dispose()}sideBalls.clear();sidePoses.clear()}
 const rigAxis=new THREE.Vector3(0,1,0),rigDirection=new THREE.Vector3();
@@ -377,8 +379,8 @@ function sideFrame(id,t,dt){
  const idx=playing?rollIndex(elapsed,anim.frames):0,a=playing?anim.frames[Math.floor(idx)]:null,b=playing?anim.frames[Math.ceil(idx)]:null,f=idx-Math.floor(idx);
  const reset=pinsetterFrame(l,anim,t),pins=l.finished?[]:reset?reset.pins:playing?a.pins.map((p,i)=>{const q=b.pins[i];return {...p,x:lerp(p.x,q.x,f),z:lerp(p.z,q.z,f),fall:lerp(p.fall||0,q.fall||0,f)}}):l.next&&anim?anim.frames.at(-1).pins:l.pins;
  let ball=playing?{...a.ball,x:lerp(a.ball.x,b.ball.x,f),z:lerp(a.ball.z,b.ball.z,f),y:lerp(a.ball.y??.36+BOARD.radius,b.ball.y??.36+BOARD.radius,f)}:l.next?shot&&anim?.frames.at(-1).ball:null;
- const identity=l.serial+'|'+!!l.next,pose=l.next?shot?.carImpact:online?l.drive:aiStates.get(id)?.drive,raw=pose||newLaunchCar(player(id)?.car,true);
- let smooth=sidePoses.get(id);if(!smooth||smooth.key!==identity||!online)smooth={...raw,key:identity};else for(const k of ['x','z','yaw','speed','steer','ballX'])smooth[k]=lerp(smooth[k]||0,raw[k]||0,1-Math.exp(-dt*13));sidePoses.set(id,smooth);
+ const identity=l.serial+'|'+!!l.next,home=newLaunchCar(player(id)?.car,true),pose=l.next?bowlingReturnPose(shot?.carImpact,home,elapsed):online?l.drive:aiStates.get(id)?.drive,raw=pose||home;
+ let smooth=sidePoses.get(id);if(l.next||!smooth||smooth.key!==identity||!online)smooth={...raw,key:identity};else for(const k of ['x','z','yaw','speed','steer','ballX'])smooth[k]=lerp(smooth[k]||0,raw[k]||0,1-Math.exp(-dt*13));sidePoses.set(id,smooth);
  if(!ball&&!l.next)ball={x:smooth.ballX||0,z:BOARD.launch};
  return {pins,ball,reset,pose:smooth,playing,showCar:!l.finished,showBall:!l.finished&&!!ball&&!ball.out&&(!l.next||playing)};
 }
@@ -390,8 +392,8 @@ function renderSides(t,dt,reflectionCount){
    for(const h of [1.15,1.28]){const saved=o.position.clone();o.position.add(new THREE.Vector3(0,h,0).applyQuaternion(o.quaternion));o.updateMatrix();sideRings.setMatrixAt(k++,o.matrix);o.position.copy(saved)}
   }
   if(!id)continue;const p=player(id);if(!p)continue;let car=sideCars.get(id);
-  if(!car){car=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#226bc4',p,{animateWheels:true});if(car){scene.add(car);sideCars.set(id,car);resetVehicleWheels(car)}}
-  if(car){car.visible=v.showCar;car.position.set(x+v.pose.x,.35,v.pose.z);car.rotation.y=v.pose.yaw;updateVehicleWheels(car,dt,{speed:v.playing?0:v.pose.speed,steer:v.pose.steer})}
+  if(!car){car=createVehicleVisual(THREE,p.car||'fiesta',p.color||'#226bc4',p,{animateWheels:true});if(car){scene.add(car);sideCars.set(id,car);installReverseLights(THREE,car);resetVehicleWheels(car)}}
+  if(car){car.visible=v.showCar;car.position.set(x+v.pose.x,.35,v.pose.z);car.rotation.y=v.pose.yaw;updateVehicleWheels(car,dt,{speed:v.pose.speed,steer:v.pose.steer});setReverseLights(car,v.showCar&&reverseActive(v.pose))}
   let ball=sideBalls.get(id);if(!ball){ball=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,20,12),bowlingResin([0x296daa,0x358c70,0xd59b30][SIDE_X.indexOf(x)]));scene.add(ball);sideBalls.set(id,ball)}
   ball.visible=v.showBall;if(v.ball){ball.position.set(x+v.ball.x,v.ball.gutter?Math.max(v.ball.y??.36+BOARD.radius,gutterClearance(v.ball.x)):v.ball.y??.36+BOARD.radius,v.ball.z);ball.rotation.set(v.ball.z/BOARD.radius,0,-v.ball.x/BOARD.radius)}
  }
@@ -418,7 +420,7 @@ function render(nowMs,dt){
  for(const [id,m] of pinMeshes)if(!seen.has(id))m.visible=false;
  const ball=playing?frameA.ball:{x:currentDrive()?.ballX||0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
  b.position.set(bx,ball.gutter||q.gutter?Math.max(lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),gutterClearance(bx)):lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),bz);b.visible=!ball.out&&(playing||!own().finished&&!match.finished&&!own().next);b.rotation.set(bz/BOARD.radius,playing?elapsed*.002*shot.spin:0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter&&bz<=BOARD.length;ballShadow.position.set(bx,.354,bz)}
- const actor=playing?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:currentDrive();if(!pose)pose=newLaunchCar(player(actor)?.car);carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer})}}else if(carMesh)carMesh.visible=false;if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
+ const actor=own().next&&shot?shot.id:current?.id;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;const home=newLaunchCar(player(actor)?.car,true),pose=own().next&&shot?bowlingReturnPose(shot.carImpact,home,wallElapsed):currentDrive()||home;carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:pose.speed,steer:pose.steer});setReverseLights(carMesh,reverseActive(pose))}}else if(carMesh){carMesh.visible=false;setReverseLights(carMesh,false)};if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
  if(shot&&lastFeedbackSerial!==shot.serial&&wallElapsed>=REVEAL_MS){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?REPLAY_MS+500:900);if(shot.strike)strikeCelebration();updateUI(true)}
  if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(pins,ball)}
  renderSides(t,dt,reflectionCount);
@@ -426,6 +428,9 @@ function render(nowMs,dt){
 
  const focusZ=reset?BOARD.head:playing?Math.min(BOARD.head-.5,bz):0,portrait=arenaWidth<arenaHeight,topView=viewTop||own().finished,desiredPos=topView?new THREE.Vector3(HALL_X,49+(BOARD.length-35)*1.3,BOARD.length/2+.5):reset?new THREE.Vector3(0,2.55,BOARD.head-7.5):playing?new THREE.Vector3(replaying?3.6:bx*.18,portrait?4.6:2.9,Math.max(-9,focusZ-6.8)):new THREE.Vector3((currentDrive()?.x||0)*.45,portrait?8.8:6.8,Math.min(-14.6,(currentDrive()?.z||-5)-9.2));
  const desiredLook=topView?new THREE.Vector3(HALL_X,0,BOARD.length/2+1):reset?new THREE.Vector3(0,1.4,BOARD.head+2.1):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
+ // Briefly hold the launch framing so the player sees the car begin
+ // reversing, then ease into the existing ball-follow camera.
+ if(playing&&!replaying&&!topView&&wallElapsed<700){const q=clamp((wallElapsed-300)/400,0,1),intro=1-q*q*(3-2*q);desiredPos.lerp(new THREE.Vector3(0,portrait?8.8:6.8,-14.6),intro);desiredLook.lerp(new THREE.Vector3(0,.35,1.2),intro)}
  if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=topView?48:playing?57:64;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*(playing?8:5));cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }
 function tick(ms){
