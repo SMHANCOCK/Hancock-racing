@@ -1,4 +1,4 @@
-import {createPartyCupFlow} from './party-cup.js?v=5';
+import {createPartyCupFlow} from './party-cup.js?v=6';
 import {bowlingHudLanes,bowlingHudTotal,paintBowlingHudCar} from './bowling-hud.js?v=1';
 import {bowlingResultRows,bowlingSpectatorCandidates,bowlingSpectatorTarget,nextBowlingSpectator} from './bowling-presentation.js?v=1';
 import {RETRO_MURAL_HEIGHT,RETRO_MURAL_Y,RETRO_TV_Y,RETRO_CEILING_Y,RETRO_ART_WIDTH,RETRO_ART_HEIGHT,paintRetroMural,paintRetroFascia,paintRetroReflection,attachRetroLaneReflection} from './bowling-retro-art.js?v=2';
@@ -224,7 +224,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19259');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19260');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(await partyCup.click(room,transport,consume,e=>{onlineStatus=e.message;updateUI(true)}))return;if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){

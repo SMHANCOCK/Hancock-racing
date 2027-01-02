@@ -1,6 +1,6 @@
 // Shared Event Cup lifecycle for the three party games. The relay is the
 // authority online; offline uses exactly the saved cup's four-player roster.
-import {activeOfflineCup,staleOfflineCupEntry,offlineCupRoom,recordOfflineCup,saveOfflineCup,retryOfflineCup,cupHubURL} from './offline-cup.js?v=70';
+import {activeOfflineCup,staleOfflineCupEntry,offlineCupRoom,recordOfflineCup,saveOfflineCup,retryOfflineCup,cupHubURL} from './offline-cup.js?v=71';
 import {bowlingScore} from './bowling-engine.js?v=13';
 import {cupBadge,cupName,isEventCup} from './event-cup.js?v=2';
 import {createCupEventIntro} from './cup-event-intro.js?v=22';

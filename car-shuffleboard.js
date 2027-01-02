@@ -1,4 +1,4 @@
-import {createPartyCupFlow} from './party-cup.js?v=5';
+import {createPartyCupFlow} from './party-cup.js?v=6';
 import {createShufflePuckAssets,makeShufflePuck} from './shuffleboard-puck.js?v=1';
 import {createShuffleAudio,shuffleAudioEvents,shuffleFrameSpeed} from './shuffleboard-audio.js?v=1';
 import {buildShuffleArena} from './shuffleboard-arena.js?v=1';
@@ -214,7 +214,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19259');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19260');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(await partyCup.click(room,transport,consume,e=>{onlineStatus=e.message;updateUI(true)}))return;if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){

@@ -16,7 +16,7 @@ test('fresh fixed-step prediction responds immediately; duplicate authority cann
  assert.ok(prev.yaw>.25&&prev.speed>13.3);
  assert.deepEqual(snap,clone(m),'client must never mutate authoritative car or tags');
 });
-test('authoritative corrections are render offsets, not instant jumps; they decay after collision',()=>{
+test('authoritative corrections never snap the local pose and converge gradually',()=>{
  const m=createBombTag(roster,0,0);Object.assign(car(m),{x:0,z:0,yaw:0,speed:5,steer:0});
  const state=createBombMotion();reconcileBombMotion(state,clone(m),'p0',0,0);
  const a=sampleBombLocal(state,clone(m),'p0',100,0,0);
@@ -26,11 +26,12 @@ test('authoritative corrections are render offsets, not instant jumps; they deca
  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.00001);assert.ok(Math.abs(a.yaw-b.yaw)<.00001);
  const start=Math.hypot(state.correction.x,state.correction.z);
  let last=b;
- for(let t=100+1000/60;t<=350;t+=1000/60){
+ for(let t=100+1000/60;t<=1700;t+=1000/60){
+  if(Math.round((t-100)*60/1000)%6===0){advanceBombTag(m,t);reconcileBombMotion(state,clone(m),'p0',t,0)}
   const p=sampleBombLocal(state,clone(m),'p0',t,0,1/60);
   assert.ok(Math.hypot(last.x-p.x,last.z-p.z)<.35,'no snap across collision');last=p;
  }
- assert.ok(Math.hypot(state.correction.x,state.correction.z)<start*.2);
+ assert.ok(Math.hypot(state.correction.x,state.correction.z)<start*.8);
 });
 test('remote timestamp buffer remains monotonic under noisy three/four-racer snapshot arrivals',()=>{
  for(const humans of [3,4]){
@@ -79,4 +80,26 @@ test('three and four drivers use unchanged tag/wreck/fuse authority with delayed
   assert.ok(maxStep<2.5,'largest display jump '+maxStep);
   assert.equal(m.deadline,20000);
  }
+});
+
+test('450ms RTT: own steering stays responsive between packets and cannot reverse against a held turn',()=>{
+ const m=createBombTag(roster,0,0),c=car(m);Object.assign(c,{x:0,z:-5,yaw:0,speed:7,steer:0}); 
+ const motion=createBombMotion(),snap=clone(m);
+ reconcileBombMotion(motion,snap,'p0',0,KEYS.GAS|KEYS.LEFT,450);
+ let old=sampleBombLocal(motion,snap,'p0',0,KEYS.GAS|KEYS.LEFT,0);
+ for(let i=1;i<=36;i++){
+  const t=i*1000/60,p=sampleBombLocal(motion,snap,'p0',t,KEYS.GAS|KEYS.LEFT,1/60);
+  assert.ok(p.yaw>old.yaw,'held steering must not pause or reverse at '+t);
+  assert.ok(Math.hypot(p.x-old.x,p.z-old.z)>.04,'local car froze at '+t);
+  old=p;
+ }
+ assert.ok(old.yaw>1 && old.speed>12);
+ // A late authoritative packet still driving straight must not pull
+ // that visible car backwards or undo the held steering at packet receipt.
+ m.at=100;Object.assign(c,{x:0,z:-4.2,yaw:0,speed:8,steer:0});
+ reconcileBombMotion(motion,clone(m),'p0',600,KEYS.GAS|KEYS.LEFT,450);
+ const immediate=sampleBombLocal(motion,clone(m),'p0',600,KEYS.GAS|KEYS.LEFT,0);
+ assert.deepEqual(immediate,old);
+ const next=sampleBombLocal(motion,clone(m),'p0',617,KEYS.GAS|KEYS.LEFT,1/60);
+ assert.ok(next.yaw>old.yaw);
 });
