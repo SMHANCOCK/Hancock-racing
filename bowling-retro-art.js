@@ -81,3 +81,28 @@ export function paintRetroReflection(g,mural,w,h){
  const fade=g.createLinearGradient(0,0,0,h);fade.addColorStop(0,'#ffffff00');fade.addColorStop(.38,'#ffffff55');fade.addColorStop(1,'#ffffffff');
  g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';
 }
+
+// Blend the baked mural reflection into the original wood material, using
+// world-space coordinates so each lane receives its own matching portion.
+// This removes the coincident transparent floor plane and all its depth
+// fighting. The existing clearcoat/specular lighting remains unchanged.
+export function attachRetroLaneReflection(material,texture,bounds){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.retroMuralMap={value:texture};
+  shader.uniforms.retroMuralBounds={value:bounds};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRetroMuralWorld;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvRetroMuralWorld = (modelMatrix * vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRetroMuralWorld;\nuniform sampler2D retroMuralMap;\nuniform vec4 retroMuralBounds;').replace('#include <map_fragment>',`#include <map_fragment>
+   vec4 retroMuralSample=vec4(0.0);
+   float muralU=1.0-(vRetroMuralWorld.x-retroMuralBounds.x)/retroMuralBounds.y;
+   float muralV=(retroMuralBounds.w-vRetroMuralWorld.z)/(retroMuralBounds.w-retroMuralBounds.z);
+   if(muralU>=0.0 && muralU<=1.0 && muralV>=0.0 && muralV<=1.0){
+    retroMuralSample=texture2D(retroMuralMap,vec2(muralU,muralV));
+    retroMuralSample.a*=smoothstep(0.0,0.045,muralV);
+   }`).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+   // A coloured reflected light layer, composited after the wood's lighting
+   // and colour conversion so bright overhead highlights cannot wash it out.
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(retroMuralSample.rgb,1.0)).rgb,retroMuralSample.a*0.34);`);
+ };
+ material.customProgramCacheKey=()=> 'hancock-retro-lane-reflection-v1';
+ material.needsUpdate=true;
+}

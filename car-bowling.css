@@ -11,7 +11,7 @@
 #endBanner span,#endBanner small{white-space:nowrap;font-size:clamp(9px,1.15vw,12px);font-weight:900;letter-spacing:.08em}
 #endBanner b{font:clamp(22px,4.1vw,38px)/1 Barlow,Arial,sans-serif;color:#ffe8a1;white-space:nowrap}
 #replayLabel{font:clamp(17px,2.5vw,25px)/1 Barlow,Arial,sans-serif;letter-spacing:.08em}
-#arena.is-replaying .arenaHeader,#arena.is-replaying #tactical,#arena.is-replaying .rulesBadge,#arena.has-shot-feedback .arenaHeader{visibility:hidden}
+#arena.is-replaying .arenaHeader,#arena.is-replaying #scoreMonitor,#arena.is-tv-reveal #scoreMonitor,#arena.is-tv-reveal .arenaHeader,#arena.is-tv-reveal .rulesBadge,#arena.is-replaying .rulesBadge,#arena.has-shot-feedback .arenaHeader{visibility:hidden}
 #arena.is-replaying #celebration{display:none}
 @media(max-height:360px){#endBanner,#replayLabel{top:5px;left:8px}#endBanner b{font-size:24px}}
 @media(orientation:portrait){#endBanner,#replayLabel{max-width:52%}}
@@ -20,7 +20,9 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 @media(max-width:650px){.top{padding:6px;gap:6px}.identity{gap:5px}.identity img{width:33px;height:33px}.identity small{display:none}.identity strong{font-size:14px}.scoreboard{gap:2px}.team{min-width:43px;padding:3px 5px;gap:2px 4px}.team span{font-size:8px}.team strong{font-size:22px}.middle{padding:0 3px}.middle b,.middle span{font-size:8px}.shotDots{gap:2px}.shotDots i{width:6px;height:6px}.secondary{padding:0 5px;font-size:10px;min-height:32px}.rulesBadge{font-size:8px}.rulesBadge b{font-size:18px}.controls{grid-template-columns:1fr 1fr;gap:6px;padding:6px}.controlGroup{padding:5px}.rangeRow button{flex-basis:32px}.strike strong{font-size:24px}#status{font-size:9px}.arenaHeader{top:5px;padding:5px 8px}}
 @media(max-height:450px) and (min-width:651px){.top{padding:4px 8px;gap:7px}.identity img{width:32px;height:32px}.team{padding:2px 8px}.team strong{font-size:24px}.controls{padding:5px 8px;gap:5px}.controlGroup{padding:4px 7px}.rangeRow{margin-top:3px}.rangeRow button{min-height:30px}.arenaHeader{top:4px;padding:4px 8px}.arenaHeader small{font-size:9px}.rulesBadge{bottom:4px}.camera{bottom:4px}dialog .dialogBody{padding:10px;gap:6px}dialog .dialogLogo{width:34px;height:34px}.art{max-height:100px}}
 
-#tactical{position:absolute;right:12px;top:8px;display:flex;flex-direction:column;align-items:center;background:#151a19bb;padding:4px;border:1px solid #e1ba7080;border-radius:4px;pointer-events:none}#miniBoard{height:clamp(88px,37dvh,178px);width:auto;display:block}#tactical small{font-size:8px;letter-spacing:.8px;color:#f5d599;font-weight:900;padding-top:2px}@media(max-width:650px){#tactical{right:5px;top:6px}#miniBoard{height:clamp(90px,24dvh,145px)}}
+#scoreMonitor{position:absolute;right:10px;top:7px;padding:3px;background:#141721;border:1px solid #8d8992;border-radius:4px;box-shadow:0 2px 5px #0009;pointer-events:none;width:clamp(172px,24vw,280px);max-width:42%;aspect-ratio:16/9}
+#scoreMonitorCanvas{display:block;width:100%;height:100%;aspect-ratio:16/9}
+@media(max-width:650px){#scoreMonitor{right:5px;top:5px;width:clamp(155px,29vw,200px)}}
 @media(orientation:landscape) and (max-height:475px){
  #setup{width:min(680px,94vw);max-height:calc(100dvh - 16px)}
  #setup .dialogBody{display:grid;grid-template-columns:1.05fr 1fr;gap:6px 14px;padding:10px 14px;align-items:center}
@@ -46,19 +48,18 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 @media(orientation:portrait){.driveControls{gap:7px;padding:8px 6px}.driveButton{height:61px}.driveButton b{font-size:16px}.driveButton small{font-size:8px;letter-spacing:.3px}}
 @media(orientation:landscape) and (max-height:360px){.driveControls{padding:5px 8px;gap:7px}.driveButton{height:47px}.driveButton svg{width:25px;height:25px}.driveButton b{font-size:19px}}
 
-#game{grid-template-rows:auto auto minmax(0,1fr) auto auto}
-.bowlingScores{display:flex;gap:4px;min-width:0;flex:1;justify-content:center}
-.bowlingScore{display:flex;align-items:center;gap:5px;padding:4px 8px;background:#2d3535;border:1px solid #bca57877;border-radius:4px;min-width:0}
-.bowlingScore.active{background:#63362e;border-color:#ffe1a0}.bowlingScore span{font-size:10px;font-weight:900;max-width:85px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bowlingScore b{font:25px/1 Barlow;color:#f2d494}
-.frameRack{display:flex;align-items:center;gap:8px;padding:3px 12px;background:#272722;border-bottom:1px solid #8e6a39;min-height:30px}
-#framePlayer{font:14px Barlow;white-space:nowrap;color:#f1d497;min-width:50px}
-#frameGrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr)) minmax(0,1.5fr);gap:2px;flex:1;min-width:0}
-.frameCell{border:1px solid #83735b88;border-radius:2px;display:grid;grid-template-columns:1fr 1fr;text-align:center;min-width:0;padding:1px 2px;align-items:center;background:#1d2423;font-size:10px;font-weight:900;line-height:1.05}
-.frameCell.active{border-color:#f5c971;background:#61392c}.frameCell small{color:#d1b98b;font-size:8px}.frameCell span{color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.frameCell b{grid-column:1/-1;color:#f3d990;font-size:10px;line-height:1.08}
-@media(max-width:650px){.bowlingScores{gap:2px}.bowlingScore{padding:3px 4px;gap:3px}.bowlingScore span{font-size:8px;max-width:34px}.bowlingScore b{font-size:19px}.frameRack{padding:3px 4px;gap:4px}#framePlayer{font-size:10px;min-width:28px}.frameCell{font-size:9px;padding:1px}.frameCell small{font-size:7px}.frameCell b{font-size:9px}.identity strong{font-size:13px}}
-@media(orientation:landscape) and (max-height:360px){.frameRack{min-height:26px}.top{padding:3px 8px}.bowlingScore{padding:2px 5px}}
-#miniBoard{height:clamp(70px,24dvh,118px)}
-
+/* One compact, lane-ordered roster; no duplicate frame rack. */
+#game{grid-template-rows:auto minmax(0,1fr) auto auto}
+.bowlingScores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;min-width:0;flex:1;align-items:stretch}
+.bowlingScore{display:grid;grid-template-columns:minmax(35px,42%) minmax(0,1fr) auto;align-items:center;gap:4px;padding:3px 6px;background:#283033;border:1px solid #bca57877;border-radius:4px;min-width:0}
+.bowlingScore.active{background:#59312e;border-color:#ffe1a0}
+.bowlingCarPreview{display:block;width:100%;height:auto;max-height:38px;object-fit:contain;aspect-ratio:184/98}
+.bowlingScoreText{min-width:0;display:flex;flex-direction:column;gap:2px}
+.bowlingScoreName{font-size:clamp(9px,1.15vw,13px);font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.bowlingLaneLabel{font-size:8px;color:#ddc3a0;font-weight:800;white-space:nowrap;letter-spacing:.04em}
+.bowlingScore b{font:clamp(21px,2.7vw,30px)/1 Barlow;color:#f2d494;font-variant-numeric:tabular-nums}
+@media(orientation:landscape) and (max-height:475px){.top{padding:3px 8px;gap:7px}.identity>div{display:none}.identity img{width:33px;height:33px}.bowlingScore{padding:2px 5px}.bowlingCarPreview{max-height:34px}.bowlingScores{gap:4px}}
+@media(max-width:650px){.top{gap:4px;padding:3px 5px}.identity>div{display:none}.identity img{width:26px;height:26px}.bowlingScores{gap:2px}.bowlingScore{gap:2px;padding:2px 3px;grid-template-columns:minmax(24px,38%) minmax(0,1fr) auto}.bowlingScoreName{font-size:8px}.bowlingLaneLabel{font-size:7px}.bowlingScore b{font-size:19px}.bowlingCarPreview{max-height:28px}}
 .driveControls,.driveControls *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;touch-action:none!important;-webkit-user-drag:none!important}
 
 
@@ -73,8 +74,6 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 
 /* Keep controls inside the actual visible Android/PWA viewport. */
 #game{height:var(--party-height,100dvh);max-height:var(--party-height,100dvh);min-height:0}
-
-.bowlingScore span small{display:block;color:#c6b9a0;font-size:8px;line-height:1.1;margin-top:2px;letter-spacing:.04em}.bowlingScore.active span small{color:#ffe4aa}.bowlingScore span{max-width:103px}@media(max-width:650px){.bowlingScore span{max-width:37px}.bowlingScore span small{font-size:7px}}
 
 /* Short, GPU-composited gold strike celebration. Never captures input. */
 #celebration{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}

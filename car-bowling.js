@@ -1,4 +1,5 @@
-import {RETRO_MURAL_HEIGHT,RETRO_MURAL_Y,RETRO_TV_Y,RETRO_CEILING_Y,RETRO_ART_WIDTH,RETRO_ART_HEIGHT,paintRetroMural,paintRetroFascia,paintRetroReflection} from './bowling-retro-art.js?v=1';
+import {bowlingHudLanes,bowlingHudTotal,paintBowlingHudCar} from './bowling-hud.js?v=1';
+import {RETRO_MURAL_HEIGHT,RETRO_MURAL_Y,RETRO_TV_Y,RETRO_CEILING_Y,RETRO_ART_WIDTH,RETRO_ART_HEIGHT,paintRetroMural,paintRetroFascia,paintRetroReflection,attachRetroLaneReflection} from './bowling-retro-art.js?v=2';
 import {bowlingTvCamera} from './bowling-tv-camera.js?v=1';
 import {MONITOR_WIDTH,MONITOR_HEIGHT,bowlingMonitorModel,bowlingMonitorEvent,paintBowlingScoreboard,paintBowlingCelebration} from './bowling-monitor.js?v=2';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
@@ -14,7 +15,7 @@ import {makePartyNameTag,disposePartyNameTag} from './party-name-tag.js?v=1';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=11';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=13';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,takeBowlingRoll,resolveBowlingRoll,bowlingScore,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=13';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -25,7 +26,8 @@ let pending=null;try{if(new URLSearchParams(location.search).get('online')==='1'
 const online=pending?.room?.track==='bowling',transport=online?parent.hancockLANTransport:null;
 let room=online?pending.room:null,match=online?room.bowling:null,players=online?[...room.players,...(room.partyBots||[])]:[],you=online?room.you:'you',clockOffset=online?Number(pending.clockOffset)||0:0,timer=0,busy=false,leaving=false,shotPending=false,viewTop=false,onlineStatus='',lastSerial=0,animation=null,seenEnd=0,flowTimer=0,feedbackUntil=0,feedback='',guideDirty=true,carKey='',carMesh=null,aimGuide=null,targetMarker=null,renderer=null,scene=null,camera=null,arenaWidth=0,arenaHeight=0,lastFrame=performance.now();
 const now=()=>Date.now()+clockOffset,teamColor=t=>t==='red'?0xcc2337:0x277cd6,player=id=>players.find(p=>p.id===id),turn=()=>bowlingTurn(match,you),own=()=>match?.lanes[you];
-const LANE_X=[-BOARD.spacing,0,BOARD.spacing,BOARD.spacing*2],SIDE_X=[-BOARD.spacing,BOARD.spacing,BOARD.spacing*2],HALL_X=BOARD.spacing/2,laneX=id=>id===you?0:SIDE_X[match.order.filter(v=>v!==you).indexOf(id)];
+// The chase camera looks along +z, so positive world x is screen-left.
+const LANE_X=[BOARD.spacing,0,-BOARD.spacing,-BOARD.spacing*2],SIDE_X=[BOARD.spacing,-BOARD.spacing,-BOARD.spacing*2],HALL_X=-BOARD.spacing/2,laneX=id=>id===you?0:SIDE_X[match.order.filter(v=>v!==you).indexOf(id)];
 const pinsetters=new Map();
 const PIN_HOUSE_FRONT=BOARD.head-2.45;
 // Use the sampled physics clock instead of stretching fast shots to fill the timer.
@@ -68,7 +70,23 @@ function localStart(){
  if($('setup').open)$('setup').close();if($('results').open)$('results').close();updateUI(true);
 }
 $('play').onclick=()=>{partyScreen?.request();localStart();partyScreen?.sync()};
-let uiSignature='';
+let uiSignature='',hudRosterKey='';const hudLanes=new Map();
+function playerDisplayName(id){return !online&&id===you?offlineMonitorName:player(id)?.name||'RACER'}
+function updateBowlingHud(visibleFrames,active){
+ const lanes=bowlingHudLanes(match.order,you),key=JSON.stringify(lanes.map(({id,lane})=>{const p=player(id);return [id,lane,playerDisplayName(id),p?.car,p?.color,p?.skin,p?.roofColor,p?.stripeColor,p?.paintFinish]}));
+ if(key!==hudRosterKey){
+  hudRosterKey=key;hudLanes.clear();const host=$('scores');host.replaceChildren();host.style.gridTemplateColumns='repeat('+lanes.length+',minmax(0,1fr))';
+  for(const {id,lane} of lanes){
+   const p=player(id),cell=document.createElement('div');cell.className='bowlingScore';cell.dataset.lane=String(lane);cell.dataset.player=id;
+   const car=document.createElement('canvas');car.className='bowlingCarPreview';car.width=184;car.height=98;paintBowlingHudCar(car,p);
+   const info=document.createElement('div');info.className='bowlingScoreText';
+   const name=document.createElement('span');name.className='bowlingScoreName';name.textContent=playerDisplayName(id);name.title=name.textContent;
+   const label=document.createElement('small');label.className='bowlingLaneLabel';label.textContent='LANE '+lane;
+   const total=document.createElement('b');total.setAttribute('aria-label','Total score');info.append(name,label);cell.append(car,info,total);host.append(cell);hudLanes.set(id,{cell,total});
+  }
+ }
+ for(const {id} of lanes){const node=hudLanes.get(id),value=String(bowlingHudTotal(visibleFrames,id));if(node.total.textContent!==value)node.total.textContent=value;node.cell.classList.toggle('active',id===active)}
+}
 function updateUI(force=false){
  if(!match)return;
  syncDriveTurn();const current=turn(),ready=canDrive(),settling=now()<own().readyAt&&!!own().lastRoll&&!!own().next,replaying=settling&&own().lastRoll?.replay&&now()-own().lastRoll.at>=SHOT_MS&&now()-own().lastRoll.at<SHOT_MS+REPLAY_MS;
@@ -77,9 +95,8 @@ function updateUI(force=false){
  const sig=[...match.order.map(id=>{const l=match.lanes[id];return [l.serial,l.frame,l.finished,bowlingRollUnrevealed(match,now(),id)]}),match.finished,ready,settling,feedback,onlineStatus,replaying,unrevealed,placing,align,resetting,tv?.phase].join('|');
  if(!force&&sig===uiSignature)return;uiSignature=sig;const visibleFrames=bowlingDisplayFrames(match,now());updateHallScore(visibleFrames,now());
  const actor=settling?player(own().lastRoll.id):player(current?.id),active=actor?.id||you;
- const scoreNode=$('scores');scoreNode.replaceChildren(...match.order.map(id=>{const el=document.createElement('div');el.className='bowlingScore'+(id===active?' active':'');const name=document.createElement('span');name.textContent=player(id)?.name||'RACER';const progress=document.createElement('small');progress.textContent=match.lanes[id].finished?'DONE':'F'+(match.lanes[id].frame+1);name.append(progress);const score=document.createElement('b');score.textContent=bowlingScore(visibleFrames[id]).total;el.append(name,score);return el}));
- const frames=visibleFrames[active]||visibleFrames[you],scores=bowlingScore(frames),frame=settling?own().lastRoll.frame:current?.frame||10;
- $('framePlayer').textContent='FRAME '+frame;$('frameGrid').replaceChildren(...frames.map((f,i)=>{const n=document.createElement('div');n.className='frameCell'+(i===frame-1?' active':'');const label=document.createElement('small'),marks=document.createElement('span'),total=document.createElement('b');label.textContent=i+1;marks.textContent=bowlingMark(f,i).join(' ');total.textContent=scores.totals[i]??'–';n.append(label,marks,total);return n}));
+ updateBowlingHud(visibleFrames,active);
+ const frame=settling?own().lastRoll.frame:current?.frame||10;
  $('turnTeam').textContent='BALL '+(settling?own().lastRoll.ball:current?.ball||1);$('turnTeam').classList.toggle('blue',actor?.id!==you);
  $('turnName').textContent=match.finished?'MATCH COMPLETE':settling?(actor?.id===you?'YOUR SHOT':(actor?.name||'PLAYER')+' BOWLS'):actor?.id===you?'YOUR TURN':own().finished?'YOUR GAME COMPLETE':'GET READY';
  $('turnHint').textContent=tv?.phase==='screen'?'SCORE DISPLAY':tv?.phase==='return'?'GET READY':match.finished?'TEN FRAMES':settling?(resetting?'RESETTING PINS':replaying?'REPLAY · GREAT SHOT':'BALL IN MOTION'):ready?(placing?'MOVE BALL LEFT OR RIGHT · SET BALL':align?'LINE UP CAR · THEN GO':'LIFT THROTTLE TO CONTROL POWER'):actor?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):own().finished?'WATCH THE OTHER LANES':'GET READY';
@@ -91,7 +108,7 @@ function updateUI(force=false){
  if(!align&&!placing){pointerMask&=~3;keyMask&=~3}
  $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Bowl at your own pace · ten frames · highest score wins.';
  const banner=$('endBanner'),showFeedback=!!feedback&&now()<feedbackUntil&&!replaying&&!tv;
- $('arena').classList.toggle('is-replaying',replaying);$('arena').classList.toggle('has-shot-feedback',showFeedback);$('replayLabel').hidden=!replaying;
+ $('arena').classList.toggle('is-replaying',replaying);$('arena').classList.toggle('is-tv-reveal',!!tv);$('arena').classList.toggle('has-shot-feedback',showFeedback);$('replayLabel').hidden=!replaying;
  if(showFeedback){$('endLabel').textContent='FRAME '+(own().lastRoll?.frame||frame);$('endScore').textContent=feedback;$('endDetail').textContent=(own().lastRoll?.knocked??0)+' PINS DOWN';banner.hidden=false}else banner.hidden=true;
  if(match.finished&&!tv&&!$('results').open&&!flowTimer){flowTimer=setTimeout(()=>{flowTimer=0;showResults()},1200)}
 }
@@ -155,7 +172,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19246');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19247');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -293,16 +310,12 @@ function setup3D(){
  const muralTex=textPlane(mural,muralWidth,RETRO_MURAL_HEIGHT,HALL_X,RETRO_MURAL_Y,PIN_HOUSE_FRONT-.25,Math.PI);
  const fascia=cvs(2048,48);paintRetroFascia(fascia.getContext('2d'),fascia.width,fascia.height);
  textPlane(fascia,muralWidth,.65,HALL_X,2.99,PIN_HOUSE_FRONT-.30,Math.PI);
- // One static reflection batch on the four wooden lane surfaces; no extra scene pass.
+ // Blend the static reflection into the wood material, not a second
+ // nearly coincident plane. This prevents depth flicker on phone GPUs.
  const reflected=cvs(RETRO_ART_WIDTH,RETRO_ART_HEIGHT),muralReflectionCtx=reflected.getContext('2d');
  paintRetroReflection(muralReflectionCtx,mural,reflected.width,reflected.height);
  const refTex=new THREE.CanvasTexture(reflected);refTex.colorSpace=THREE.SRGBColorSpace;
- const positions=[],uvs=[],indices=[],wallLeft=HALL_X-muralWidth/2;
- for(const x of LANE_X){const n=positions.length/3,u0=(x-3-wallLeft)/muralWidth,u1=(x+3-wallLeft)/muralWidth,z0=PIN_HOUSE_FRONT-14,z1=PIN_HOUSE_FRONT-.4;
-  positions.push(x-3,.341,z0,x+3,.341,z0,x+3,.341,z1,x-3,.341,z1);uvs.push(1-u0,1,1-u1,1,1-u1,0,1-u0,0);indices.push(n,n+2,n+1,n,n+3,n+2);
- }
- const reflectionGeo=new THREE.BufferGeometry();reflectionGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));reflectionGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));reflectionGeo.setIndex(indices);
- const muralReflection=new THREE.Mesh(reflectionGeo,new THREE.MeshBasicMaterial({map:refTex,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));scene.add(muralReflection);
+ attachRetroLaneReflection(laneMaterial,refTex,new THREE.Vector4(HALL_X-muralWidth/2,muralWidth,PIN_HOUSE_FRONT-14,PIN_HOUSE_FRONT-.4));
  const muralLogo=new Image();muralLogo.onload=()=>{paintRetroMural(mg,muralLogo);muralTex.needsUpdate=true;paintRetroReflection(muralReflectionCtx,mural,reflected.width,reflected.height);refTex.needsUpdate=true};muralLogo.src='menu-assets/hancock-logo.webp';
  for(const [i,x] of LANE_X.entries()){
   const screen=cvs(MONITOR_WIDTH,MONITOR_HEIGHT);
@@ -384,6 +397,9 @@ function updateHallScore(visibleFrames,time=now()){
   if(event)paintBowlingCelebration(g,event,monitorArt[event.kind]);
   else paintBowlingScoreboard(g,bowlingMonitorModel({name,lane:LANE_X.indexOf(x)+1,frame:l?Math.min(10,l.frame+1):1,finished:!!l?.finished,frames}));
   texture.needsUpdate=true;
+  // The small HUD TV is a direct mirror of the player's 3D monitor. Its
+  // canvas only updates when that real screen changes, not every frame.
+  if(x===0){const hud=$('scoreMonitorCanvas');hud.getContext('2d').drawImage(canvas,0,0,hud.width,hud.height)}
  }
 }
 const pinMeshes=new Map();let ballMesh=null;
@@ -466,12 +482,7 @@ function renderSides(t,dt,reflectionCount,ballReflectionCount,replaying){
  }
  sidePins.count=n;sideRings.count=k;sidePins.instanceMatrix.needsUpdate=true;sideRings.instanceMatrix.needsUpdate=true;pinReflections.count=reflectionCount;pinReflections.instanceMatrix.needsUpdate=true;ballReflections.count=ballReflectionCount;ballReflections.instanceMatrix.needsUpdate=true;if(ballReflections.instanceColor)ballReflections.instanceColor.needsUpdate=true;
 }
-let lastTactical=0,lastRenderAt=0;
-function tacticalBoard(pins,ball){
- const c=$('miniBoard'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.fillStyle='#251f21';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e7c996';ctx.fillRect(8,8,w-16,h-16);
- for(const p of pins){const x=w/2+p.x*14,z=34+(p.z-BOARD.head)*37;ctx.beginPath();ctx.arc(x,z,9,0,Math.PI*2);ctx.fillStyle=p.down?'#62564b':'#fff8e8';ctx.fill();ctx.strokeStyle='#9d2032';ctx.lineWidth=2;ctx.stroke()}
- ctx.fillStyle='#5d4431';ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText(pins.filter(p=>!p.down).length+' STANDING',w/2,h-28);
-}
+let lastRenderAt=0;
 let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0,tvCameraOrigin=null,tvCameraKey='';
 function strikeCelebration(){
  const host=$('celebration');if(!host)return;host.replaceChildren();
@@ -492,7 +503,6 @@ function render(nowMs,dt){
  bowlingSound.update(you,{shot:playing?shot:null,replay:replaying,elapsed,frame:playing?frameA:null,speed:playing?bowlingFrameSpeed(animation.frames,frameIndex):0,time:performance.now(),volume:replaying?.62:.95,panning:0,contactAt:animation?.contactAt,reset:reset?{progress:reset.progress,serial:shot.serial,knocked:shot.knocked}:null});
  const actor=you;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;const home=newLaunchCar(player(actor)?.car,true),pose=own().next&&shot?bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(shot,t)):currentDrive()||home;carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:pose.speed,steer:pose.steer});setReverseLights(carMesh,reverseActive(pose))}}else if(carMesh){carMesh.visible=false;setReverseLights(carMesh,false)};if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
  if(shot&&own().next&&lastFeedbackSerial!==shot.serial&&wallElapsed>=bowlingFeedbackAt(shot,SHOT_MS,REPLAY_MS,REVEAL_MS)){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?1350:900);if(shot.strike)strikeCelebration();updateUI(true)}
- if(nowMs-lastTactical>120){lastTactical=nowMs;tacticalBoard(pins,ball)}
  renderSides(t,dt,reflectionCount,ballReflectionCount,replaying);
  if(aimGuide){const pose=currentDrive();aimGuide.visible=canDrive()&&(pose?.placingBall||canAlignCar(pose));if(aimGuide.visible){if(pose.placingBall){aimGuide.rotation.z=Math.PI/2;aimGuide.position.set(0,.349,BOARD.launch);aimGuide.scale.y=4.2;aimGuide.material.color.setHex(0x507c67)}else{aimGuide.rotation.z=0;const front=pose.z+pose.length*.5,d=Math.max(.01,BOARD.launch-front);aimGuide.position.set(pose.x,.349,front+d*.5);aimGuide.scale.y=d;aimGuide.material.color.setHex(bowlingAlignment(pose).valid?0x507c67:0xa84b2f)}}}
 
@@ -501,7 +511,7 @@ function render(nowMs,dt){
  const desiredLook=tv?.phase==='screen'?new THREE.Vector3(0,RETRO_TV_Y,PIN_HOUSE_FRONT-.36):tv?.phase==='return'?new THREE.Vector3(0,.35,1.2):topView?new THREE.Vector3(HALL_X,0,BOARD.length/2+1):reset?(monitorReset?new THREE.Vector3(0,3.6,BOARD.head+.7):new THREE.Vector3(0,1.4,BOARD.head+2.1)):playing?new THREE.Vector3(bx*.12,.9,Math.min(BOARD.length-1.8,focusZ+5.0)):new THREE.Vector3(0,.35,1.2);
  // Hold launch briefly, then keep the ball and pinsetter views uninterrupted.
  if(playing&&!replaying&&!topView&&wallElapsed<1000){const q=clamp((wallElapsed-430)/570,0,1),intro=1-q*q*(3-2*q);desiredPos.lerp(new THREE.Vector3(0,portrait?8.8:6.8,-14.6),intro);desiredLook.lerp(new THREE.Vector3(0,.35,1.2),intro)}
- if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=tv?.phase==='screen'?36:topView?48:playing?57:64;
+ if(portrait&&topView)desiredPos.y=55+(BOARD.length-35)*1.3;const fov=tv?.phase==='screen'?36:topView?48:playing?54:59;
  const blend=1-Math.exp(-dt*(playing?8:5));
  if(tv){
   const key=shot.serial+'|'+tv.phase;

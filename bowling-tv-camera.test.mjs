@@ -17,7 +17,7 @@ test('camera watches pins and reset first, then pans to screen, shows score, ret
  const src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8');
  assert.match(src,/canDrive=\(\)=>!bowlingTvCamera/);assert.match(src,/match.finished&&!tv/);assert.match(src,/tv\?\.phase==='screen'\?new THREE.Vector3\(0,RETRO_TV_Y/);
 });
-test('continuous retro mural, TV and ceiling have physical clearance; one static lane reflection batch',()=>{
+test('continuous retro mural, TV and ceiling have physical clearance; reflection is integrated into the wood rather than a coincident plane',()=>{
  assert.ok(RETRO_MURAL_Y-RETRO_MURAL_HEIGHT/2>2.8);
  assert.ok(RETRO_MURAL_Y+RETRO_MURAL_HEIGHT/2<RETRO_TV_Y-1.44);
  assert.ok(RETRO_TV_Y+1.44<RETRO_CEILING_Y);
@@ -25,6 +25,6 @@ test('continuous retro mural, TV and ceiling have physical clearance; one static
  const src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8');
  assert.match(src,/muralWidth=BOARD.spacing\*LANE_X.length/);
  assert.match(src,/muralLogo.src='menu-assets\/hancock-logo.webp'/);
- assert.match(src,/muralReflection=new THREE.Mesh\(reflectionGeo/);
+ assert.match(src,/attachRetroLaneReflection\(laneMaterial,refTex/);assert.doesNotMatch(src,/muralReflection=new THREE.Mesh/);
  assert.match(src,/THREE.FrontSide/);
 });
