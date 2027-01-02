@@ -7,7 +7,7 @@ import {installPartyFullscreen} from './party-fullscreen.js?v=2';
 import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,BOWLING_APPROACH} from './bowling-drive.js?v=13';
 import {bowlingReturnPose,reverseActive,BOWLING_RETURN_MS,bowlingReturnElapsed} from './bowling-return.js?v=3';
 import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
-import {createBowlingSoundscape,bowlingFrameSpeed,bowlingContactElapsed,bowlingSideAudioMix} from './bowling-audio.js?v=5';
+import {createBowlingSoundscape,bowlingFrameSpeed,bowlingContactElapsed,bowlingGutterElapsed,bowlingSideAudioMix} from './bowling-audio.js?v=6';
 import {bowlingFeedbackAt} from './bowling-replay-ui.js?v=1';
 import {bowlingBallColour} from './bowling-ball-colour.js?v=1';
 import {advanceBowlingBots} from './bowling-ai.js?v=1';
@@ -155,7 +155,7 @@ function consumeMatch(m){
  if(online&&l.drive?.player===you&&l.drive.shot===t?.shot){const ack=l.drive.steps;if(ack>=queueFrom){queue.splice(0,ack-queueFrom);queueFrom=ack}}
  syncDriveTurn();
  for(const id of match.order){const lane=match.lanes[id],shot=lane.lastRoll,previous=animations.get(id);
-  if(shot&&shot.serial!==previous?.shot.serial){const {frames}=resolveBowlingRoll(shot.before,shot,true);animations.set(id,{shot,frames,start:shot.at,contactAt:bowlingContactElapsed(frames,shot,SHOT_MS)});if(id===you){animation=animations.get(id);lastSerial=shot.serial;feedback='';feedbackUntil=0}}
+  if(shot&&shot.serial!==previous?.shot.serial){const {frames}=resolveBowlingRoll(shot.before,shot,true);animations.set(id,{shot,frames,start:shot.at,contactAt:bowlingContactElapsed(frames,shot,SHOT_MS),gutterAt:bowlingGutterElapsed(frames,SHOT_MS)});if(id===you){animation=animations.get(id);lastSerial=shot.serial;feedback='';feedbackUntil=0}}
  }
 }
 function consume(r){
@@ -172,7 +172,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19248');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19249');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -461,7 +461,7 @@ function sideFrame(id,t,dt){
  const identity=l.serial+'|'+!!l.next,home=newLaunchCar(player(id)?.car,true),pose=l.next&&shot?bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(shot,t)):l.drive,raw=pose||home;
  let smooth=sidePoses.get(id);if(!smooth||!online||(l.next&&elapsed>=BOWLING_RETURN_MS))smooth={...raw,key:identity};else{for(const k of ['x','z','yaw','speed','steer','ballX'])smooth[k]=lerp(smooth[k]||0,raw[k]||0,1-Math.exp(-dt*13));smooth.key=identity}sidePoses.set(id,smooth);
  if(!ball&&!l.next)ball={x:smooth.ballX||0,z:BOARD.launch};
- return {pins,ball,reset,pose:smooth,playing,shot,elapsed,a,contactAt:anim?.contactAt,speed:playing?bowlingFrameSpeed(anim.frames,idx):0,showCar:!match.disconnected.includes(id),showBall:!l.finished&&!!ball&&!ball.out&&(!l.next||playing)};
+ return {pins,ball,reset,pose:smooth,playing,shot,elapsed,a,contactAt:anim?.contactAt,gutterAt:anim?.gutterAt,speed:playing?bowlingFrameSpeed(anim.frames,idx):0,showCar:!match.disconnected.includes(id),showBall:!l.finished&&!!ball&&!ball.out&&(!l.next||playing)};
 }
 function renderSides(t,dt,reflectionCount,ballReflectionCount,replaying){
  let n=0,k=0;
@@ -477,7 +477,7 @@ function renderSides(t,dt,reflectionCount,ballReflectionCount,replaying){
    if(tag)tag.visible=v.showCar&&!replaying;
   }
   let ball=sideBalls.get(id);if(!ball){ball=new THREE.Mesh(new THREE.SphereGeometry(BOARD.radius,20,12),bowlingResin(bowlingBallColour(p)));ball.userData.paint=bowlingBallColour(p);scene.add(ball);sideBalls.set(id,ball)}else if(ball.userData.paint!==bowlingBallColour(p)){ball.userData.paint=bowlingBallColour(p);ball.material.color.set(ball.userData.paint)}
-  bowlingSound.update(id,{shot:v.playing?v.shot:null,elapsed:v.elapsed,frame:v.playing?v.a:null,speed:v.speed,time:performance.now(),...bowlingSideAudioMix(x),contactAt:v.contactAt,reset:v.reset?{progress:v.reset.progress,serial:v.shot.serial,knocked:v.shot.knocked}:null});
+  bowlingSound.update(id,{shot:v.playing?v.shot:null,elapsed:v.elapsed,frame:v.playing?v.a:null,speed:v.speed,time:performance.now(),...bowlingSideAudioMix(x),contactAt:v.contactAt,gutterAt:v.gutterAt,reset:v.reset?{progress:v.reset.progress,serial:v.shot.serial,knocked:v.shot.knocked}:null});
   ball.visible=v.showBall;if(v.ball){ball.position.set(x+v.ball.x,v.ball.gutter?Math.max(v.ball.y??.36+BOARD.radius,gutterClearance(v.ball.x)):v.ball.y??.36+BOARD.radius,v.ball.z);ball.rotation.set(v.ball.z/BOARD.radius,v.ball.spinYaw||0,-v.ball.x/BOARD.radius);ballReflectionCount=reflectBall(ball,v.ball,ballReflectionCount,ball.material.color)}
  }
  sidePins.count=n;sideRings.count=k;sidePins.instanceMatrix.needsUpdate=true;sideRings.instanceMatrix.needsUpdate=true;pinReflections.count=reflectionCount;pinReflections.instanceMatrix.needsUpdate=true;ballReflections.count=ballReflectionCount;ballReflections.instanceMatrix.needsUpdate=true;if(ballReflections.instanceColor)ballReflections.instanceColor.needsUpdate=true;
@@ -500,7 +500,7 @@ function render(nowMs,dt){
  const ball=playing?frameA.ball:{x:currentDrive()?.ballX||0,z:BOARD.launch,out:false,gutter:false},q=frameB?.ball||ball,b=bowlingBall(),bx=lerp(ball.x,q.x,f),bz=lerp(ball.z,q.z,f);
  b.position.set(bx,ball.gutter||q.gutter?Math.max(lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),gutterClearance(bx)):lerp(ball.y??.36+BOARD.radius,q.y??.36+BOARD.radius,f),bz);b.visible=!ball.out&&(playing||!own().finished&&!match.finished&&!own().next);b.rotation.set(bz/BOARD.radius,playing?lerp(ball.spinYaw||0,q.spinYaw||0,f):0,-bx/BOARD.radius);if(ballShadow){ballShadow.visible=b.visible&&!ball.gutter&&bz<=BOARD.length;ballShadow.position.set(bx,.354,bz)}
  const ballReflectionCount=reflectBall(b,{...ball,x:bx,z:bz},0,b.children[0].material.color);
- bowlingSound.update(you,{shot:playing?shot:null,replay:replaying,elapsed,frame:playing?frameA:null,speed:playing?bowlingFrameSpeed(animation.frames,frameIndex):0,time:performance.now(),volume:replaying?.62:.95,panning:0,contactAt:animation?.contactAt,reset:reset?{progress:reset.progress,serial:shot.serial,knocked:shot.knocked}:null});
+ bowlingSound.update(you,{shot:playing?shot:null,replay:replaying,elapsed,frame:playing?frameA:null,speed:playing?bowlingFrameSpeed(animation.frames,frameIndex):0,time:performance.now(),volume:replaying?.62:.95,panning:0,contactAt:animation?.contactAt,gutterAt:animation?.gutterAt,reset:reset?{progress:reset.progress,serial:shot.serial,knocked:shot.knocked}:null});
  const actor=you;if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;const home=newLaunchCar(player(actor)?.car,true),pose=own().next&&shot?bowlingReturnPose(shot.carImpact,home,bowlingReturnElapsed(shot,t)):currentDrive()||home;carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:pose.speed,steer:pose.steer});setReverseLights(carMesh,reverseActive(pose))}}else if(carMesh){carMesh.visible=false;setReverseLights(carMesh,false)};if(carShadow){carShadow.visible=!!carMesh?.visible;if(carShadow.visible){carShadow.position.set(carMesh.position.x,.353,carMesh.position.z);carShadow.rotation.set(-Math.PI/2,0,-carMesh.rotation.y);const dims=carMesh.geometry?.boundingBox;if(dims){carShadow.scale.set((dims.max.x-dims.min.x)/2.0,(dims.max.z-dims.min.z)/3.7,1)}}}
  if(shot&&own().next&&lastFeedbackSerial!==shot.serial&&wallElapsed>=bowlingFeedbackAt(shot,SHOT_MS,REPLAY_MS,REVEAL_MS)){lastFeedbackSerial=shot.serial;feedback=shot.strike?'STRIKE!':shot.spare?'SPARE!':shot.knocked===9?'SO CLOSE!':shot.knocked===0?'GUTTER BALL!':shot.knocked+' PINS!';feedbackUntil=t+(shot.replay?1350:900);if(shot.strike)strikeCelebration();updateUI(true)}
  renderSides(t,dt,reflectionCount,ballReflectionCount,replaying);

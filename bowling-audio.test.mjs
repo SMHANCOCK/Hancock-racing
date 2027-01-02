@@ -87,3 +87,25 @@ test('three independent AI lanes never skip a visible contact at low render cade
  assert.ok(tracker.sample('slow',{shot,frame,elapsed:3300,time:40000,contactAt:3200}).some(c=>c.kind==='pins'));
  assert.deepEqual(tracker.sample('stale',{shot,frame,elapsed:4000,time:40000,contactAt:1900}),[]);
 });
+
+test('single-pin cue has a stronger authentic clack while full strikes retain original level',()=>{
+ const tracker=createBowlingCueTracker(),before=newPins(),frame={pins:before.map((p,i)=>({...p,down:i===0})),ball:{out:false}};
+ const one=tracker.sample('one',{shot:{serial:1,before,knocked:1},frame,elapsed:1800,time:1800})[0];
+ const strike=tracker.sample('strike',{shot:{serial:1,before,knocked:10},frame,elapsed:1800,time:1800})[0];
+ assert.equal(one.kind,'pins');assert.equal(one.major,false);assert.ok(one.strength>=.75);
+ assert.equal(strike.strength,1);assert.equal(strike.major,true);
+});
+test('gutter drop plays exactly once on visible entry, with replay and remote-lane support, never on a clean strike',async()=>{
+ const {bowlingGutterElapsed}=await import('./bowling-audio.js'),tracker=createBowlingCueTracker();
+ const shot={serial:1,before:newPins(),aim:1,spin:1,power:.9,knocked:0,startX:0};
+ const roll=resolveBowlingRoll(shot.before,shot,true),at=bowlingGutterElapsed(roll.frames);
+ assert.ok(Number.isFinite(at)&&at>0);
+ for(const [id,replay] of [['you',false],['ai1',false],['you',true]]){
+  let gutter=0;
+  for(let i=0;i<roll.frames.length;i++){const elapsed=i/Math.max(.030,(roll.frames.length-1)/(BOWLING_ROLL_MS*.82)),frame=roll.frames[i];for(const c of tracker.sample(id,{shot,replay,elapsed,frame,time:elapsed,gutterAt:at}))if(c.kind==='gutter'){gutter++;assert.ok(frame.ball.gutter&&frame.ball.y<.84&&!frame.ball.out)}}
+  assert.equal(gutter,1);
+ }
+ const clean=resolveBowlingRoll(newPins(),{aim:0,power:1,spin:0},true);assert.equal(bowlingGutterElapsed(clean.frames),Infinity);
+ const audio=fs.readFileSync(new URL('./bowling-audio.js',import.meta.url),'utf8');assert.match(audio,/src.buffer=inGutter\?gutterRoll:load\(\).roll/);assert.match(audio,/v.gutter!==inGutter/);
+ for(const n of ['thud','roll']){const f=fs.readFileSync(new URL('./bowling-gutter-'+n+'.wav',import.meta.url));assert.equal(f.subarray(0,4).toString(),'RIFF');assert.ok(f.length<100000&&f.length>10000)}
+});
