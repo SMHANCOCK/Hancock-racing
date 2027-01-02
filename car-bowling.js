@@ -106,9 +106,9 @@ function updateUI(force=false){
  for(const el of controls.slice(0,2)){el.disabled=!align&&!placing;el.querySelector('small').textContent=placing?'MOVE BALL':align?'LINE UP':'AIM LOCKED';el.setAttribute('aria-label',(placing?'Move ball ':align?'Move car ':'Aim locked ')+el.id)}
  $('brake').disabled=!ready||placing;$('gas').querySelector('b').textContent=placing?'SET BALL':'THROTTLE';
  if(!align&&!placing){pointerMask&=~3;keyMask&=~3}
- $('status').textContent=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'Bowl at your own pace · ten frames · highest score wins.';
+ const statusMessage=(graphicsLost?'Graphics interrupted — recovering…':'')||onlineStatus||'';const status=$('status');status.textContent=statusMessage;status.hidden=!statusMessage;
  const banner=$('endBanner'),showFeedback=!!feedback&&now()<feedbackUntil&&!replaying&&!tv;
- $('arena').classList.toggle('is-replaying',replaying);$('arena').classList.toggle('is-tv-reveal',!!tv);$('arena').classList.toggle('has-shot-feedback',showFeedback);$('replayLabel').hidden=!replaying;
+ $('arena').classList.toggle('is-cinematic',settling||!!tv);$('arena').classList.toggle('is-replaying',replaying);$('arena').classList.toggle('is-tv-reveal',!!tv);$('arena').classList.toggle('has-shot-feedback',showFeedback);$('replayLabel').hidden=!replaying;
  if(showFeedback){$('endLabel').textContent='FRAME '+(own().lastRoll?.frame||frame);$('endScore').textContent=feedback;$('endDetail').textContent=(own().lastRoll?.knocked??0)+' PINS DOWN';banner.hidden=false}else banner.hidden=true;
  if(match.finished&&!tv&&!$('results').open&&!flowTimer){flowTimer=setTimeout(()=>{flowTimer=0;showResults()},1200)}
 }
@@ -172,7 +172,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19247');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19248');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){

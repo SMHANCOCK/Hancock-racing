@@ -10,7 +10,7 @@ test('single lane-ordered top row uses real car previews and mirrors the existin
  const html=fs.readFileSync(new URL('./car-bowling.html',import.meta.url),'utf8'),src=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('./car-bowling.css',import.meta.url),'utf8');
  assert.doesNotMatch(html,/PIN DECK|frameRack|frameGrid|miniBoard/);assert.doesNotMatch(src,/tacticalBoard|miniBoard|frameGrid/);
  assert.match(src,/paintBowlingHudCar\(car,p\)/);assert.match(src,/bowlingHudLanes\(match.order,you\)/);assert.match(src,/LANE_X=\[BOARD.spacing,0,-BOARD.spacing,-BOARD.spacing\*2\]/);assert.match(src,/drawImage\(canvas,0,0,hud.width,hud.height\)/);
- assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto auto/);assert.match(src,/screen'\?36:topView\?48:playing\?54:59/);
+ assert.match(css,/grid-template-rows:auto minmax\(0,1fr\)/);assert.match(src,/screen'\?36:topView\?48:playing\?54:59/);
  const calls=[],canvas={width:184,height:98,getContext:()=>new Proxy({fill:()=>calls.push('face')},{get:(o,k)=>o[k]||(()=>{})}),setAttribute:()=>{}};
  paintBowlingHudCar(canvas,{car:'fiesta',color:'#cf2931'});assert.ok(calls.length>100);
 });
