@@ -190,10 +190,10 @@ export function advanceBowling(m,now){
  }
  finishIfReady(m,now);
 }
-export function takeBowlingRoll(m,id,impact,now){
+export function takeBowlingRoll(m,id,impact,now,resolver=resolveBowlingRoll){
  advanceBowling(m,now);const turn=bowlingTurn(m,id),l=m.lanes[id];
  if(!turn||turn.shot!==impact.shot||now<l.readyAt||l.next)throw Error('Wait for your bowling turn.');
- const before=copy(l.pins),rollSeed=bowlingRollSeed(id,turn.shot,now),result=resolveBowlingRoll(before,{...impact,rollSeed}),f=m.frames[id][l.frame],n=result.knocked;
+ const before=copy(l.pins),rollSeed=bowlingRollSeed(id,turn.shot,now),result=resolver(before,{...impact,rollSeed}),f=m.frames[id][l.frame],n=result.knocked;
  f.push(n);l.pins=result.standing;l.serial++;l.drive=null;
  const strike=n===10,spare=!strike&&((f.length===2&&f[0]!==10&&f[0]+n===10)||(l.frame===9&&f.length===3&&f[0]===10&&f[1]!==10&&f[1]+n===10));
  if(l.frame<9)l.next=strike||f.length===2?'frame':'keep';

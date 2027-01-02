@@ -157,3 +157,7 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 .resultDriver small{font:700 clamp(8px,2.3vh,11px)/1 Arial,sans-serif;color:#77694e}
 .resultPins{font:clamp(20px,5.5vh,32px)/1 Barlow,Arial,sans-serif;color:#a9212b;text-align:right}
 @media(max-height:450px) and (orientation:landscape){#results:not(.partyCupStandingsShown) .dialogLogo{display:none}#results:not(.partyCupStandingsShown) .kicker{font-size:9px}#results:not(.partyCupStandingsShown) .strike{min-height:32px;padding:4px}}
+
+/* The offline experiment remains a secondary choice, not a replacement. */
+#setup .bowlingVariation{display:block;width:100%;border:1px solid #986d42;background:#e9d4b0;color:#684126;border-radius:5px;padding:9px 10px;text-align:center;font-weight:900;letter-spacing:.4px;box-sizing:border-box}
+@media(orientation:landscape) and (max-height:450px){#setup .bowlingVariation{padding:5px 8px;font-size:10px}}

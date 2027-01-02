@@ -1,6 +1,6 @@
 import {createBombMotion,reconcileBombMotion,sampleBombLocal,sampleBombPeer} from './bomb-tag-motion.js?v=2';
 import {createRaceStream} from './online-motion.js?v=5';
-import {createPartyCupFlow} from './party-cup.js?v=6';
+import {createPartyCupFlow} from './party-cup.js?v=7';
 import {createBombEffects} from './bomb-tag-effects.js?v=1';
 import {makePartyNameTag,disposePartyNameTag} from './party-name-tag.js?v=1';
 import {createBombCueTracker,playTntBeep,playGhostFlight,GHOST_WING_RATE,playTrolleyCrash,playParkedAlarm,prepareBombRecordings,playBombExplosion} from './bomb-tag-audio.js?v=6';
@@ -182,7 +182,7 @@ const raceStream=createRaceStream({
  onError:()=>{if(performance.now()-lastSnapshotAt>850){$('connection').textContent='Reconnecting…';clear()}},
  pacing:()=>({interval:match?.finished?250:Math.max(50,Math.min(110,Math.round(rtt/4))),maxInFlight:match?.finished?1:3})
 });
-function returnLobby(r){if(leaving)return;leaving=true;raceStream.stop();const track=pending.returnTrack||'sunset';sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset:offset,fromMotorway:true}}));sessionStorage.removeItem('hancockBombTagRoom');transport.suspend('RETURNING TO RACE LOBBY');const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19260');url.searchParams.set('track',track);location.assign(url.href)}
+function returnLobby(r){if(leaving)return;leaving=true;raceStream.stop();const track=pending.returnTrack||'sunset';sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset:offset,fromMotorway:true}}));sessionStorage.removeItem('hancockBombTagRoom');transport.suspend('RETURNING TO RACE LOBBY');const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19261');url.searchParams.set('track',track);location.assign(url.href)}
 async function leave(){if(!online){if(!partyCup.go('lobby'))location.assign('play.html');return}if(!match?.finished&&!confirm('Leave the Bomb Tag match?'))return;leaving=true;raceStream.stop();try{await transport.request('leave')}catch{}transport.close();sessionStorage.removeItem('hancockBombTagRoom');parent.location.assign(new URL('play.html',location.href).href)}
 $('exit').onclick=leave;$('home').onclick=e=>{if(online||partyCup.offline){e.preventDefault();leave()}};
 $('continue').onclick=async()=>{if(await partyCup.click(room,transport,consume,e=>{$('connection').textContent=e.message}))return;if(!online){screen.request();localStart();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR RACERS…'}catch(e){$('continue').disabled=false;$('connection').textContent=e.message}};
