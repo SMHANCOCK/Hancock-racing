@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
-import {renderBowlingRollNoise,renderBowlingClack,createBowlingCueTracker,bowlingFrameSpeed} from './bowling-audio.js';
+import {renderBowlingRollNoise,createBowlingCueTracker,bowlingFrameSpeed} from './bowling-audio.js';
 import {bowlingFeedbackAt} from './bowling-replay-ui.js';
 import {resolveBowlingRoll,newPins,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_REVEAL_MS} from './bowling-engine.js';
-test('original rolling rumble and wooden impacts are deterministic, audible, bounded and silent at loop edges',()=>{
- for(const [synth,seconds,args] of [[renderBowlingRollNoise,1.5,[]],[renderBowlingClack,.36,[9561,false]],[renderBowlingClack,.22,[1833,true]]]){
+test('original rolling rumble is deterministic, audible, bounded and silent at loop edges',()=>{
+ for(const [synth,seconds,args] of [[renderBowlingRollNoise,1.5,[]]]){
   for(const rate of [44100,48000]){
    const a=synth(new Float32Array(Math.ceil(rate*seconds)),rate,...args),b=synth(new Float32Array(a.length),rate,...args);
    assert.deepEqual(a,b);const peak=a.reduce((m,v)=>Math.max(m,Math.abs(v)),0),rms=Math.sqrt(a.reduce((sum,v)=>sum+v*v,0)/a.length);
@@ -33,15 +33,13 @@ test('replay gets only peripheral label and shot feedback waits until after repl
  assert.match(src,/bowlingSound.update\(you/);assert.match(src,/bowlingSound.update\(id/);
 });
 
-test('pin crash has a strong immediate broad impact and an audible cascading tail without hard clipping',()=>{
- for(const seed of [9561,13981]){
-  const rate=48000,a=renderBowlingClack(new Float32Array(rate*.52),rate,seed,false),rms=(a,b)=>Math.sqrt(Array.from(a).slice(b[0],b[1]).reduce((sum,v)=>sum+v*v,0)/(b[1]-b[0]));
-  assert.ok(Math.max(...a)>.8&&Math.min(...a)>-1);
-  assert.ok(rms(a,[0,4800])>.30);assert.ok(rms(a,[7200,14400])>.035);
-  assert.ok(rms(a,[19200,24960])<.03);assert.ok(Math.abs(a.at(-1))<1e-9);
- }
+test('recorded pin knocks replace synthetic impacts; source and compact sample bank verified',()=>{
+ const audio=fs.readFileSync(new URL('./bowling-pin-knocks.wav',import.meta.url));
+ assert.equal(audio.subarray(0,4).toString(),'RIFF');assert.ok(audio.length>40000&&audio.length<100000);
+ const src=fs.readFileSync(new URL('./bowling-audio.js',import.meta.url),'utf8');
+ assert.doesNotMatch(src,/renderBowlingClack|createOscillator/);assert.match(src,/bowling-pin-knocks.wav/);
+ assert.match(fs.readFileSync(new URL('./bowling-sound-credits.md',import.meta.url),'utf8'),/151203.*CC0/);
 });
-
 test('real CC0 recording is selected once at visual contact for major hits; lighter hits remain distinct',()=>{
  const shot={serial:1,before:newPins(),knocked:10},frame={pins:shot.before.map(p=>({...p,down:false})),ball:{out:false}},tracker=createBowlingCueTracker();
  assert.equal(tracker.sample('p',{shot,frame,elapsed:0,time:0})[0].kind,'launch');
@@ -50,10 +48,22 @@ test('real CC0 recording is selected once at visual contact for major hits; ligh
  assert.equal(major[0].major,true);assert.equal(major[0].strength,1);
  frame.pins[0].down=true;
  const subsequent=tracker.sample('p',{shot,frame,elapsed:2300,time:2300});
- assert.equal(subsequent[0].major,false);assert.ok(subsequent[0].strength<.6);
+ assert.deepEqual(subsequent,[],'the real strike recording already includes the pin cascade');
+ frame.pins[1].down=true;const delayed=tracker.sample('p',{shot,frame,elapsed:3400,time:3400});assert.equal(delayed[0].major,false);assert.ok(delayed[0].strength<.6);
  const small=tracker.sample('small',{shot:{...shot,knocked:2},frame,elapsed:2100,time:2100});
  assert.equal(small[0].major,false);assert.ok(small[0].strength<1);
  const audio=fs.readFileSync(new URL('./bowling-strike.mp3',import.meta.url));
  assert.ok(audio.length>10000&&audio.length<100000);
  assert.match(fs.readFileSync(new URL('./bowling-sound-credits.md',import.meta.url),'utf8'),/766871.*CC0/);
+});
+
+test('pinsetter uses a real collected-pin sound only for the visible reset cycle on local and remote lanes',()=>{
+ const src=fs.readFileSync(new URL('./bowling-audio.js',import.meta.url),'utf8');
+ const client=fs.readFileSync(new URL('./car-bowling.js',import.meta.url),'utf8');
+ for(const n of ['pinsetter','pin-sweep']){const a=fs.readFileSync(new URL('./bowling-'+n+'.mp3',import.meta.url));assert.ok(a.length>10000&&a.length<50000)}
+ assert.match(src,/setterKeys.get\(id\)===reset.serial/);
+ assert.match(src,/reset.knocked>0\?\(pinSweep\|\|pinsetter\):pinsetter/);
+ assert.match(src,/src.start\(0,offset\)/);
+ assert.match(client,/reset:v.reset\?\{progress:v.reset.progress,serial:v.shot.serial,knocked:v.shot.knocked\}/);
+ assert.match(client,/reset:reset\?\{progress:reset.progress,serial:shot.serial,knocked:shot.knocked\}/);
 });
