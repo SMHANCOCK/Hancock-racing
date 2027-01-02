@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {newPins,bowlingScore,bowlingMark,resolveBowlingRoll,createBowlingMatch,bowlingTurn,takeBowlingRoll,advanceBowling,dropBowler,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,BOWLING_LANE,BOWLING_REVEAL_MS,bowlingDisplayFrames,bowlingRollUnrevealed,gutterClearance,gutterProfile,bowlingBallSpeed} from './bowling-engine.js';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP,SWEEP_FRONT,SWEEP_BACK} from './bowling-pinsetter.js';
-import {newLaunchCar,stepLaunchCar,launchIntent,packDrive,bowlingCoastPower,BOWLING_APPROACH} from './bowling-drive.js';
+import {newLaunchCar,stepLaunchCar,launchIntent,packDrive,bowlingCoastPower,bowlingPowerQuality,BOWLING_SWEET_MIN,BOWLING_SWEET_MAX,BOWLING_APPROACH} from './bowling-drive.js';
 import {Room} from './online-relay/room-state.js';
 import {completedOnlineEntries,completedRaceParticipations} from './online-relay/account-membership.js';
 const players=n=>Array.from({length:n},(_,slot)=>({id:'p'+slot,slot,name:'Player '+slot}));
@@ -35,7 +35,7 @@ test('spare resets tenth rack and ordinary open frame never grants a third ball'
 test('relay validates independent actual driving, shared poses, replay and no account writes',()=>{
  let now=0;const r=new Room('ABCD2345',()=>now,{track:'bowling',mode:'online',laps:1,maxPlayers:4});
  assert.throws(()=>r.register('old',{name:'Old',bowlingVersion:2}),/latest/);
- for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:13},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
+ for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:14},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
  const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[4,1],[0,1],[2,10],[4,18]]}};
  assert.throws(()=>r.act('p0','poll',{round:start.round,bowlingShot:{shot:1,power:.88,aim:0}}),/Drive/);
  let s=r.act('p0','poll',packet);const id=s.you;assert.equal(s.bowling.lanes[id].drive.steps,30);
@@ -122,7 +122,7 @@ test('wide recessed gutter truly fits the ball, with a smooth contained transiti
 test('stronger throttle and ball acceleration remain deterministic and central hits are not strikes',()=>{
  const p=newLaunchCar('fiesta');for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4);
  assert.ok(p.hit&&p.speed>10.4);assert.equal(launchIntent(p).power,1);assert.equal(bowlingBallSpeed(1),24);
- assert.equal(resolveBowlingRoll(newPins(),launchIntent(p)).knocked,8);
+ assert.ok(resolveBowlingRoll(newPins(),launchIntent(p)).knocked<=5);assert.equal(bowlingPowerQuality(launchIntent(p).power),'overhit');
  const aligned=newLaunchCar('fiesta');for(let i=0;i<10;i++)stepLaunchCar(aligned,2);for(let i=0;i<240&&!aligned.hit;i++)stepLaunchCar(aligned,i<74?4:0);
  assert.equal(resolveBowlingRoll(newPins(),launchIntent(aligned)).knocked,10);
 });
@@ -182,14 +182,14 @@ test('balls which reach the pins are collected in the rear pit or gutter, with v
 test('deliberate edge impacts hook sharply in either direction while accurate straight and controlled pocket shots remain possible',()=>{
  const launch=(taps,dir,gas=180)=>{const p=newLaunchCar('fiesta');for(let i=0;i<taps;i++)stepLaunchCar(p,dir);for(let i=0;i<240&&!p.hit;i++)stepLaunchCar(p,i<gas?4:0);assert.ok(p.hit);return launchIntent(p)};
  const at=(r,z)=>r.frames.find(f=>f.ball.z>=z).ball;
- const edge=launch(36,2),other=launch(36,1),straight=launch(0,2),pocket=launch(10,2,74);
+ const edge=launch(36,2),other=launch(36,1),straight=launch(0,2,72),pocket=launch(10,2,74);
  const a=resolveBowlingRoll(newPins(),edge,true),b=resolveBowlingRoll(newPins(),other,true),c=resolveBowlingRoll(newPins(),straight,true),d=resolveBowlingRoll(newPins(),pocket,true);
  assert.ok(Math.abs(edge.spin)>.7);
  assert.ok(Math.abs(at(a,25).x)>1.6);
  assert.ok(Math.abs(at(a,25).x+at(b,25).x)<1e-8);
  assert.ok(Math.abs(at(a,25).spinYaw)>5&&Math.abs(at(a,25).spinYaw+at(b,25).spinYaw)<1e-8);
  assert.ok(a.frames.find(f=>f.ball.gutter).ball.z<40);
- assert.equal(at(c,25).x,0);assert.equal(at(c,25).spinYaw,0);assert.equal(c.knocked,8);assert.equal(d.knocked,10);
+ assert.equal(at(c,25).x,0);assert.equal(at(c,25).spinYaw,0);assert.ok(c.knocked>=7&&c.knocked<=8);assert.equal(d.knocked,10);
  assert.deepEqual(a,resolveBowlingRoll(newPins(),edge,true));
  // Aiming from the opposite side still allows a deliberately curved scoring shot.
  let hits=0;
@@ -212,7 +212,7 @@ test('coast timing creates a broad useful range, predicted impact power is accur
  let controlled=0,flat=0;
  for(const car of ['fiesta','mini','veyron','mx5','mondeo','aygo','f40','tiguan']){
   let a=0,b=0;for(let i=1;i<=25;i++){if(resolveBowlingRoll(newPins(),shot(car,i,76)).knocked===10)a++;if(resolveBowlingRoll(newPins(),shot(car,i,100)).knocked===10)b++}
-  assert.ok(a>=3&&b>=1&&a>b,car+' '+a+' vs '+b);controlled+=a;flat+=b;
+  assert.ok(a>=3&&a>b,car+' '+a+' vs '+b);controlled+=a;flat+=b;
  }
  assert.ok(controlled>flat*2.4);
  const full=resolveBowlingRoll(newPins(),shot('fiesta',10,100)),controlledHit=resolveBowlingRoll(newPins(),shot('fiesta',10,74));
@@ -242,4 +242,24 @@ test('sweep blade cannot intersect any collected pin silhouette, including backw
   }
  }
  assert.ok(examined>10000&&backward>0,JSON.stringify({examined,backward}));
+});
+
+test('narrow timing window is attainable with all cars, green is straight, red full power bends visibly',()=>{
+ const drive=(car,gas,startX=0,offset=0)=>{
+  const p=newLaunchCar(car);p.ballX=startX;p.x=startX-offset*p.width*.5;
+  let shown=0;for(let i=0;i<240&&!p.hit;i++){if(i===gas)shown=bowlingCoastPower(p);stepLaunchCar(p,i<gas?4:0)}
+  assert.ok(p.hit);return {shown,shot:launchIntent(p)};
+ };
+ assert.equal(BOWLING_SWEET_MIN,.80);assert.equal(BOWLING_SWEET_MAX,.85);
+ assert.equal(bowlingPowerQuality(.799),'normal');assert.equal(bowlingPowerQuality(.80),'sweet');assert.equal(bowlingPowerQuality(.85),'sweet');assert.equal(bowlingPowerQuality(.851),'normal');assert.equal(bowlingPowerQuality(.95),'overhit');
+ for(const car of ['fiesta','mini','veyron','mx5','mondeo','f40','tiguan']){
+  const hits=[];for(let g=65;g<80;g++){const {shot,shown}=drive(car,g);if(bowlingPowerQuality(shot.power)==='sweet'){hits.push(g);assert.equal(shot.spin,0);assert.equal(shot.aim,0);assert.ok(Math.abs(shown-shot.power)<.015)}}
+  assert.ok(hits.length>=3&&hits.length<=6,car+': '+hits);
+  const {shot:full}=drive(car,180);assert.equal(full.power,1);assert.equal(bowlingPowerQuality(full.power),'overhit');
+  const drift=resolveBowlingRoll(newPins(),full,true).frames.find(f=>f.ball.z>=40).ball;
+  assert.ok(drift.x>1&&drift.spinYaw>1,car);
+  const {shot:sweet}=drive(car,hits[2],.45);assert.equal(sweet.startX,.45);assert.equal(sweet.spin,0);assert.equal(sweet.aim,0);
+  const {shot:side}=drive(car,hits[2],0,-.3);assert.ok(side.spin<-.25&&side.aim<-.15);
+  const {shot:left}=drive(car,180,-.4);assert.ok(left.spin<-.6&&left.startX===-.4);
+ }
 });

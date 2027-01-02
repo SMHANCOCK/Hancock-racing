@@ -139,12 +139,12 @@ export function renderTrolleyCrash(samples,rate){
 }
 export function playTrolleyCrash(ctx,volume=1,age=0,hits=1){
  if(ctx?.state!=='running'||volume<.025)return false;
- if(playRecorded(ctx,'trolley',.85*volume,age,.96+(hits%4)*.025))return true;
+ if(playRecorded(ctx,'trolley',.65*volume,age,.96+(hits%4)*.025))return true;
  if(age>=TROLLEY_CRASH_END)return false;
  let buffer=trolleyBuffers.get(ctx);
  if(!buffer){buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*TROLLEY_CRASH_END),ctx.sampleRate);renderTrolleyCrash(buffer.getChannelData(0),ctx.sampleRate);trolleyBuffers.set(ctx,buffer)}
  const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;src.playbackRate.value=.94+(hits%4)*.035;
- gain.gain.value=.68*clamp(volume,0,1);src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect()};src.start(ctx.currentTime,clamp(age,0,TROLLEY_CRASH_END-.01));return true;
+ gain.gain.value=.52*clamp(volume,0,1);src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect()};src.start(ctx.currentTime,clamp(age,0,TROLLEY_CRASH_END-.01));return true;
 }
 // Three distinct car-horn voicings distributed across the parked models.
 export function parkedAlarmVoice(id){

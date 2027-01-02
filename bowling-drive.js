@@ -3,18 +3,31 @@
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
 import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=13';
-export const BOWLING_DRIVE_VERSION=13, DRIVE_STEP=1/60;
+export const BOWLING_DRIVE_VERSION=14, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=13.6,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
+// A narrow about-five-tick window at launch speed. Both the meter and
+// server judge actual impact power using the same boundaries.
+export const BOWLING_SWEET_MIN=.80,BOWLING_SWEET_MAX=.85,BOWLING_OVERHIT_MIN=.95;
+export function bowlingPowerQuality(power){
+ return power>=BOWLING_OVERHIT_MIN?'overhit':power>=BOWLING_SWEET_MIN&&power<=BOWLING_SWEET_MAX?'sweet':'normal';
+}
 export const BALL_X_LIMIT=BOARD.width/2-BOARD.radius-.17;
 export function newLaunchCar(car='fiesta',placeBall=false){
  const [w,l]=roadCollisionDims(car),halfLength=l*.5;
  return {x:0,z:BOARD.launch-BOARD.radius-halfLength-BOWLING_RUNUP,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null,ballX:0,placingBall:placeBall,releaseGas:false};
 }
 export function launchIntent(pose){
- const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
- return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/BOWLING_IMPACT_SPEED,.05,1),spin:clamp(offset*.9,-1,1),startX:pose.ballX||0};
+ const power=clamp(Math.max(0,pose.speed)/BOWLING_IMPACT_SPEED,.05,1),offset=pose.hit?.offset??0,startX=pose.ballX||0;
+ // Over-driving the bumper adds an increasing sideways hook, even on a
+ // centred hit. Exact-centre has a consistent direction; intentional
+ // off-centre contact still controls aim and spin. A placed ball keeps
+ // its selected starting line. The narrow sweet zone adds no hook.
+ const q=clamp((power-BOWLING_SWEET_MAX)/(1-BOWLING_SWEET_MAX),0,1),over=q*q*(3-2*q);
+ const direction=Math.sign(Math.abs(offset)>.02?offset:startX)||1;
+ const extraSpin=.65*over*Math.pow(1-Math.abs(offset),4);
+ return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power,spin:clamp(offset*.9+direction*extraSpin,-1,1),startX};
 }
 export function canAlignCar(p){return !!p&&!p.hit&&!p.placingBall&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
 export function bowlingAlignment(p){
