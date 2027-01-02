@@ -1,4 +1,5 @@
 import {isFreeVehicleSkin,freeVehicleSkinAllowed} from '../vehicle-exclusive-livery.js';
+import {bowlingScore} from '../bowling-engine.js';
 import {WORLD_CUP_FINISH_UNLOCK,WORLD_CUP_GOLD_UNLOCK,WORLD_CUP_ONLINE_CHAMPION,WORLD_CUP_NATIONAL_SKINS,worldCupSkinUnlock,GOLD_PAINT_FINISH} from '../world-cup-rewards.js';
 // Account identity is issued by the account authority, never by a game packet.
 export const CHAMPION_SKIN='sunset-cup';
@@ -32,13 +33,30 @@ export function completedRaceParticipations(room){
 }
 export function authenticatedRegistration(data,account){
  const clean={...data};
- for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','registered','profile','skin','paintFinish','onlineRacesCompleted','onlineCircuitWins','circuitGpWins','offlineGpWins','motorwayBestOvertakes','motorwayOvertakes','circuitLaunchBoosts','launchBoost','launchBoosts','launchSuccess','onlineCircuitLastPlaces','wonCircuit','lastCircuit'])delete clean[k];
+ for(const k of ['accountToken','accountId','accountUsername','unlocks','cupWins','eventCupWins','registered','profile','skin','paintFinish','onlineRacesCompleted','onlineCircuitWins','circuitGpWins','offlineGpWins','motorwayBestOvertakes','motorwayOvertakes','circuitLaunchBoosts','launchBoost','launchBoosts','launchSuccess','onlineCircuitLastPlaces','wonCircuit','lastCircuit'])delete clean[k];
  if(account){clean.name=account.username;clean.accountId=account.id;clean.accountUsername=account.username;}
  clean.car=permittedCar(data.car,account);clean.skin=permittedSkin(data.skin,account,clean.car);clean.paintFinish=permittedPaintFinish(data.paintFinish,account);
  return clean;
 }
 export function completedOnlineEntries(room){
- if(!room||['shuffleboard','bowling','bombtag'].includes(room.track))return [];
+ if(!room)return [];
+ if(['shuffleboard','bowling','bombtag'].includes(room.track)){
+  if(room.mode!=='online'||room.phase!=='race'||!room.returnAt)return [];
+  const m=room.track==='shuffleboard'?room.shuffleMatch:room.track==='bowling'?room.bowlingMatch:room.bombMatch;
+  if(!m?.finished)return [];
+  const entries=[];
+  for(const p of room.players.values()){
+   if(!p.accountId||!p.accountUsername||p.disconnected||p.bot)continue;
+   const who={accountId:p.accountId,username:p.accountUsername,car:p.car};
+   if(room.track==='shuffleboard'&&['red','blue'].includes(m.winner)&&m.teams?.[m.winner]?.includes(p.id))entries.push({...who,category:'shuffleboard_online_wins',value:1});
+   if(room.track==='bombtag'&&m.winner===p.id&&m.cars?.some(c=>c.id===p.id&&c.alive&&c.place===1&&!c.bot))entries.push({...who,category:'bombtag_online_wins',value:1});
+   if(room.track==='bowling'&&m.order?.includes(p.id)&&!m.disconnected?.includes(p.id)&&m.lanes?.[p.id]?.finished&&m.lanes[p.id].frame===10&&Array.isArray(m.frames?.[p.id])){
+    const score=bowlingScore(m.frames[p.id]);
+    if(Number.isSafeInteger(score.totals[9])&&Number.isSafeInteger(score.total)&&score.total>=0&&score.total<=300)entries.push({...who,category:'bowling_online_high_score',value:score.total});
+   }
+  }
+  return entries;
+ }
  const football=room.kind==='football';
  if(football?(room.phase!=='results'||!room.match):(room.phase!=='race'||!room.returnAt))return [];
  const entries=[];

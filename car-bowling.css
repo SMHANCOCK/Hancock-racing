@@ -123,3 +123,37 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #arena.is-tv-reveal .cameraActions #camera{display:none}
 #arena.is-tv-reveal .cameraActions,#arena.is-cinematic .cameraActions{bottom:9px}
 @media(max-height:360px){#arena .cameraActions .camera{min-height:30px;padding:5px 8px;font-size:10px}}
+
+/* Live spectator follows opponents after the player completes ten frames. */
+#arena.is-spectating .driveControls{visibility:hidden;pointer-events:none}
+#arena.is-spectating .driveButton{pointer-events:none}
+#arena.is-spectating .cameraActions{bottom:9px}
+#arena .cameraActions #spectatorNext{border-color:#e1bf77;background:linear-gradient(#846222,#4c3a16);color:#fff2cf}
+#arena .cameraActions #spectatorNext[hidden],#arena.is-tv-reveal .cameraActions #spectatorNext{display:none}
+#arena.is-spectating .rulesBadge{bottom:9px}
+#arena.is-spectating .arenaHeader{max-width:48%;min-width:0}
+#arena.is-spectating .arenaHeader small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#results{width:min(560px,94vw)}
+#results:not(.partyCupStandingsShown) .dialogBody{gap:clamp(4px,1.1vh,10px);padding:clamp(8px,2vh,18px)}
+#results:not(.partyCupStandingsShown) .dialogLogo{width:clamp(29px,8vh,58px);height:clamp(29px,8vh,58px)}
+#resultTitle{max-width:100%;overflow-wrap:anywhere;font-size:clamp(25px,6.5vh,40px)}
+.bowlingResultHero{display:grid;grid-template-columns:minmax(115px,.82fr) minmax(0,1.18fr);width:100%;text-align:left;border:1px solid #d6bb82;background:linear-gradient(125deg,#fff4d4,#e8d5b2);border-radius:7px;padding:clamp(6px,1.7vh,12px);gap:8px;align-items:center}
+.bowlingResultHero>div{min-width:0;display:grid;gap:2px}
+.bowlingResultHero>div+div{border-left:1px solid #c6aa71;padding-left:10px}
+.bowlingResultHero span{font:900 clamp(9px,2.5vh,11px)/1 Arial,sans-serif;color:#6d532c;letter-spacing:.08em}
+#resultScore{font:clamp(26px,8vh,43px)/1 Barlow,Arial,sans-serif;color:#a9212b;white-space:nowrap}
+#resultWinner{font:900 clamp(12px,3.6vh,18px)/1.12 Arial,sans-serif;overflow-wrap:anywhere;color:#30291c}
+#yourResult{font:800 clamp(9px,2.4vh,12px)/1.2 Arial,sans-serif;color:#7f292c}
+.bowlingResultHeading{width:100%;display:grid;grid-template-columns:43px 1fr auto;text-align:left;gap:6px;padding:0 8px;color:#796f60;font:900 9px/1 Arial,sans-serif;letter-spacing:.08em}
+#resultTeams{width:100%;display:grid;gap:3px;white-space:normal}
+.bowlingResultRow{display:grid;grid-template-columns:clamp(26px,7vw,37px) clamp(42px,12vw,64px) minmax(0,1fr) clamp(43px,11vw,65px);gap:6px;align-items:center;padding:3px 7px;background:#e6ded0;border:1px solid #d1c5b0;border-radius:5px;text-align:left;min-height:clamp(31px,9vh,51px)}
+.bowlingResultRow.is-winner{background:linear-gradient(90deg,#ffe6ae,#f9f1d9);border-color:#b79341}
+.bowlingResultRow.is-you{box-shadow:inset 3px 0 #ae222e}
+.resultRank{font:clamp(17px,4.4vh,25px)/1 Barlow,Arial,sans-serif;color:#6c5534;text-align:center}
+.resultCarPreview{display:block;width:100%;max-height:clamp(26px,8vh,47px);object-fit:contain}
+.resultDriver{min-width:0;display:grid;gap:3px}
+.resultDriver strong,.resultDriver small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.resultDriver strong{font:900 clamp(11px,3.0vh,15px)/1.05 Arial,sans-serif;color:#282420}
+.resultDriver small{font:700 clamp(8px,2.3vh,11px)/1 Arial,sans-serif;color:#77694e}
+.resultPins{font:clamp(20px,5.5vh,32px)/1 Barlow,Arial,sans-serif;color:#a9212b;text-align:right}
+@media(max-height:450px) and (orientation:landscape){#results:not(.partyCupStandingsShown) .dialogLogo{display:none}#results:not(.partyCupStandingsShown) .kicker{font-size:9px}#results:not(.partyCupStandingsShown) .strike{min-height:32px;padding:4px}}

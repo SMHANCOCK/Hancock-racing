@@ -124,9 +124,9 @@ export async function verifyAccount(env,token){
 }
 // Server-only, idempotent reward grant. A transient authority failure is
 // thrown to the caller, which can retry the same result ID safely.
-export async function grantCupReward(env,accountId,cupResultId){
- if(!validAccountId(accountId)||!validResultId(cupResultId))throw Error('Invalid cup reward identity');
- const r=await internal(env,'grant',{accountId,cupResultId});const data=await r.json();
+export async function grantCupReward(env,accountId,cupResultId,cupType='sunset'){
+ if(!validAccountId(accountId)||!validResultId(cupResultId)||!['sunset','event'].includes(cupType))throw Error('Invalid cup reward identity');
+ const r=await internal(env,'grant',{accountId,cupResultId,cupType});const data=await r.json();
  if(r.status===404)return null;
  if(!r.ok||!data.ok)throw Error(data.error||'Cup reward unavailable');
  return data.profile;
@@ -190,7 +190,7 @@ export class AccountStore{
    credential_version INTEGER NOT NULL DEFAULT 1, password_kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000-v1', created_at INTEGER NOT NULL,
    car TEXT NOT NULL DEFAULT 'mx5', color TEXT NOT NULL DEFAULT '#c42128',
    roof_color TEXT NOT NULL DEFAULT '#ffffff', stripe_color TEXT NOT NULL DEFAULT '#ffffff',
-   skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0,
+   skin TEXT NOT NULL DEFAULT 'default', cup_wins INTEGER NOT NULL DEFAULT 0, event_cup_wins INTEGER NOT NULL DEFAULT 0,
    online_races_completed INTEGER NOT NULL DEFAULT 0, online_circuit_wins INTEGER NOT NULL DEFAULT 0, online_circuit_last_places INTEGER NOT NULL DEFAULT 0, offline_gp_wins INTEGER NOT NULL DEFAULT 0, motorway_best_overtakes INTEGER NOT NULL DEFAULT 0, circuit_launch_boosts INTEGER NOT NULL DEFAULT 0, paint_finish TEXT NOT NULL DEFAULT 'standard'
   )`);
   // Existing rows were 600k PBKDF2. Keep their exact algorithm identified
@@ -199,6 +199,7 @@ export class AccountStore{
   if(!columns.has('password_kdf')){
    this.sql.exec("ALTER TABLE accounts ADD COLUMN password_kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000-v1'");
   }
+  if(!columns.has('event_cup_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN event_cup_wins INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('online_races_completed'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_races_completed INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('online_circuit_wins'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_wins INTEGER NOT NULL DEFAULT 0');
   if(!columns.has('online_circuit_last_places'))this.sql.exec('ALTER TABLE accounts ADD COLUMN online_circuit_last_places INTEGER NOT NULL DEFAULT 0');
@@ -266,7 +267,7 @@ export class AccountStore{
  }
  profile(row){
   if(!row)return null;
-  const cupWins=Number(row.cup_wins)||0;
+  const cupWins=Number(row.cup_wins)||0,eventCupWins=Number(row.event_cup_wins)||0;
   const unlocks=cupWins>0?['sunset-cup']:[];
   for(const earned of this.sql.exec('SELECT achievement_id FROM account_achievements WHERE account_id=? ORDER BY achievement_id',row.id).toArray()){
    if(ACHIEVEMENTS.has(earned.achievement_id))unlocks.push(earned.achievement_id);
@@ -283,7 +284,7 @@ export class AccountStore{
   if(circuitLaunchBoosts>=MODEL_Y_UNLOCK_LAUNCHES)unlocks.push('circuit-launch-boosts-20');
   const onlineCircuitLastPlaces=Number(row.online_circuit_last_places)||0;
   if(onlineCircuitLastPlaces>=BEAN_UNLOCK_LASTS)unlocks.push('mr-bean-mini');
-  return {id:row.id,username:row.username,unlocks,cupWins,onlineRacesCompleted,onlineCircuitWins,circuitGpWins,motorwayBestOvertakes,circuitLaunchBoosts,onlineCircuitLastPlaces,garage:{
+  return {id:row.id,username:row.username,unlocks,cupWins,eventCupWins,onlineRacesCompleted,onlineCircuitWins,circuitGpWins,motorwayBestOvertakes,circuitLaunchBoosts,onlineCircuitLastPlaces,garage:{
    car:carUnlocked(row.car,unlocks)?row.car:DEFAULT_GARAGE.car,color:row.car==='modely'&&!carUnlocked(row.car,unlocks)?DEFAULT_GARAGE.color:color(row.color)?row.color:DEFAULT_GARAGE.color,
    roofColor:color(row.roof_color)?row.roof_color:DEFAULT_GARAGE.roofColor,stripeColor:color(row.stripe_color)?row.stripe_color:DEFAULT_GARAGE.stripeColor,
    skin:skinUnlocked(row.skin,unlocks,row.car)?row.skin:'default',
@@ -396,12 +397,17 @@ export class AccountStore{
   });
  }
  grant(d){
-  if(!validAccountId(d.accountId)||!validResultId(d.cupResultId))fail('Invalid cup reward identity.');
+  const cupType=d.cupType??'sunset';
+  if(!validAccountId(d.accountId)||!validResultId(d.cupResultId)||!['sunset','event'].includes(cupType))fail('Invalid cup reward identity.');
+  // Legacy Sunset reward IDs remain untouched. An Event Cup has a separate
+  // idempotent record and counter, with no Sunset livery entitlement.
+  const resultId=cupType==='event'?'event:'+d.cupResultId:d.cupResultId;
   return this.transaction(()=>{
    const row=this.byId(d.accountId);if(!row)fail('Account unavailable.',404);
-   if(!this.one('SELECT 1 AS found FROM account_rewards WHERE account_id=? AND result_id=?',d.accountId,d.cupResultId)){
-    this.sql.exec('INSERT INTO account_rewards(account_id,result_id,awarded_at) VALUES(?,?,?)',d.accountId,d.cupResultId,Date.now());
-    this.sql.exec('UPDATE accounts SET cup_wins=cup_wins+1 WHERE id=?',d.accountId);
+   if(!this.one('SELECT 1 AS found FROM account_rewards WHERE account_id=? AND result_id=?',d.accountId,resultId)){
+    this.sql.exec('INSERT INTO account_rewards(account_id,result_id,awarded_at) VALUES(?,?,?)',d.accountId,resultId,Date.now());
+    if(cupType==='event')this.sql.exec('UPDATE accounts SET event_cup_wins=event_cup_wins+1 WHERE id=?',d.accountId);
+    else this.sql.exec('UPDATE accounts SET cup_wins=cup_wins+1 WHERE id=?',d.accountId);
    }
    return {ok:true,profile:this.profile(this.byId(d.accountId))};
   });

@@ -1,5 +1,5 @@
 // Account-season leaderboards. No access to legacy Google Sheets/local scores.
-import {accountToken,currentAccount,refreshAccount} from './account-client.js?v=8';
+import {accountToken,currentAccount,refreshAccount} from './account-client.js?v=9';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 const BASE=ONLINE_SOCKET_ENDPOINT+'/v1/leaderboards',QUEUE='hancock-ranked-queue-account-1';
 export const RANKINGS=Object.freeze([
@@ -11,7 +11,10 @@ export const RANKINGS=Object.freeze([
  ['football_online_goals','CAR FOOTBALL · ONLINE GOALS','GOALS',false],
  ['football_online_wins','CAR FOOTBALL · ONLINE WINS','WINS',false],
  ['football_solo_goals','CAR FOOTBALL · AI MATCH GOALS','GOALS',false],
- ['football_solo_wins','CAR FOOTBALL · AI MATCH WINS','WINS',false]
+ ['football_solo_wins','CAR FOOTBALL · AI MATCH WINS','WINS',false],
+ ['shuffleboard_online_wins','CAR SHUFFLEBOARD · ONLINE WINS','WINS',false],
+ ['bowling_online_high_score','CAR BOWLING · ONLINE HIGH SCORE','SCORE',false],
+ ['bombtag_online_wins','BOMB TAG · ONLINE WINS','WINS',false]
 ]);
 export const rankingMeta=category=>RANKINGS.find(r=>r[0]===category)||RANKINGS[0];
 const profile=()=>{try{return currentAccount()||null}catch{return null}};
@@ -38,11 +41,11 @@ async function send(record){
   if(!r.ok)throw Error('Score service unavailable.');
   if(record.category==='motorway_overtakes'&&record.accountId===profile()?.id){
    const result=await r.json().catch(()=>null);
-   if(result?.unlocked&&!profile()?.unlocks?.includes('motorway-overtakes-100'))void import('./account-rewards-ui.js?v=12').then(m=>m.syncRoomAccountRewards({accountUnlocks:['motorway-overtakes-100']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{});
+   if(result?.unlocked&&!profile()?.unlocks?.includes('motorway-overtakes-100'))void import('./account-rewards-ui.js?v=13').then(m=>m.syncRoomAccountRewards({accountUnlocks:['motorway-overtakes-100']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{});
   }
   if(record.category==='circuit_gp_win'&&record.accountId===profile()?.id){
    const result=await r.json().catch(()=>null);
-   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=12').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
+   if(result?.unlocked&&!profile()?.unlocks?.includes('circuit-gp-wins-10'))void import('./account-rewards-ui.js?v=13').then(m=>m.syncRoomAccountRewards({accountUnlocks:['circuit-gp-wins-10']})).catch(()=>refreshAccount());else void refreshAccount().catch(()=>{})
   }
   return true;
  }finally{clearTimeout(timer)}

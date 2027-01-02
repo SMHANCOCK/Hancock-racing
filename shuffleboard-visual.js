@@ -2,23 +2,39 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const keys=['x','z','yaw','speed','steer','puckX'];
 export function createShufflePoseSmoother(){
- let from=null,to=null,arrival=0,duration=200;
- function read(at){
-  if(!to)return null;
-  const f=clamp((at-arrival)/duration,0,1),p={...to};
-  for(const k of keys){const a=Number(from[k])||0,b=Number(to[k])||0;p[k]=a+(b-a)*f}
+ let samples=[],lag=190,playhead=null,lastFrame=null;
+ const copy=p=>({...p});
+ function push(target,at){
+  if(!target||!Number.isFinite(at))return;
+  const latest=samples.at(-1),pose=copy(target);
+  if(!latest){samples=[{pose,at}];return}
+  if(at<=latest.at||Number(target.steps)<Number(latest.pose.steps))return;
+  if(target.steps===latest.pose.steps&&keys.every(k=>(target[k]||0)===(latest.pose[k]||0)))return;
+  const gap=at-latest.at;
+  // A long packet gap must not let the next update retrospectively jump the
+  // already-rendered car. Bridge from its last visible authoritative pose.
+  if(gap>lag+30){const anchor=Math.max(latest.at+1,at-lag+25,(playhead??0)+1);if(anchor<at-8)samples.push({pose:latest.pose,at:anchor})}
+  if(gap<500)lag=clamp(lag*.82+(gap+80)*.18,160,300);
+  samples.push({pose,at});if(samples.length>32)samples.splice(0,samples.length-32);
+ }
+ function sample(at){
+  if(!samples.length)return null;
+  const desired=at-lag;
+  if(playhead===null||lastFrame===null||at-lastFrame>1000)playhead=desired;
+  else{const dt=Math.max(0,at-lastFrame);playhead+=dt+clamp(desired-playhead-dt,-dt*.18,dt*.22)}
+  lastFrame=at;while(samples.length>2&&samples[1].at<=playhead)samples.shift();
+  const a=samples[0],b=samples[1];if(!b||playhead>=b.at)return copy((b||a).pose);if(playhead<=a.at)return copy(a.pose);
+  const f=clamp((playhead-a.at)/(b.at-a.at),0,1),p=copy(b.pose);
+  for(const k of keys){const u=Number(a.pose[k])||0,v=Number(b.pose[k])||0;p[k]=u+(v-u)*f}
   return p;
  }
- return {reset(){from=to=null;arrival=0;duration=200;},sample(target,at){
-  if(!target)return null;
-  if(!to){from=to={...target};arrival=at;return {...to}}
-  if(target.steps!==to.steps||keys.some(k=>(target[k]||0)!==(to[k]||0))){
-   const previous=read(at);
-   duration=clamp(at-arrival,120,320);
-   from=previous;to={...target};arrival=at;
-  }
-  return read(at);
- }};
+ return {push,sample,reset(){samples=[];lag=190;playhead=lastFrame=null}};
+}
+export function blendShuffleImpact(from,to,age,duration=140){
+ if(!from||!to||age>=duration)return to;
+ const q=clamp(age/duration,0,1),f=q*q*(3-2*q),p={...to};
+ for(const k of keys)p[k]=(Number(from[k])||0)+((Number(to[k])||0)-(Number(from[k])||0))*f;
+ return p;
 }
 // An impact is already shared in the authoritative shot. The sand animation
 // uses that shot's origin and timestamp, with no extra network events.

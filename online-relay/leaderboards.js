@@ -10,7 +10,10 @@ export const LEADERBOARD_CATEGORIES=Object.freeze({
  football_solo_goals:{sum:true,min:0,max:200},football_solo_wins:{sum:true,min:1,max:1},
  motorway_online:{server:true,half:true,min:0,max:100000},
  football_online_goals:{server:true,sum:true,min:0,max:200},
- football_online_wins:{server:true,sum:true,min:1,max:1}
+ football_online_wins:{server:true,sum:true,min:1,max:1},
+ shuffleboard_online_wins:{server:true,sum:true,min:1,max:1},
+ bowling_online_high_score:{server:true,min:0,max:300},
+ bombtag_online_wins:{server:true,sum:true,min:1,max:1}
 });
 const headers={'cache-control':'no-store','access-control-allow-origin':ORIGIN,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization, Content-Type','x-content-type-options':'nosniff'};
 const response=(body,status=200)=>Response.json(body,{status,headers});

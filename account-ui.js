@@ -1,11 +1,11 @@
 import {freeVehicleSkinAllowed} from './vehicle-exclusive-livery.js?v=2';
-import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=7';
-import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=8';
+import {hasCosmeticUnlock,localWorldCupGarage} from './world-cup-local.js?v=8';
+import {accountToken,currentAccount,accountStatus,refreshAccount,registerAccount,loginAccount,recoverAccount,logoutAccount} from './account-client.js?v=9';
 import {VEHICLE_ROSTER,vehicleInfo,validPaint,miniLivery,rawVehicleFaces,vehicleLiveryKey,factorySilverFinish} from './vehicle-roster.js?v=43';
-import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=17';
+import {canSelectVehicle,selectableVehicleId} from './secret-vehicle.js?v=18';
 import {skinUnlockFor} from './champion-livery.js?v=6';
 
-import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=13';
+import {CAREER_LAPS,CAREER_COUNTERS,CUP_CABINET,CAREER_ACHIEVEMENTS,careerRecord,formatCareerLap,fetchCareerRecords} from './account-career.js?v=14';
 
 // Standalone Heritage account modal; opening is always optional for guests.
 const $=id=>document.getElementById(id);
@@ -200,7 +200,7 @@ function careerStatsView(p){
  const laps=make('div','accountLapRecords');
  for(const track of CAREER_LAPS){const row=make('div','accountLapRow'),art=make('img','accountLapArt'),label=make('span','',track.name),value=make('b','accountCareerValue','…');art.src='hancock-track-art/'+PROFILE_TRACK_ART[track.key];art.alt='';value.dataset.stat='lap:'+track.key;row.append(art,label,value);laps.append(row)}
  card.append(laps,careerHeading('CAREER STATS'));
- const labels={football_online_goals:['Football goals','ONLINE'],football_online_wins:['Football wins','ONLINE'],motorway_solo:['Most overtakes','MOTORWAY · SOLO'],motorway_online:['Best points','MOTORWAY · ONLINE']};
+ const labels={football_online_goals:['Football goals','ONLINE'],football_online_wins:['Football wins','ONLINE'],motorway_solo:['Most overtakes','MOTORWAY · SOLO'],motorway_online:['Best points','MOTORWAY · ONLINE'],shuffleboard_online_wins:['Shuffleboard wins','ONLINE'],bowling_online_high_score:['Bowling high score','ONLINE'],bombtag_online_wins:['Bomb Tag wins','ONLINE']};
  const counters=make('div','accountCareerCounters');
  const add=(value,name,detail)=>{const box=make('div','accountCareerCounter'),label=make('div','accountCareerCounterLabel');label.append(make('span','',name),make('small','',detail));box.append(value,label);counters.append(box)};
  add(make('strong','accountCareerValue',String(p.onlineCircuitWins||0)),'Circuit wins','ONLINE');

@@ -17,7 +17,7 @@ function fixture(db=new DatabaseSync(':memory:')){
  return {db,env,call,close(){db.close()}};
 }
 const register=(f,name,remember=false)=>f.call('register',{username:name,password:pw,remember});
-const userKeys=['circuitGpWins','circuitLaunchBoosts','cupWins','garage','id','motorwayBestOvertakes','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
+const userKeys=['circuitGpWins','circuitLaunchBoosts','cupWins','eventCupWins','garage','id','motorwayBestOvertakes','onlineCircuitLastPlaces','onlineCircuitWins','onlineRacesCompleted','unlocks','username'];
 test('registration, private hashes and session expiration; case-insensitive uniqueness and sanitized profile',async()=>{
  const f=fixture();try{
   assert.equal(PASSWORD_ITERATIONS,600000);
@@ -426,5 +426,22 @@ test('free car-specific reference liveries persist across account sign-in and ca
    const moved=await f.call('save',{token:a.token,profile:{car:'mx5'}});
    assert.equal(moved.status,200);assert.equal(moved.profile.garage.skin,'default');
   }
+ }finally{f.close()}
+});
+test('Event Cup wins migrate safely, count once per champion and never grant Sunset paint',async()=>{
+ const f=fixture();try{
+  const r=await register(f,'EventChampion'),id=r.profile.id,token=r.token;
+  assert.equal(r.profile.eventCupWins,0);
+  assert.equal((await f.call('save',{token,profile:{eventCupWins:99}})).status,400);
+  assert.equal((await f.call('grant',{accountId:id,cupResultId:'event-cup-win-1',cupType:'event'})).status,404);
+  const p=await grantCupReward(f.env,id,'event-cup-win-1','event');assert.equal(p.eventCupWins,1);assert.equal(p.cupWins,0);assert.deepEqual(p.unlocks,[]);
+  const retries=await Promise.all([grantCupReward(f.env,id,'event-cup-win-1','event'),grantCupReward(f.env,id,'event-cup-win-1','event')]);assert.ok(retries.every(x=>x.eventCupWins===1&&x.cupWins===0));
+  const sunset=await grantCupReward(f.env,id,'event-cup-win-1');assert.equal(sunset.cupWins,1);assert.equal(sunset.eventCupWins,1);assert.deepEqual(sunset.unlocks,['sunset-cup']);
+  const next=await grantCupReward(f.env,id,'event-cup-win-2','event');assert.equal(next.eventCupWins,2);
+  assert.equal((await verifyAccount(f.env,token)).eventCupWins,2);
+  // Existing tables are migrated additively in the constructor.
+  const other=await register(f,'LegacyCup');await grantCupReward(f.env,other.profile.id,'legacy-cup-1');
+  f.db.exec('ALTER TABLE accounts DROP COLUMN event_cup_wins;');
+  const upgraded=fixture(f.db),legacy=await verifyAccount(upgraded.env,other.token);assert.equal(legacy.eventCupWins,0);assert.equal(legacy.cupWins,1);assert.deepEqual(legacy.unlocks,['sunset-cup']);
  }finally{f.close()}
 });

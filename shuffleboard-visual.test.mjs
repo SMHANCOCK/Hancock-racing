@@ -1,15 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createShufflePoseSmoother,sampleShuffleSand,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js';
-test('remote spectator pose and puck travel smoothly between irregular snapshots, without changing target or local state',()=>{
- const s=createShufflePoseSmoother(),a={x:0,z:-10,yaw:0,puckX:0,speed:0,steer:0,steps:0};
- assert.deepEqual(s.sample(a,0),a);
- const b={...a,x:1,puckX:1,steps:12};assert.equal(s.sample(b,200).x,0);
- assert.equal(s.sample(b,300).x,.5);assert.equal(s.sample(b,300).puckX,.5);
- const c={...b,z:-8,speed:5,steps:24};const at=s.sample(c,400);assert.equal(at.x,1);assert.equal(at.z,-10);
- assert.equal(s.sample(c,500).z,-9);
- const d={...c,z:-6,steps:36};assert.equal(s.sample(d,520).z,-8.8);assert.ok(s.sample(d,580).z> -8.8);
- assert.equal(s.sample(d,1000).z,-6);assert.equal(a.z,-10);assert.equal(c.z,-8);
- s.reset();assert.deepEqual(s.sample(d,1100),d);
+import {createShufflePoseSmoother,blendShuffleImpact,sampleShuffleSand,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js';
+test('buffered remote pose stays monotone and bounded between irregular snapshots; impact blends without mutating state',()=>{
+ const s=createShufflePoseSmoother(),arrivals=[0,80,176,264,424,512,608,784,880,1120,1216,1312],a={x:0,z:-10,yaw:0,puckX:0,speed:4,steer:0,steps:0};
+ let previous=-10,max=0,holds=0,n=0;
+ for(let t=0;t<=2000;t+=16){
+  if(arrivals.includes(t))s.push({...a,z:a.z+t*.004,puckX:t*.0005,steps:Math.round(t*.06)},t);
+  const next=s.sample(t);assert.ok(next.z>=previous-1e-8);const delta=next.z-previous;
+  if(t>300&&t<1300){n++;if(delta<.001)holds++}assert.ok(delta<.25,'bounded '+delta);max=Math.max(max,delta);previous=next.z;
+ }
+ assert.ok(holds<n/3);assert.equal(a.z,-10);assert.equal(previous,a.z+1312*.004);
+ s.reset();s.push(a,2100);assert.deepEqual(s.sample(2100),a);
+ s.push({...a,z:-8,steps:12},2300);s.push({...a,z:-9,steps:6},2350);assert.equal(s.sample(3000).z,-8);
+ const b={...a,z:-2};assert.equal(blendShuffleImpact(a,b,0).z,-10);assert.equal(blendShuffleImpact(a,b,70).z,-6);assert.equal(blendShuffleImpact(a,b,140),b);
 });
 test('sand cloud is deterministic from shot data, bounded, centered on the real puck and fades',()=>{
  const a=new Float32Array(SAND_COUNT*3),b=new Float32Array(SAND_COUNT*3);

@@ -1,6 +1,6 @@
 import {WORLD_CUP_NATION_PAINTS,worldCupNationName,worldCupNationUnlock} from './world-cup-rewards.js?v=2';
-import {hasCosmeticUnlock} from './world-cup-local.js?v=7';
-import {accountToken,currentAccount} from './account-client.js?v=8';
+import {hasCosmeticUnlock} from './world-cup-local.js?v=8';
+import {accountToken,currentAccount} from './account-client.js?v=9';
 import {ONLINE_SOCKET_ENDPOINT} from './online-socket.js';
 export const CAREER_LAPS=Object.freeze([
  {key:'sunset',name:'Sunset Raceway'},
@@ -13,9 +13,12 @@ export const CAREER_COUNTERS=Object.freeze([
  {key:'football_online_goals',name:'Online football goals',format:'count'},
  {key:'football_online_wins',name:'Online football wins',format:'count'},
  {key:'motorway_solo',name:'Most motorway overtakes',detail:'Solo',format:'count'},
- {key:'motorway_online',name:'Best motorway points',detail:'Online',format:'count'}
+ {key:'motorway_online',name:'Best motorway points',detail:'Online',format:'count'},
+ {key:'shuffleboard_online_wins',name:'Shuffleboard wins',detail:'Online',format:'count'},
+ {key:'bowling_online_high_score',name:'Bowling high score',detail:'Online',format:'count'},
+ {key:'bombtag_online_wins',name:'Bomb Tag wins',detail:'Online',format:'count'}
 ]);
-export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0},{id:'world-cup',name:'World Cup',icon:'menu-assets/world-cup-logo.webp?v=1',wins:p=>hasCosmeticUnlock('world-cup-gold',true,p)?1:0}]);
+export const CUP_CABINET=Object.freeze([{id:'sunset-cup',name:'Sunset Cup',icon:'menu-assets/sunset-cup-logo.svg?v=2',wins:p=>Number(p?.cupWins)||0},{id:'event-cup',name:'Event Cup',icon:'menu-assets/event-cup-logo.webp?v=2',wins:p=>Number(p?.eventCupWins)||0},{id:'world-cup',name:'World Cup',icon:'menu-assets/world-cup-logo.webp?v=1',wins:p=>hasCosmeticUnlock('world-cup-gold',true,p)?1:0}]);
 export const CAREER_ACHIEVEMENTS=Object.freeze([
  {id:'sunset-cup',name:'Sunset Cup Champion',description:'Won the Sunset Cup',preview:'sunset',icon:'menu-assets/sunset-cup-logo.svg?v=2'},
  {id:'football-10',name:'Number 10',description:'Scored 10 online football goals',preview:'number'},

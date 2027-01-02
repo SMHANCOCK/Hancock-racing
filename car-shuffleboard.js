@@ -1,8 +1,8 @@
-import {createPartyCupFlow} from './party-cup.js?v=4';
+import {createPartyCupFlow} from './party-cup.js?v=5';
 import {createShufflePuckAssets,makeShufflePuck} from './shuffleboard-puck.js?v=1';
 import {createShuffleAudio,shuffleAudioEvents,shuffleFrameSpeed} from './shuffleboard-audio.js?v=1';
 import {buildShuffleArena} from './shuffleboard-arena.js?v=1';
-import {createShufflePoseSmoother,sampleShuffleSand,hudPuckAllocation,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js?v=1';
+import {createShufflePoseSmoother,blendShuffleImpact,sampleShuffleSand,hudPuckAllocation,SAND_COUNT,SAND_MS} from './shuffleboard-visual.js?v=2';
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
 import {provisionalScore,roundScene,sweepPucks} from './shuffleboard-presentation.js?v=6';
@@ -12,8 +12,8 @@ import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {BOARD,SHOT_MS,REPLAY_MS,END_MS,createShuffleMatch,shuffleTurn,advanceShuffle,takeShuffleShot,chooseShuffleAI,resolveShot,puckPoints,shotReaction} from './shuffleboard-engine.js?v=10';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection,rawVehicleFaces} from './vehicle-roster.js?v=43';
-import {canSelectVehicle} from './secret-vehicle.js?v=17';
-import {accountGarage} from './cup-livery-ui.js?v=29';
+import {canSelectVehicle} from './secret-vehicle.js?v=18';
+import {accountGarage} from './cup-livery-ui.js?v=30';
 import {updateVehicleWheels,resetVehicleWheels} from './vehicle-wheel-motion.js?v=1';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 let pending=null;try{if(new URLSearchParams(location.search).get('online')==='1'&&parent!==window&&parent.hancockLANTransport)pending=JSON.parse(sessionStorage.getItem('hancockShuffleboardRoom')||'null')}catch{}
@@ -190,12 +190,14 @@ function driveFrame(dt){
  }
 }
 function consumeMatch(m){
+ const received=performance.now(),nextShot=m.lastShot,newShot=nextShot&&nextShot.serial>lastSerial,impactFrom=online&&newShot&&nextShot.player!==you?spectatorSmoother.sample(received):null;
  match=m;
  const t=turn();if(online&&match.drive?.player===you&&match.drive.shot===t?.shot){const ack=match.drive.steps;if(ack>=queueFrom){queue.splice(0,ack-queueFrom);queueFrom=ack}}
  syncDriveTurn();
+ if(online&&t&&t.id!==you)spectatorSmoother.push(currentDrive(),received);
  if(match.lastShot&&match.lastShot.serial>lastSerial){
   lastSerial=match.lastShot.serial;const shot=match.lastShot,{frames,board,contacts}=resolveShot(shot.before,shot,true);
-  animation={shot,frames,board,contacts,falls:collectPuckFalls(frames,BOARD),start:shot.at};feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;guideDirty=true;
+  animation={shot,frames,board,contacts,falls:collectPuckFalls(frames,BOARD),start:shot.at,startLocal:received-Math.max(0,now()-shot.at),impactFrom,impactAt:received};feedback='';feedbackDetail='';feedbackLabel='';feedbackUntil=0;guideDirty=true;
  }
 }
 function consume(r){
@@ -203,16 +205,16 @@ function consume(r){
  room=r;players=r.players;you=r.you;consumeMatch(r.shuffleboard);updateUI();partyCup.paint(room);
 }
 async function poll(){
- if(!online||leaving||busy)return;busy=true;
+ if(!online||leaving||busy)return;busy=true;const pollStarted=performance.now();
  try{const t=Date.now(),payload={round:room.round,compactCup:1};
  if(turn()?.id===you&&queue.length)payload.shuffleDrive={shot:turn().shot,...packDrive(queue,queueFrom)};
- const r=await transport.request('poll',payload);if(Number.isFinite(r.serverTime)&&Date.now()-t<1000)clockOffset=lerp(clockOffset,r.serverTime-(t+Date.now())/2,.18);onlineStatus='';consume(r)}catch(e){onlineStatus=e.message||'Connection lost. Reconnecting…';updateUI(true)}finally{busy=false;if(!leaving)timer=setTimeout(poll,driveWaiting?90:200)}
+ const r=await transport.request('poll',payload);if(Number.isFinite(r.serverTime)&&Date.now()-t<1000)clockOffset=lerp(clockOffset,r.serverTime-(t+Date.now())/2,.18);onlineStatus='';consume(r)}catch(e){onlineStatus=e.message||'Connection lost. Reconnecting…';updateUI(true)}finally{busy=false;if(!leaving){const activeApproach=match&&!match.finished&&turn()?.id&&now()>=match.readyAt;const interval=driveWaiting||activeApproach?90:200;timer=setTimeout(poll,Math.max(15,interval-(performance.now()-pollStarted)))}}
 }
 function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockShuffleboardRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19258');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19259');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(await partyCup.click(room,transport,consume,e=>{onlineStatus=e.message;updateUI(true)}))return;if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -265,13 +267,13 @@ let lastSetupX=null;
 let cameraPosition=new THREE.Vector3(0,13,-10),cameraLook=new THREE.Vector3(0,.35,16),lastFeedbackSerial=0;
 function render(nowMs,dt){
  if(graphicsLost||!renderer||!match||$('setup').open||$('results').open){shuffleSound.reset();return}
- const t=now(),shot=animation?.shot,wallElapsed=shot?t-animation.start:Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=shot?.carImpact?0:600;
+ const t=now(),shot=animation?.shot,wallElapsed=shot?Math.max(0,Number.isFinite(animation.startLocal)?nowMs-animation.startLocal:t-animation.start,t>=match.readyAt?t-animation.start:0):Infinity,replaying=!!shot?.replay&&wallElapsed>=SHOT_MS&&wallElapsed<SHOT_MS+REPLAY_MS,elapsed=replaying?(wallElapsed-SHOT_MS)*SHOT_MS/REPLAY_MS:wallElapsed,playing=!!shot&&(wallElapsed<SHOT_MS||replaying)&&shot.end===match.end,approach=shot?.carImpact?0:600;
  const landingTail=animation?.falls?.size?PUCK_FALL_TAIL_MS:820,travelMs=SHOT_MS-approach-landingTail;
  const landed=playing&&elapsed>=approach+travelMs,settled=landed&&(!animation?.falls?.size||elapsed>=SHOT_MS-80);
  const fraction=playing?clamp((elapsed-approach)/travelMs,0,1):1;
  const frameIndex=playing?fraction*(animation.frames.length-1):0,frameA=playing?animation.frames[Math.floor(frameIndex)]:null,frameB=playing?animation.frames[Math.ceil(frameIndex)]:null,f=frameIndex-Math.floor(frameIndex);
  const current=turn(),round=roundScene(match,t),sweeping=round?.phase==='sweep',resetting=!!round;
- const rawPose=currentDrive(),displayPose=!playing&&!resetting&&online&&current?.id!==you?spectatorSmoother.sample(rawPose,nowMs):rawPose;
+ const rawPose=currentDrive(),displayPose=!playing&&!resetting&&online&&current?.id!==you?(spectatorSmoother.sample(nowMs)||rawPose):rawPose;
  const setupX=!playing&&!resetting?displayPose?.puckX:null,setupMoving=setupX!=null&&lastSetupX!=null&&Math.abs(setupX-lastSetupX)>.003;
  lastSetupX=setupX??null;
  if(playing&&!animation.audioEvents)animation.audioEvents=shuffleAudioEvents(animation,travelMs,approach);
@@ -305,9 +307,9 @@ function render(nowMs,dt){
  const aimPose=!playing&&!resetting&&current&&match.shot<8&&t>=match.readyAt?displayPose:null;
  if(aimGuide){aimGuide.visible=canAlignCar(aimPose);if(aimGuide.visible){const front=aimPose.z+aimPose.length*.5,distance=Math.max(.01,BOARD.launch-front);aimGuide.position.set(aimPose.x,.348,front+distance*.5);aimGuide.scale.y=distance;aimGuide.material.color.setHex(alignmentInfo(aimPose).valid?0x4e8f3c:0xc75b29)}}
  const actor=resetting?null:playing?shot.player:current?.id;
- if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?shot.carImpact:displayPose;
+ if(actor){ensureCar(actor);if(carMesh){carMesh.visible=true;let pose=playing?blendShuffleImpact(animation.impactFrom,shot.carImpact,nowMs-animation.impactAt):displayPose;
   if(!pose)pose=newLaunchCar(player(actor)?.car);
-  carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?0:pose.speed,steer:pose.steer});
+  carMesh.position.set(pose.x,.35,pose.z);carMesh.rotation.y=pose.yaw;updateVehicleWheels(carMesh,dt,{speed:playing?((animation.impactFrom&&nowMs-animation.impactAt<140)?pose.speed:0):pose.speed,steer:pose.steer});
  }}else if(carMesh)carMesh.visible=false;
  if(shot&&shot.end===match.end&&!match.endResult&&lastFeedbackSerial!==shot.serial&&wallElapsed>=approach+travelMs+(animation?.falls?.size?PUCK_FALL_TAIL_MS-80:0)){
   lastFeedbackSerial=shot.serial;const puck=animation.board.find(p=>p.id===shot.id),points=puck?puckPoints(puck):0;
@@ -325,7 +327,7 @@ function render(nowMs,dt){
  const desiredPos=sweeping?new THREE.Vector3(4.2,5.1,focusZ+6.8):round?.phase==='winner'?new THREE.Vector3(3.0,6.1,33.5):viewTop?new THREE.Vector3(0,52,19.5):playing?new THREE.Vector3(focusX+side*lerp(lerp(replaying?2.3:.7,2.8,landing),4.8,impactAngle),lerp(portrait?lerp(4.5,4.8,landing):lerp(2.2,3.5,landing),4.5,impactAngle),focusZ-lerp(lerp(replaying?4.0:5.0,3.5,landing),4.4,impactAngle)):new THREE.Vector3((displayPose?.x||0)*.45,portrait?9.5:5.8,Math.min(BOARD.launch-12,(displayPose?.z||BOARD.launch-8)-7.1));
  const desiredLook=sweeping?new THREE.Vector3(0,.35,focusZ):round?.phase==='winner'?new THREE.Vector3(0,.35,36):viewTop?new THREE.Vector3(0,0,20):playing?new THREE.Vector3(focusX,fallFocus?fallFocus.y+.16:.42,focusZ+lerp(1.1,0,landing)):new THREE.Vector3((displayPose?.puckX||0)*.5,.35,lerp(displayPose?.z||BOARD.launch-8,BOARD.launch,.60));
  if(portrait&&viewTop&&!sweeping)desiredPos.y=64;
- const fov=viewTop?48:playing?50:46;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}const blend=1-Math.exp(-dt*(playing?9:5));cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
+ const fov=viewTop?48:playing?50:46,blend=1-Math.exp(-dt*(playing?9:5));if(Math.abs(camera.fov-fov)>.03){camera.fov=lerp(camera.fov,fov,blend);camera.updateProjectionMatrix()}cameraPosition.lerp(desiredPos,blend);cameraLook.lerp(desiredLook,blend);camera.position.copy(cameraPosition);camera.lookAt(cameraLook);renderer.render(scene,camera);
 }
 function tick(ms){
  requestAnimationFrame(tick);if(ms-lastRenderAt<15.8)return;lastRenderAt=ms;const dt=clamp((ms-lastFrame)/1000,0,.06);lastFrame=ms;

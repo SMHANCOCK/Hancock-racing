@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {VEHICLE_ROSTER,MOTORWAY_VEHICLES} from './vehicle-roster.js';
 import {FOOTBALL_CARS} from './online-relay/football-engine.js';
 const raw=await readFile(new URL('./secret-vehicle.js',import.meta.url),'utf8');
-const source=raw.replace("import {currentAccount} from './account-client.js?v=8';","const currentAccount=()=>null;");
+const source=raw.replace("import {currentAccount} from './account-client.js?v=9';","const currentAccount=()=>null;");
 const {orderedGarageVehicles,sortGarageTiles,canSelectVehicle,SECRET_VEHICLES}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const collator=new Intl.Collator('en',{sensitivity:'base',numeric:true});
 const name=v=>v.id==='countach'?'Lamborghini Countach QV':v.name;

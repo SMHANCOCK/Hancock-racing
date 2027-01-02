@@ -3,7 +3,7 @@
 import {tournamentEvents} from './online-relay/tournament.js';
 import {drawEventCupEvents,EVENT_CUP_TRACKS,EVENT_CUP_ART,EVENT_CUP_BADGE} from './event-cup.js?v=2';
 export const OFFLINE_CUPS=Object.freeze([{id:'sunset',name:'Sunset Cup',art:'hancock-track-art/sunset-cup.webp',badge:'menu-assets/sunset-cup-logo.svg?v=2',pickerArt:'hancock-track-art/sunset-cup-menu.webp?v=1',pickerBadge:'menu-assets/sunset-cup-menu-badge.webp?v=1',events:['sunset','london','cliff','motorway','football']},{id:'event',name:'Event Cup',art:EVENT_CUP_ART,badge:EVENT_CUP_BADGE,pickerArt:'hancock-track-art/event-cup-bg.webp?v=2',pickerBadge:'menu-assets/event-cup-menu-badge.webp?v=2',events:EVENT_CUP_TRACKS}]);
-export const OFFLINE_CUP_BUILD='19258';
+export const OFFLINE_CUP_BUILD='19259';
 export const OFFLINE_CUP_KEY='hancock-offline-cup-v1';
 export const OFFLINE_CUP_BOTS=Object.freeze([
  {id:'bot-0',name:'Riley · AI',car:'clio',color:'#1e3e63',slot:1,bot:true},

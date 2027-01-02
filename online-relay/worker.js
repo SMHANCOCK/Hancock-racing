@@ -55,7 +55,7 @@ export default {async fetch(request,env){
 }};
 
 export class FamilyRoom {
- constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.accountNotices=new Map();this.achievementCandidates=new Set();this.teamKitCandidates=new Set();this.aygoCandidates=new Set();this.worldCupCandidates=new Map();this.raceCompletions=new Map()}
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.room=null;this.sockets=new Map();this.createdAt=0;this.janitor=0;this.tournament=null;this.roomIds=new WeakMap();this.cupIds=new WeakMap();this.persistence=new Map();this.cupRewards=new WeakMap();this.cupWinCandidates=new Map();this.accountNotices=new Map();this.achievementCandidates=new Set();this.teamKitCandidates=new Set();this.aygoCandidates=new Set();this.worldCupCandidates=new Map();this.raceCompletions=new Map()}
  fetch(request){
   const code=roomCode(new URL(request.url).pathname);
   if(!code||request.headers.get('Origin')!==ORIGIN||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'Invalid connection'},403);
@@ -120,15 +120,22 @@ export class FamilyRoom {
   this.collectWorldCupRewards(room);
   this.persistAchievements();
   const cup=this.tournament;
-  if(!this.env.ACCOUNTS||!cup||cup.cupType==='event'||cup.phase!=='complete'||cup.reason||cup.results.length!==cup.events.length)return;
-  const ranking=cup.snapshot(room),winners=new Set(ranking.winners),cupId=this.idFor(this.cupIds,cup);
-  if(!this.cupRewards.has(cup))this.cupRewards.set(cup,new Map());
-  for(const p of room.players.values()){
-   if(!p.accountId||p.disconnected||!winners.has(p.id))continue;
-   const id='cup:'+cupId+':'+p.accountId;
-   this.persist(id,async()=>{const saved=await grantCupReward(this.env,p.accountId,cupId);if(!saved)throw Error('Account unavailable');return saved},reward=>{
-    this.cupRewards.get(cup).set(p.id,{skin:'sunset-cup',unlocked:true});
-    this.applyAccountUnlock(p.accountId,'sunset-cup',reward);
+  if(this.env.ACCOUNTS&&cup&&cup.phase==='complete'&&!cup.reason&&cup.results.length===cup.events.length){
+   const ranking=cup.snapshot(room),winners=new Set(ranking.winners),cupType=cup.cupType==='event'?'event':'sunset',cupId=cupType==='event'&&cup.cupId?cup.cupId:this.idFor(this.cupIds,cup);
+   if(!this.cupRewards.has(cup))this.cupRewards.set(cup,new Map());
+   for(const p of room.players.values()){
+    if(!p.accountId||p.disconnected||!winners.has(p.id))continue;
+    const id='cup:'+cupType+':'+cupId+':'+p.accountId;
+    if(!this.persistence.get(id)?.done&&!this.cupWinCandidates.has(id))this.cupWinCandidates.set(id,{cup,cupId,cupType,accountId:p.accountId,playerId:p.id});
+   }
+  }
+  // Retry a transient account save even if the host has already advanced
+  // from the final standings to the next lobby.
+  for(const [id,entry] of this.cupWinCandidates){
+   this.persist(id,async()=>{const saved=await grantCupReward(this.env,entry.accountId,entry.cupId,entry.cupType);if(!saved)throw Error('Account unavailable');return saved},profile=>{
+    const event=entry.cupType==='event';
+    this.cupWinCandidates.delete(id);this.cupRewards.get(entry.cup)?.set(entry.playerId,event?{eventCupWin:true}:{skin:'sunset-cup',unlocked:true});
+    this.applyAccountUnlock(entry.accountId,event?null:'sunset-cup',profile);
    });
   }
  }
@@ -204,7 +211,7 @@ export class FamilyRoom {
     if(!this.accountNotices.has(id))this.accountNotices.set(id,new Set());
     this.accountNotices.get(id).add(reward);
    }
-   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),...(skin?[skin]:[])])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0),onlineCircuitWins:Math.max(c.account.onlineCircuitWins||0,profile.onlineCircuitWins||0),circuitGpWins:Math.max(c.account.circuitGpWins||0,profile.circuitGpWins||0),motorwayBestOvertakes:Math.max(c.account.motorwayBestOvertakes||0,profile.motorwayBestOvertakes||0),circuitLaunchBoosts:Math.max(c.account.circuitLaunchBoosts||0,profile.circuitLaunchBoosts||0),onlineCircuitLastPlaces:Math.max(c.account.onlineCircuitLastPlaces||0,profile.onlineCircuitLastPlaces||0)};
+   c.account={...c.account,unlocks:[...new Set([...(c.account.unlocks||[]),...(profile.unlocks||[]),...(skin?[skin]:[])])],cupWins:Math.max(c.account.cupWins||0,profile.cupWins||0),eventCupWins:Math.max(c.account.eventCupWins||0,profile.eventCupWins||0),onlineRacesCompleted:Math.max(c.account.onlineRacesCompleted||0,profile.onlineRacesCompleted||0),onlineCircuitWins:Math.max(c.account.onlineCircuitWins||0,profile.onlineCircuitWins||0),circuitGpWins:Math.max(c.account.circuitGpWins||0,profile.circuitGpWins||0),motorwayBestOvertakes:Math.max(c.account.motorwayBestOvertakes||0,profile.motorwayBestOvertakes||0),circuitLaunchBoosts:Math.max(c.account.circuitLaunchBoosts||0,profile.circuitLaunchBoosts||0),onlineCircuitLastPlaces:Math.max(c.account.onlineCircuitLastPlaces||0,profile.onlineCircuitLastPlaces||0)};
   }
  }
  configureTournament(key,data){

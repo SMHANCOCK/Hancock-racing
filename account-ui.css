@@ -273,7 +273,7 @@
 #hancockAccountDialog .accountProfileCareer .accountLapRow b{font:italic 700 clamp(18px,4.55vh,33px)/1 'Hancock Heritage','Arial Narrow',Arial,sans-serif;color:var(--ac-red)}
 #hancockAccountDialog .accountProfileCareer .accountCareerCounters{gap:clamp(4px,.9vh,7px)}
 #hancockAccountDialog .accountProfileCareer .accountCareerCounter{display:flex;align-items:center;gap:clamp(4px,.7vw,10px);min-width:0;min-height:clamp(27px,7.1vh,55px);padding:clamp(4px,.8vh,8px) clamp(5px,.65vw,11px);background:#efe9dc;border-radius:5px}
-#hancockAccountDialog .accountProfileCareer .accountCareerCounter:last-child{grid-column:1/-1}
+#hancockAccountDialog .accountProfileCareer .accountCareerCounter:last-child:nth-child(odd){grid-column:1/-1}
 #hancockAccountDialog .accountProfileCareer .accountCareerCounter strong{font-size:clamp(21px,4.8vh,35px);flex:none;min-width:.75em}
 #hancockAccountDialog .accountCareerCounterLabel{display:grid;gap:2px;min-width:0}
 #hancockAccountDialog .accountCareerCounterLabel span{font:800 clamp(9px,1.9vh,14px)/1.05 system-ui,sans-serif;color:#292829;overflow-wrap:anywhere}
