@@ -17,19 +17,19 @@ const ready={ready:true,track:'sunset',laps:1};
 test('four Worker clients bowl simultaneously, see independent poses and replay, complete tenth frame and synchronized lobby return',async()=>{
  const h=harness();try{
  const cs=Array.from({length:4},()=>h.make());
- const host=await cs[0].request('host',racer('Bowler 1',{track:'bowling',laps:1,maxPlayers:4,bowlingVersion:6}));
- for(let i=1;i<4;i++)await cs[i].request('join',racer('Bowler '+(i+1),{code:host.code,bowlingVersion:6}));
+ const host=await cs[0].request('host',racer('Bowler 1',{track:'bowling',laps:1,maxPlayers:4,bowlingVersion:7}));
+ for(let i=1;i<4;i++)await cs[i].request('join',racer('Bowler '+(i+1),{code:host.code,bowlingVersion:7}));
  for(const c of cs)await c.request('ready',{ready:true,track:'bowling',laps:1});
  let r=await cs[0].request('start');const room=h.rooms.get(host.code).room,round=r.round;let now=r.startAt;room.clock=()=>now;
  for(const l of Object.values(room.bowlingMatch.lanes))l.frame=9;for(const fs of Object.values(room.bowlingMatch.frames))for(let i=0;i<9;i++)fs[i]=[10];
  const ids=r.bowling.order;
- now+=500;for(const c of cs)await c.request('poll',{round,bowlingDrive:{shot:1,from:0,runs:[[2,5],[4,25]]}});
+ now+=500;for(const c of cs)await c.request('poll',{round,bowlingDrive:{shot:1,from:0,runs:[[2,4],[4,1],[0,1],[2,3],[4,21]]}});
  const spectator=await cs[2].request('poll',{round});assert.ok(ids.every(id=>spectator.bowling.lanes[id].drive.steps===30));
  now+=900;for(const c of cs)r=await c.request('poll',{round,bowlingDrive:{shot:1,from:30,runs:[[4,42]]}});
  assert.ok(ids.every(id=>r.bowling.lanes[id].lastRoll.strike&&r.bowling.lanes[id].lastRoll.replay));assert.deepEqual((await cs[3].request('poll',{round})).bowling,r.bowling);
  for(let shot=2;shot<=3;shot++){
   now=Math.max(...Object.values(room.bowlingMatch.lanes).map(l=>l.readyAt));await cs[0].request('poll',{round});now+=1400;
-  for(const c of cs)r=await c.request('poll',{round,bowlingDrive:{shot,from:0,runs:[[2,5],[4,67]]}});
+  for(const c of cs)r=await c.request('poll',{round,bowlingDrive:{shot,from:0,runs:[[2,4],[4,1],[0,1],[2,3],[4,63]]}});
   assert.ok(ids.every(id=>r.bowling.lanes[id].serial===shot));
  }
  now=Math.max(...Object.values(room.bowlingMatch.lanes).map(l=>l.readyAt));r=await cs[0].request('poll',{round});assert.ok(r.bowling.finished);assert.equal(r.bowling.winners.length,4);assert.ok(r.returnAt);assert.deepEqual(Object.values(r.bowling.frames).map(fs=>fs[9]),Array.from({length:4},()=>[10,10,10]));

@@ -64,3 +64,10 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #game{height:var(--party-height,100dvh);max-height:var(--party-height,100dvh);min-height:0}
 
 .bowlingScore span small{display:block;color:#c6b9a0;font-size:8px;line-height:1.1;margin-top:2px;letter-spacing:.04em}.bowlingScore.active span small{color:#ffe4aa}.bowlingScore span{max-width:103px}@media(max-width:650px){.bowlingScore span{max-width:37px}.bowlingScore span small{font-size:7px}}
+
+/* Short, GPU-composited gold strike celebration. Never captures input. */
+#celebration{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#celebration i{position:absolute;top:-12px;left:var(--x);width:5px;height:10px;border-radius:1px;background:linear-gradient(120deg,#fff3b0,#e0a32b 60%,#8d5c12);opacity:.95;animation:bowlGold 1.38s var(--delay) ease-in forwards}
+#celebration i:nth-child(3n){width:7px;height:5px;background:#ffdb79}
+@keyframes bowlGold{0%{transform:translate3d(0,-10px,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),265px,0) rotate(var(--rot));opacity:0}}
+@media(prefers-reduced-motion:reduce){#celebration{display:none}}

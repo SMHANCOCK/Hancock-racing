@@ -207,7 +207,7 @@ export class Room {
      if(d.round!==this.round||p.disconnected||!packet||typeof packet!=='object')throw Error('Invalid bowling drive.');
      if(l&&packet.shot<=l.serial)return this.snapshot(key);
      if(!turn||turn.id!==p.id||packet.shot!==turn.shot||t<l.readyAt||l.next)throw Error('Wait for your bowling turn.');
-     if(!l.drive||l.drive.shot!==turn.shot||l.drive.player!==p.id)l.drive={...bowlingCar(p.car),player:p.id,shot:turn.shot};
+     if(!l.drive||l.drive.shot!==turn.shot||l.drive.player!==p.id)l.drive={...bowlingCar(p.car,true),player:p.id,shot:turn.shot};
      applyBowlingBatch(l.drive,packet,Math.max(0,Math.floor((t-l.readyAt)*.06)+30));
      if(l.drive.hit){const impact=bowlingPose(l.drive),intent={shot:turn.shot,...bowlingImpact(l.drive)};takeBowlingRoll(m,p.id,intent,t);l.lastRoll.carImpact=impact;l.drive=null;this.advance(t)}
     }

@@ -2,27 +2,36 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=6';
-export const BOWLING_DRIVE_VERSION=6, DRIVE_STEP=1/60;
+import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=7';
+export const BOWLING_DRIVE_VERSION=7, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function newLaunchCar(car='fiesta'){
+export const BALL_X_LIMIT=BOARD.width/2-BOARD.radius-.17;
+export function newLaunchCar(car='fiesta',placeBall=false){
  const [w,l]=roadCollisionDims(car),halfLength=l*.5;
- return {x:0,z:BOARD.launch-BOARD.radius-halfLength-4.35,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null};
+ return {x:0,z:BOARD.launch-BOARD.radius-halfLength-4.35,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null,ballX:0,placingBall:placeBall,releaseGas:false};
 }
 export function launchIntent(pose){
  const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
- return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/10.8,.05,1),spin:clamp(offset*.9,-1,1)};
+ return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/10.8,.05,1),spin:clamp(offset*.9,-1,1),startX:pose.ballX||0};
 }
-export function canAlignCar(p){return !!p&&!p.hit&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
+export function canAlignCar(p){return !!p&&!p.hit&&!p.placingBall&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
 export function bowlingAlignment(p){
  if(!p)return {valid:false,offset:0};
- return {valid:Math.abs(p.x)<=p.width*.5+BOARD.radius*.65,offset:clamp(-p.x/Math.max(.4,p.width*.5),-1,1)};
+ return {valid:Math.abs((p.ballX||0)-p.x)<=p.width*.5+BOARD.radius*.65,offset:clamp(((p.ballX||0)-p.x)/Math.max(.4,p.width*.5),-1,1)};
 }
 export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
  if(p.hit)return p;
  const steer=Number(!!(mask&DRIVE_KEYS.RIGHT))-Number(!!(mask&DRIVE_KEYS.LEFT)),gas=!!(mask&DRIVE_KEYS.GAS),brake=!!(mask&DRIVE_KEYS.BRAKE);
- const halfL=p.length*.5,halfW=p.width*.5,bx=Math.max(.2,Math.min(BOARD.width/2-halfW-.06,halfW+BOARD.radius*.5));
+ const halfL=p.length*.5,halfW=p.width*.5,bx=Math.max(.2,BOARD.width/2-halfW-.06);
+ // Place the ball horizontally and confirm with throttle. Release it
+ // before moving the car, so confirming cannot trigger an accidental shot.
+ if(p.placingBall){
+  if(gas){p.placingBall=false;p.releaseGas=true}
+  else if(steer)p.ballX=clamp(p.ballX+steer*1.65*dt,-BALL_X_LIMIT,BALL_X_LIMIT);
+  p.steps++;return p;
+ }
+ if(p.releaseGas){if(gas){p.steps++;return p}p.releaseGas=false}
  // Shuffleboard-style alignment: slide the stopped car, then run straight.
  // Only actual off-centre bumper contact produces the ball's spin and aim.
  if(!gas&&!brake&&steer&&canAlignCar(p)){
@@ -40,7 +49,7 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
  if(p.speed>.12&&along>=halfL-.36&&along<=halfL+BOARD.radius+.055&&contact.valid){p.hit={offset:contact.offset};p.speed=Math.max(.12,p.speed)}
  return p;
 }
-export function drivePose(p){return {x:p.x,z:p.z,yaw:p.yaw,speed:p.speed,steer:p.steer,steps:p.steps}}
+export function drivePose(p){return {x:p.x,z:p.z,yaw:p.yaw,speed:p.speed,steer:p.steer,steps:p.steps,ballX:p.ballX,placingBall:p.placingBall,releaseGas:p.releaseGas}}
 export function packDrive(inputs,from=0,limit=180){
  const runs=[];for(const m of inputs.slice(0,limit)){const last=runs[runs.length-1];if(last&&last[0]===m&&last[1]<180)last[1]++;else runs.push([m,1])}return {from,runs};
 }

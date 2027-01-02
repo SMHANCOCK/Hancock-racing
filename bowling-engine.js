@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=6;
+export const BOWLING_VERSION=7;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
 export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
@@ -21,7 +21,7 @@ export function bowlingScore(frames){
  }
  return {total,totals};
 }
-export function validBowlingImpact(o){return !!o&&Number.isFinite(o.aim)&&Math.abs(o.aim)<=1&&Number.isFinite(o.power)&&o.power>=.05&&o.power<=1&&Number.isFinite(o.spin)&&Math.abs(o.spin)<=1}
+export function validBowlingImpact(o){return !!o&&Number.isFinite(o.aim)&&Math.abs(o.aim)<=1&&Number.isFinite(o.power)&&o.power>=.05&&o.power<=1&&Number.isFinite(o.spin)&&Math.abs(o.spin)<=1&&(o.startX===undefined||Number.isFinite(o.startX)&&Math.abs(o.startX)<=BOWLING_LANE.width/2-BOWLING_LANE.radius-.17+1e-9)}
 export const BOWLING_GUTTER_STEPS=20;
 export function gutterProfile(x){const a=clamp(Math.abs(x),0,BOWLING_LANE.gutterWidth/2),r=.90,curve=t=>BOWLING_LANE.gutterBottom+r-Math.sqrt(r*r-t*t);if(a<=.76)return curve(a);return curve(.76)+(BOWLING_LANE.gutterLip-curve(.76))*(a-.76)/(.85-.76)}
 // Exact clearance over the same piecewise-linear trough mesh used in-game.
@@ -40,10 +40,10 @@ export function bowlingBallSpeed(power){return 6.0+18.0*power}
 export function resolveBowlingRoll(standing,impact,record=false){
  if(!validBowlingImpact(impact))throw Error('Invalid bowling impact.');
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
- const angle=impact.aim*.083,v=bowlingBallSpeed(impact.power),ball={x:0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:2.1,gutter:false,out:false};
+ const angle=impact.aim*.083,v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:3,gutter:false,out:false};
  const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius;
  const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
- const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<2.20)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
+ const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<4.6)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
  function collide(a,b,ar,br){
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=ar+br||d<1e-8)return;
   const nx=dx/d,nz=dz/d,penetration=ar+br-d,ia=1/a.mass,ib=1/b.mass,sep=(penetration+.0001)/(ia+ib);
@@ -78,10 +78,17 @@ export function resolveBowlingRoll(standing,impact,record=false){
     ball.y=Math.max(clearance,(.36+BR)+(rest-(.36+BR))*dy);
     ball.vx=0;ball.spin=0;if(q<1)moving=true;
    }
+   // Once the ball leaves the end of the deck it visibly falls into
+   // the recessed return pit, rather than disappearing among the pins.
+   if(!ball.gutter&&ball.z> BOWLING_LANE.length){
+    const distance=ball.z-BOWLING_LANE.length,q=clamp(distance/1.30,0,1),pit=-.82+.05+BR;
+    const clearance=distance<BR?.337+Math.sqrt(BR*BR-distance*distance):pit;
+    ball.y=Math.max(clearance,(.36+BR)+(pit-(.36+BR))*q*q*(3-2*q));
+   }
    if(ball.z>BOWLING_LANE.length+1.7||ball.z<-.8){ball.out=true;ball.vx=ball.vz=0}
   }
   for(const p of pins){
-   const speed=Math.hypot(p.vx,p.vz),next=Math.max(0,speed-(p.down?7.15:6.4)*dt);
+   const speed=Math.hypot(p.vx,p.vz),next=Math.max(0,speed-(p.down?8.5:6.4)*dt);
    if(speed>0&&next>0){let f=next/speed;p.vx*=f;p.vz*=f;p.x+=p.vx*dt;p.z+=p.vz*dt;moving=true}else p.vx=p.vz=0;
    if(p.down&&p.fall<1){p.fall=Math.min(1,p.fall+dt*5.7);moving=true}
    if(!ball.out&&!ball.gutter)collide(ball,p,BR,p.down?.39:PR);
@@ -93,6 +100,9 @@ export function resolveBowlingRoll(standing,impact,record=false){
    collide(p,q,p.down?.38:PR,q.down?.38:PR);
   }
   for(const p of pins)contain(p);
+  // Captured deck balls cannot sit between pins. The return path is
+  // gently downhill towards the pit; keep them rolling until collected.
+  if(!ball.out&&ball.z>=BOWLING_LANE.head-.9){ball.vz=Math.max(4.8,ball.vz);moving=true}
   if(record&&i%4===0)frames.push(sample());
   if(!moving)break;
  }
