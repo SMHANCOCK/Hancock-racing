@@ -35,7 +35,7 @@ test('spare resets tenth rack and ordinary open frame never grants a third ball'
 test('relay validates independent actual driving, shared poses, replay and no account writes',()=>{
  let now=0;const r=new Room('ABCD2345',()=>now,{track:'bowling',mode:'online',laps:1,maxPlayers:4});
  assert.throws(()=>r.register('old',{name:'Old',bowlingVersion:2}),/latest/);
- for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:10},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
+ for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:11},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
  const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[4,1],[0,1],[2,7],[4,21]]}};
  assert.throws(()=>r.act('p0','poll',{round:start.round,bowlingShot:{shot:1,power:.88,aim:0}}),/Drive/);
  let s=r.act('p0','poll',packet);const id=s.you;assert.equal(s.bowling.lanes[id].drive.steps,30);
@@ -177,4 +177,22 @@ test('balls which reach the pins are collected in the rear pit or gutter, with v
   if(r.frames.some(f=>!f.ball.out&&!f.ball.gutter&&f.ball.z>BOWLING_LANE.length+.25&&f.ball.y<.9))drop++;
  }
  assert.ok(count>50&&drop>=15);
+});
+
+test('deliberate edge impacts hook sharply in either direction without changing the accurate straight and pocket shots',()=>{
+ const launch=(taps,dir)=>{const p=newLaunchCar('fiesta');for(let i=0;i<taps;i++)stepLaunchCar(p,dir);for(let i=0;i<180&&!p.hit;i++)stepLaunchCar(p,4);assert.ok(p.hit);return launchIntent(p)};
+ const at=(r,z)=>r.frames.find(f=>f.ball.z>=z).ball;
+ const edge=launch(36,2),other=launch(36,1),straight=launch(0,2),pocket=launch(10,2);
+ const a=resolveBowlingRoll(newPins(),edge,true),b=resolveBowlingRoll(newPins(),other,true),c=resolveBowlingRoll(newPins(),straight,true),d=resolveBowlingRoll(newPins(),pocket,true);
+ assert.ok(Math.abs(edge.spin)>.7);
+ assert.ok(Math.abs(at(a,25).x)>1.6);
+ assert.ok(Math.abs(at(a,25).x+at(b,25).x)<1e-8);
+ assert.ok(Math.abs(at(a,25).spinYaw)>5&&Math.abs(at(a,25).spinYaw+at(b,25).spinYaw)<1e-8);
+ assert.ok(a.frames.find(f=>f.ball.gutter).ball.z<40);
+ assert.equal(at(c,25).x,0);assert.equal(at(c,25).spinYaw,0);assert.equal(c.knocked,8);assert.equal(d.knocked,10);
+ assert.deepEqual(a,resolveBowlingRoll(newPins(),edge,true));
+ // Aiming from the opposite side still allows a deliberately curved scoring shot.
+ let hits=0;
+ for(let i=0;i<=20;i++){const shot={...edge,startX:i/10};if(resolveBowlingRoll(newPins(),shot).knocked>0)hits++}
+ assert.ok(hits>0);
 });

@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=10;
+export const BOWLING_VERSION=11;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
 export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
@@ -85,9 +85,12 @@ export function resolveBowlingRoll(standing,impact,record=false){
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
  // A wider controllable pocket near centre, while extreme off-centre hits
  // still curve into the gutter. A heavier bowling ball transfers momentum more readily.
- const angle=impact.aim*(.06+.023*impact.aim*impact.aim),v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:4,gutter:false,out:false};
+ const angle=impact.aim*(.06+.023*impact.aim*impact.aim),v=bowlingBallSpeed(impact.power),ball={x:impact.startX||0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,spinYaw:0,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:4,gutter:false,out:false};
+ // Keep the proven strike pocket intact; progressively amplify the hook
+ // only for deliberate side hits. The initial offset sets hook strength.
+ const edge=clamp((Math.abs(impact.spin)-.27)/.63,0,1),hook=.20+1.65*edge*edge*(3-2*edge);
  const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius,elasticity=bowlingRestitution(standing,impact),near=record?new Map():null;let tick=0;
- const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
+ const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out,spinYaw:ball.spinYaw},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
  const knock=(p,dx,dz,speed)=>{if(p===ball||p.down)return;if(speed<4.6){if(near&&speed>.35&&speed>(near.get(p.id)?.speed||0))near.set(p.id,{speed,dir:Math.atan2(dx,dz),tick});return}p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
  function collide(a,b,ar,br){
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=ar+br||d<1e-8)return;
@@ -112,7 +115,7 @@ export function resolveBowlingRoll(standing,impact,record=false){
   let moving=false;
   if(!ball.out){
    let speed=Math.hypot(ball.vx,ball.vz),next=Math.max(0,speed-.46*dt);
-   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*.20*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
+   if(next>0&&speed>0){const f=next/speed;ball.vx*=f;ball.vz*=f;ball.vx+=ball.spin*hook*dt*(next/16);ball.spinYaw+=ball.spin*(6+hook*3)*dt*(next/16);ball.spin*=Math.exp(-dt*.50);ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;moving=true}else ball.vx=ball.vz=0;
    if(!ball.gutter&&Math.abs(ball.x)>=BOWLING_LANE.width*.5-BR*.25){ball.gutter=true;ball.gutterSide=Math.sign(ball.x);ball.gutterFrom=ball.x;ball.gutterTime=0}
    if(ball.gutter){
     // Captive ball smoothly rolls across the lip and settles into the recessed trough.

@@ -32,3 +32,12 @@ test('replay gets only peripheral label and shot feedback waits until after repl
  assert.match(src,/ballReflections=new THREE\.InstancedMesh\([^\n]*\),4\)/);
  assert.match(src,/bowlingSound.update\(you/);assert.match(src,/bowlingSound.update\(id/);
 });
+
+test('pin crash has a strong immediate broad impact and an audible cascading tail without hard clipping',()=>{
+ for(const seed of [9561,13981]){
+  const rate=48000,a=renderBowlingClack(new Float32Array(rate*.52),rate,seed,false),rms=(a,b)=>Math.sqrt(Array.from(a).slice(b[0],b[1]).reduce((sum,v)=>sum+v*v,0)/(b[1]-b[0]));
+  assert.ok(Math.max(...a)>.8&&Math.min(...a)>-1);
+  assert.ok(rms(a,[0,4800])>.30);assert.ok(rms(a,[7200,14400])>.035);
+  assert.ok(rms(a,[19200,24960])<.03);assert.ok(Math.abs(a.at(-1))<1e-9);
+ }
+});

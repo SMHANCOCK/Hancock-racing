@@ -14,6 +14,25 @@ export function renderBowlingRollNoise(samples,rate){
 }
 export function renderBowlingClack(samples,rate,seed=9561,heavy=false){
  const rand=randomGenerator(seed),alpha=1-Math.exp(-TAU*1250/rate),beta=1-Math.exp(-TAU*4100/rate);let mid=0,high=0;
+ if(!heavy){
+  // A heavy ball-to-rack crack, followed by overlapping hard plastic/wood
+  // impacts and a short low room tail. Offline sample, not per-frame DSP.
+  const offsets=[0,.012,.031,.057,.088,.136,.187,.246,.321],
+   levels=[1,.74,.83,.67,.56,.49,.41,.31,.23];
+  const lowAlpha=1-Math.exp(-TAU*210/rate);let low=0;
+  for(let i=0;i<samples.length;i++){
+   const t=i/rate,n=rand();mid+=(n-mid)*alpha;high+=(n-high)*beta;low+=(mid-low)*lowAlpha;let v=0;
+   for(let k=0;k<offsets.length;k++){const age=t-offsets[k];if(age<0)continue;
+    const attack=Math.min(1,age/.0011),body=Math.exp(-age*(k===0?19:35)),snap=Math.exp(-age*92);
+    const wood=Math.sin(TAU*(174+31*k)*age)*.42+Math.sin(TAU*(413+47*k)*age)*.25+Math.sin(TAU*(893+69*k)*age)*.14;
+    const slam=k===0?(.45*Math.sin(TAU*96*age)+.18*Math.sin(TAU*154*age)+.48*low)*Math.exp(-age*17):0;
+    v+=levels[k]*attack*(wood*body+slam+.85*(high-mid)*snap+.47*mid*Math.exp(-age*36));
+   }
+   const tail=Math.min(1,(samples.length-1-i)/(rate*.025));
+   samples[i]=tail*.94*Math.tanh(v*1.58);
+  }
+  return samples;
+ }
  const offsets=heavy?[0,.049]:[0,.021,.057,.098,.151],levels=heavy?[1,.32]:[1,.74,.60,.42,.25];
  for(let i=0;i<samples.length;i++){
   const t=i/rate,n=rand();mid+=(n-mid)*alpha;high+=(n-high)*beta;let v=0;
@@ -40,9 +59,10 @@ export function createBowlingCueTracker(){
    // A late join/resume must not play old clacks all at once.
    if(elapsed>3000){s.down=down;s.contact=contact;return cues}
   }
-  if(contact&&!s.contact){s.contact=true;s.pending=Math.max(1,s.pending)}
+  const first=contact&&!s.contact;
+  if(first){s.contact=true;s.pending=Math.max(1,s.pending)}
   if(down>s.down){s.pending+=down-s.down;s.down=down}
-  if(s.pending&&time-s.last>=100){cues.push({kind:'pins',strength:clamp(.36+s.pending*.14,.5,1)});s.pending=0;s.last=time}
+  if(s.pending&&time-s.last>=170){cues.push({kind:'pins',strength:first?1:clamp(.34+s.pending*.09,.43,.67)});s.pending=0;s.last=time}
   return cues;
  }};
 }
@@ -60,7 +80,7 @@ export function createBowlingSoundscape(){
   }catch{}
  }
  function createBuffer(seconds,synth,...args){const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*seconds),ctx.sampleRate);synth(b.getChannelData(0),ctx.sampleRate,...args);return b}
- function load(){if(!buffers)buffers={roll:createBuffer(1.5,renderBowlingRollNoise),launch:createBuffer(.22,renderBowlingClack,1833,true),pins:[createBuffer(.36,renderBowlingClack,9561),createBuffer(.36,renderBowlingClack,13981)]};return buffers}
+ function load(){if(!buffers)buffers={roll:createBuffer(1.5,renderBowlingRollNoise),launch:createBuffer(.22,renderBowlingClack,1833,true),pins:[createBuffer(.52,renderBowlingClack,9561),createBuffer(.52,renderBowlingClack,13981)]};return buffers}
  function pan(g,n){if(!ctx.createStereoPanner){g.connect(ctx.destination);return null}const p=ctx.createStereoPanner();p.pan.value=clamp(n,-1,1);g.connect(p);p.connect(ctx.destination);return p}
  function quiet(id){const v=voices.get(id);if(!v)return;voices.delete(id);try{v.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.035);v.src.stop(ctx.currentTime+.16)}catch{}}
  function clear(){for(const id of voices.keys())quiet(id);tracker.clear();lastUpdate.clear()}
@@ -73,7 +93,7 @@ export function createBowlingSoundscape(){
   if(ctx?.state!=='running'||globalThis.document?.hidden){quiet(id);return}
   if(!active){quiet(id);tracker.sample(id);lastUpdate.delete(id);return}
   if(time-(lastUpdate.get(id)??-Infinity)<30)return;lastUpdate.set(id,time);
-  for(const c of tracker.sample(id,{shot,replay,elapsed,frame,time}))cue(c.kind,c.strength*volume*(c.kind==='launch'?.55:.83),panning);
+  for(const c of tracker.sample(id,{shot,replay,elapsed,frame,time}))cue(c.kind,c.strength*volume*(c.kind==='launch'?.55:.96),panning);
   if(!rolling){quiet(id);return}
   let v=voices.get(id);const target=clamp(speed/24,.035,1)*.85*volume*(frame.ball.gutter?.72:1);
   if(!v){const src=ctx.createBufferSource(),g=ctx.createGain(),filter=ctx.createBiquadFilter();src.buffer=load().roll;src.loop=true;filter.type='lowpass';filter.frequency.value=800;g.gain.value=.0001;src.connect(filter);filter.connect(g);const p=pan(g,panning);src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();p?.disconnect()};src.start();v={src,gain:g,filter};voices.set(id,v)}
