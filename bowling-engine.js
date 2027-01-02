@@ -1,8 +1,8 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=7;
+export const BOWLING_VERSION=8;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
-export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
+export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100,BOWLING_RETURN_PHASE_MS=2900;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=a=>a.map(p=>({...p}));
@@ -146,7 +146,7 @@ export function takeBowlingRoll(m,id,impact,now){
  else if(f.length===2){if(f[0]===10)l.next=strike?'reset':'keep';else l.next=spare?'reset':'frame'}
  else l.next='frame';
  l.lastRoll={...impact,id,serial:l.serial,frame:l.frame+1,ball:f.length,at:now,before,knocked:n,fallen:result.fallen,strike,spare,replay:strike||spare||n===9};
- l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS;return m;
+ l.readyAt=now+BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0)+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS;return m;
 }
 export function dropBowler(m,id,now){
  if(!m||m.finished||!m.lanes[id]||m.disconnected.includes(id))return;

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newPins,bowlingScore,bowlingMark,resolveBowlingRoll,createBowlingMatch,bowlingTurn,takeBowlingRoll,advanceBowling,dropBowler,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,BOWLING_LANE,BOWLING_REVEAL_MS,bowlingDisplayFrames,bowlingRollUnrevealed,gutterClearance,gutterProfile,bowlingBallSpeed} from './bowling-engine.js';
+import {newPins,bowlingScore,bowlingMark,resolveBowlingRoll,createBowlingMatch,bowlingTurn,takeBowlingRoll,advanceBowling,dropBowler,BOWLING_ROLL_MS,BOWLING_REPLAY_MS,BOWLING_RESET_MS,BOWLING_RETURN_PHASE_MS,BOWLING_LANE,BOWLING_REVEAL_MS,bowlingDisplayFrames,bowlingRollUnrevealed,gutterClearance,gutterProfile,bowlingBallSpeed} from './bowling-engine.js';
 import {pinsetterFrame,sweepLinkage,PARKED_SWEEP,SWEEP_FRONT,SWEEP_BACK} from './bowling-pinsetter.js';
 import {newLaunchCar,stepLaunchCar,launchIntent,packDrive} from './bowling-drive.js';
 import {Room} from './online-relay/room-state.js';
@@ -21,7 +21,7 @@ test('rolling ball can strike via pin chain, partial impact leaves standing pins
 test('independent lanes: every competitor bowls simultaneously, strike replay locks only own lane',()=>{
  for(const n of [2,3,4]){const m=createBowlingMatch(players(n));const impact={shot:1,aim:-.12,power:1,spin:-.186,startX:.2};
   for(const id of m.order){const t=bowlingTurn(m,id);assert.equal(t.id,id);takeBowlingRoll(m,id,impact,0);assert.equal(m.lanes[id].lastRoll.strike,true);assert.throws(()=>takeBowlingRoll(m,id,{...impact,shot:2},0),/turn/)}
-  advanceBowling(m,BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS);assert.ok(m.order.every(id=>m.lanes[id].frame===1));
+  advanceBowling(m,BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS);assert.ok(m.order.every(id=>m.lanes[id].frame===1));
  }
  const m=createBowlingMatch(players(2)),l=m.lanes.p0;l.frame=9;let now=0;
  for(let i=0;i<3;i++){const t=bowlingTurn(m,'p0');assert.equal(t.ball,i+1);takeBowlingRoll(m,'p0',{shot:t.shot,aim:-.12,power:1,spin:-.186,startX:.2},now);now=l.readyAt;advanceBowling(m,now);if(i<2)assert.equal(l.pins.length,10)}
@@ -35,13 +35,13 @@ test('spare resets tenth rack and ordinary open frame never grants a third ball'
 test('relay validates independent actual driving, shared poses, replay and no account writes',()=>{
  let now=0;const r=new Room('ABCD2345',()=>now,{track:'bowling',mode:'online',laps:1,maxPlayers:4});
  assert.throws(()=>r.register('old',{name:'Old',bowlingVersion:2}),/latest/);
- for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:7},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
+ for(const p of players(4)){r.register(p.id,{...p,car:'fiesta',bowlingVersion:8},p.slot===0);r.act(p.id,'ready',{track:'bowling',laps:1,ready:true})}
  const start=r.act('p0','start');now=start.startAt+500;const packet={round:start.round,bowlingDrive:{shot:1,from:0,runs:[[2,4],[4,1],[0,1],[2,3],[4,21]]}};
  assert.throws(()=>r.act('p0','poll',{round:start.round,bowlingShot:{shot:1,power:.88,aim:0}}),/Drive/);
  let s=r.act('p0','poll',packet);const id=s.you;assert.equal(s.bowling.lanes[id].drive.steps,30);
  s=r.act('p1','poll',packet);const other=s.you;assert.equal(s.bowling.lanes[other].drive.steps,30);assert.equal(s.bowling.lanes[id].drive.steps,30);
  now+=900;s=r.act('p0','poll',{round:start.round,bowlingDrive:{shot:1,from:30,runs:[[4,42]]}});const lane=s.bowling.lanes[id];assert.equal(lane.serial,1);assert.equal(lane.lastRoll.strike,true);assert.ok(lane.lastRoll.carImpact.speed>7);
- assert.equal(lane.readyAt,now+BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS);assert.deepEqual(completedOnlineEntries(r),[]);assert.deepEqual(completedRaceParticipations(r),[]);
+ assert.equal(lane.readyAt,now+BOWLING_ROLL_MS+BOWLING_REPLAY_MS+BOWLING_RESET_MS+BOWLING_RETURN_PHASE_MS);assert.deepEqual(completedOnlineEntries(r),[]);assert.deepEqual(completedRaceParticipations(r),[]);
  s=r.act('p1','poll',{round:start.round,bowlingDrive:{shot:1,from:30,runs:[[4,42]]}});assert.equal(s.bowling.lanes[other].serial,1);
  assert.equal(s.bowling.lanes[id].serial,1);
  now=lane.readyAt;r.act('p1','poll',{round:start.round});assert.equal(r.bowlingMatch.lanes[id].frame,1);
@@ -97,7 +97,7 @@ test('real pinsetter sweeps fallen pins, preserves standing pins, drops a fresh 
   assert.equal(pinsetterFrame(l,anim,begin-1),null);assert.equal(pinsetterFrame(l,anim,begin).bar.z,SWEEP_FRONT);assert.ok(pinsetterFrame(l,anim,begin+500).bar.y<3.25);
   const early=pinsetterFrame(l,anim,begin+700),late=pinsetterFrame(l,anim,begin+1250);
   assert.ok(late.bar.z>early.bar.z);assert.ok(late.pins.length<=10);
-  const drop=pinsetterFrame(l,anim,begin+1650),end=pinsetterFrame(l,anim,l.readyAt-1);
+  const drop=pinsetterFrame(l,anim,begin+1650),end=pinsetterFrame(l,anim,begin+BOWLING_RESET_MS-1);
   assert.equal(drop.pins.length,strike?10:l.pins.length);assert.ok(drop.pins.every(p=>p.y>.36));assert.ok(end.pins.every(p=>Math.abs(p.y-.36)<.001));
   assert.throws(()=>takeBowlingRoll(m,'p0',{...impact,shot:2},l.readyAt-1),/turn/);
   takeBowlingRoll(m,'p1',impact,begin+100);
@@ -134,7 +134,7 @@ test('full speed reaches the pins in under two seconds and the enclosed table li
  const l=m.lanes.p0,anim={shot:l.lastRoll,frames:r.frames},begin=BOWLING_ROLL_MS+(l.lastRoll.replay?BOWLING_REPLAY_MS:0);
  const lifted=pinsetterFrame(l,anim,begin+BOWLING_RESET_MS*.4);
  const lowered=pinsetterFrame(l,anim,begin+BOWLING_RESET_MS*.91);
- const retracted=pinsetterFrame(l,anim,l.readyAt-1);
+ const retracted=pinsetterFrame(l,anim,begin+BOWLING_RESET_MS-1);
  assert.ok(lifted.tableY>4.5&&lifted.pins.filter(p=>!p.down).every(p=>p.y>2.8));
  assert.ok(Math.abs(lowered.tableY-2.17)<.01&&lowered.pins.every(p=>Math.abs(p.y-.36)<.01));
  assert.ok(retracted.tableY>4.5);

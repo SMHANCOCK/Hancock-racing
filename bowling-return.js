@@ -17,3 +17,20 @@ export function bowlingReturnPose(impact,home,elapsed){
  return {...home,x,z:fromZ+dz*smooth(q),yaw,speed:-Math.hypot(vx,vz),steer:-clamp(Math.sign(impact.x)*Math.cos(Math.PI*q)*Math.min(1,Math.abs(impact.x)*.75),-1,1),returning:true};
 }
 export const reverseActive=pose=>Number(pose?.speed)<-.06;
+
+// Show the return after the uninterrupted ball/replay/pinsetter cameras.
+// While those cameras are active the car brakes and waits at the contact
+// point; it never disappears or teleports to the next launch position.
+export function bowlingReturnStart(lane){
+ return lane.readyAt-BOWLING_RETURN_MS;
+}
+export function bowlingReturnElapsed(lane,shot,t){
+ const first=Math.max(0,t-shot.at),start=bowlingReturnStart(lane);
+ return t<start?Math.min(first,240):240+(BOWLING_RETURN_MS-240)*clamp((t-start)/BOWLING_RETURN_MS,0,1);
+}
+// Offline opponents move from the same ready pose to their chosen aim
+// and run-up before driving, rather than spawning at the target.
+export function bowlingBotSetupPose(home,target,progress){
+ const q=clamp(progress,0,1),s=smooth(q);
+ return {...target,x:home.x+(target.x-home.x)*s,z:home.z+(target.z-home.z)*s,ballX:(target.ballX||0)*s,speed:0,yaw:0,steer:0};
+}
