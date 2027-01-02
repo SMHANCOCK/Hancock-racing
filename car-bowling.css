@@ -82,3 +82,6 @@ dialog{width:min(440px,94vw);max-height:94dvh;overflow:auto;border:1px solid #88
 #celebration i:nth-child(3n){width:7px;height:5px;background:#ffdb79}
 @keyframes bowlGold{0%{transform:translate3d(0,-10px,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),265px,0) rotate(var(--rot));opacity:0}}
 @media(prefers-reduced-motion:reduce){#celebration{display:none}}
+
+/* Subtle coast-power guide inside existing throttle, no extra controls. */
+.throttleButton{position:relative}.powerTrack{position:absolute;left:13%;right:13%;bottom:5px;height:4px;overflow:hidden;border-radius:3px;background:#290b14a8;pointer-events:none}.powerTrack[hidden]{display:none}.powerTrack #powerFill{position:absolute;inset:0;background:#fff4d4;transform-origin:left;transform:scaleX(0)}.powerTrack i{position:absolute;top:0;bottom:0;left:76%;width:13%;border-left:1px solid #ffe4a0;border-right:1px solid #ffe4a0;background:#eaa9447a}

@@ -1,15 +1,15 @@
 import {createPartyCache,disposePartyCar,watchPartyContext} from './party-render-cache.js?v=1';
 import {installPartyFullscreen} from './party-fullscreen.js?v=2';
-import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment} from './bowling-drive.js?v=11';
+import {DRIVE_STEP,DRIVE_KEYS,newLaunchCar,stepLaunchCar,launchIntent,drivePose,packDrive,canAlignCar,bowlingAlignment,bowlingCoastPower,BOWLING_APPROACH} from './bowling-drive.js?v=12';
 import {bowlingReturnPose,reverseActive,BOWLING_RETURN_MS,bowlingReturnElapsed,bowlingBotSetupPose} from './bowling-return.js?v=3';
 import {installReverseLights,setReverseLights} from './bowling-reverse-lights.js?v=1';
 import {createBowlingSoundscape,bowlingFrameSpeed} from './bowling-audio.js?v=2';
 import {bowlingFeedbackAt} from './bowling-replay-ui.js?v=1';
 import {bowlingBallColour} from './bowling-ball-colour.js?v=1';
-import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=8';
+import {pinsetterFrame,sweepLinkage,PARKED_SWEEP} from './bowling-pinsetter.js?v=9';
 import {readPad} from './game-input.js?v=2';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=11';
+import {BOWLING_LANE as BOARD,BOWLING_ROLL_MS as SHOT_MS,BOWLING_REPLAY_MS as REPLAY_MS,BOWLING_REVEAL_MS as REVEAL_MS,bowlingRollUnrevealed,bowlingDisplayFrames,createBowlingMatch,bowlingTurn,advanceBowling,takeBowlingRoll,resolveBowlingRoll,bowlingScore,bowlingMark,newPins,gutterProfile,gutterClearance,BOWLING_GUTTER_STEPS} from './bowling-engine.js?v=12';
 import {VEHICLE_ROSTER,vehicleInfo,createVehicleVisual,motorwaySelection} from './vehicle-roster.js?v=43';
 import {canSelectVehicle} from './secret-vehicle.js?v=17';
 import {accountGarage} from './cup-livery-ui.js?v=29';
@@ -26,7 +26,8 @@ const PIN_HOUSE_FRONT=BOARD.head-2.45;
 const rollIndex=(ms,frames)=>Math.min(frames.length-1,Math.max(ms*.030,ms/(SHOT_MS*.82)*(frames.length-1)));
 const animations=new Map(),aiStates=new Map(),sideCars=new Map(),sideBalls=new Map(),sidePoses=new Map(),hallScreens=new Map();
 let sidePins=null,sideRings=null,sideDummy=null,pinReflections=null,reflectionDummy=null;const sparePins=newPins();
-const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id));
+const buttons=['left','right','gas','brake'],controls=buttons.map(id=>$(id)),powerTrack=$('powerTrack'),powerFill=$('powerFill');let lastPower=-1;
+function updatePower(){const enabled=canDrive()&&localDrive&&!localDrive.placingBall&&!localDrive.releaseGas;if(powerTrack.hidden===!!enabled)powerTrack.hidden=!enabled;const v=enabled?Math.round(bowlingCoastPower(localDrive)*100):0;if(v!==lastPower){powerFill.style.transform='scaleX('+(v/100)+')';lastPower=v}}
 let localDrive=null,turnIdentity='',queue=[],queueFrom=0,accum=0,driveWaiting=false,keyMask=0,pointerMask=0;
 let partyScreen=null,graphicsLost=false;
 const carCache=createPartyCache(4,disposePartyCar),bowlingSound=createBowlingSoundscape();
@@ -69,7 +70,7 @@ function updateUI(force=false){
  $('framePlayer').textContent='FRAME '+frame;$('frameGrid').replaceChildren(...frames.map((f,i)=>{const n=document.createElement('div');n.className='frameCell'+(i===frame-1?' active':'');const label=document.createElement('small'),marks=document.createElement('span'),total=document.createElement('b');label.textContent=i+1;marks.textContent=bowlingMark(f,i).join(' ');total.textContent=scores.totals[i]??'–';n.append(label,marks,total);return n}));
  $('turnTeam').textContent='BALL '+(settling?own().lastRoll.ball:current?.ball||1);$('turnTeam').classList.toggle('blue',actor?.id!==you);
  $('turnName').textContent=match.finished?'MATCH COMPLETE':settling?(actor?.id===you?'YOUR SHOT':(actor?.name||'PLAYER')+' BOWLS'):actor?.id===you?'YOUR TURN':own().finished?'YOUR GAME COMPLETE':'GET READY';
- $('turnHint').textContent=match.finished?'TEN FRAMES':settling?(resetting?'RESETTING PINS':replaying?'REPLAY · GREAT SHOT':'BALL IN MOTION'):ready?(placing?'MOVE BALL LEFT OR RIGHT · SET BALL':align?'LINE UP CAR · THEN GO':'AIM LOCKED · CONTROL SPEED'):actor?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):own().finished?'WATCH THE OTHER LANES':'GET READY';
+ $('turnHint').textContent=match.finished?'TEN FRAMES':settling?(resetting?'RESETTING PINS':replaying?'REPLAY · GREAT SHOT':'BALL IN MOTION'):ready?(placing?'MOVE BALL LEFT OR RIGHT · SET BALL':align?'LINE UP CAR · THEN GO':'LIFT THROTTLE TO CONTROL POWER'):actor?.id===you?(driveWaiting?'SHOT SENT…':'GET READY'):own().finished?'WATCH THE OTHER LANES':'GET READY';
  const visibleCount=unrevealed?own().lastRoll.before.length:own().pins.length;
  $('pinsLeft').textContent=visibleCount+' PIN'+(visibleCount===1?'':'S');
  for(const el of controls)el.disabled=!ready;
@@ -142,7 +143,7 @@ function returnLobby(r){
  if(leaving)return;leaving=true;clearTimeout(timer);const track=pending.returnTrack||'sunset';
  sessionStorage.setItem('hancockLanPendingRace',JSON.stringify({action:'rematch',data:{track,laps:r.laps,code:r.code,you:r.you,clockOffset,fromMotorway:true}}));
  sessionStorage.removeItem('hancockBowlingRoom');transport.suspend('RETURNING TO RACE LOBBY');
- const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19238');url.searchParams.set('track',track);location.assign(url.href);
+ const url=new URL('index.html',location.href);url.searchParams.set('embedded','1');url.searchParams.set('v','19239');url.searchParams.set('track',track);location.assign(url.href);
 }
 $('continue').onclick=async()=>{if(!online){partyScreen?.request();localStart();partyScreen?.sync();return}$('continue').disabled=true;try{consume(await transport.request('continue'));$('continue').textContent='WAITING FOR TEAMMATES…'}catch(e){$('continue').disabled=false;onlineStatus=e.message;updateUI(true)}};
 async function leave(){
@@ -173,17 +174,17 @@ function setup3D(){
  box(54,.26,78+extra,HALL_X,-.99,16+extra/2,0xcac6ba);box(43,9,.34,HALL_X,4.3,BOARD.length+2.4,0xf2e4ad);
  for(const side of [-1,1]){
   const x=HALL_X+side*21.1;
-  box(.32,9,55+extra,x,4.3,13+extra/2,0xf1dfa4);box(.40,1.9,55+extra,x-side*.12,.75,13+extra/2,0xc2d8d6);
-  box(.42,.18,55+extra,x-side*.12,1.80,13+extra/2,0x5f969e);
+  box(.32,9,61+extra,x,4.3,10+extra/2,0xf1dfa4);box(.40,1.9,61+extra,x-side*.12,.75,10+extra/2,0xc2d8d6);
+  box(.42,.18,61+extra,x-side*.12,1.80,10+extra/2,0x5f969e);
   // Warm timber panelling, painted acoustic panels and slim brass trim.
-  box(.44,.10,55+extra,x-side*.15,2.02,13+extra/2,0xc8a36c,false,.42);
-  box(.37,1.18,55+extra,x-side*.13,.31,13+extra/2,0x493a32,false,.47);
-  for(let z=-8;z<BOARD.length;z+=2.5){
+  box(.44,.10,61+extra,x-side*.15,2.02,10+extra/2,0xc8a36c,false,.42);
+  box(.37,1.18,61+extra,x-side*.13,.31,10+extra/2,0x493a32,false,.47);
+  for(let z=-16;z<BOARD.length;z+=2.5){
    box(.03,1.05,.055,x-side*.34,.32,z,0x9d7b55);
    box(.10,3.55,1.75,x-side*.21,4.18,z,0xd1c3a2);
    box(.11,3.40,1.58,x-side*.27,4.18,z,0xb2ad97);
   }
-  for(const z of [-9,1,11,21,31,41,51,BOARD.length+2]){
+  for(const z of [-15,-9,1,11,21,31,41,51,BOARD.length+2]){
    box(.7,9,.65,x-side*.35,4.3,z,0xeac46c);box(.76,.32,.72,x-side*.35,8.65,z,0xf9edcb);
    box(1.35,.10,2.4,x-side*1.8,7.7,z,0x5e7180);box(1.17,.035,2.1,x-side*1.8,7.64,z,0xfff9dc,true);
   }
@@ -191,7 +192,7 @@ function setup3D(){
   box(.38,.28,46+extra,x-side*.8,.08,13+extra/2,0xe2f0ec);
  }
  // Broad recessed ceiling fixtures like a family bowling alley.
- for(const z of [-5,5,15,25,35,45,BOARD.length-2]){
+ for(const z of [-15,-5,5,15,25,35,45,BOARD.length-2]){
   box(42,.25,.32,HALL_X,8,z,0xe5d7ad);box(42,.065,.18,HALL_X,7.84,z,0x86928e);for(const x of LANE_X){
    box(3.4,.12,.55,x,7.7,z,0xcbd0c7);box(3.2,.04,.43,x,7.62,z,0xfff9e5,true);
    box(3.35,.05,.10,x,7.60,z-.27,0x7f8887);box(3.35,.05,.10,x,7.60,z+.27,0x7f8887);
@@ -231,20 +232,20 @@ function setup3D(){
  const laneMaterial=new THREE.MeshPhysicalMaterial({map:mark,roughness:.22,metalness:.02,clearcoat:1,clearcoatRoughness:.045,envMap:envTex,envMapIntensity:1.35});
  // Lane number markers, matching approach/runway and pin decks. The centre
  // lane and all pinsetter architecture share the authoritative 50m length.
- const gutterVertices=[],gutterIndices=[],sections=BOWLING_GUTTER_STEPS,gutterLen=BOARD.length+9+1.6;
+ const gutterVertices=[],gutterIndices=[],sections=BOWLING_GUTTER_STEPS,gutterLen=BOARD.length+BOWLING_APPROACH+1.6;
  for(let i=0;i<=sections;i++){const x=(i/sections-.5)*BOARD.gutterWidth,y=gutterProfile(x);gutterVertices.push(x,y,-gutterLen/2,x,y,gutterLen/2);if(i<sections){const a=i*2;gutterIndices.push(a,a+1,a+2,a+1,a+3,a+2)}}
  const gutterGeo=new THREE.BufferGeometry();gutterGeo.setAttribute('position',new THREE.Float32BufferAttribute(gutterVertices,3));gutterGeo.setIndex(gutterIndices);gutterGeo.computeVertexNormals();
  const gutters=new THREE.InstancedMesh(gutterGeo,new THREE.MeshStandardMaterial({color:0x354959,metalness:.18,roughness:.38,side:THREE.DoubleSide}),LANE_X.length*2),gutterDummy=new THREE.Object3D();let gutterIndex=0;
  for(const [i,x] of LANE_X.entries()){
-  box(6,.50,BOARD.length+10,x,-.15,13+extra/2,0xd8bd89);box(6,.12,BOARD.length,x,.27,half,0xe4c68e);box(6,.12,9,x,.27,-4.5,0xe6cfa4);
+  box(6,.50,BOARD.length+BOWLING_APPROACH,x,-.15,(BOARD.length-BOWLING_APPROACH)/2,0xd8bd89);box(6,.12,BOARD.length,x,.27,half,0xe4c68e);box(6,.12,BOWLING_APPROACH,x,.27,-BOWLING_APPROACH/2,0xe6cfa4);
   const surface=new THREE.Mesh(new THREE.PlaneGeometry(6,BOARD.length),laneMaterial);surface.rotation.x=-Math.PI/2;surface.position.set(x,.337,half);scene.add(surface);
-  const approachGeo=new THREE.PlaneGeometry(6,9),uv=approachGeo.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,uv.getY(j)*9/BOARD.length);const approach=new THREE.Mesh(approachGeo,laneMaterial);approach.rotation.x=-Math.PI/2;approach.position.set(x,.337,-4.5);scene.add(approach);
+  const approachGeo=new THREE.PlaneGeometry(6,BOWLING_APPROACH),uv=approachGeo.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,uv.getY(j)*BOWLING_APPROACH/BOARD.length);const approach=new THREE.Mesh(approachGeo,laneMaterial);approach.rotation.x=-Math.PI/2;approach.position.set(x,.337,-BOWLING_APPROACH/2);scene.add(approach);
   for(const side of [-1,1]){
-   gutterDummy.position.set(x+side*BOARD.gutterCenter,0,(BOARD.length-9+1.6)/2);gutterDummy.updateMatrix();gutters.setMatrixAt(gutterIndex++,gutterDummy.matrix);
-   box(.13,.15,BOARD.length+9,x+side*4.76,.26,(BOARD.length-9)/2,0xd3dce0,false,.30);
-   box(.045,.06,BOARD.length+9,x+side*3.0,.30,(BOARD.length-9)/2,0x8699a4,false,.25);
+   gutterDummy.position.set(x+side*BOARD.gutterCenter,0,(BOARD.length-BOWLING_APPROACH+1.6)/2);gutterDummy.updateMatrix();gutters.setMatrixAt(gutterIndex++,gutterDummy.matrix);
+   box(.13,.15,BOARD.length+BOWLING_APPROACH,x+side*4.76,.26,(BOARD.length-BOWLING_APPROACH)/2,0xd3dce0,false,.30);
+   box(.045,.06,BOARD.length+BOWLING_APPROACH,x+side*3.0,.30,(BOARD.length-BOWLING_APPROACH)/2,0x8699a4,false,.25);
    // Recessed channel's support and the raised divider between lanes.
-   box(.16,.80,BOARD.length+9,x+side*4.82,-.37,(BOARD.length-9)/2,0x8ea1a8);
+   box(.16,.80,BOARD.length+BOWLING_APPROACH,x+side*4.82,-.37,(BOARD.length-BOWLING_APPROACH)/2,0x8ea1a8);
   }
   box(6,.009,.075,x,.345,0,0x5e5747);box(9.5,.10,2.3,x,-.82,BOARD.length+1.1,0x222d39);
   // Real bowling-alley masking unit: a deep, dark rectangular opening
@@ -463,14 +464,14 @@ function tick(ms){
    if(!current||now()<l.readyAt||l.next){aiStates.delete(id);continue}
    let state=aiStates.get(id);if(!state||state.shot!==current.shot){
     const c=newLaunchCar(player(id)?.car),i=match.order.indexOf(id),seed=Math.sin((l.serial+1)*12.9898+i*78.233)*43758.5453,variation=(seed-Math.floor(seed));
-    const target=l.pins.length<10?l.pins[(i+l.serial)%Math.max(1,l.pins.length)]?.x||0:(i%2?.55:-.55),startX=(variation-.5)*2.7,offset=clamp((target-startX)/2.8+(variation-.5)*.24,-.8,.8),power=.67+variation*.31,gap=(power*10.8)**2/(2*13.6),distance=gap+c.length*.5+BOARD.radius;
-    c.yaw=0;c.ballX=startX;c.x=clamp(startX-offset*c.width*.5,-(BOARD.width/2-c.width*.5-.06),BOARD.width/2-c.width*.5-.06);c.z=Math.max(-9+c.length*.5,BOARD.launch-distance);
-    state={shot:current.shot,drive:c,setupAt:now(),at:now()+950+i*330+variation*700,acc:0};aiStates.set(id,state);
+    const target=l.pins.length<10?l.pins[(i+l.serial)%Math.max(1,l.pins.length)]?.x||0:(i%2?.55:-.55),startX=(variation-.5)*2.7,offset=clamp((target-startX)/2.8+(variation-.5)*.24,-.8,.8),gasTicks=Math.round(55+variation*25+i*2);
+    c.yaw=0;c.ballX=startX;c.x=clamp(startX-offset*c.width*.5,-(BOARD.width/2-c.width*.5-.06),BOARD.width/2-c.width*.5-.06);
+    state={shot:current.shot,drive:c,setupAt:now(),at:now()+950+i*330+variation*700,acc:0,gasTicks};aiStates.set(id,state);
    }
-   if(now()>=state.at){state.acc+=dt;while(state.acc>=DRIVE_STEP){state.acc-=DRIVE_STEP;stepLaunchCar(state.drive,DRIVE_KEYS.GAS);if(state.drive.hit){completeLocalHit(state.drive,id);aiStates.delete(id);break}if(state.drive.steps>200){state.drive=newLaunchCar(player(id)?.car);break}}}
+   if(now()>=state.at){state.acc+=dt;while(state.acc>=DRIVE_STEP){state.acc-=DRIVE_STEP;stepLaunchCar(state.drive,state.drive.steps<state.gasTicks?DRIVE_KEYS.GAS:0);if(state.drive.hit){completeLocalHit(state.drive,id);aiStates.delete(id);break}if(state.drive.steps>200){state.drive=newLaunchCar(player(id)?.car);break}}}
   }
  }
- if(match)driveFrame(dt);
+ if(match){driveFrame(dt);updatePower()}
  if(feedback&&now()>=feedbackUntil){feedback='';updateUI(true)}updateUI();render(ms,dt);
 }
 try{partyScreen=installPartyFullscreen({notice:$('partyRotate'),button:$('partyFullscreen'),hint:$('partyRotateHint'),setupOpen:()=>!online&&(!match||$('setup').open),onChange:()=>{clearDriveInput();if(match)updateUI(true)}});setup3D();if(online){consumeMatch(room.bowling);const token=transport.handoffToken?.();transport.attach();transport.completeHandoff?.(token);poll()}else $('setup').showModal();partyScreen.sync();updateUI(true);requestAnimationFrame(tick)}catch(e){console.error(e);$('status').textContent='Unable to initialize 3D. Please refresh on a WebGL-enabled device.'}

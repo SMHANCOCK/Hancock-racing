@@ -2,18 +2,19 @@
 // local prediction and the relay, so clients never choose puck velocity or
 // directly submit a shot. Units are world metres and seconds.
 import {roadCollisionDims} from './vehicle-scale.js';
-import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=11';
-export const BOWLING_DRIVE_VERSION=11, DRIVE_STEP=1/60;
+import {BOWLING_LANE as BOARD} from './bowling-engine.js?v=12';
+export const BOWLING_DRIVE_VERSION=12, DRIVE_STEP=1/60;
 export const DRIVE_KEYS=Object.freeze({LEFT:1,RIGHT:2,GAS:4,BRAKE:8});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export const BOWLING_APPROACH=16,BOWLING_RUNUP=10,BOWLING_ACCEL=13.6,BOWLING_IMPACT_SPEED=10.45,BOWLING_COAST=.24;
 export const BALL_X_LIMIT=BOARD.width/2-BOARD.radius-.17;
 export function newLaunchCar(car='fiesta',placeBall=false){
  const [w,l]=roadCollisionDims(car),halfLength=l*.5;
- return {x:0,z:BOARD.launch-BOARD.radius-halfLength-4.35,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null,ballX:0,placingBall:placeBall,releaseGas:false};
+ return {x:0,z:BOARD.launch-BOARD.radius-halfLength-BOWLING_RUNUP,yaw:0,speed:0,steer:0,width:w,length:l,steps:0,hit:null,ballX:0,placingBall:placeBall,releaseGas:false};
 }
 export function launchIntent(pose){
  const s=Math.max(0,pose.speed),offset=pose.hit?.offset??0;
- return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/10.8,.05,1),spin:clamp(offset*.9,-1,1),startX:pose.ballX||0};
+ return {aim:clamp(offset*.55+offset*offset*offset*.20,-1,1),power:clamp(s/BOWLING_IMPACT_SPEED,.05,1),spin:clamp(offset*.9,-1,1),startX:pose.ballX||0};
 }
 export function canAlignCar(p){return !!p&&!p.hit&&!p.placingBall&&Math.abs(p.speed)<.08&&p.z<=BOARD.launch-p.length*.5-.25}
 export function bowlingAlignment(p){
@@ -38,11 +39,11 @@ export function stepLaunchCar(p,mask,dt=DRIVE_STEP){
   p.speed=0;p.yaw=0;p.steer=0;p.x=clamp(p.x+steer*1.15*dt,-bx,bx);p.steps++;return p;
  }
  if(brake)p.speed=Math.max(-3.1,p.speed-(p.speed>0?11:5.0)*dt);
- else if(gas)p.speed=Math.min(13.5,p.speed+13.6*dt);
- else p.speed*=Math.exp(-dt*2.6);
+ else if(gas)p.speed=Math.min(13.5,p.speed+(p.speed<6?BOWLING_ACCEL:4.2)*dt);
+ else p.speed*=Math.exp(-dt*BOWLING_COAST);
  if(Math.abs(p.speed)<.012)p.speed=0;
  p.yaw=0;p.steer=0;p.z+=p.speed*dt;
- const zmin=-9+halfL,zmax=4.6-halfL,x=clamp(p.x,-bx,bx),z=clamp(p.z,zmin,zmax);
+ const zmin=-BOWLING_APPROACH+halfL,zmax=4.6-halfL,x=clamp(p.x,-bx,bx),z=clamp(p.z,zmin,zmax);
  if(x!==p.x||z!==p.z)p.speed*=.2;
  p.x=x;p.z=z;p.steps++;
  const along=BOARD.launch-p.z,contact=bowlingAlignment(p);
@@ -66,4 +67,12 @@ export function applyLaunchBatch(p,batch,maxSteps){
  let index=batch.from;
  for(const [mask,count] of batch.runs){for(let i=0;i<count;i++,index++){if(index<p.steps)continue;stepLaunchCar(p,mask);if(p.hit)return p}}
  return p;
+}
+
+// Speed at the bumper if the player lifts now. On a flat approach with
+// exponential rolling drag, dv/dx=-drag, so this preview is exact to a tick.
+export function bowlingCoastPower(p){
+ if(!p||p.placingBall||p.releaseGas)return 0;
+ const distance=Math.max(0,BOARD.launch-p.length*.5-BOARD.radius-.055-p.z);
+ return clamp((Math.max(0,p.speed)-BOWLING_COAST*distance)/BOWLING_IMPACT_SPEED,0,1);
 }

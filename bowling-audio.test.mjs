@@ -12,7 +12,7 @@ test('original rolling rumble and wooden impacts are deterministic, audible, bou
  }
 });
 test('pin sounds follow actual visible collisions on each lane and replay; rolling speed stops with the ball',()=>{
- const shot={serial:1,before:newPins(),aim:-.15,power:1,spin:-.195,startX:.2},roll=resolveBowlingRoll(shot.before,shot,true),tracker=createBowlingCueTracker();
+ const shot={serial:1,before:newPins(),aim:-.15,power:.84,spin:-.195,startX:.2},roll=resolveBowlingRoll(shot.before,shot,true),tracker=createBowlingCueTracker();
  let launch=0,clacks=0,maxSpeed=0;
  for(let i=0;i<roll.frames.length;i++){const frame=roll.frames[i],elapsed=i*1000/30;maxSpeed=Math.max(maxSpeed,bowlingFrameSpeed(roll.frames,i));
   const cues=tracker.sample('p1',{shot,elapsed,frame,time:elapsed});

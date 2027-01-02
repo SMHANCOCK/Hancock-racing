@@ -1,6 +1,6 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=11;
+export const BOWLING_VERSION=12;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
 export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
@@ -48,7 +48,13 @@ const noise=(seed,salt)=>bowlingRollSeed(seed,salt,0)/4294967296;
 // full-power opening ball. The physical simulation still determines
 // every fallen pin. Never grant a synthetic strike or edit the score.
 export function bowlingRestitution(standing,impact){
- if(standing.length!==10||impact.power<.999||Math.abs(impact.aim)>1e-6||Math.abs(impact.spin)>1e-6||Math.abs(impact.startX||0)>1e-6||!Number.isInteger(impact.rollSeed))return 1.40;
+ const centred=Math.abs(impact.aim)<1e-6&&Math.abs(impact.spin)<1e-6&&Math.abs(impact.startX||0)<1e-6;
+ // A fast glancing rack impact is less elastic: the ball punches through
+ // instead of sweeping the pins sideways. Moderate pace transfers energy
+ // more efficiently through the pocket. The centred variation is preserved.
+ const high=clamp((impact.power-.86)/.14,0,1);
+ if(!centred)return 1.40-.16*high;
+ if(standing.length!==10||impact.power<.999||!Number.isInteger(impact.rollSeed))return 1.40;
  const r=noise(impact.rollSeed,17);
  return r<.45?1.38:r<.88?1.405:1.42;
 }
