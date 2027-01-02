@@ -1,8 +1,8 @@
 // Deterministic ten-pin bowling. Resolve one car-powered roll once on the
 // authoritative relay; browsers replay the same fixed-step ball/pin paths.
-export const BOWLING_VERSION=5;
+export const BOWLING_VERSION=6;
 export const BOWLING_LANE=Object.freeze({width:6,length:50,radius:.73,launch:1.1,head:44.5,pinRadius:.21,spacing:9.8,gutterWidth:1.70,gutterCenter:3.85,gutterBottom:-.70,gutterLip:.337});
-export const BOWLING_ROLL_MS=6400,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
+export const BOWLING_ROLL_MS=4300,BOWLING_REPLAY_MS=3100,BOWLING_RESET_MS=2100;
 export const BOWLING_REVEAL_MS=BOWLING_ROLL_MS-400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=a=>a.map(p=>({...p}));
@@ -36,11 +36,11 @@ export function gutterClearance(center){
  }
  return top;
 }
-export function bowlingBallSpeed(power){return 5.2+13.8*power}
+export function bowlingBallSpeed(power){return 6.0+18.0*power}
 export function resolveBowlingRoll(standing,impact,record=false){
  if(!validBowlingImpact(impact))throw Error('Invalid bowling impact.');
  const pins=copy(standing).map(p=>({...p,vx:0,vz:0,fallDir:0,fall:0,down:false,mass:1}));
- const angle=impact.aim*.083,v=bowlingBallSpeed(impact.power),ball={x:0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:2.6,gutter:false,out:false};
+ const angle=impact.aim*.083,v=bowlingBallSpeed(impact.power),ball={x:0,z:BOWLING_LANE.launch,vx:Math.sin(angle)*v,vz:Math.cos(angle)*v,spin:impact.spin,y:.36+BOWLING_LANE.radius,gutterTime:0,gutterFrom:0,gutterSide:0,mass:2.1,gutter:false,out:false};
  const frames=[],dt=1/120,BR=BOWLING_LANE.radius,PR=BOWLING_LANE.pinRadius;
  const sample=()=>({ball:{x:ball.x,y:ball.y,z:ball.z,gutter:ball.gutter,out:ball.out},pins:pins.map(({vx,vz,mass,...p})=>({...p}))});
  const knock=(p,dx,dz,speed)=>{if(p===ball||p.down||speed<2.20)return;p.down=true;p.fallDir=Math.atan2(dx,dz);p.fall=.01};
